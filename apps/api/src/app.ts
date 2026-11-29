@@ -402,6 +402,11 @@ export function createApp(deps: AppDeps) {
 
   // Mount connections routes under /connections with the panels.today flag check
   const connectionsRouter = new Hono<{ Variables: AppVariables }>();
+  // The connect step is a browser navigation: signed out, it goes to sign in, not a 401 (FR-003.2).
+  connectionsRouter.use('/:provider/start', async (c, next) => {
+    if (!c.get('user')) return c.redirect('/login?next=/settings/connections', 302);
+    await next();
+  });
   connectionsRouter.use('/*', requireFlag(deps.db, 'panels.today'));
   connectionsRouter.route(
     '/',

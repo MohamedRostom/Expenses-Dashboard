@@ -114,6 +114,8 @@ export async function startHarness(
     standardsAllowPrivateHosts?: boolean;
     /** FR-019: capture log lines (request lines included); defaults to stdout JSON. */
     logger?: Logger;
+    /** BUG-003: leaves googlePanels and microsoft unset, like a deploy without those secrets. */
+    omitPanelProviders?: boolean;
   } = {},
 ): Promise<Harness> {
   if (opts.runJobsNow && !opts.withJobs) {
@@ -182,14 +184,18 @@ export async function startHarness(
       apiBase: 'https://notion.mock',
       fetchImpl: notionFetch,
     },
-    googlePanels: {
-      clientId: 'test-google-panels-client-id',
-      clientSecret: 'test-google-panels-client-secret',
-    },
-    microsoft: {
-      clientId: 'test-microsoft-client-id',
-      clientSecret: 'test-microsoft-client-secret',
-    },
+    googlePanels: opts.omitPanelProviders
+      ? undefined
+      : {
+          clientId: 'test-google-panels-client-id',
+          clientSecret: 'test-google-panels-client-secret',
+        },
+    microsoft: opts.omitPanelProviders
+      ? undefined
+      : {
+          clientId: 'test-microsoft-client-id',
+          clientSecret: 'test-microsoft-client-secret',
+        },
     ...(opts.calendarSources && { calendarSources: opts.calendarSources }),
     ...(opts.mailSources && { mailSources: opts.mailSources }),
     hostResolver: opts.hostResolver ?? DEFAULT_TEST_HOST_RESOLVER,

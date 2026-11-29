@@ -88,7 +88,7 @@ async function beginOAuthFlow(
 ): Promise<string> {
   const providerConfig = params.provider === 'google' ? deps.google : deps.microsoft;
   if (!providerConfig) {
-    throw new ApiError('validation_failed', 'Provider not configured', 400);
+    throw new ApiError('feature_unavailable', 'Provider not configured', 503);
   }
 
   const verifierBytes = crypto.getRandomValues(new Uint8Array(32));
@@ -154,7 +154,7 @@ export function createConnectionsRoutes(deps: ConnectionsRouteDeps) {
     const providers: ProvidersResponseT['providers'] = [];
 
     // Google: appears if either calendar or mail flag is on
-    if (flags['panels.google_calendar'] || flags['panels.google_mail']) {
+    if (deps.google && (flags['panels.google_calendar'] || flags['panels.google_mail'])) {
       const capabilities: CapabilityT[] = [];
       if (flags['panels.google_calendar']) capabilities.push('calendar');
       if (flags['panels.google_mail']) capabilities.push('mail');
@@ -162,7 +162,7 @@ export function createConnectionsRoutes(deps: ConnectionsRouteDeps) {
     }
 
     // Microsoft: appears if flag is on
-    if (flags['panels.microsoft']) {
+    if (deps.microsoft && flags['panels.microsoft']) {
       providers.push({ id: 'microsoft', capabilities: ['calendar', 'mail'] });
     }
 
@@ -217,7 +217,10 @@ export function createConnectionsRoutes(deps: ConnectionsRouteDeps) {
 
   // GET /connections/:provider/start — begin OAuth flow
   app.get('/:provider/start', async (c) => {
+    // A browser navigation: every refusal is a redirect the page can explain, never JSON.
+    // app.ts sends a signed-out visitor to sign in before the panels.today flag check.
     const user = requireAuth(c);
+    const refuse = (code: string) => c.redirect(`/settings/connections?error=${code}`, 302);
     const provider = c.req.param('provider');
     const capabilitiesParam = c.req.query('capabilities');
     const capabilities: CapabilityT[] = capabilitiesParam
@@ -225,32 +228,18 @@ export function createConnectionsRoutes(deps: ConnectionsRouteDeps) {
       : [];
     const accountId = c.req.query('account');
 
-    if (capabilities.length === 0) {
-      throw new ApiError('validation_failed', 'At least one capability must be requested', 400);
+    if (capabilities.length === 0 || (provider !== 'google' && provider !== 'microsoft')) {
+      return refuse('invalid_request');
     }
-
-    // Check limit
-    const isAtLimit = await deps.connections.checkLimit(user.id, accountId);
+    if (!(provider === 'google' ? deps.google : deps.microsoft)) {
+      return refuse('provider_unavailable');
+    }
     // checkLimit already lets an owned account= through; a foreign or unknown id stays refused.
-    if (isAtLimit) {
-      return c.json({ error: { code: 'limit_reached', message: 'Maximum 10 accounts' } }, 409);
-    }
-
-    if (provider === 'standards') {
-      throw new ApiError('not_found', 'Standards provider not implemented in this slice', 404);
-    }
-
-    // Get provider config
-    const providerConfig =
-      provider === 'google' ? deps.google : provider === 'microsoft' ? deps.microsoft : undefined;
-
-    if (!providerConfig) {
-      throw new ApiError('validation_failed', 'Provider not configured', 400);
-    }
+    if (await deps.connections.checkLimit(user.id, accountId)) return refuse('limit_reached');
 
     const authorizeUrl = await beginOAuthFlow(c, deps, {
       userId: user.id,
-      provider: provider as 'google' | 'microsoft',
+      provider,
       capabilities,
       accountId,
       reconnect: false,

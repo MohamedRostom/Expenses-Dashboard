@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client.js';
-import { toPanelErrorKind } from './errors.js';
+import { connectErrorCopy, toPanelErrorKind } from './errors.js';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -27,5 +27,12 @@ describe('toPanelErrorKind', () => {
   it('reports offline when the device is offline', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     expect(toPanelErrorKind(new ApiError('internal', 'x', 500))).toBe('offline');
+  });
+});
+
+describe('connectErrorCopy', () => {
+  const fallback = connectErrorCopy('no_such_code');
+  it.each(['provider_unavailable', 'invalid_request'])('has its own copy for %s', (code) => {
+    expect(connectErrorCopy(code)).not.toBe(fallback);
   });
 });

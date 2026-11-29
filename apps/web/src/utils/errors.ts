@@ -67,6 +67,8 @@ const CONNECT_ERROR_COPY: Record<string, string> = {
   provider_unreachable: "Couldn't reach the provider. Please try again.",
   verification_failed: 'Desk could not verify that account. Check the details and try again.',
   host_not_allowed: 'That mail or calendar host is not allowed.',
+  provider_unavailable: "Connecting this provider isn't available on this server yet.",
+  invalid_request: "That connect link isn't valid. Start again from this page.",
 };
 
 export function connectErrorCopy(code: string): string {
