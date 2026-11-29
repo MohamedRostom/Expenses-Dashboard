@@ -15,7 +15,8 @@ primary_region = "lhr"
   [[http_service.checks]]
     interval = "15s"
     timeout = "5s"
-    grace_period = "10s"
+    # 30s, not 10s: a woken machine boots and migrates before it listens (BUG-006, spec 005 R23).
+    grace_period = "30s"
     method = "GET"
     path = "/healthz"
 
