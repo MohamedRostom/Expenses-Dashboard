@@ -93,6 +93,10 @@ test.describe('Notion two-way sync @local', () => {
  */
 const MOCKS_URL = process.env['MOCKS_URL'] ?? 'http://localhost:4000';
 
+// Every group below drives the one global Notion mock, so the file runs in order in one worker
+// (fullyParallel would otherwise run the groups side by side and leak `denied` between them).
+test.describe.configure({ mode: 'default' });
+
 test.describe('Notion connect outcomes', () => {
   // The Notion mock's switches are one global state, so a parallel test's reset would undo
   // another's `denied` or `sharedContent: false`.
