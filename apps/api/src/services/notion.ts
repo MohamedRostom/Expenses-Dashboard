@@ -562,10 +562,16 @@ export function createNotionService(
       if (err instanceof NotionAuthError) {
         return { status: 'reconnect_needed', applied: 0, skipped: 0, conflicts: 0 };
       }
-      const message = err instanceof Error ? err.message : String(err);
+      // Never the error's own text: a failed write's message carries the SQL and the user's id
+      // (spec 005 BUG-007). The log line keeps the cause, with the id hashed.
+      const notionFailure = err instanceof NotionApiError;
+      await logFailure('notion.sync', 'failed', userId, notionFailure ? err : 'sync_failed');
+      const lastError = notionFailure
+        ? `Notion answered with an error (HTTP ${err.status}).`
+        : 'An unexpected error stopped the sync.';
       await db
         .update(notionConnections)
-        .set({ status: 'error', lastError: message, lastSyncAt: clock.now() })
+        .set({ status: 'error', lastError, lastSyncAt: clock.now() })
         .where(eq(notionConnections.userId, userId));
       return { status: 'error', applied: 0, skipped: 0, conflicts: 0 };
     }

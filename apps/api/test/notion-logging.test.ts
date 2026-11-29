@@ -116,4 +116,49 @@ describe('Notion failure logging', () => {
       }
     }
   });
+  // Spec 005 BUG-007 (FR-007.1, FR-007.2): a Notion error during a sync stores a fixed message
+  // naming the HTTP status and logs one notion.sync line with Notion's code, hashed id only.
+  it('logs a failed sync once and stores a fixed message for a Notion 503', async () => {
+    const entries: Array<Record<string, unknown>> = [];
+    const logger: Logger = { log: (e) => void entries.push(e) };
+    const fetchImpl: typeof fetch = async () => new Response('{}', { status: 503 });
+    const svc = createNotionService(
+      h.db,
+      createSecretBox(TEST_SECRET_BOX_KEY),
+      {
+        clientId: 'cid',
+        clientSecret: 'csecret',
+        appOrigin: 'https://app.test',
+        apiBase: 'https://notion.mock',
+        fetchImpl,
+      },
+      {} as ExpensesService,
+      { now: () => new Date() },
+      undefined,
+      logger,
+    );
+    const u = await h.asUser('notion-logging-sync@test.com');
+    await svc.connect(u.userId, {
+      access_token: `AT${rnd()}`,
+      refresh_token: `RT${rnd()}`,
+      workspace_id: 'w',
+      workspace_name: 'W',
+      bot_id: 'b',
+    });
+    await h.db
+      .update(notionConnections)
+      .set({ databaseId: 'd', dataSourceId: 'ds', direction: 'from_notion' })
+      .where(eq(notionConnections.userId, u.userId));
+
+    const result = await svc.syncNow(u.userId);
+    expect(result.status).toBe('error');
+    expect(result.lastError).toBe('Notion answered with an error (HTTP 503).');
+    const failed = entries.filter((e) => e.event === 'notion.sync' && e.outcome === 'failed');
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({
+      hashedUserId: await hashUserId(u.userId),
+      notionError: 'http_503',
+    });
+    expect(JSON.stringify(entries)).not.toContain(u.userId);
+  });
 });

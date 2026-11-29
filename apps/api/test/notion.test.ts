@@ -689,6 +689,31 @@ describe('Notion OAuth + connection', () => {
       .where(eq(expenseVersions.expenseId, expense.id));
     expect(rows.length).toBeGreaterThan(0);
   });
+
+  // Spec 005 BUG-007 (FR-007.1, SC-007.1): a sync that fails on a database write shows a fixed
+  // message, never Drizzle's "Failed query: … params: …" with the user's id in it.
+  it('a sync that fails on a database write stores a fixed message, not the query or the user id', async () => {
+    const user = await connect('notion-sync-dberror@test.com', 'from_notion');
+    // Amount 0 passes the mapping but breaks expenses_amount_original_nonzero on insert.
+    const page = await h.notionFake.createPage('ds', {
+      ...remoteProps('Zero amount', null),
+      Amount: { number: 0 },
+    });
+    const synced = (await (await user.post('/notion/sync')).json()) as {
+      status: string;
+      lastError: string | null;
+    };
+    await h.notionFake.archivePage(page.id);
+    expect(synced.status).toBe('error');
+    expect(synced.lastError).toBe('An unexpected error stopped the sync.');
+    const { connection: conn } = (await (await user.get('/notion/connection')).json()) as {
+      connection: { lastError: string | null };
+    };
+    expect(conn.lastError).toBe('An unexpected error stopped the sync.');
+    expect(JSON.stringify([synced, conn])).not.toMatch(
+      new RegExp(`${user.userId}|Failed query|insert into`, 'i'),
+    );
+  });
 });
 
 // Spec 005 T032/T033 (BUG-001): token renewal, reconnect_needed and revoke-on-disconnect, against

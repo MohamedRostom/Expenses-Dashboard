@@ -412,6 +412,21 @@ Files: `infra/fly/fly.toml`
 
 ---
 
+## Phase 16: User Story 11, a failed sync explains itself (BUG-007, P2)
+
+Files: `apps/api/src/services/notion.ts`, `apps/api/test/notion.test.ts`, `apps/api/test/notion-logging.test.ts`, `CHANGELOG.md`
+
+- [x] **T085** [US11] Write failing API tests: a Notion row with Amount 0 makes the sync fail on `expenses_amount_original_nonzero`, and both `POST /notion/sync` and `GET /notion/connection` answer `lastError` "An unexpected error stopped the sync." with no SQL and no user id (FR-007.1, SC-007.1); a Notion 503 stores "Notion answered with an error (HTTP 503)." and logs one `notion.sync`/`failed` line with `http_503` and the hashed id (FR-007.2) · `apps/api/test/notion.test.ts`, `apps/api/test/notion-logging.test.ts`
+
+**⟶ Wait, then:**
+
+- [x] **T086** [US11] In `applySync`'s catch, log through `logFailure('notion.sync', 'failed', …)` and store one of the two fixed messages instead of `err.message`; make T085 pass · `apps/api/src/services/notion.ts`
+- [ ] **T087** Add the BUG-007 `[Unreleased] → Fixed` line; after the release passes the staging smoke, set its register row to `Fixed in vX.Y.Z` · `CHANGELOG.md`, `specs/005-fix-found-bugs/spec.md`
+
+**Checkpoint**: a failed sync never shows query text or ids; the cause is in the log with the id hashed.
+
+---
+
 ## Dependencies & Execution Order (BUG-002 to BUG-006)
 
 - **Phase 9** (foundational, BUG-002): no dependency on BUG-001's open tasks. Wave 1 (T048, T049) blocks Wave 2 (T050, T051), which blocks Wave 3 (T052, T053), which blocks T054.
@@ -421,4 +436,5 @@ Files: `infra/fly/fly.toml`
 - **Phase 13** (US9): independent. T080 ∥ T081.
 - **Phase 14** (US10): independent. T082 → T083; T084 is Rostom's decision at any time.
 - **Phase 15** (Polish): after Phases 10–14. T071 ∥ T072, then T073 → T074.
-- **Phase 8** (Stage 2 cut-over, T044) stays the last task of this spec, after Phases 9–15.
+- **Phase 16** (US11, BUG-007): independent. T085 → T086, then T087.
+- **Phase 8** (Stage 2 cut-over, T044) stays the last task of this spec, after Phases 9–16.

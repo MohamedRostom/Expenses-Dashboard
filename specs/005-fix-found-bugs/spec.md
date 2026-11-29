@@ -28,6 +28,7 @@ A bug belongs here when it was found on a deployed environment (preview, staging
 | BUG-004 | "Connect a mail account" leads to Google's calendar consent; Gmail can't be connected directly | 2026-11-29, on staging with `panels.google_mail` on | Every environment where Google mail is offered | Medium — Gmail only reachable through "Add mail" on a calendar account | Open |
 | BUG-005 | Nightly e2e-local smoke fails: "changing the default currency" can't find the currency control | 2026-11-28, e2e-local run 46130970726 | Staging, through the `desk-local` runner | Medium — the nightly post-deploy check is red, which hides real regressions | Open |
 | BUG-006 | Staging health check fails when the machine wakes from auto-stop | 2026-11-29, staging Fly logs | Staging (production shares `infra/fly/fly.toml`) | Low — a failed check and a slow first request after idle; in-process jobs pause while stopped | Open |
+| BUG-007 | A failed Notion sync shows the raw database error, with its SQL and the user's id, under Connectors "Last error" | 2026-11-29, while testing the BUG-002 fix locally | Every environment with Notion configured | Medium — internal query text and ids reach the screen | Open |
 
 ### BUG-001 diagnosis (recorded 2026-09-26)
 
@@ -56,6 +57,10 @@ On 2026-11-25 (commit `11d0012`) Settings became tabbed, and Default currency mo
 ### BUG-006 diagnosis (recorded 2026-11-29)
 
 Staging runs one machine with `auto_stop_machines = "stop"` and `min_machines_running = 0`. After idle, Fly's proxy stops it (2026-11-29 01:47:06, exit 130, requested stop), and the next request starts it again. The app took about four seconds to boot, run migrations and listen (01:49:25 to 01:49:29). The health check reported a failure at 01:49:26, inside that window and inside the configured 10 s grace period, with Fly's warning that requests may fail intermittently. While the machine is stopped, the in-process job runner is stopped too, so jobs such as the currency re-derive wait for the next wake or the hourly safety net. Fly's CLI keeps only the last ~100 log lines, so earlier occurrences can't be counted from it.
+
+### BUG-007 diagnosis (recorded 2026-11-29)
+
+`applySync` in `apps/api/src/services/notion.ts` catches any error from a sync pass and stores `err.message` as the connection's `lastError`. Connectors shows that text under "Last error" and in the "Sync failed: …" toast. When the pass fails on a database write, the message is Drizzle's "Failed query: insert into "expenses" … params: …", which lists the row's values, including the user's id. It was first seen when a Notion Kind label broke `expenses_kind_check` (fixed with BUG-002); a Notion row with Amount 0 still reaches the same path through `expenses_amount_original_nonzero`. The failure is also not logged, so the cause is only visible on screen.
 
 ## Clarifications
 
@@ -246,6 +251,21 @@ The first request after staging has been idle is served without a failed health 
 
 ---
 
+### User Story 11 - A failed sync explains itself without internal details (BUG-007, Priority: P2)
+
+A user presses Sync now and the pass fails. Connectors says the sync failed in plain words. It never shows query text, parameter lists or ids; the details go to the server log instead, with the user's id hashed.
+
+**Why this priority**: The text is shown only to the account it belongs to, but it exposes internal structure and reads as a crash.
+
+**Independent Test**: Share a Notion row with Amount 0 through the mock, run a sync and read Connectors.
+
+**Acceptance Scenarios**:
+
+1. **Given** a sync that fails on a database write, **When** Connectors shows the connection, **Then** Last error reads "An unexpected error stopped the sync." and contains no SQL or id.
+2. **Given** a sync that fails because Notion answered 503, **When** Connectors shows the connection, **Then** Last error reads "Notion answered with an error (HTTP 503)."
+
+---
+
 ### Edge Cases
 
 - A connect attempt returns to the dashboard after the user signed out, or signed in as a different account, in between: nothing is stored and the user sees the expired-attempt message.
@@ -297,6 +317,8 @@ The first request after staging has been idle is served without a failed health 
 - **FR-005.2**: A ci-project test MUST change the default currency through the Settings screen by the same route, so a Settings layout change fails CI before the nightly run.
 - **FR-006.1**: A wake from auto-stop MUST NOT log a failed health check before the app listens. The grace period is raised to cover boot plus migrations, in the one `fly.toml` staging and production share.
 - **FR-006.2**: Whether staging keeps one machine running (`min_machines_running = 1`) is Rostom's decision because it costs money. Until he decides, cold starts stay and the hourly jobs safety net remains the backstop.
+- **FR-007.1**: A failed sync MUST store and show one of two fixed messages, chosen by cause: "Notion answered with an error (HTTP n)." for a Notion error, and "An unexpected error stopped the sync." for anything else. The error's own text is never stored or shown.
+- **FR-007.2**: Each failed sync MUST log one `notion.sync` line with the hashed user id and Notion's error code, or `sync_failed` when the cause is not Notion's, never the error's text.
 
 ### Key Entities
 
@@ -325,6 +347,7 @@ The first request after staging has been idle is served without a failed health 
 - **SC-004.2**: With no mail provider offered, 0 inbox empty states link to a page that can't connect mail.
 - **SC-005.1**: Three consecutive nightly e2e-local runs pass after the fix.
 - **SC-006.1**: Five forced wakes of staging log 0 failed health checks.
+- **SC-007.1**: After a sync fails on a database write, Connectors' Last error and the API's `lastError` contain no SQL text and no user id.
 
 ## Assumptions
 
