@@ -304,7 +304,7 @@ Files: `apps/web/src/views/ConnectorsView.vue`, `apps/web/src/views/ConnectorsVi
 
 **⟶ Wait, then:**
 
-- [ ] **T062** Finish the design pass: `npx -y impeccable@4.1.0 detect` on `ConnectorsView.vue` and `/settings/connectors` at 360 and 1280 wide (zero non-advisory findings, or each justified), the `impeccable-finish-reviewer` agent, then refresh the Connectors visual baselines with `pnpm test:e2e --project=ci` (never the `manual` project); record a "Design tools" section for the commit · `apps/web/src/views/ConnectorsView.vue`, Connectors visual baselines
+- [x] **T062** Finish the design pass: `npx -y impeccable@4.1.0 detect` on `ConnectorsView.vue` and `/settings/connectors` at 360 and 1280 wide (zero non-advisory findings, or each justified), the `impeccable-finish-reviewer` agent, then refresh the Connectors visual baselines with `pnpm test:e2e --project=ci` (never the `manual` project); record a "Design tools" section for the commit · `apps/web/src/views/ConnectorsView.vue`, Connectors visual baselines
 
 **Checkpoint**: Stories 5 and 6 work end to end against the mocked Notion, and SC-002.1, SC-002.3 and SC-002.4 pass in e2e-ci.
 
@@ -364,7 +364,7 @@ Files: `apps/web/src/views/ConnectionsView.vue`, `apps/web/src/views/Connections
 
 **⟶ Wait for Wave 1 to finish, then:**
 
-- [ ] **T079** [US8] Design pass on both components per CLAUDE.md (`Skill: redesign-existing-projects` notes, `npx -y impeccable@4.1.0 detect` at 360 and 1280 on `/settings/connections` and `/today`, `impeccable-finish-reviewer`), then refresh the affected visual baselines with `pnpm test:e2e --project=ci` · `apps/web/src/views/ConnectionsView.vue`, `apps/web/src/components/today/InboxPanel.vue`, their visual baselines
+- [x] **T079** [US8] Design pass on both components per CLAUDE.md (`Skill: redesign-existing-projects` notes, `npx -y impeccable@4.1.0 detect` at 360 and 1280 on `/settings/connections` and `/today`, `impeccable-finish-reviewer`), then refresh the affected visual baselines with `pnpm test:e2e --project=ci` · `apps/web/src/views/ConnectionsView.vue`, `apps/web/src/components/today/InboxPanel.vue`, their visual baselines
 
 **Checkpoint**: Gmail connects directly from Connections, and the inbox empty state is honest about mail.
 
@@ -402,8 +402,8 @@ Files: `infra/fly/fly.toml`
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T071** [P] Add `[Unreleased] → Fixed` lines for BUG-002 (find, fix, create and link the Notion table) BUG-003 (connect never shows JSON; credentials reach staging and production) BUG-004 (Connect Gmail directly; honest inbox empty state), BUG-005 (nightly smoke follows the Settings tabs) and BUG-006 (no failed health check on wake) · `CHANGELOG.md`
-- [ ] **T072** [P] Validate against the Success Criteria: lint, typecheck, unit, API (coverage on `apps/api` not lower than `main` and at least 85 %), `pnpm worker:build`, OpenAPI not stale, and e2e `pnpm test:e2e --project=ci` at `--workers=2`; confirm SC-002.1, SC-002.3, SC-002.4, SC-003.1, SC-003.2, SC-004.1 and SC-004.2 from those runs · (no file)
+- [x] **T071** [P] Add `[Unreleased] → Fixed` lines for BUG-002 (find, fix, create and link the Notion table) BUG-003 (connect never shows JSON; credentials reach staging and production) BUG-004 (Connect Gmail directly; honest inbox empty state), BUG-005 (nightly smoke follows the Settings tabs) and BUG-006 (no failed health check on wake) · `CHANGELOG.md`
+- [x] **T072** [P] Validate against the Success Criteria: lint, typecheck, unit, API (coverage on `apps/api` not lower than `main` and at least 85 %), `pnpm worker:build`, OpenAPI not stale, and e2e `pnpm test:e2e --project=ci` at `--workers=2`; confirm SC-002.1, SC-002.3, SC-002.4, SC-003.1, SC-003.2, SC-004.1 and SC-004.2 from those runs · (no file)
 
 **⟶ Wait for Wave 1 to finish, then:**
 
