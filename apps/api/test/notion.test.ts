@@ -26,6 +26,24 @@ afterAll(async () => {
   await h.close();
 });
 
+/** Adds an expense through the service, not POST /expenses: that route's onWrite starts the
+ * app's 10 s debounced sync, which would run during a later test and take the failure that test
+ * queued on the shared fake. */
+async function addExpense(userId: string, description: string) {
+  const svc = createExpensesService(h.db, createRatesService(h.db, new FakeRates()), {
+    now: () => new Date(),
+  });
+  const { expense } = await svc.create(userId, 'GBP', {
+    description,
+    amount: { minor: 900, currency: 'GBP' },
+    date: '2026-09-03',
+    categoryId: null,
+    paidWith: 'card',
+    kind: 'variable',
+  });
+  return expense;
+}
+
 /** Drives GET /notion/start -> GET /notion/callback directly against h.app (bypassing the
  * ApiClient wrapper, which fixes its cookie header) so the oauth-state cookie set by /start
  * can be threaded into /callback, exactly as a real browser redirect would. */
@@ -449,15 +467,7 @@ describe('Notion OAuth + connection', () => {
     const link = (ds: string) =>
       user.put('/notion/connection', { databaseId: 'db1', dataSourceId: ds, direction: 'both' });
     expect((await link('ds1')).status).toBe(200);
-    const res = await user.post('/expenses', {
-      description: 'Bus',
-      amount: { minor: 200, currency: 'GBP' },
-      date: '2026-09-03',
-      categoryId: null,
-      paidWith: 'card',
-      kind: 'variable',
-    });
-    const { expense } = (await res.json()) as { expense: { id: string } };
+    const expense = await addExpense(user.userId, 'Bus');
     await h.db
       .update(notionConnections)
       .set({ cursor: new Date() })
@@ -487,15 +497,7 @@ describe('Notion OAuth + connection', () => {
       dataSourceId: 'ds-oa',
       direction: 'both',
     });
-    const res = await a.post('/expenses', {
-      description: 'Train',
-      amount: { minor: 900, currency: 'GBP' },
-      date: '2026-09-03',
-      categoryId: null,
-      paidWith: 'card',
-      kind: 'variable',
-    });
-    const { expense } = (await res.json()) as { expense: { id: string } };
+    const expense = await addExpense(a.userId, 'Train');
     await h.db
       .update(expensesTable)
       .set({ notionPageId: 'page-a' })
