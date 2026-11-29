@@ -23,12 +23,29 @@ A bug belongs here when it was found on a deployed environment (preview, staging
 | ID | Title | Found | Where | Severity | Status |
 |----|-------|-------|-------|----------|--------|
 | BUG-001 | Notion connection fails with "Failed to load Notion connection" | 2026-09-26, after the v0.1.2 deploy | Staging and production | High — the feature is unusable | Open |
+| BUG-002 | Linking Notion needs an expenses table the user built by hand | 2026-11-29, after the BUG-001 fix (PR #49) | Every environment with Notion configured | High — a new user can't start syncing | Open |
+| BUG-003 | Connecting Google shows raw `{"error":{"code":"validation_failed","message":"Provider not configured"}}` | 2026-11-29, on staging | Staging and production (Google and Microsoft) | High — calendar and mail panels can't be connected | Open |
+| BUG-004 | "Connect a mail account" leads to Google's calendar consent; Gmail can't be connected directly | 2026-11-29, on staging with `panels.google_mail` on | Every environment where Google mail is offered | Medium — Gmail only reachable through "Add mail" on a calendar account | Open |
 
 ### BUG-001 diagnosis (recorded 2026-09-26)
 
 The Connectors page shows the generic toast "Failed to load Notion connection." on both staging and production. Neither deployed app has Notion credentials configured, so the server never enables the Notion feature. A request for the user's Notion connection then falls through to the web app's page fallback and comes back as an HTML page with a success status instead of a data response, which the page cannot read, so it shows its catch-all message. Probed on both apps: the connection request answers with a web page, while a comparable account request answers with a proper "not signed in" data response. No deploy workflow provides Notion credentials to any environment.
 
 Two things are therefore wrong at once: the feature is not configured anywhere (an owner task), and an unconfigured feature fails in a way that looks like a crash instead of saying it is unavailable (a product defect). The connect journey also has gaps that were never exercised because the flow has never run for real: a user who cancels on Notion's consent screen, whose connect attempt expires, who shares no pages, or who later revokes access from inside Notion gets either raw error output or no guidance.
+
+### BUG-002 diagnosis (recorded 2026-11-29)
+
+With BUG-001 fixed, connecting to Notion works, but a user can only link a table that already exists in Notion with the expense columns. Spec 001's FR-014 promises more: pick *or create* a table with the known layout, and offer to fix a table that lacks a required column. Three gaps break that promise. Connectors offers a picker of every table shared with Desk and nothing else; the server has a create call, but no screen uses it and it needs the id of a parent page the user has no way to give. The picker's "compatible" test only looks for columns of the wrong type, so an unrelated table such as a reading list counts as compatible, and nothing tells the expense table apart from the rest. The column fix exists in the Notion connector but nothing calls it, so linking a table that lacks Currency or Expense ID (Rostom's own table lacks both) links it unfixed, and sync then fails writing to columns that aren't there. A user who shared no pages gets an empty picker and no way forward except building the table in Notion by hand.
+
+### BUG-003 diagnosis (recorded 2026-11-29)
+
+On staging, choosing Connect Google on the Connections page opens `/connections/google/start?capabilities=calendar`, and the browser shows the raw JSON `{"error":{"code":"validation_failed","message":"Provider not configured"}}`. This is the same pattern as BUG-001, on a different connector. The staging app has no Google panels credentials (its Fly secrets list has none), the repository holds them only for previews, and neither deploy workflow passes any Google or Microsoft credentials to staging or production. Microsoft is in the same state.
+
+Two product defects turn that missing configuration into a dead end. The Connections page decides which providers to offer from feature flags alone, so it offers a Connect button the server cannot honour. The start step is a page the browser visits, yet every refusal there answers with JSON: provider not configured, no capability requested, the ten-account limit, and being signed out. The return step from the provider already sends the user back to Connections with a message, so start is the odd one out.
+
+### BUG-004 diagnosis (recorded 2026-11-29)
+
+With every panel flag on in staging, including `panels.google_mail`, the inbox panel's "Connect a mail account" link opens Connections. There, the Google card has a single button, Connect Calendar, hard-wired to ask Google for calendar access. Choosing it shows Google's calendar consent screen again. The server offers Google with both calendar and mail, but the page only builds a mail request through "Add mail" on an account already connected for calendar. That breaks spec 002 FR-001: a user can't connect a mailbox from a provider directly. When no provider offers mail, the same inbox link still leads to a page where nothing can connect mail.
 
 ## Clarifications
 
@@ -46,6 +63,15 @@ Answers chosen by the agent at Rostom's request ("answer with reasonable answer 
 - Q: When a user approves but shares no pages, is the connection kept or discarded? → A: Kept — the user reconnects to add pages without losing the link.
 - Q: When a user deletes their dashboard account, is their Notion access revoked at Notion too? → A: Yes — same best-effort revoke as Disconnect, then local deletion regardless.
 - Q: How quickly must a revoked connection show "Reconnect needed"? → A: Within 10 minutes (one 5-minute sync cycle plus scheduling delay).
+
+### Session 2026-11-29 (BUG-002)
+
+Answers chosen by the agent while planning BUG-002, open to Rostom's veto, checked against Notion's API reference of the same day.
+
+- Q: Which shared tables count as a match? → A: A table with every expense column of the right type is ready. A table whose title column is named Expense, with Amount as a number and Date as a date, and no expense column of the wrong type, is fixable: Desk adds what is missing. Anything else is not offered.
+- Q: Where does a table Desk creates go? → A: At the top level of the user's Notion workspace, private to them, named "Expenses". The user can move or rename it in Notion afterwards without breaking sync.
+- Q: Does creating a table also link it? → A: Yes, in one action, with the sync direction the user chose.
+- Q: Will Desk ever rename, retype or remove a column in the user's table? → A: No. Fixing a table only adds the missing columns.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -114,6 +140,76 @@ A user who removes the dashboard's access from inside Notion sees, on their next
 
 ---
 
+### User Story 5 - Link an existing expenses table (BUG-002, Priority: P1)
+
+Right after connecting, Connectors checks the tables shared with Desk and offers only those with the expense layout. A table that is ready is marked so, and preselected when it is the only one. A table that lacks some expense columns is offered with the columns Desk will add, and linking adds them.
+
+**Why this priority**: Rostom's own table lacks two columns today, so linking it leaves sync failing. Every user with an existing table hits the same thing.
+
+**Independent Test**: With a mocked Notion sharing one ready table, one table lacking Currency and Expense ID, and one unrelated table, open Connectors and confirm only the first two are offered, each with the right label; link the second and confirm the two columns were added before sync began.
+
+**Acceptance Scenarios**:
+
+1. **Given** a connected user who shared one table with the full layout, **When** Connectors loads, **Then** that table is offered as ready and preselected, and choosing Link starts sync.
+2. **Given** a shared table with Expense, Amount and Date but no Currency or Expense ID, **When** the user picks it, **Then** Connectors says Desk will add Currency and Expense ID, and Link adds them in Notion and links the table.
+3. **Given** shared tables without the expense layout, **When** Connectors loads, **Then** they are not offered, and Connectors says how many shared tables it skipped and why.
+4. **Given** a table Desk isn't allowed to edit, **When** the user links it, **Then** nothing is linked and the message says Desk needs edit access to that table.
+
+---
+
+### User Story 6 - Create the expenses table from Desk (BUG-002, Priority: P1)
+
+When no shared table matches, including when no pages were shared at all, Connectors offers to create the table. One action creates a private "Expenses" table with the full layout at the top level of the user's Notion workspace, links it and starts sync. The user never has to open Notion.
+
+**Why this priority**: This is the path every new user without a table takes. Today it ends at an empty picker.
+
+**Independent Test**: With a mocked Notion sharing nothing, connect, choose "Create Expenses table in Notion", and confirm a table with the full layout was created at the workspace top level, Connectors shows it linked, and a sync was scheduled.
+
+**Acceptance Scenarios**:
+
+1. **Given** a connected user with no matching table, **When** Connectors loads, **Then** it explains that no shared table matches and offers "Create Expenses table in Notion" as the main action.
+2. **Given** that offer, **When** the user takes it, **Then** a private table named Expenses with every expense column appears at the top level of their workspace, Connectors shows it linked, and sync begins.
+3. **Given** a user with matching tables who wants a fresh one, **When** they look at the Sync panel, **Then** "Create a new table" is available as a secondary action, and switching to the new table starts fresh as FR-014 of spec 001 describes.
+4. **Given** creating fails because Notion refuses, is unreachable or doesn't let Desk create content, **When** the user tries, **Then** nothing is linked, the message names the cause, and they can try again.
+5. **Given** a user who approved without sharing any pages, **When** they return from Notion, **Then** the message says they can create the table here or reconnect to share an existing one.
+
+---
+
+### User Story 7 - Calendar and mail connect never dead-ends (BUG-003, Priority: P1)
+
+A signed-in user opens Settings → Connections. Only the providers the server can actually connect are offered. If they still reach a connect step that can't go ahead (an old link, a bookmark, the account limit), they land back on Connections with a message saying why, never on a page of raw JSON.
+
+**Why this priority**: It is what the user sees today on staging, and it blocks every Google and Microsoft calendar and mail connection.
+
+**Independent Test**: On a server with no Google or Microsoft credentials and the panel flags on, open Connections and confirm neither provider is offered; then visit `/connections/google/start?capabilities=calendar` directly and confirm it lands on Connections with the "not available on this server" message.
+
+**Acceptance Scenarios**:
+
+1. **Given** a server without Google credentials and the Google panel flags on, **When** a user opens Connections, **Then** Google is not offered.
+2. **Given** the same server, **When** the user visits Google's connect step directly, **Then** they land on Connections with "Connecting Google isn't available on this server yet" and no JSON is shown.
+3. **Given** a user at the ten-account limit, a connect step with no capability, or an unknown provider, **When** the connect step is visited, **Then** the user lands on Connections with a message for that cause.
+4. **Given** a signed-out visitor, **When** they visit a connect step, **Then** they are sent to sign in and returned to Connections afterwards.
+5. **Given** staging or production with Google or Microsoft credentials set as repository secrets, **When** the app deploys, **Then** that provider is offered and its connect step reaches the provider's consent screen.
+
+---
+
+### User Story 8 - Connect a mailbox from the inbox (BUG-004, Priority: P2)
+
+A user whose inbox panel is empty follows "Connect a mail account" and finds a way to connect mail directly. For Google, that's a Connect Gmail button beside Connect Calendar. When the server offers no mail provider, the inbox panel says so instead of sending the user to a page that can't help.
+
+**Why this priority**: Gmail is reachable today through "Add mail" on a calendar account, so it isn't blocked, just hard to find, and it misleads every user who starts from the inbox.
+
+**Independent Test**: With Google offering calendar and mail, open Connections from the inbox panel, choose Connect Gmail, and confirm the request to Google asks for mail only.
+
+**Acceptance Scenarios**:
+
+1. **Given** Google offers mail, **When** the user opens Connections, **Then** the Google card offers Connect Gmail beside Connect Calendar, and Connect Gmail asks Google for mail access only.
+2. **Given** Google doesn't offer mail, **When** the user opens Connections, **Then** only Connect Calendar shows, with the note about the security assessment.
+3. **Given** no provider offers mail and no mail account is connected, **When** the inbox panel shows, **Then** it says mail can't be connected on this server yet and shows no link.
+4. **Given** a Google account connected for calendar while mail is offered, **When** the user looks at that account, **Then** "Add mail" still adds mail to the same account.
+
+---
+
 ### Edge Cases
 
 - A connect attempt returns to the dashboard after the user signed out, or signed in as a different account, in between: nothing is stored and the user sees the expired-attempt message.
@@ -121,6 +217,13 @@ A user who removes the dashboard's access from inside Notion sees, on their next
 - The user reconnects to a different workspace than before: the new workspace replaces the old connection, and the previously chosen database is cleared so they pick again.
 - Notion is down during the connect return: treated as a failed connection (Story 3, scenario 3), not as an expired one.
 - A preview environment (one per pull request) cannot receive Notion's return because its address isn't registered with Notion: previews get no Notion credentials and show the unavailable state (Story 1); automated tests use the mocked Notion, and the real round trip is verified on staging only.
+- A table whose title column is called something other than Expense (Notion's default is "Name") is not a match. Desk never renames a user's column, so it offers to create a table instead.
+- A table with an expense column of the wrong type (Amount as text, say) is not a match, and that column is never changed.
+- A table removed or unshared between listing and linking: the link is refused with "That table isn't shared with Desk any more" and the list reloads.
+- A workspace sharing more than 1,000 tables: only the first 1,000 Notion returns are checked.
+- Tables in Notion's trash are never offered.
+- Choosing Create twice: the action is disabled while it runs, so a second table is made only if the user asks again after the first finishes.
+- An account already connected through a provider whose credentials were later removed: the account stays listed, and its Reconnect answers with a readable "not available on this server" error instead of starting a flow that can't finish.
 
 ## Requirements *(mandatory)*
 
@@ -138,12 +241,29 @@ A user who removes the dashboard's access from inside Notion sees, on their next
 - **FR-001.10**: Users MUST be able to disconnect; disconnecting MUST ask Notion to revoke the dashboard's access (best effort) and MUST then remove the stored access locally whether or not Notion answered, after which the dashboard holds no usable Notion access for them. Deleting the dashboard account MUST do the same revoke-then-remove before the account's data is wiped.
 - **FR-001.11**: Each scenario above MUST be covered by an automated test, and the unavailable-server case MUST have a test that fails against today's behaviour before the fix is written.
 - **FR-001.12**: Every failed code exchange, failed renewal and refused access MUST be logged with the user's id, an outcome code and Notion's error code; logs MUST NOT contain any access or renewal credential, whole or partial.
+- **FR-002.1**: After connecting, Connectors MUST list the tables shared with Desk that are ready (every expense column present with the right type) or fixable (title column named Expense, Amount a number, Date a date, no expense column of the wrong type), ready ones first. It MUST NOT offer any other table, and MUST say how many shared tables it skipped.
+- **FR-002.2**: When exactly one table is ready and no table is linked yet, Connectors MUST preselect it. Linking still waits for the user's confirmation.
+- **FR-002.3**: For a fixable table, Connectors MUST name the columns Desk will add before the user links it. Linking MUST add only those columns and MUST NOT rename, retype or remove any existing column.
+- **FR-002.4**: The server MUST re-check the chosen table's layout when linking and refuse a table that is neither ready nor fixable. Nothing is stored when the check or the column fix fails.
+- **FR-002.5**: Connectors MUST offer to create the table: as the main action when no shared table matches, and as a secondary action otherwise. Creating MUST make one private table named "Expenses", with every expense column, at the top level of the user's Notion workspace, then link it with the chosen sync direction and start sync, all from one user action.
+- **FR-002.6**: A failed list, link or create MUST show a message for its cause and store nothing. Lost access shows the reconnect state, missing edit or create permission says Desk needs it, a table that is gone reloads the list, and Notion being unreachable invites a retry.
+- **FR-002.7**: Each scenario in Stories 5 and 6 MUST be covered by an automated test against the mocked Notion. Creating at the workspace top level MUST also be checked once against real Notion on staging before the fix is released.
+- **FR-002.8**: Failed list, link and create calls MUST be logged as FR-001.12 describes.
+- **FR-003.1**: The list of connectable providers MUST include Google or Microsoft only when its flag is on **and** the server has that provider's credentials.
+- **FR-003.2**: The connect step (`/connections/:provider/start`) MUST never answer with JSON. Every refusal MUST send the user to Connections with an error code the page has copy for: provider unavailable, no capability requested, unknown provider, or account limit reached. A signed-out visitor MUST be sent to sign in, returning to Connections.
+- **FR-003.3**: Reconnecting an account whose provider has no credentials MUST answer with a `feature_unavailable` error the page shows as "not available on this server", not `validation_failed`.
+- **FR-003.4**: Staging and production MUST receive Google sign-in, Google panels and Microsoft credentials from repository secrets on every deploy when both halves of a pair are set, refuse to deploy when only one half is set, and start without that provider when neither is.
+- **FR-003.5**: Each scenario in Story 7 MUST be covered by an automated test, and the unconfigured-provider case MUST have a test that fails against today's behaviour before the fix is written.
+- **FR-004.1**: When a provider offers mail, Connections MUST let the user connect it for mail directly, without connecting calendar first. For Google this is a Connect Gmail button beside Connect Calendar that requests the mail capability only.
+- **FR-004.2**: When no provider offers mail, the inbox panel's empty state MUST say mail accounts can't be connected on this server yet and MUST NOT link to Connections. If the provider list can't be loaded, the link stays.
+- **FR-004.3**: Each scenario in Story 8 MUST be covered by an automated test, and the missing Connect Gmail MUST have a test that fails against today's behaviour before the fix is written.
 
 ### Key Entities
 
 - **Bug entry**: one row in the Bug Register — ID, title, when and where found, severity, status (Open, In progress, Fixed in <version>) — plus its diagnosis, stories, requirements and criteria in this spec.
 - **Notion connection**: a user's link to one Notion workspace — workspace name, chosen expenses database, sync direction, status (connected; sync error — retried automatically on the next cycle; reconnect needed — only the user can clear it; disconnected), last sync time and last error, plus its access and renewal credentials, both stored encrypted. At most one per user.
 - **Connect attempt**: a single-use record, valid for 10 minutes, tying an outgoing trip to Notion to the signed-in user who started it.
+- **Layout match** (BUG-002): how a shared Notion table compares with the expense layout. It is ready, fixable (with the list of columns Desk would add) or not a match. It is worked out each time tables are listed or linked, and never stored.
 
 ## Success Criteria *(mandatory)*
 
@@ -154,6 +274,15 @@ A user who removes the dashboard's access from inside Notion sees, on their next
 - **SC-001.3**: Every way a connect attempt can end (success, cancel, expired, failed, no pages shared) lands the user on Connectors with a message specific to that outcome — 5 of 5 outcomes, none showing raw error output.
 - **SC-001.4**: After access is revoked in Notion, the connection shows "Reconnect needed" within 10 minutes (one 5-minute sync cycle plus scheduling delay), and no further sync attempts are made for it.
 - **SC-001.5**: No request made by the web app returns a web page where data was expected, verified across all routes by an automated check.
+- **SC-002.1**: A user with no expenses table in Notion goes from "Connected to <workspace>" to a linked, syncing table with one action, in under 30 seconds, without opening Notion.
+- **SC-002.2**: Rostom's existing table, which lacks Currency and Expense ID, is offered as fixable. After linking, the first sync writes every expense with no missing-column errors.
+- **SC-002.3**: In a workspace sharing an unrelated table alongside the expense table, the picker offers 0 unrelated tables.
+- **SC-002.4**: Comparing a linked table's columns before and after linking shows additions only, never a renamed, retyped or removed column.
+- **SC-003.1**: Every way the connect step can refuse (5 of 5: unconfigured, no capability, unknown provider, limit reached, signed out) lands on a page a person can read; 0 show JSON.
+- **SC-003.2**: On a server without a provider's credentials, 0 of 10 visits to Connections offer that provider.
+- **SC-003.3**: After the owner adds the Google panels secrets, a staging user goes from Connect Google to Google's consent screen in one click.
+- **SC-004.1**: With Gmail offered, a user goes from the inbox panel's empty state to Google's consent screen asking for mail in two clicks, without connecting calendar first.
+- **SC-004.2**: With no mail provider offered, 0 inbox empty states link to a page that can't connect mail.
 
 ## Assumptions
 
@@ -162,4 +291,6 @@ A user who removes the dashboard's access from inside Notion sees, on their next
 - Submitting the integration for Notion's public review is out of scope; it only affects a listing in Notion's integration gallery, not whether users can connect.
 - Notion's OAuth flow (checked 2026-09-26) returns a refresh token alongside the access token, offers a token-revocation endpoint, and reports a cancelled consent as `error=access_denied` on the return. Connections made before this fix stored no refresh token; they keep working until access is refused, then follow Story 4's reconnect path.
 - The Notion sync behaviour itself (two-way sync, database schema, conflict handling from spec 001) is unchanged; only connecting, disconnecting, availability and failure reporting are in scope for BUG-001.
+- BUG-002 changes only how a table is found, fixed, created and linked. The expense layout, sync and conflict handling are unchanged. The Notion integration already has the insert-content capability that creating a table needs (`docs/runbooks/notion-integration.md`).
+- BUG-003 needs an owner step outside code: create the Google panels OAuth client (Calendar API enabled, `calendar.readonly` on the consent screen, redirect URIs `https://ros-desk-staging.fly.dev/connections/google/callback` and the production equivalent), and likewise the Microsoft app registration, then add `STAGING_`/`PRODUCTION_` repository secrets for each pair. Google keeps an unverified app in testing mode with up to 100 named test users until its verification is done; Gmail stays behind `panels.google_mail` and the CASA assessment (ADR-0004).
 - Work on this spec starts after specs 001–004 are finished, per Rostom's instruction of 2026-09-26.

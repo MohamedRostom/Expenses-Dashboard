@@ -6,7 +6,7 @@
 
 **Tests**: included and mandatory. Constitution Principle I and FR-001.11 require every behaviour change to start with a failing test, so each story lists its tests first; each test must be run and seen failing before its implementation task starts.
 
-**Living spec**: this file covers BUG-001 only. A later bug appends its own phases with IDs continuing from the last task here — never renumber.
+**Living spec**: Phases 1–8 cover BUG-001; Phases 9–13 (T045–T079, at the end of this file) cover BUG-002, BUG-003 and BUG-004. A later bug appends its own phases with IDs continuing from the last task here — never renumber.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -209,3 +209,186 @@ One agent on US1 while another does Phase 2; then US3 and US4 in parallel, coord
 - Tests before implementation in every story, per Principle I.
 - Commit after each task or logical group; never push, open a PR or merge without Rostom's explicit instruction.
 - Checklist `checklists/notion-oauth.md` items still open (CHK004, CHK005, CHK007, CHK008, CHK018, CHK019, CHK022, CHK029, CHK030, CHK034) should be reviewed before starting; T017/T039 already cover CHK029's live region and keyboard access.
+
+
+---
+
+# BUG-002, BUG-003 and BUG-004 (added 2026-11-29)
+
+**Input**: spec.md Stories 5–7 (FR-002.1–.8, FR-003.1–.5, SC-002.1–.4, SC-003.1–.3), plan.md §BUG-002 and §BUG-003, research.md R12–R20, data-model.md §BUG-002 changes.
+
+**Branch**: `fix/005-bug-002-notion-database`, carrying both bugs (Rostom, 2026-11-29).
+
+**Tests**: mandatory and written first, as for BUG-001. Each test task is run and seen failing before the implementation it guards.
+
+**Ownership**: every file below has one owner phase. Stories 5 and 6 edit the same screen (`ConnectorsView.vue`) and the same server files, so their server work is foundational (Phase 9) and their screen work ships as one phase (Phase 10). Story 7 (BUG-003) shares no file with BUG-002, so Phase 11 can run alongside Phases 9 and 10. Story 8 (BUG-004) owns two other web files, so Phase 12 can run alongside all three.
+
+---
+
+## Phase 9: Foundational, BUG-002 server side (blocks Phase 10)
+
+Files: `packages/connectors/src/notion/{known-layout.ts,known-layout.test.ts,client.ts,client.test.ts,fake.ts,index.ts}`, `packages/contracts/src/notion.ts`, `packages/contracts/openapi.json`, `infra/mocks/src/notion-fake-routes.ts`, `apps/api/src/services/notion.ts`, `apps/api/src/routes/notion.ts`, `apps/api/test/notion.test.ts`, `apps/api/test/ownership.test.ts`
+
+### Tests
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T045** [P] Write a failing table-driven test for `classifyLayout` (FR-002.1, R12): full layout gives `ready` with empty `missing`; Expense as title, Amount as number and Date as date only gives `fixable` with `missing` equal to the other seven names in `KNOWN_LAYOUT` order; a title named `Name` gives `none`; `Amount` as `rich_text` gives `none`; an empty map gives `none`; extra columns are ignored · `packages/connectors/src/notion/known-layout.test.ts`
+- [ ] **T046** [P] Extend the client tests to fail first (R13, R15, R17): `searchDatabases` sends `page_size: 100`, follows `next_cursor` and stops after 10 pages; it drops results with `in_trash` or `archived`; `createDatabase('Expenses')` posts `parent: { type: 'workspace', workspace: true }` with `initial_data_source.properties` equal to `KNOWN_LAYOUT` and returns `data_sources[0].id`; `ensureLayout` throws `NotionLayoutError` without a PATCH for a `none` table, PATCHes only the missing names for a `fixable` one, and sends no PATCH for a `ready` one · `packages/connectors/src/notion/client.test.ts`
+- [ ] **T047** [P] Extend the API tests to fail first, against `FakeNotion` through the harness: `GET /notion/databases` returns `match` and `missing`, ordered ready, fixable, none, then by title (FR-002.1); `PUT /notion/connection` with a fixable table adds its missing columns and then links it, while a `none` table answers `422 validation_failed` and leaves the row unchanged (FR-002.3, FR-002.4); `POST /notion/databases` with `{ direction }` answers `201 { connection }` linked to the new table and enqueues `notion.sync` (FR-002.5); Notion 403, 404, 5xx and a refused token answer `403 scope_denied`, `404 not_found`, `503 source_unreachable` and `409 conflict`, store nothing, and each logs one `notion.databases` line with Notion's error code only (FR-002.6, FR-002.8) · `apps/api/test/notion.test.ts`
+
+### Implementation
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T048** [P] Add `classifyLayout(properties)` returning `{ match, missing }` and `class NotionLayoutError` beside `KNOWN_LAYOUT` (data-model §Layout match); export both from the package index; make T045 pass · `packages/connectors/src/notion/known-layout.ts`, `packages/connectors/src/notion/index.ts`
+- [ ] **T049** [P] Replace `compatible` with `match: z.enum(['ready','fixable','none'])` and `missing: z.array(z.string())` in `NotionDatabaseOption`; change `CreateNotionDatabaseRequest` to `{ direction: NotionDirection }`; regenerate `openapi.json` with `pnpm --filter @desk/contracts generate:openapi` · `packages/contracts/src/notion.ts`, `packages/contracts/openapi.json`
+
+**⟶ Wait for Wave 1 to finish, then:**
+
+**Wave 2 — independent (different files):**
+
+- [ ] **T050** [P] In the client: `searchDatabases` paginates (10-page cap with `// simplified: first 1,000 shared tables, add a title search if a workspace shares more`) and skips trashed results; `createDatabase(title)` drops `parentPageId` and uses the workspace parent; `ensureLayout` runs `classifyLayout` on what it reads, throws `NotionLayoutError` for `none`, and adds only `missing`; make T046 pass · `packages/connectors/src/notion/client.ts`
+- [ ] **T051** [P] Make the fake match: typed properties per table (`{ type }`), a way to script the shared tables (ready, fixable, none, trashed), `createDatabase` adding its own ready table, `ensureLayout(dataSourceId)` per table with the same refusal, and scripted 403, 404 and 500 failures for the database calls · `packages/connectors/src/notion/fake.ts`
+
+**⟶ Wait for Wave 2 to finish, then:**
+
+**Wave 3 — independent (different files):**
+
+- [ ] **T052** [P] Update the mock Notion routes: `POST /search` returns each scripted table with typed properties, `parent` and `in_trash`; `GET /data_sources/:id` returns that table's real columns instead of `{}`; `POST /databases` accepts the workspace parent; `PATCH /data_sources/:id` calls the fake's per-table `ensureLayout` · `infra/mocks/src/notion-fake-routes.ts`
+- [ ] **T053** [P] In the service: delete `isCompatible`; `listDatabases` maps each table through `classifyLayout` and sorts it; `setConnection` runs `databaseCall(userId, n => n.ensureLayout(dataSourceId))` before the update; `createDatabase(userId, direction)` creates `Expenses` and then calls `setConnection`; `databaseCall` maps `NotionLayoutError` and Notion 403, 404, 5xx and network failures to the R16 codes and logs each through `logFailure('notion.databases', …)` · `apps/api/src/services/notion.ts`
+
+**⟶ Wait for Wave 3 to finish, then:**
+
+- [ ] **T054** Make `POST /notion/databases` parse `{ direction }` and answer `201 { connection }` through `toConnectionResponse`; update the `POST /notion/databases` row in the ownership matrix to send `{ direction: 'both' }` so user B still gets `404`; make T047 pass · `apps/api/src/routes/notion.ts`, `apps/api/test/ownership.test.ts`
+
+**Checkpoint**: the API lists tables with their match, links only ready or fixable tables after adding missing columns, and creates-and-links in one call. Unit and API suites pass.
+
+---
+
+## Phase 10: User Stories 5 and 6, the Connectors Sync panel (BUG-002, P1)
+
+**Goal**: Connectors offers only matching tables, says what it will add, and creates the table when none matches.
+
+**Independent Test**: Story 5's and Story 6's Independent Tests in spec.md, run against the mocked Notion.
+
+Files: `apps/web/src/views/ConnectorsView.vue`, `apps/web/src/views/ConnectorsView.test.ts`, `tests/e2e/tests/notion.spec.ts`, the Connectors visual baselines
+
+### Tests
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T055** [P] [US5] Add failing view tests: only ready and fixable tables are offered and a line counts the skipped ones (FR-002.1); with exactly one ready table and none linked, it is preselected and nothing is linked until Link (FR-002.2); choosing a fixable table shows "Desk will add Currency and Expense ID to this table" (FR-002.3); Link failing with 403, 404, 409 and 503 shows the edit-access copy, reloads the list, switches to the reconnect state and offers a retry respectively (FR-002.6) · `apps/web/src/views/ConnectorsView.test.ts`
+- [ ] **T056** [P] [US5] Add failing e2e-ci scenarios: with one fixable and one unrelated table shared, only the fixable one is offered (SC-002.3); linking it makes the mock receive a PATCH that only adds Currency and Expense ID (SC-002.4) and the first sync succeeds (SC-002.2) · `tests/e2e/tests/notion.spec.ts`
+
+**⟶ Wait for Wave 1 to finish, then:**
+
+**Wave 2 — independent (different files):**
+
+- [ ] **T057** [P] [US6] Add failing view tests: with no match, the panel explains it and Create is the main action (FR-002.5, scenario 1); Create is disabled while its call runs and the linked state follows the `201` (scenario 2); with matches, "Create a new table" is a secondary action (scenario 3); create failing with 403 or 503 shows its own copy and nothing changes (FR-002.6, scenario 4); `?notion=no_pages` copy offers creating here or reconnecting (scenario 5) · `apps/web/src/views/ConnectorsView.test.ts`
+- [ ] **T058** [P] [US6] Add a failing e2e-ci scenario: connect with nothing shared, choose "Create Expenses table in Notion", and see the table linked and a sync scheduled without leaving Desk; the mock records a workspace parent (SC-002.1) · `tests/e2e/tests/notion.spec.ts`
+
+### Implementation
+
+**Wave 1:**
+
+- [ ] **T059** Run the `Skill: redesign-existing-projects` audit on the Connectors Sync panel before changing it (CLAUDE.md design tools); note findings for T060–T062 · `apps/web/src/views/ConnectorsView.vue`
+
+**⟶ Wait, then:**
+
+- [ ] **T060** [US5] Build the pick state with `Skill: impeccable` and `Skill: design-taste-frontend`: options keyed by `dataSourceId`, filtered to ready and fixable and sorted; preselect a lone ready table; the columns-to-add line; "Save table" renamed "Link table"; error copy per code; make T055 and T056 pass · `apps/web/src/views/ConnectorsView.vue`
+
+**⟶ Wait, then:**
+
+- [ ] **T061** [US6] Build the create state: explanation with the skipped count, Create as the main action when nothing matches and secondary otherwise, a busy state that disables Link and Create, per-code create errors, new `no_pages` copy; make T057 and T058 pass · `apps/web/src/views/ConnectorsView.vue`
+
+**⟶ Wait, then:**
+
+- [ ] **T062** Finish the design pass: `npx -y impeccable@4.1.0 detect` on `ConnectorsView.vue` and `/settings/connectors` at 360 and 1280 wide (zero non-advisory findings, or each justified), the `impeccable-finish-reviewer` agent, then refresh the Connectors visual baselines with `pnpm test:e2e --project=ci` (never the `manual` project); record a "Design tools" section for the commit · `apps/web/src/views/ConnectorsView.vue`, Connectors visual baselines
+
+**Checkpoint**: Stories 5 and 6 work end to end against the mocked Notion, and SC-002.1, SC-002.3 and SC-002.4 pass in e2e-ci.
+
+---
+
+## Phase 11: User Story 7, connect never dead-ends (BUG-003, P1)
+
+**Goal**: only connectable providers are offered, and every refusal of the connect step lands on Connections with a message.
+
+**Independent Test**: Story 7's Independent Test in spec.md.
+
+Files: `apps/api/src/routes/connections.ts`, `apps/api/test/connections.test.ts`, `apps/web/src/utils/errors.ts`, `apps/web/src/utils/errors.test.ts`, `.github/workflows/deploy-staging.yml`, `.github/workflows/deploy-fly.yml`, `specs/002-mail-calendar-panels/contracts/api.md`, `docs/runbooks/google-microsoft-panels.md` (new)
+
+### Tests
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T063** [P] [US7] Add failing API tests with a harness whose `googlePanels` and `microsoft` are undefined and every panel flag is on. `GET /connections/google/start?capabilities=calendar` answers `302` to `/settings/connections?error=provider_unavailable` with no JSON body; this is the test that fails against today's code (FR-003.2, FR-003.5). `GET /connections/providers` omits Google and Microsoft (FR-003.1). With providers configured, the start step redirects no capability and an unknown provider to `error=invalid_request`, the eleventh account to `error=limit_reached`, and a signed-out visitor to `/login?next=/settings/connections` (FR-003.2). `POST /connections/:id/reconnect` for a Google account answers `503 feature_unavailable` (FR-003.3) · `apps/api/test/connections.test.ts`
+- [ ] **T064** [P] [US7] Add failing copy tests: `connectErrorCopy('provider_unavailable')` and `connectErrorCopy('invalid_request')` return their own copy, not the fallback (FR-003.2) · `apps/web/src/utils/errors.test.ts`
+
+### Implementation
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T065** [P] [US7] Gate Google and Microsoft in `/providers` on `deps.google` and `deps.microsoft` as well as their flags; add a local `refuse(c, code)` 302 helper and use it for every refusal in `/:provider/start`; redirect a signed-out visitor to `/login?next=/settings/connections`; make `beginOAuthFlow` throw `feature_unavailable` 503; make T063 pass · `apps/api/src/routes/connections.ts`
+- [ ] **T066** [P] [US7] Add copy: `provider_unavailable` "Connecting this provider isn't available on this server yet." and `invalid_request` "That connect link isn't valid. Start again from this page."; make T064 pass · `apps/web/src/utils/errors.ts`
+- [ ] **T067** [P] [US7] Add a step after the Notion step that sets `GOOGLE_CLIENT_ID`/`_SECRET` from `STAGING_GOOGLE_CLIENT_*`, `GOOGLE_PANELS_CLIENT_ID`/`_SECRET` from `STAGING_GOOGLE_PANELS_CLIENT_*` and `MICROSOFT_CLIENT_ID`/`_SECRET` from `STAGING_MICROSOFT_CLIENT_*`, each pair both-or-neither, failing on a half pair; list the new optional secrets in the header comment (FR-003.4, R20) · `.github/workflows/deploy-staging.yml`
+- [ ] **T068** [P] [US7] Add the same step to the staging job and, with `PRODUCTION_` names and `--app ros-desk-production`, to the production job (FR-003.4) · `.github/workflows/deploy-fly.yml`
+- [ ] **T069** [P] [US7] Change the `/connections/:provider/start` row: refusals redirect to `/settings/connections?error=<code>` (`provider_unavailable`, `invalid_request`, `limit_reached`) instead of answering JSON · `specs/002-mail-calendar-panels/contracts/api.md`
+- [ ] **T070** [P] [US7] Write the owner runbook, modelled on `notion-integration.md`: the Google sign-in client (redirect `/auth/google/callback`), the Google panels client (Calendar API, `calendar.readonly`, redirect `/connections/google/callback`, testing mode with up to 100 test users), the Microsoft app (redirect `/connections/microsoft/callback`), the twelve `STAGING_`/`PRODUCTION_` secrets, and `flyctl secrets set` for an immediate fix before a deploy · `docs/runbooks/google-microsoft-panels.md`
+
+**Checkpoint**: Story 7 passes its API and copy tests; a deploy with the secrets set offers Google and reaches its consent screen.
+
+---
+
+## Phase 12: User Story 8, connect a mailbox from the inbox (BUG-004, P2)
+
+**Goal**: Gmail can be connected directly, and the inbox never points at a page that can't connect mail.
+
+**Independent Test**: Story 8's Independent Test in spec.md.
+
+Files: `apps/web/src/views/ConnectionsView.vue`, `apps/web/src/views/ConnectionsView.test.ts`, `apps/web/src/components/today/InboxPanel.vue`, `apps/web/src/components/today/InboxPanel.test.ts`
+
+### Tests
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T075** [P] [US8] Add failing view tests: with Google offering `['calendar','mail']`, the Google card shows Connect Calendar and Connect Gmail, and Connect Gmail navigates to `/connections/google/start?capabilities=mail` (FR-004.1, scenario 1; fails today, FR-004.3); with `['calendar']` only, no Connect Gmail and the assessment note shows (scenario 2); a calendar-only Google account still shows "Add mail" (scenario 4) · `apps/web/src/views/ConnectionsView.test.ts`
+- [ ] **T076** [P] [US8] Add failing panel tests: no mail accounts and no provider offering mail shows "Mail accounts can't be connected on this server yet." with no link (FR-004.2, scenario 3); a provider offering mail keeps the "Connect a mail account" link; a failed provider fetch keeps the link · `apps/web/src/components/today/InboxPanel.test.ts`
+
+### Implementation
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T077** [P] [US8] Add Connect Gmail beside Connect Calendar on the Google card, shown when `provider.capabilities` includes `mail` and calling `navigateToOAuth('google', 'mail')`; keep the assessment note for the calendar-only case; make T075 pass · `apps/web/src/views/ConnectionsView.vue`
+- [ ] **T078** [P] [US8] Load the provider list through the existing fetch in `apps/web/src/api/connections.ts` and branch the empty state as R21 says; make T076 pass · `apps/web/src/components/today/InboxPanel.vue`
+
+**⟶ Wait for Wave 1 to finish, then:**
+
+- [ ] **T079** [US8] Design pass on both components per CLAUDE.md (`Skill: redesign-existing-projects` notes, `npx -y impeccable@4.1.0 detect` at 360 and 1280 on `/settings/connections` and `/today`, `impeccable-finish-reviewer`), then refresh the affected visual baselines with `pnpm test:e2e --project=ci` · `apps/web/src/views/ConnectionsView.vue`, `apps/web/src/components/today/InboxPanel.vue`, their visual baselines
+
+**Checkpoint**: Gmail connects directly from Connections, and the inbox empty state is honest about mail.
+
+---
+
+## Phase 13: Polish (BUG-002 to BUG-004)
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T071** [P] Add `[Unreleased] → Fixed` lines for BUG-002 (find, fix, create and link the Notion table) BUG-003 (connect never shows JSON; credentials reach staging and production) and BUG-004 (Connect Gmail directly; honest inbox empty state) · `CHANGELOG.md`
+- [ ] **T072** [P] Validate against the Success Criteria: lint, typecheck, unit, API (coverage on `apps/api` not lower than `main` and at least 85 %), `pnpm worker:build`, OpenAPI not stale, and e2e `pnpm test:e2e --project=ci` at `--workers=2`; confirm SC-002.1, SC-002.3, SC-002.4, SC-003.1, SC-003.2, SC-004.1 and SC-004.2 from those runs · (no file)
+
+**⟶ Wait for Wave 1 to finish, then:**
+
+- [ ] **T073** `needs-rostom`: on staging after deploy, with a real Notion account, create the table from Connectors and confirm Notion accepted the workspace parent (FR-002.7). If it refuses, switch `createDatabase` to research R13's fallback before release. Link Rostom's own table and confirm the first sync has no missing-column errors (SC-002.2). Confirm Connect Google reaches Google's consent screen in one click (SC-003.3). Record results in the PR description · (no file)
+- [ ] **T074** After the tag carrying these fixes passes the staging smoke, set the BUG-002, BUG-003 and BUG-004 Bug Register rows to `Fixed in vX.Y.Z` and update spec 005's line in CLAUDE.md "Current state" · `specs/005-fix-found-bugs/spec.md`, `CLAUDE.md`
+
+---
+
+## Dependencies & Execution Order (BUG-002 to BUG-004)
+
+- **Phase 9** (foundational, BUG-002): no dependency on BUG-001's open tasks. Wave 1 (T048, T049) blocks Wave 2 (T050, T051), which blocks Wave 3 (T052, T053), which blocks T054.
+- **Phase 10** (US5, US6): after Phase 9. Test waves T055 ∥ T056, then T057 ∥ T058; implementation is serial on one file: T059 → T060 → T061 → T062.
+- **Phase 11** (US7): independent of Phases 9 and 10, so it can run alongside them. T063 ∥ T064, then T065–T070 all in parallel.
+- **Phase 12** (US8): independent of Phases 9–11. T075 ∥ T076, then T077 ∥ T078, then T079.
+- **Phase 13** (Polish): after Phases 10, 11 and 12. T071 ∥ T072, then T073 → T074.
+- **Phase 8** (Stage 2 cut-over, T044) stays the last task of this spec, after Phases 9–13.
