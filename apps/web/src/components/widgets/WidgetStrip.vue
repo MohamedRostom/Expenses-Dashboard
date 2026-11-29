@@ -321,7 +321,8 @@ async function onDragEnd() {
 }
 .desk-widget-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  /* auto-fit: the widgets share the whole row, resizing as one is added or removed. */
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: var(--space-3);
 }
 .desk-sr-only {

@@ -836,11 +836,9 @@ const entryColumns: BoardColumn[] = [
 </template>
 
 <style scoped>
-/* Centred in the content column, on the page gutters every screen keeps for itself (the shell only
-   insets for the sidebar and bottom bar). */
+/* Fills the content column on any width, on the page gutters every screen keeps for itself (the
+   shell only insets for the sidebar and bottom bar). */
 .desk-month-view {
-  max-width: 1160px;
-  margin: 0 auto;
   padding: var(--space-4) var(--gutter-fluid) var(--space-12);
   font-family: var(--font-sans);
   color: var(--color-fg);

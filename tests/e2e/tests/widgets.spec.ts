@@ -110,6 +110,39 @@ test('with no widgets the strip shows only a quiet add button', async ({ page })
   await axeCheck(page);
 });
 
+// A wide screen: the month view fills the window, and the widgets share the whole row, splitting it
+// again when one is added, instead of sitting at the left beside empty columns.
+test('on a wide screen the widgets fill the row and split it again when one is added', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  let widgets = [widget('empty'), widget('empty', { id: 'w2', position: 1 })];
+  await mockWidgets(page, (route) => route.fulfill({ json: list(widgets) }));
+  await signUpAndVerify(page, uniqueEmail('widgets-wide'), PASSWORD);
+  await addExpense(page, 'Wide strip');
+
+  const view = (await page.locator('.desk-month-view').boundingBox())!;
+  expect(view.width).toBeGreaterThan(1300); // the old 1160px cap left the sides empty
+
+  const frames = page.getByTestId('widget-frame');
+  const shares = async (count: number) => {
+    await expect(frames).toHaveCount(count);
+    const grid = (await page.locator('.desk-widget-grid').boundingBox())!;
+    const widths = await frames.evaluateAll((els) =>
+      els.map((e) => e.getBoundingClientRect().width),
+    );
+    return widths.map((w) => w / grid.width);
+  };
+  for (const share of await shares(2)) expect(share).toBeGreaterThan(0.45);
+
+  widgets = [...widgets, widget('empty', { id: 'w3', position: 2 })];
+  await page.reload();
+  for (const share of await shares(3)) {
+    expect(share).toBeGreaterThan(0.3);
+    expect(share).toBeLessThan(0.34);
+  }
+});
+
 test('a failed widgets load shows the error copy, not the empty state', async ({ page }) => {
   await mockWidgets(page, (route) =>
     route.fulfill({

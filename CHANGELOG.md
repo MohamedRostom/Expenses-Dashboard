@@ -6,6 +6,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Added
 
+- Wide screens: the month view fills the window instead of centring at 1160px with empty sides, and widgets share the whole strip (two widgets take half each, a third splits it in three) instead of sitting at the left beside empty columns.
 - Widget frames lose the separate drag grip: the ⋯ menu button is also the handle (tap opens the menu, hold or press-and-drag picks the widget up, Move up/down stay for keyboards), and it sits in the frame's top corner so the header is shorter and the as-of line no longer indents. The currency widget shows each currency as an inset tile with a code badge, a headline rate and Day / 30-day change chips.
 - Widgets refresh on their own and on demand: `rates.warm` now runs hourly (it was registered but never queued, so currency rates froze at the last on-demand fetch), skipping a failing pair instead of failing the run; a ↻ "Refresh widgets" button beside Add widget asks the server to re-fetch sources and reloads the strip (the strip still polls every five minutes).
 - Page font setting: Settings › Appearance › Page font (System, Serif, Rounded, Humanist), saved on the account (`PATCH /me` `font`, migration 0015) behind `appearance.accent`; the choice applies to the whole page, widgets and figures included. Installed fonts only, nothing downloaded.
