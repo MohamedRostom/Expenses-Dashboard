@@ -29,7 +29,7 @@ export class NotionLayoutError extends Error {
   }
 }
 
-const expectedType = (name: string): string =>
+export const expectedType = (name: string): string =>
   Object.keys(KNOWN_LAYOUT[name] as object)[0] as string;
 
 /** Compares a data source's property map (name -> { type }) with KNOWN_LAYOUT. ready: every

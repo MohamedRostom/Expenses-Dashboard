@@ -4,7 +4,7 @@ import {
   type NotionPageResult,
   type QueryDataSourceResult,
 } from './client.js';
-import { KNOWN_LAYOUT, NotionLayoutError, classifyLayout } from './known-layout.js';
+import { KNOWN_LAYOUT, NotionLayoutError, classifyLayout, expectedType } from './known-layout.js';
 import queryFixture from './fixtures/query-data-source.json' with { type: 'json' };
 
 let pageCounter = 0;
@@ -19,6 +19,7 @@ export class FakeNotion {
   private failNext: 'rate_limited' | 'unauthorized' | FakeApiFailure | null = null;
   private failOauth: 'refresh_refused' | 'revoke_error' | null = null;
   private sharedContent = true;
+  private truncated = false;
   private tokenCounter = 0;
 
   constructor(seed: NotionPageResult[] = queryFixture.response.body.results as NotionPageResult[]) {
@@ -83,6 +84,10 @@ export class FakeNotion {
     else this.failNext = kind;
   }
 
+  setTruncated(v: boolean): void {
+    this.truncated = v;
+  }
+
   setSharedContent(shared: boolean): void {
     this.sharedContent = shared;
   }
@@ -127,9 +132,12 @@ export class FakeNotion {
     if (
       this.failNext === 'forbidden' ||
       this.failNext === 'not_found' ||
-      this.failNext === 'server_error'
+      this.failNext === 'server_error' ||
+      this.failNext === 'bad_request'
     ) {
-      const status = { forbidden: 403, not_found: 404, server_error: 500 }[this.failNext];
+      const status = { forbidden: 403, not_found: 404, server_error: 500, bad_request: 400 }[
+        this.failNext
+      ];
       this.failNext = null;
       throw new NotionApiError(`Notion ${status}`, status);
     }
@@ -195,17 +203,21 @@ export class FakeNotion {
     return updated;
   }
 
-  async searchDatabases(): Promise<
-    Array<{
+  async searchDatabases(): Promise<{
+    databases: Array<{
       databaseId: string;
       dataSourceId: string;
       title: string;
       properties: Record<string, { type: string }>;
       inTrash: boolean;
-    }>
-  > {
+    }>;
+    truncated: boolean;
+  }> {
     this.maybeFail();
-    return [...this.tables.values()].map((t) => ({ ...t, properties: { ...t.properties } }));
+    return {
+      databases: [...this.tables.values()].map((t) => ({ ...t, properties: { ...t.properties } })),
+      truncated: this.truncated,
+    };
   }
 
   async createDatabase(
@@ -231,7 +243,7 @@ export class FakeNotion {
   }
 }
 
-type FakeApiFailure = 'forbidden' | 'not_found' | 'server_error';
+type FakeApiFailure = 'forbidden' | 'not_found' | 'server_error' | 'bad_request';
 type FakeIds = { databaseId: string; dataSourceId: string };
 type FakeTable = FakeIds & {
   title: string;
@@ -240,6 +252,4 @@ type FakeTable = FakeIds & {
 };
 const CORE = ['Expense', 'Amount', 'Date'];
 const typed = (names: string[]): Record<string, { type: string }> =>
-  Object.fromEntries(
-    names.map((n) => [n, { type: Object.keys(KNOWN_LAYOUT[n] as object)[0] as string }]),
-  );
+  Object.fromEntries(names.map((n) => [n, { type: expectedType(n) }]));

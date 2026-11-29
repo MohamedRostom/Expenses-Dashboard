@@ -3969,9 +3969,12 @@
               "required": ["databaseId", "dataSourceId", "title", "match", "missing"],
               "additionalProperties": false
             }
+          },
+          "truncated": {
+            "type": "boolean"
           }
         },
-        "required": ["databases"],
+        "required": ["databases", "truncated"],
         "additionalProperties": false
       },
       "LoginRequest": {

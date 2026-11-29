@@ -71,7 +71,7 @@ export function createNotionMockApp(fake: FakeNotion = new FakeNotion()) {
     c.json({
       patches: fake.patches,
       createParent: fake.lastCreateParent,
-      tables: (await fake.searchDatabases()).map((t) => ({
+      tables: (await fake.searchDatabases()).databases.map((t) => ({
         title: t.title,
         dataSourceId: t.dataSourceId,
         properties: Object.keys(t.properties),
@@ -124,7 +124,7 @@ export function createNotionMockApp(fake: FakeNotion = new FakeNotion()) {
 
   app.post('/search', async (c) => {
     try {
-      const results = await fake.searchDatabases();
+      const results = (await fake.searchDatabases()).databases;
       if (!(await fake.hasSharedContent())) return c.json({ results: [] });
       return c.json({
         results: results.map((d) => ({

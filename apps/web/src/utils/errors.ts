@@ -69,6 +69,7 @@ const CONNECT_ERROR_COPY: Record<string, string> = {
   host_not_allowed: 'That mail or calendar host is not allowed.',
   provider_unavailable: "Connecting this provider isn't available on this server yet.",
   feature_unavailable: "Connecting this provider isn't available on this server yet.",
+  not_found: "That account isn't connected any more. Refresh the page.",
   invalid_request: "That connect link isn't valid. Start again from this page.",
 };
 

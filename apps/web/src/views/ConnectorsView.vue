@@ -20,6 +20,7 @@ const connection = ref<NotionConnectionResponseT | null>(null);
 const connected = ref(false);
 const loading = ref(true);
 const databases = ref<ListNotionDatabasesResponseT['databases']>([]);
+const truncated = ref(false);
 const selectedDataSourceId = ref('');
 const busy = ref<'link' | 'create' | null>(null);
 const writeError = ref('');
@@ -116,6 +117,7 @@ async function loadDatabases() {
   try {
     const res = await apiFetch<ListNotionDatabasesResponseT>('/notion/databases');
     databases.value = res.databases;
+    truncated.value = res.truncated;
     const offered = res.databases.filter((d) => d.match !== 'none');
     if (!offered.some((d) => d.dataSourceId === selectedDataSourceId.value)) {
       const linkedId = connection.value?.dataSourceId;
@@ -173,26 +175,25 @@ async function failWrite(err: unknown, kind: 'link' | 'create') {
     return;
   }
   const code = err instanceof ApiError ? err.code : '';
+  const reason = err instanceof ApiError ? err.details?.['reason'] : undefined;
   if (code === 'scope_denied') {
     writeError.value =
       kind === 'link'
         ? 'Desk needs edit access to that table in Notion.'
         : "Desk isn't allowed to create pages in your workspace.";
-  } else if (code === 'not_found' || code === 'validation_failed') {
-    writeError.value =
-      code === 'not_found'
-        ? "That table isn't shared with Desk any more."
-        : "That table doesn't have the expense layout.";
+  } else if (code === 'not_found') {
+    writeError.value = "That table isn't shared with Desk any more.";
     await loadDatabases();
+  } else if (code === 'validation_failed' && reason === 'layout') {
+    writeError.value = "That table doesn't have the expense layout.";
+    await loadDatabases();
+  } else if (code === 'validation_failed' && reason === 'notion_rejected') {
+    writeError.value = 'Notion refused that change. Check the table in Notion and try again.';
   } else if (code === 'source_unreachable') {
     writeError.value = "Notion couldn't be reached. Try again.";
   } else {
     writeError.value =
-      err instanceof ApiError
-        ? err.message
-        : kind === 'link'
-          ? 'Failed to link the Notion table.'
-          : 'Failed to create the Notion table.';
+      kind === 'link' ? 'Failed to link the Notion table.' : 'Failed to create the Notion table.';
   }
 }
 
@@ -378,6 +379,9 @@ onMounted(() => {
               </div>
               <p v-if="chosen && chosen.match === 'fixable'">
                 Desk will add {{ joinNames(chosen.missing) }} to this table.
+              </p>
+              <p v-if="truncated" class="desk-connectors-muted">
+                Notion shares more than 1,000 tables with Desk, so only the first 1,000 are listed.
               </p>
               <p v-if="skipped > 0" class="desk-connectors-muted">
                 {{ skipped }} shared {{ skipped === 1 ? 'table' : 'tables' }} skipped: no expense

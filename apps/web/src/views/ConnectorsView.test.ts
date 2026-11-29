@@ -15,18 +15,20 @@ vi.mock('../api/client.js', () => {
   class ApiError extends Error {
     code: string;
     status: number;
-    constructor(code: string, message: string, status: number) {
+    details?: Record<string, unknown>;
+    constructor(code: string, message: string, status: number, details?: Record<string, unknown>) {
       super(message);
       this.code = code;
       this.status = status;
+      if (details) this.details = details;
     }
   }
   return { apiFetch, ApiError };
 });
 
-async function apiError(code: string, status: number) {
+async function apiError(code: string, status: number, details?: Record<string, unknown>) {
   const { ApiError } = await import('../api/client.js');
-  return new ApiError(code as never, 'server said so', status);
+  return new (ApiError as new (...a: unknown[]) => Error)(code, 'server said so', status, details);
 }
 
 let router: Router;
@@ -167,7 +169,7 @@ describe('ConnectorsView connect outcomes (spec 005 T028)', () => {
           conflicts: 0,
         };
       }
-      if (url === '/notion/databases') return { databases: [] };
+      if (url === '/notion/databases') return { databases: [], truncated: false };
       return { connection: { status: 'connected', direction: 'both', workspaceName: 'W' } };
     });
     const el = await mount();
@@ -194,7 +196,7 @@ describe('ConnectorsView connect outcomes (spec 005 T028)', () => {
             first = false;
             throw err;
           }
-          return { databases: [db('Ready', 'ready')] };
+          return { databases: [db('Ready', 'ready')], truncated: false };
         }
         return { connection: { status: 'connected', direction: 'both', workspaceName: 'W' } };
       });
@@ -277,19 +279,31 @@ type Init = { method?: string; body?: string };
 /** Scripts the Notion routes; `put` / `post` handle the write calls. */
 function script(
   databases: Db[],
-  opts: { connection?: ReturnType<typeof linked>; put?: () => unknown; post?: () => unknown } = {},
+  opts: {
+    connection?: ReturnType<typeof linked>;
+    put?: () => unknown;
+    post?: () => unknown;
+    truncated?: boolean;
+  } = {},
 ) {
   apiFetch.mockImplementation(async (url: string, init?: Init) => {
     if (url === '/notion/connection' && init?.method === 'PUT') return opts.put?.();
     if (url === '/notion/connection') return { connection: opts.connection ?? linked() };
     if (url === '/notion/databases' && init?.method === 'POST') return opts.post?.();
-    if (url === '/notion/databases') return { databases };
+    if (url === '/notion/databases') return { databases, truncated: opts.truncated ?? false };
     throw new Error(`unscripted ${url}`);
   });
 }
 /** Makes one write (PUT connection or POST databases) throw, keeping the rest scripted. */
-async function failWrite(method: 'PUT' | 'POST', url: string, code: string, status: number) {
-  const err = await apiError(code, status);
+async function failWrite(
+  method: 'PUT' | 'POST',
+  url: string,
+  code: string,
+  status: number,
+  details?: Record<string, unknown>,
+  thrown?: unknown,
+) {
+  const err = thrown ?? (await apiError(code, status, details));
   const base = apiFetch.getMockImplementation()!;
   apiFetch.mockImplementation(async (u: string, init?: Init) => {
     if (u === url && init?.method === method) throw err;
@@ -408,10 +422,68 @@ describe('ConnectorsView link a table (spec 005 BUG-002 Story 5, T055)', () => {
     await vi.waitFor(() => expect(button(el, 'Reconnect Notion')).toBeTruthy());
   });
 
+  const failLink = async (
+    code: string,
+    status: number,
+    details?: Record<string, unknown>,
+    thrown?: unknown,
+  ) => {
+    script([db('Fix', 'fixable', ['Currency'])]);
+    await failWrite('PUT', '/notion/connection', code, status, details, thrown);
+    const el = await mount();
+    await vi.waitFor(() => expect(tableSelect(el)).toBeTruthy());
+    choose(tableSelect(el), 'ds-Fix');
+    const before = listCalls();
+    (await waitButton(el, 'Link table')).click();
+    return { el, before };
+  };
+
+  it.each([
+    ['layout', "That table doesn't have the expense layout.", true],
+    [
+      'notion_rejected',
+      'Notion refused that change. Check the table in Notion and try again.',
+      false,
+    ],
+  ])('422 reason %s shows plain copy, never the server text', async (reason, copy, reloads) => {
+    const { el, before } = await failLink('validation_failed', 422, { reason });
+    await vi.waitFor(() => expect(alertText(el)).toContain(copy));
+    expect(el.textContent).not.toContain('server said so');
+    if (reloads) await vi.waitFor(() => expect(listCalls()).toBeGreaterThan(before));
+    else expect(listCalls()).toBe(before);
+  });
+
+  it.each([
+    ['422 without details', () => failLink('validation_failed', 422)],
+    ['422 with another reason', () => failLink('validation_failed', 422, { reason: 'x' })],
+    ['an unlisted code', () => failLink('internal', 500)],
+    ['a non-ApiError', () => failLink('', 0, undefined, new Error('RAW SERVER TEXT'))],
+  ])('%s gives the generic link copy and does not reload', async (_n, run) => {
+    const { el, before } = await run();
+    await vi.waitFor(() => expect(alertText(el)).toContain('Failed to link the Notion table.'));
+    expect(el.textContent).not.toContain('server said so');
+    expect(el.textContent).not.toContain('RAW SERVER TEXT');
+    expect(listCalls()).toBe(before);
+  });
+
   it('503 invites a retry and keeps Link available', async () => {
     const el = await linkFailure(503, 'source_unreachable');
     await vi.waitFor(() => expect(alertText(el)).toContain('Try again'));
     expect(button(el, 'Link table')!.disabled).toBe(false);
+  });
+});
+
+describe('ConnectorsView truncated list', () => {
+  const line =
+    'Notion shares more than 1,000 tables with Desk, so only the first 1,000 are listed.';
+  it.each([
+    [true, true],
+    [false, false],
+  ])('truncated %s shows the line: %s', async (truncated, shown) => {
+    script([db('Ready', 'ready')], { truncated });
+    const el = await mount();
+    await vi.waitFor(() => expect(tableSelect(el)).toBeTruthy());
+    expect(el.textContent?.includes(line)).toBe(shown);
   });
 });
 
@@ -425,6 +497,24 @@ describe('ConnectorsView create the table (spec 005 BUG-002 Story 6, T057)', () 
     expect(create.classList.contains('primary')).toBe(true);
     expect(tableSelect(el)).toBeFalsy();
     expect(button(el, 'Link table')).toBeUndefined();
+  });
+
+  it('create failing with 422 layout or rejected, or generically, never shows server text', async () => {
+    for (const [details, copy] of [
+      [
+        { reason: 'notion_rejected' },
+        'Notion refused that change. Check the table in Notion and try again.',
+      ],
+      [undefined, 'Failed to create the Notion table.'],
+    ] as const) {
+      apiFetch.mockReset();
+      script([]);
+      await failWrite('POST', '/notion/databases', 'validation_failed', 422, details);
+      const el = await mount();
+      (await waitButton(el, 'Create Expenses table in Notion')).click();
+      await vi.waitFor(() => expect(alertText(el)).toContain(copy));
+      expect(el.textContent).not.toContain('server said so');
+    }
   });
 
   it('with one unmatched table uses the singular', async () => {

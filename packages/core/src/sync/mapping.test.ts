@@ -1,7 +1,28 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { fromNotionProperties, toNotionProperties, type NotionPage } from './mapping.js';
 
+const expense = {
+  id: 'exp-x',
+  description: 'x',
+  amountOriginal: 100,
+  currencyOriginal: 'GBP',
+  expenseDate: '2026-09-10',
+  categoryName: null,
+  paidWith: 'card',
+  kind: 'variable',
+  notes: null,
+  addedVia: 'Dashboard',
+};
+
 describe('toNotionProperties', () => {
+  it.each([{ paidWith: 'bogus' }, { kind: 'bogus' }, { paidWith: 'constructor' }])(
+    'throws on an unknown stored value %o',
+    (override) => {
+      expect(() => toNotionProperties({ ...expense, ...override })).toThrow(/Paid with|Kind/i);
+    },
+  );
+
   it('maps a local expense to the known Notion layout, minor units -> major units', () => {
     const props = toNotionProperties({
       id: 'exp-1',
@@ -99,6 +120,43 @@ describe('fromNotionProperties', () => {
       ok: false,
       reason: 'unknown Kind "Monthly"',
     });
+  });
+
+  it.each(['constructor', 'toString'])('rejects the Object.prototype name %s', (name) => {
+    expect(fromNotionProperties(page({ 'Paid with': { select: { name } } }))).toEqual({
+      ok: false,
+      reason: `unknown Paid with "${name}"`,
+    });
+    expect(fromNotionProperties(page({ Kind: { select: { name } } }))).toEqual({
+      ok: false,
+      reason: `unknown Kind "${name}"`,
+    });
+  });
+
+  it('round-trips every paidWith and kind through Notion', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom('card', 'cash', 'bank_transfer', 'other'),
+        fc.constantFrom('fixed', 'variable', 'one_off'),
+        (paidWith, kind) => {
+          const props = toNotionProperties({ ...expense, paidWith, kind });
+          const result = fromNotionProperties({
+            id: 'p',
+            last_edited_time: '2026-09-10T10:00:00.000Z',
+            properties: {
+              Expense: { title: [{ plain_text: 'x' }] },
+              Amount: { number: 1 },
+              Currency: { select: { name: 'GBP' } },
+              Date: { date: { start: '2026-09-10' } },
+              'Paid with': props['Paid with'] as { select: { name: string } },
+              Kind: props.Kind as { select: { name: string } },
+              'Added via': { select: { name: 'Notion' } },
+            },
+          });
+          expect(result.ok && [result.row.paidWith, result.row.kind]).toEqual([paidWith, kind]);
+        },
+      ),
+    );
   });
 
   it.each([

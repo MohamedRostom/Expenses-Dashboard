@@ -90,12 +90,7 @@ async function startReconnect(accountId: string) {
       passwordNeededFor.value = accountId;
     }
   } catch (err) {
-    error.value =
-      err instanceof ApiError && err.code === 'feature_unavailable'
-        ? connectErrorCopy(err.code)
-        : err instanceof Error
-          ? err.message
-          : 'Failed to reconnect';
+    error.value = err instanceof ApiError ? connectErrorCopy(err.code) : 'Failed to reconnect';
   }
 }
 

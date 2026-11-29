@@ -49,7 +49,10 @@ export const NotionDatabaseOption = z.object({
 });
 export type NotionDatabaseOptionT = z.infer<typeof NotionDatabaseOption>;
 
-export const ListNotionDatabasesResponse = z.object({ databases: z.array(NotionDatabaseOption) });
+export const ListNotionDatabasesResponse = z.object({
+  databases: z.array(NotionDatabaseOption),
+  truncated: z.boolean(),
+});
 export type ListNotionDatabasesResponseT = z.infer<typeof ListNotionDatabasesResponse>;
 
 export const CreateNotionDatabaseRequest = z.object({ direction: NotionDirection });

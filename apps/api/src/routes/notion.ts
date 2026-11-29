@@ -132,8 +132,8 @@ export function createNotionRoutes(deps: NotionRoutesDeps) {
 
   app.get('/notion/databases', async (c) => {
     const user = requireAuth(c);
-    const databases = await deps.notion.listDatabases(user.id);
-    return c.json({ databases });
+    const { databases, truncated } = await deps.notion.listDatabases(user.id);
+    return c.json({ databases, truncated });
   });
 
   app.post('/notion/databases', async (c) => {

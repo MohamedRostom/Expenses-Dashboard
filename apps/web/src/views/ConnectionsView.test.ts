@@ -158,6 +158,47 @@ describe('ConnectionsView — ?reconnect=<id>', () => {
     app.unmount();
   });
 
+  it('maps any ApiError code to its copy, never the server message', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation((url: string, init?: RequestInit) =>
+          url === '/connections/acc-1/reconnect' && init?.method === 'POST'
+            ? Promise.resolve(
+                new Response(
+                  JSON.stringify({ error: { code: 'not_found', message: 'RAW SERVER TEXT' } }),
+                  { status: 404 },
+                ),
+              )
+            : fetchMockFor({})(url, init),
+        ),
+    );
+    window.history.pushState({}, '', '/settings/connections?reconnect=acc-1');
+    const { el, app } = await mount();
+    await vi.waitFor(() => expect(el.textContent).toContain("That account isn't connected"));
+    expect(el.textContent).not.toContain('RAW SERVER TEXT');
+    app.unmount();
+  });
+
+  it('shows a plain failure line, not the thrown message, for a non-ApiError', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation((url: string, init?: RequestInit) =>
+          url === '/connections/acc-1/reconnect' && init?.method === 'POST'
+            ? Promise.reject(new TypeError('RAW SERVER TEXT'))
+            : fetchMockFor({})(url, init),
+        ),
+    );
+    window.history.pushState({}, '', '/settings/connections?reconnect=acc-1');
+    const { el, app } = await mount();
+    await vi.waitFor(() => expect(el.textContent).toContain('Failed to reconnect'));
+    expect(el.textContent).not.toContain('RAW SERVER TEXT');
+    app.unmount();
+  });
+
   it('ignores a reconnect query param that names no account of the user', async () => {
     const fetchMock = fetchMockFor({ url: 'https://accounts.google.com/o/oauth2/consent' });
     vi.stubGlobal('fetch', fetchMock);

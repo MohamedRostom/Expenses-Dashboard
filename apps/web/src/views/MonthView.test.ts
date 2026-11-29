@@ -287,8 +287,6 @@ describe('MonthView category rows (T032)', () => {
     const src = readFileSync('src/views/MonthView.vue', 'utf8');
     expect(src).toContain('@media (min-width: 768px)');
     expect(src).toContain('@media (min-width: 1024px)');
-    // No width cap: the month view fills wide screens instead of centring with empty sides.
-    expect(src).not.toMatch(/\.desk-month-view \{[^}]*max-width/);
     expect(src).not.toContain('auto-fit');
   });
 

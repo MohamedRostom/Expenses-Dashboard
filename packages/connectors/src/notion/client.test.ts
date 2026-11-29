@@ -161,7 +161,9 @@ describe('NotionClient (replaying hand-authored 2025-09-03 fixtures)', () => {
     });
     const client = new NotionClient('token', fetchImpl as unknown as typeof fetch);
 
-    const [db] = await client.searchDatabases();
+    const {
+      databases: [db],
+    } = await client.searchDatabases();
 
     expect(db).toEqual({
       databaseId: 'db-1',
@@ -191,6 +193,47 @@ describe('NotionClient table listing, creating and fixing (BUG-002)', () => {
     expect(bodyOf(fetchImpl.mock.calls[1]).start_cursor).toBe('more');
   });
 
+  it('searchDatabases: follows cursors c1, c2, null and returns every result in order', async () => {
+    const pages = [
+      { results: [{ id: 'a', name: 'a', properties: {} }], next_cursor: 'c1' },
+      { results: [{ id: 'b', name: 'b', properties: {} }], next_cursor: 'c2' },
+      { results: [{ id: 'c', name: 'c', properties: {} }], next_cursor: null },
+    ];
+    let i = 0;
+    const fetchImpl = vi.fn(async () => jsonResponse(200, pages[i++]));
+    const out = await make(fetchImpl).searchDatabases();
+    expect(out.databases.map((d) => d.dataSourceId)).toEqual(['a', 'b', 'c']);
+    expect(out.truncated).toBe(false);
+    expect(bodyOf(fetchImpl.mock.calls[0]).start_cursor).toBeUndefined();
+    expect(bodyOf(fetchImpl.mock.calls[1]).start_cursor).toBe('c1');
+    expect(bodyOf(fetchImpl.mock.calls[2]).start_cursor).toBe('c2');
+  });
+
+  it('searchDatabases: eleven pages offered: 10 requests, 1,000 results, truncated', async () => {
+    let n = 0;
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, {
+        results: Array.from({ length: 100 }, () => ({
+          id: `ds-${n++}`,
+          name: 'x',
+          properties: {},
+        })),
+        next_cursor: 'more',
+      }),
+    );
+    const out = await make(fetchImpl).searchDatabases();
+    expect(fetchImpl).toHaveBeenCalledTimes(10);
+    expect(out.databases).toHaveLength(1000);
+    expect(out.truncated).toBe(true);
+  });
+
+  it.each([403, 404, 500])('listing, creating and fixing reject with status %s', async (status) => {
+    const f = () => vi.fn(async () => jsonResponse(status, { message: 'nope' }));
+    await expect(make(f()).searchDatabases()).rejects.toMatchObject({ status });
+    await expect(make(f()).createDatabase('Expenses')).rejects.toMatchObject({ status });
+    await expect(make(f()).ensureLayout('ds')).rejects.toMatchObject({ status });
+  });
+
   it('searchDatabases: drops in_trash and archived results', async () => {
     const r = (id: string, extra: object) => ({ id, name: id, properties: {}, ...extra });
     const fetchImpl = vi.fn(async () =>
@@ -200,7 +243,7 @@ describe('NotionClient table listing, creating and fixing (BUG-002)', () => {
         has_more: false,
       }),
     );
-    const out = await make(fetchImpl).searchDatabases();
+    const out = (await make(fetchImpl).searchDatabases()).databases;
     expect(out.map((d) => d.dataSourceId)).toEqual(['a']);
   });
 
@@ -392,7 +435,9 @@ describe('FakeNotion (same scenarios as NotionClient, in-memory)', () => {
       'Expense ID',
     ]);
     expect(fake.patches).toEqual([result.added]);
-    expect((await fake.searchDatabases())[0]?.properties.Currency).toEqual({ type: 'select' });
+    expect((await fake.searchDatabases()).databases[0]?.properties.Currency).toEqual({
+      type: 'select',
+    });
   });
 
   it('ensureLayout: refuses a none table, treats an unknown id as ready', async () => {
@@ -407,7 +452,7 @@ describe('FakeNotion (same scenarios as NotionClient, in-memory)', () => {
     const fake = new FakeNotion();
     const created = await fake.createDatabase('Expenses');
     expect(fake.lastCreateParent).toEqual({ type: 'workspace', workspace: true });
-    const all = await fake.searchDatabases();
+    const all = (await fake.searchDatabases()).databases;
     expect(all.find((d) => d.dataSourceId === created.dataSourceId)?.title).toBe('Expenses');
     expect(await fake.ensureLayout(created.dataSourceId)).toEqual({ added: [] });
   });
@@ -423,11 +468,28 @@ describe('FakeNotion (same scenarios as NotionClient, in-memory)', () => {
     await expect(fake.searchDatabases()).resolves.toBeDefined();
   });
 
+  it('setTruncated(true) makes searchDatabases report truncated', async () => {
+    const fake = new FakeNotion();
+    expect((await fake.searchDatabases()).truncated).toBe(false);
+    fake.setTruncated(true);
+    expect((await fake.searchDatabases()).truncated).toBe(true);
+  });
+
+  it('failNextWith("bad_request"): throws NotionApiError status 400 once', async () => {
+    const fake = new FakeNotion();
+    fake.failNextWith('bad_request');
+    await expect(fake.searchDatabases()).rejects.toMatchObject({ status: 400 });
+    await expect(fake.searchDatabases()).resolves.toBeDefined();
+  });
+
   it('clearTables empties the list; a trashed table carries inTrash', async () => {
     const fake = new FakeNotion();
     fake.clearTables();
-    expect(await fake.searchDatabases()).toEqual([]);
+    expect(await fake.searchDatabases()).toEqual({ databases: [], truncated: false });
     fake.addTable('Old', 'trashed');
-    expect((await fake.searchDatabases())[0]).toMatchObject({ title: 'Old', inTrash: true });
+    expect((await fake.searchDatabases()).databases[0]).toMatchObject({
+      title: 'Old',
+      inTrash: true,
+    });
   });
 });

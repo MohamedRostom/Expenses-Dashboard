@@ -194,15 +194,17 @@ export class NotionClient {
   /** C10: 2025-09-03 search no longer has a `database` object — a database is a container of
    * data sources, so this lists data sources (POST /search filtered to object=data_source) and
    * returns each one's own id (to query/write against) alongside its parent database id
-   * (to detect "same database, different data source" on reconnect). */
-  async searchDatabases(): Promise<
-    Array<{
+   * (to detect "same database, different data source" on reconnect). `truncated` is true when
+   * the 10-page (1,000 table) cap was hit with more still on offer. */
+  async searchDatabases(): Promise<{
+    databases: Array<{
       databaseId: string;
       dataSourceId: string;
       title: string;
       properties: Record<string, unknown>;
-    }>
-  > {
+    }>;
+    truncated: boolean;
+  }> {
     type Result = {
       id: string;
       name?: string;
@@ -229,14 +231,17 @@ export class NotionClient {
       cursor = body.next_cursor;
       if (!cursor) break;
     }
-    return out
-      .filter((r) => !r.in_trash && !r.archived)
-      .map((r) => ({
-        databaseId: r.parent?.database_id ?? r.id,
-        dataSourceId: r.id,
-        title: r.name ?? r.title?.[0]?.plain_text ?? 'Untitled',
-        properties: r.properties,
-      }));
+    return {
+      databases: out
+        .filter((r) => !r.in_trash && !r.archived)
+        .map((r) => ({
+          databaseId: r.parent?.database_id ?? r.id,
+          dataSourceId: r.id,
+          title: r.name ?? r.title?.[0]?.plain_text ?? 'Untitled',
+          properties: r.properties,
+        })),
+      truncated: !!cursor,
+    };
   }
 
   /** Creates a new database in the workspace (top level) with the known layout pre-set on its
