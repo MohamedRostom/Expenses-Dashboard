@@ -3,7 +3,7 @@ import { requireAuth } from './lib/require-auth.js';
 import { ApiError } from './lib/api-error.js';
 import { sql } from 'drizzle-orm';
 import type { HealthResponseT } from '@desk/contracts';
-import type { Db } from '@desk/db';
+import { resolveAllFlags, type Db } from '@desk/db';
 import type { PasswordHasher } from './adapters/password.js';
 import type { SessionStore } from './adapters/session-store.js';
 import type { RateLimiter } from './adapters/rate-limiter.js';
@@ -402,9 +402,12 @@ export function createApp(deps: AppDeps) {
 
   // Mount connections routes under /connections with the panels.today flag check
   const connectionsRouter = new Hono<{ Variables: AppVariables }>();
-  // The connect step is a browser navigation: signed out, it goes to sign in, not a 401 (FR-003.2).
+  // The connect step is a browser navigation, so it never answers JSON (FR-003.2): signed out it
+  // goes to sign in and back, and with panels.today off it goes home as the SPA's routes do.
   connectionsRouter.use('/:provider/start', async (c, next) => {
-    if (!c.get('user')) return c.redirect('/login?next=/settings/connections', 302);
+    const user = c.get('user');
+    if (!user) return c.redirect('/login?redirect=/settings/connections', 302);
+    if (!(await resolveAllFlags(deps.db, user.id))['panels.today']) return c.redirect('/', 302);
     await next();
   });
   connectionsRouter.use('/*', requireFlag(deps.db, 'panels.today'));

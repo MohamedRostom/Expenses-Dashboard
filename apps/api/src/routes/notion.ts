@@ -49,7 +49,7 @@ export function createNotionRoutes(deps: NotionRoutesDeps) {
 
   app.get('/notion/start', (c) => {
     const user = c.get('user');
-    if (!user) return c.redirect('/login?next=/settings/connectors', 302);
+    if (!user) return c.redirect('/login?redirect=/settings/connectors', 302);
     const state = crypto.randomUUID();
     setCookie(c, OAUTH_STATE_COOKIE, `${state}.${user.id}`, {
       httpOnly: true,

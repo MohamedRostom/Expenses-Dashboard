@@ -104,8 +104,10 @@ describe('Connections API — Slice A', () => {
       const providersRes = await user.get('/connections/providers');
       expect(providersRes.status).toBe(404);
 
-      const startRes = await user.get('/connections/google/start');
-      expect(startRes.status).toBe(404);
+      // The connect step is a page visit: with the flag off it goes home, as the SPA does (FR-003.2).
+      const startRes = await user.get('/connections/google/start?capabilities=calendar');
+      expect(startRes.status).toBe(302);
+      expect(startRes.headers.get('location')).toBe('/');
     });
   });
 
@@ -229,7 +231,7 @@ describe('Connections API — Slice A', () => {
     it('sends a signed-out visitor to sign in, returning to Connections (FR-003.2)', async () => {
       const res = await harness.app.request('/connections/google/start?capabilities=calendar');
       expect(res.status).toBe(302);
-      expect(res.headers.get('location')).toBe('/login?next=/settings/connections');
+      expect(res.headers.get('location')).toBe('/login?redirect=/settings/connections');
     });
 
     it('at ten accounts, account=<own id> is allowed and account=<not own> is refused', async () => {

@@ -88,7 +88,7 @@ describe('Notion OAuth + connection', () => {
   it('start: signed out goes to login; signed in sets the host-prefixed attempt cookie', async () => {
     const out = await h.app.request('/notion/start');
     expect(out.status).toBe(302);
-    expect(out.headers.get('location')).toBe('/login?next=/settings/connectors');
+    expect(out.headers.get('location')).toBe('/login?redirect=/settings/connectors');
 
     const user = await h.asUser('notion-start@test.com');
     const res = await h.app.request('/notion/start', {
