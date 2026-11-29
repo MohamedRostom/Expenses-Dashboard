@@ -3,6 +3,7 @@ import { PanelFrame } from '@desk/ui';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { TodayAccountT, TodayMessageT } from '@desk/contracts';
+import { getProviders } from '../../api/connections.js';
 import { useTodayStore } from '../../stores/today.js';
 import { formatDateTime } from '../../utils/format.js';
 import AccountChip from './AccountChip.vue';
@@ -45,6 +46,20 @@ const reconnectAccounts = computed(() =>
 );
 
 const hasAccounts = computed(() => mailAccounts.value.length > 0);
+
+// Only claim mail can't be connected once the provider list has loaded and none offers it;
+// while loading or on a failed fetch the link stays.
+const providers = ref<{ capabilities: string[] }[] | null>(null);
+const mailUnavailable = computed(
+  () => providers.value !== null && !providers.value.some((p) => p.capabilities.includes('mail')),
+);
+onMounted(async () => {
+  try {
+    providers.value = (await getProviders()).providers;
+  } catch {
+    // keep the link
+  }
+});
 
 // FR-009: unread total across every connected mail account, including a reconnect_needed
 // account's last-known count — it stays in the total but is called out as possibly stale.
@@ -135,7 +150,10 @@ function onRefresh() {
       </p>
 
       <template v-if="!hasAccounts">
-        <div class="empty-state">
+        <div v-if="mailUnavailable" class="empty-state">
+          <p>Mail accounts can't be connected on this server yet.</p>
+        </div>
+        <div v-else class="empty-state">
           <p>No mail accounts connected. Connect a mail account to see your recent messages.</p>
           <RouterLink :to="{ name: 'settings-connections' }" class="link">
             Connect a mail account

@@ -623,3 +623,61 @@ describe('ConnectionsView board look (spec 006 T050c)', () => {
     document.body.innerHTML = '';
   });
 });
+
+describe('ConnectionsView — Google connect buttons (BUG-004)', () => {
+  function fetchWithGoogle(capabilities: string[]) {
+    return vi.fn().mockImplementation((url: string) => {
+      if (url === '/connections/providers') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ providers: [{ id: 'google', capabilities }] }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url === '/connections') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ accounts: [], limit: 10 }), { status: 200 }),
+        );
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+  }
+  const button = (el: HTMLElement, name: string) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === name);
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+    Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
+    window.history.replaceState({}, '', '/settings/connections');
+  });
+
+  it('offers Connect Calendar and Connect Gmail; Connect Gmail asks for mail only', async () => {
+    vi.stubGlobal('fetch', fetchWithGoogle(['calendar', 'mail']));
+    const assignSpy = spyOnHrefAssignment();
+    const { el, app } = await mount();
+    await vi.waitFor(() => expect(button(el, 'Connect Gmail')).toBeDefined());
+    expect(button(el, 'Connect Calendar')).toBeDefined();
+    expect(el.textContent).not.toContain('pending a security assessment');
+    button(el, 'Connect Gmail')!.click();
+    expect(assignSpy).toHaveBeenCalledWith('/connections/google/start?capabilities=mail');
+    app.unmount();
+  });
+
+  it('calendar-only Google: no Connect Gmail, assessment note shows', async () => {
+    vi.stubGlobal('fetch', fetchWithGoogle(['calendar']));
+    const { el, app } = await mount();
+    await vi.waitFor(() => expect(button(el, 'Connect Calendar')).toBeDefined());
+    expect(button(el, 'Connect Gmail')).toBeUndefined();
+    expect(el.textContent).toContain('pending a security assessment');
+    app.unmount();
+  });
+
+  it('mail-only Google: Connect Gmail shown, Connect Calendar absent', async () => {
+    vi.stubGlobal('fetch', fetchWithGoogle(['mail']));
+    const { el, app } = await mount();
+    await vi.waitFor(() => expect(button(el, 'Connect Gmail')).toBeDefined());
+    expect(button(el, 'Connect Calendar')).toBeUndefined();
+    app.unmount();
+  });
+});

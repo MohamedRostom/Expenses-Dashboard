@@ -274,10 +274,18 @@ async function confirmDisconnect() {
 
               <div v-if="provider.id === 'google'" class="capabilities">
                 <Button
+                  v-if="provider.capabilities.includes('calendar')"
                   :disabled="isLimitReached"
                   @click="navigateToOAuth(provider.id, 'calendar')"
                 >
                   Connect Calendar
+                </Button>
+                <Button
+                  v-if="provider.capabilities.includes('mail')"
+                  :disabled="isLimitReached"
+                  @click="navigateToOAuth(provider.id, 'mail')"
+                >
+                  Connect Gmail
                 </Button>
                 <p v-if="!provider.capabilities.includes('mail')" class="note">
                   Gmail is currently disabled pending a security assessment. Check back soon.

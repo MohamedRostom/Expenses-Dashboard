@@ -195,3 +195,255 @@ describe('ConnectorsView connect outcomes (spec 005 T028)', () => {
     expect(push).not.toHaveBeenCalled();
   });
 });
+
+type Db = {
+  databaseId: string;
+  dataSourceId: string;
+  title: string;
+  match: 'ready' | 'fixable' | 'none';
+  missing: string[];
+};
+const db = (title: string, match: Db['match'], missing: string[] = [], n = title): Db => ({
+  databaseId: `db-${n}`,
+  dataSourceId: `ds-${n}`,
+  title,
+  match,
+  missing,
+});
+const linked = (dataSourceId: string | null = null) => ({
+  status: 'connected',
+  direction: 'both',
+  workspaceName: 'W',
+  databaseId: dataSourceId && dataSourceId.replace('ds-', 'db-'),
+  dataSourceId,
+  lastSyncAt: null,
+});
+
+type Init = { method?: string; body?: string };
+/** Scripts the Notion routes; `put` / `post` handle the write calls. */
+function script(
+  databases: Db[],
+  opts: { connection?: ReturnType<typeof linked>; put?: () => unknown; post?: () => unknown } = {},
+) {
+  apiFetch.mockImplementation(async (url: string, init?: Init) => {
+    if (url === '/notion/connection' && init?.method === 'PUT') return opts.put?.();
+    if (url === '/notion/connection') return { connection: opts.connection ?? linked() };
+    if (url === '/notion/databases' && init?.method === 'POST') return opts.post?.();
+    if (url === '/notion/databases') return { databases };
+    throw new Error(`unscripted ${url}`);
+  });
+}
+/** Makes one write (PUT connection or POST databases) throw, keeping the rest scripted. */
+async function failWrite(method: 'PUT' | 'POST', url: string, code: string, status: number) {
+  const err = await apiError(code, status);
+  const base = apiFetch.getMockImplementation()!;
+  apiFetch.mockImplementation(async (u: string, init?: Init) => {
+    if (u === url && init?.method === method) throw err;
+    return base(u, init);
+  });
+}
+const button = (el: HTMLElement, name: string) =>
+  [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === name);
+const waitButton = (el: HTMLElement, name: string) =>
+  vi.waitFor(() => {
+    const b = button(el, name);
+    if (!b) throw new Error(`no ${name} button yet`);
+    return b;
+  });
+const tableSelect = (el: HTMLElement) =>
+  [...el.querySelectorAll('label')]
+    .find((l) => l.textContent?.includes('Notion table'))
+    ?.querySelector('select') as HTMLSelectElement;
+const choose = (sel: HTMLSelectElement, value: string) => {
+  sel.value = value;
+  sel.dispatchEvent(new Event('change'));
+};
+const writes = (method: string) =>
+  apiFetch.mock.calls.filter(([, init]) => (init as Init | undefined)?.method === method);
+const listCalls = () =>
+  apiFetch.mock.calls.filter(
+    ([u, init]) => u === '/notion/databases' && !(init as Init | undefined)?.method,
+  ).length;
+const alertText = (el: HTMLElement) => el.querySelector('[role="alert"]')?.textContent ?? '';
+
+describe('ConnectorsView link a table (spec 005 BUG-002 Story 5, T055)', () => {
+  it('offers only ready and fixable tables and counts the skipped ones', async () => {
+    script([
+      db('Ready one', 'ready'),
+      db('Fixable one', 'fixable', ['Currency']),
+      db('Unrelated', 'none'),
+      db('Other', 'none'),
+    ]);
+    const el = await mount();
+    await vi.waitFor(() => expect(tableSelect(el)).toBeTruthy());
+    const labels = [...tableSelect(el).options].map((o) => o.textContent).join('|');
+    expect(labels).toContain('Ready one');
+    expect(labels).toContain('Fixable one');
+    expect(labels).not.toContain('Unrelated');
+    expect(labels).not.toContain('Other');
+    expect(el.textContent).toMatch(/2 shared tables skipped/);
+    expect(el.textContent).not.toContain('incompatible');
+  });
+
+  it('preselects a lone ready table but links nothing until Link is pressed', async () => {
+    script([db('Only', 'ready'), db('Skipped', 'none')], {
+      put: () => ({ connection: linked('ds-Only') }),
+    });
+    const el = await mount();
+    await vi.waitFor(() => expect(tableSelect(el)?.value).toBe('ds-Only'));
+    expect(writes('PUT')).toHaveLength(0);
+    (await waitButton(el, 'Link table')).click();
+    await vi.waitFor(() => expect(writes('PUT')).toHaveLength(1));
+    expect(JSON.parse((writes('PUT')[0]![1] as Init).body!)).toEqual({
+      databaseId: 'db-Only',
+      dataSourceId: 'ds-Only',
+      direction: 'both',
+    });
+  });
+
+  it('does not preselect when two tables are ready', async () => {
+    script([db('A', 'ready'), db('B', 'ready')]);
+    const el = await mount();
+    await vi.waitFor(() => expect(tableSelect(el)).toBeTruthy());
+    expect(tableSelect(el).value).toBe('');
+    expect((await waitButton(el, 'Link table')).disabled).toBe(true);
+  });
+
+  it.each([
+    [['Currency', 'Expense ID'], 'Desk will add Currency and Expense ID to this table.'],
+    [['A', 'B', 'C'], 'Desk will add A, B and C to this table.'],
+    [['Currency'], 'Desk will add Currency to this table.'],
+  ])('a fixable table names its missing columns %j', async (missing, copy) => {
+    script([db('Fix', 'fixable', missing), db('Ready', 'ready')]);
+    const el = await mount();
+    await vi.waitFor(() => expect(tableSelect(el)).toBeTruthy());
+    expect(el.textContent).not.toContain('Desk will add');
+    choose(tableSelect(el), 'ds-Fix');
+    await vi.waitFor(() => expect(el.textContent).toContain(copy));
+    choose(tableSelect(el), 'ds-Ready');
+    await vi.waitFor(() => expect(el.textContent).not.toContain('Desk will add'));
+  });
+
+  const linkFailure = async (status: number, code: string) => {
+    script([db('Fix', 'fixable', ['Currency'])]);
+    await failWrite('PUT', '/notion/connection', code, status);
+    const el = await mount();
+    await vi.waitFor(() => expect(tableSelect(el)).toBeTruthy());
+    choose(tableSelect(el), 'ds-Fix');
+    (await waitButton(el, 'Link table')).click();
+    return el;
+  };
+
+  it('403 says Desk needs edit access to that table', async () => {
+    const el = await linkFailure(403, 'scope_denied');
+    await vi.waitFor(() =>
+      expect(alertText(el)).toContain('Desk needs edit access to that table in Notion.'),
+    );
+  });
+
+  it('404 says the table is gone and reloads the list', async () => {
+    const el = await linkFailure(404, 'not_found');
+    await vi.waitFor(() =>
+      expect(alertText(el)).toContain("That table isn't shared with Desk any more."),
+    );
+    await vi.waitFor(() => expect(listCalls()).toBeGreaterThan(1));
+  });
+
+  it('409 switches to the reconnect state', async () => {
+    const el = await linkFailure(409, 'conflict');
+    await vi.waitFor(() => expect(button(el, 'Reconnect Notion')).toBeTruthy());
+  });
+
+  it('503 invites a retry and keeps Link available', async () => {
+    const el = await linkFailure(503, 'source_unreachable');
+    await vi.waitFor(() => expect(alertText(el)).toContain('Try again'));
+    expect(button(el, 'Link table')!.disabled).toBe(false);
+  });
+});
+
+describe('ConnectorsView create the table (spec 005 BUG-002 Story 6, T057)', () => {
+  it('with no match explains why, counts skipped, and makes Create the main action', async () => {
+    script([db('Unrelated', 'none'), db('Other', 'none'), db('Third', 'none')]);
+    const el = await mount();
+    const create = await waitButton(el, 'Create Expenses table in Notion');
+    expect(el.textContent).toContain('None of the tables shared with Desk has the expense layout.');
+    expect(el.textContent).toMatch(/3 skipped/);
+    expect(create.classList.contains('primary')).toBe(true);
+    expect(tableSelect(el)).toBeFalsy();
+    expect(button(el, 'Link table')).toBeUndefined();
+  });
+
+  it('with nothing shared omits the skipped count', async () => {
+    script([]);
+    const el = await mount();
+    await waitButton(el, 'Create Expenses table in Notion');
+    expect(el.textContent).not.toMatch(/skipped/);
+  });
+
+  it('Create is disabled while it runs, then the linked state follows the 201', async () => {
+    let finish!: () => void;
+    const gate = new Promise<void>((r) => (finish = r));
+    let created = false;
+    apiFetch.mockImplementation(async (url: string, init?: Init) => {
+      if (url === '/notion/databases' && init?.method === 'POST') {
+        await gate;
+        created = true;
+        return { connection: linked('ds-new') };
+      }
+      if (url === '/notion/databases')
+        return { databases: created ? [db('Expenses', 'ready', [], 'new')] : [] };
+      return { connection: created ? linked('ds-new') : linked() };
+    });
+    const el = await mount();
+    (await waitButton(el, 'Create Expenses table in Notion')).click();
+    await vi.waitFor(() =>
+      expect(button(el, 'Create Expenses table in Notion')!.disabled).toBe(true),
+    );
+    finish();
+    await vi.waitFor(() => expect(tableSelect(el)?.value).toBe('ds-new'));
+    expect(JSON.parse((writes('POST')[0]![1] as Init).body!)).toEqual({ direction: 'both' });
+    expect(push).toHaveBeenCalled();
+  });
+
+  it('with matches, "Create a new table" is secondary, and Link and Create block each other', async () => {
+    let finish!: () => void;
+    const gate = new Promise<void>((r) => (finish = r));
+    script([db('Ready', 'ready')], {
+      post: async () => {
+        await gate;
+        return { connection: linked('ds-Ready') };
+      },
+    });
+    const el = await mount();
+    const create = await waitButton(el, 'Create a new table');
+    expect(create.classList.contains('secondary')).toBe(true);
+    expect(el.textContent).not.toContain('None of the tables shared with Desk');
+    create.click();
+    await vi.waitFor(() => expect(button(el, 'Link table')!.disabled).toBe(true));
+    expect(button(el, 'Create a new table')!.disabled).toBe(true);
+    finish();
+  });
+
+  it.each([
+    [403, 'scope_denied', "Desk isn't allowed to create pages in your workspace."],
+    [503, 'source_unreachable', 'Try again'],
+  ])('create failing with %i shows its own copy and links nothing', async (status, code, copy) => {
+    script([]);
+    await failWrite('POST', '/notion/databases', code, status);
+    const el = await mount();
+    (await waitButton(el, 'Create Expenses table in Notion')).click();
+    await vi.waitFor(() => expect(alertText(el)).toContain(copy));
+    expect(writes('PUT')).toHaveLength(0);
+    expect(button(el, 'Create Expenses table in Notion')!.disabled).toBe(false);
+  });
+
+  it('?notion=no_pages offers creating the table here or reconnecting', async () => {
+    script([]);
+    const el = await mount({ notion: 'no_pages' });
+    await waitButton(el, 'Create Expenses table in Notion');
+    expect(el.textContent).toContain(
+      'No pages were shared with Desk. You can create the table here, or reconnect to share an existing one.',
+    );
+    expect(button(el, 'Reconnect to choose pages')).toBeTruthy();
+  });
+});
