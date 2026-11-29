@@ -50,6 +50,7 @@ const hasAccounts = computed(() => mailAccounts.value.length > 0);
 // Only claim mail can't be connected once the provider list has loaded and none offers it;
 // while loading or on a failed fetch the link stays.
 const providers = ref<{ capabilities: string[] }[] | null>(null);
+const providersSettled = ref(false);
 const mailUnavailable = computed(
   () => providers.value !== null && !providers.value.some((p) => p.capabilities.includes('mail')),
 );
@@ -58,6 +59,8 @@ onMounted(async () => {
     providers.value = (await getProviders()).providers;
   } catch {
     // keep the link
+  } finally {
+    providersSettled.value = true;
   }
 });
 
@@ -150,7 +153,8 @@ function onRefresh() {
       </p>
 
       <template v-if="!hasAccounts">
-        <div v-if="mailUnavailable" class="empty-state">
+        <template v-if="!providersSettled" />
+        <div v-else-if="mailUnavailable" class="empty-state">
           <p>Mail accounts can't be connected on this server yet.</p>
         </div>
         <div v-else class="empty-state">

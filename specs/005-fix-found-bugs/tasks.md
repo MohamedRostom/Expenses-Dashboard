@@ -233,34 +233,34 @@ Files: `packages/connectors/src/notion/{known-layout.ts,known-layout.test.ts,cli
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T045** [P] Write a failing table-driven test for `classifyLayout` (FR-002.1, R12): full layout gives `ready` with empty `missing`; Expense as title, Amount as number and Date as date only gives `fixable` with `missing` equal to the other seven names in `KNOWN_LAYOUT` order; a title named `Name` gives `none`; `Amount` as `rich_text` gives `none`; an empty map gives `none`; extra columns are ignored · `packages/connectors/src/notion/known-layout.test.ts`
-- [ ] **T046** [P] Extend the client tests to fail first (R13, R15, R17): `searchDatabases` sends `page_size: 100`, follows `next_cursor` and stops after 10 pages; it drops results with `in_trash` or `archived`; `createDatabase('Expenses')` posts `parent: { type: 'workspace', workspace: true }` with `initial_data_source.properties` equal to `KNOWN_LAYOUT` and returns `data_sources[0].id`; `ensureLayout` throws `NotionLayoutError` without a PATCH for a `none` table, PATCHes only the missing names for a `fixable` one, and sends no PATCH for a `ready` one · `packages/connectors/src/notion/client.test.ts`
-- [ ] **T047** [P] Extend the API tests to fail first, against `FakeNotion` through the harness: `GET /notion/databases` returns `match` and `missing`, ordered ready, fixable, none, then by title (FR-002.1); `PUT /notion/connection` with a fixable table adds its missing columns and then links it, while a `none` table answers `422 validation_failed` and leaves the row unchanged (FR-002.3, FR-002.4); `POST /notion/databases` with `{ direction }` answers `201 { connection }` linked to the new table and enqueues `notion.sync` (FR-002.5); Notion 403, 404, 5xx and a refused token answer `403 scope_denied`, `404 not_found`, `503 source_unreachable` and `409 conflict`, store nothing, and each logs one `notion.databases` line with Notion's error code only (FR-002.6, FR-002.8) · `apps/api/test/notion.test.ts`
+- [x] **T045** [P] Write a failing table-driven test for `classifyLayout` (FR-002.1, R12): full layout gives `ready` with empty `missing`; Expense as title, Amount as number and Date as date only gives `fixable` with `missing` equal to the other seven names in `KNOWN_LAYOUT` order; a title named `Name` gives `none`; `Amount` as `rich_text` gives `none`; an empty map gives `none`; extra columns are ignored · `packages/connectors/src/notion/known-layout.test.ts`
+- [x] **T046** [P] Extend the client tests to fail first (R13, R15, R17): `searchDatabases` sends `page_size: 100`, follows `next_cursor` and stops after 10 pages; it drops results with `in_trash` or `archived`; `createDatabase('Expenses')` posts `parent: { type: 'workspace', workspace: true }` with `initial_data_source.properties` equal to `KNOWN_LAYOUT` and returns `data_sources[0].id`; `ensureLayout` throws `NotionLayoutError` without a PATCH for a `none` table, PATCHes only the missing names for a `fixable` one, and sends no PATCH for a `ready` one · `packages/connectors/src/notion/client.test.ts`
+- [x] **T047** [P] Extend the API tests to fail first, against `FakeNotion` through the harness: `GET /notion/databases` returns `match` and `missing`, ordered ready, fixable, none, then by title (FR-002.1); `PUT /notion/connection` with a fixable table adds its missing columns and then links it, while a `none` table answers `422 validation_failed` and leaves the row unchanged (FR-002.3, FR-002.4); `POST /notion/databases` with `{ direction }` answers `201 { connection }` linked to the new table and enqueues `notion.sync` (FR-002.5); Notion 403, 404, 5xx and a refused token answer `403 scope_denied`, `404 not_found`, `503 source_unreachable` and `409 conflict`, store nothing, and each logs one `notion.databases` line with Notion's error code only (FR-002.6, FR-002.8) · `apps/api/test/notion.test.ts`
 
 ### Implementation
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T048** [P] Add `classifyLayout(properties)` returning `{ match, missing }` and `class NotionLayoutError` beside `KNOWN_LAYOUT` (data-model §Layout match); export both from the package index; make T045 pass · `packages/connectors/src/notion/known-layout.ts`, `packages/connectors/src/notion/index.ts`
-- [ ] **T049** [P] Replace `compatible` with `match: z.enum(['ready','fixable','none'])` and `missing: z.array(z.string())` in `NotionDatabaseOption`; change `CreateNotionDatabaseRequest` to `{ direction: NotionDirection }`; regenerate `openapi.json` with `pnpm --filter @desk/contracts generate:openapi` · `packages/contracts/src/notion.ts`, `packages/contracts/openapi.json`
+- [x] **T048** [P] Add `classifyLayout(properties)` returning `{ match, missing }` and `class NotionLayoutError` beside `KNOWN_LAYOUT` (data-model §Layout match); export both from the package index; make T045 pass · `packages/connectors/src/notion/known-layout.ts`, `packages/connectors/src/notion/index.ts`
+- [x] **T049** [P] Replace `compatible` with `match: z.enum(['ready','fixable','none'])` and `missing: z.array(z.string())` in `NotionDatabaseOption`; change `CreateNotionDatabaseRequest` to `{ direction: NotionDirection }`; regenerate `openapi.json` with `pnpm --filter @desk/contracts generate:openapi` · `packages/contracts/src/notion.ts`, `packages/contracts/openapi.json`
 
 **⟶ Wait for Wave 1 to finish, then:**
 
 **Wave 2 — independent (different files):**
 
-- [ ] **T050** [P] In the client: `searchDatabases` paginates (10-page cap with `// simplified: first 1,000 shared tables, add a title search if a workspace shares more`) and skips trashed results; `createDatabase(title)` drops `parentPageId` and uses the workspace parent; `ensureLayout` runs `classifyLayout` on what it reads, throws `NotionLayoutError` for `none`, and adds only `missing`; make T046 pass · `packages/connectors/src/notion/client.ts`
-- [ ] **T051** [P] Make the fake match: typed properties per table (`{ type }`), a way to script the shared tables (ready, fixable, none, trashed), `createDatabase` adding its own ready table, `ensureLayout(dataSourceId)` per table with the same refusal, and scripted 403, 404 and 500 failures for the database calls · `packages/connectors/src/notion/fake.ts`
+- [x] **T050** [P] In the client: `searchDatabases` paginates (10-page cap with `// simplified: first 1,000 shared tables, add a title search if a workspace shares more`) and skips trashed results; `createDatabase(title)` drops `parentPageId` and uses the workspace parent; `ensureLayout` runs `classifyLayout` on what it reads, throws `NotionLayoutError` for `none`, and adds only `missing`; make T046 pass · `packages/connectors/src/notion/client.ts`
+- [x] **T051** [P] Make the fake match: typed properties per table (`{ type }`), a way to script the shared tables (ready, fixable, none, trashed), `createDatabase` adding its own ready table, `ensureLayout(dataSourceId)` per table with the same refusal, and scripted 403, 404 and 500 failures for the database calls · `packages/connectors/src/notion/fake.ts`
 
 **⟶ Wait for Wave 2 to finish, then:**
 
 **Wave 3 — independent (different files):**
 
-- [ ] **T052** [P] Update the mock Notion routes: `POST /search` returns each scripted table with typed properties, `parent` and `in_trash`; `GET /data_sources/:id` returns that table's real columns instead of `{}`; `POST /databases` accepts the workspace parent; `PATCH /data_sources/:id` calls the fake's per-table `ensureLayout` · `infra/mocks/src/notion-fake-routes.ts`
-- [ ] **T053** [P] In the service: delete `isCompatible`; `listDatabases` maps each table through `classifyLayout` and sorts it; `setConnection` runs `databaseCall(userId, n => n.ensureLayout(dataSourceId))` before the update; `createDatabase(userId, direction)` creates `Expenses` and then calls `setConnection`; `databaseCall` maps `NotionLayoutError` and Notion 403, 404, 5xx and network failures to the R16 codes and logs each through `logFailure('notion.databases', …)` · `apps/api/src/services/notion.ts`
+- [x] **T052** [P] Update the mock Notion routes: `POST /search` returns each scripted table with typed properties, `parent` and `in_trash`; `GET /data_sources/:id` returns that table's real columns instead of `{}`; `POST /databases` accepts the workspace parent; `PATCH /data_sources/:id` calls the fake's per-table `ensureLayout` · `infra/mocks/src/notion-fake-routes.ts`
+- [x] **T053** [P] In the service: delete `isCompatible`; `listDatabases` maps each table through `classifyLayout` and sorts it; `setConnection` runs `databaseCall(userId, n => n.ensureLayout(dataSourceId))` before the update; `createDatabase(userId, direction)` creates `Expenses` and then calls `setConnection`; `databaseCall` maps `NotionLayoutError` and Notion 403, 404, 5xx and network failures to the R16 codes and logs each through `logFailure('notion.databases', …)` · `apps/api/src/services/notion.ts`
 
 **⟶ Wait for Wave 3 to finish, then:**
 
-- [ ] **T054** Make `POST /notion/databases` parse `{ direction }` and answer `201 { connection }` through `toConnectionResponse`; update the `POST /notion/databases` row in the ownership matrix to send `{ direction: 'both' }` so user B still gets `404`; make T047 pass · `apps/api/src/routes/notion.ts`, `apps/api/test/ownership.test.ts`
+- [x] **T054** Make `POST /notion/databases` parse `{ direction }` and answer `201 { connection }` through `toConnectionResponse`; update the `POST /notion/databases` row in the ownership matrix to send `{ direction: 'both' }` so user B still gets `404`; make T047 pass · `apps/api/src/routes/notion.ts`, `apps/api/test/ownership.test.ts`
 
 **Checkpoint**: the API lists tables with their match, links only ready or fixable tables after adding missing columns, and creates-and-links in one call. Unit and API suites pass.
 
@@ -278,29 +278,29 @@ Files: `apps/web/src/views/ConnectorsView.vue`, `apps/web/src/views/ConnectorsVi
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T055** [P] [US5] Add failing view tests: only ready and fixable tables are offered and a line counts the skipped ones (FR-002.1); with exactly one ready table and none linked, it is preselected and nothing is linked until Link (FR-002.2); choosing a fixable table shows "Desk will add Currency and Expense ID to this table" (FR-002.3); Link failing with 403, 404, 409 and 503 shows the edit-access copy, reloads the list, switches to the reconnect state and offers a retry respectively (FR-002.6) · `apps/web/src/views/ConnectorsView.test.ts`
-- [ ] **T056** [P] [US5] Add failing e2e-ci scenarios: with one fixable and one unrelated table shared, only the fixable one is offered (SC-002.3); linking it makes the mock receive a PATCH that only adds Currency and Expense ID (SC-002.4) and the first sync succeeds (SC-002.2) · `tests/e2e/tests/notion.spec.ts`
+- [x] **T055** [P] [US5] Add failing view tests: only ready and fixable tables are offered and a line counts the skipped ones (FR-002.1); with exactly one ready table and none linked, it is preselected and nothing is linked until Link (FR-002.2); choosing a fixable table shows "Desk will add Currency and Expense ID to this table" (FR-002.3); Link failing with 403, 404, 409 and 503 shows the edit-access copy, reloads the list, switches to the reconnect state and offers a retry respectively (FR-002.6) · `apps/web/src/views/ConnectorsView.test.ts`
+- [x] **T056** [P] [US5] Add failing e2e-ci scenarios: with one fixable and one unrelated table shared, only the fixable one is offered (SC-002.3); linking it makes the mock receive a PATCH that only adds Currency and Expense ID (SC-002.4) and the first sync succeeds (SC-002.2) · `tests/e2e/tests/notion.spec.ts`
 
 **⟶ Wait for Wave 1 to finish, then:**
 
 **Wave 2 — independent (different files):**
 
-- [ ] **T057** [P] [US6] Add failing view tests: with no match, the panel explains it and Create is the main action (FR-002.5, scenario 1); Create is disabled while its call runs and the linked state follows the `201` (scenario 2); with matches, "Create a new table" is a secondary action (scenario 3); create failing with 403 or 503 shows its own copy and nothing changes (FR-002.6, scenario 4); `?notion=no_pages` copy offers creating here or reconnecting (scenario 5) · `apps/web/src/views/ConnectorsView.test.ts`
-- [ ] **T058** [P] [US6] Add a failing e2e-ci scenario: connect with nothing shared, choose "Create Expenses table in Notion", and see the table linked and a sync scheduled without leaving Desk; the mock records a workspace parent (SC-002.1) · `tests/e2e/tests/notion.spec.ts`
+- [x] **T057** [P] [US6] Add failing view tests: with no match, the panel explains it and Create is the main action (FR-002.5, scenario 1); Create is disabled while its call runs and the linked state follows the `201` (scenario 2); with matches, "Create a new table" is a secondary action (scenario 3); create failing with 403 or 503 shows its own copy and nothing changes (FR-002.6, scenario 4); `?notion=no_pages` copy offers creating here or reconnecting (scenario 5) · `apps/web/src/views/ConnectorsView.test.ts`
+- [x] **T058** [P] [US6] Add a failing e2e-ci scenario: connect with nothing shared, choose "Create Expenses table in Notion", and see the table linked and a sync scheduled without leaving Desk; the mock records a workspace parent (SC-002.1) · `tests/e2e/tests/notion.spec.ts`
 
 ### Implementation
 
 **Wave 1:**
 
-- [ ] **T059** Run the `Skill: redesign-existing-projects` audit on the Connectors Sync panel before changing it (CLAUDE.md design tools); note findings for T060–T062 · `apps/web/src/views/ConnectorsView.vue`
+- [x] **T059** Run the `Skill: redesign-existing-projects` audit on the Connectors Sync panel before changing it (CLAUDE.md design tools); note findings for T060–T062 · `apps/web/src/views/ConnectorsView.vue`
 
 **⟶ Wait, then:**
 
-- [ ] **T060** [US5] Build the pick state with `Skill: impeccable` and `Skill: design-taste-frontend`: options keyed by `dataSourceId`, filtered to ready and fixable and sorted; preselect a lone ready table; the columns-to-add line; "Save table" renamed "Link table"; error copy per code; make T055 and T056 pass · `apps/web/src/views/ConnectorsView.vue`
+- [x] **T060** [US5] Build the pick state with `Skill: impeccable` and `Skill: design-taste-frontend`: options keyed by `dataSourceId`, filtered to ready and fixable and sorted; preselect a lone ready table; the columns-to-add line; "Save table" renamed "Link table"; error copy per code; make T055 and T056 pass · `apps/web/src/views/ConnectorsView.vue`
 
 **⟶ Wait, then:**
 
-- [ ] **T061** [US6] Build the create state: explanation with the skipped count, Create as the main action when nothing matches and secondary otherwise, a busy state that disables Link and Create, per-code create errors, new `no_pages` copy; make T057 and T058 pass · `apps/web/src/views/ConnectorsView.vue`
+- [x] **T061** [US6] Build the create state: explanation with the skipped count, Create as the main action when nothing matches and secondary otherwise, a busy state that disables Link and Create, per-code create errors, new `no_pages` copy; make T057 and T058 pass · `apps/web/src/views/ConnectorsView.vue`
 
 **⟶ Wait, then:**
 
@@ -322,19 +322,19 @@ Files: `apps/api/src/routes/connections.ts`, `apps/api/test/connections.test.ts`
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T063** [P] [US7] Add failing API tests with a harness whose `googlePanels` and `microsoft` are undefined and every panel flag is on. `GET /connections/google/start?capabilities=calendar` answers `302` to `/settings/connections?error=provider_unavailable` with no JSON body; this is the test that fails against today's code (FR-003.2, FR-003.5). `GET /connections/providers` omits Google and Microsoft (FR-003.1). With providers configured, the start step redirects no capability and an unknown provider to `error=invalid_request`, the eleventh account to `error=limit_reached`, and a signed-out visitor to `/login?next=/settings/connections` (FR-003.2). `POST /connections/:id/reconnect` for a Google account answers `503 feature_unavailable` (FR-003.3) · `apps/api/test/connections.test.ts`
-- [ ] **T064** [P] [US7] Add failing copy tests: `connectErrorCopy('provider_unavailable')` and `connectErrorCopy('invalid_request')` return their own copy, not the fallback (FR-003.2) · `apps/web/src/utils/errors.test.ts`
+- [x] **T063** [P] [US7] Add failing API tests with a harness whose `googlePanels` and `microsoft` are undefined and every panel flag is on. `GET /connections/google/start?capabilities=calendar` answers `302` to `/settings/connections?error=provider_unavailable` with no JSON body; this is the test that fails against today's code (FR-003.2, FR-003.5). `GET /connections/providers` omits Google and Microsoft (FR-003.1). With providers configured, the start step redirects no capability and an unknown provider to `error=invalid_request`, the eleventh account to `error=limit_reached`, and a signed-out visitor to `/login?next=/settings/connections` (FR-003.2). `POST /connections/:id/reconnect` for a Google account answers `503 feature_unavailable` (FR-003.3) · `apps/api/test/connections.test.ts`
+- [x] **T064** [P] [US7] Add failing copy tests: `connectErrorCopy('provider_unavailable')` and `connectErrorCopy('invalid_request')` return their own copy, not the fallback (FR-003.2) · `apps/web/src/utils/errors.test.ts`
 
 ### Implementation
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T065** [P] [US7] Gate Google and Microsoft in `/providers` on `deps.google` and `deps.microsoft` as well as their flags; add a local `refuse(c, code)` 302 helper and use it for every refusal in `/:provider/start`; redirect a signed-out visitor to `/login?next=/settings/connections`; make `beginOAuthFlow` throw `feature_unavailable` 503; make T063 pass · `apps/api/src/routes/connections.ts`
-- [ ] **T066** [P] [US7] Add copy: `provider_unavailable` "Connecting this provider isn't available on this server yet." and `invalid_request` "That connect link isn't valid. Start again from this page."; make T064 pass · `apps/web/src/utils/errors.ts`
-- [ ] **T067** [P] [US7] Add a step after the Notion step that sets `GOOGLE_CLIENT_ID`/`_SECRET` from `STAGING_GOOGLE_CLIENT_*`, `GOOGLE_PANELS_CLIENT_ID`/`_SECRET` from `STAGING_GOOGLE_PANELS_CLIENT_*` and `MICROSOFT_CLIENT_ID`/`_SECRET` from `STAGING_MICROSOFT_CLIENT_*`, each pair both-or-neither, failing on a half pair; list the new optional secrets in the header comment (FR-003.4, R20) · `.github/workflows/deploy-staging.yml`
-- [ ] **T068** [P] [US7] Add the same step to the staging job and, with `PRODUCTION_` names and `--app ros-desk-production`, to the production job (FR-003.4) · `.github/workflows/deploy-fly.yml`
-- [ ] **T069** [P] [US7] Change the `/connections/:provider/start` row: refusals redirect to `/settings/connections?error=<code>` (`provider_unavailable`, `invalid_request`, `limit_reached`) instead of answering JSON · `specs/002-mail-calendar-panels/contracts/api.md`
-- [ ] **T070** [P] [US7] Write the owner runbook, modelled on `notion-integration.md`: the Google sign-in client (redirect `/auth/google/callback`), the Google panels client (Calendar API, `calendar.readonly`, redirect `/connections/google/callback`, testing mode with up to 100 test users), the Microsoft app (redirect `/connections/microsoft/callback`), the twelve `STAGING_`/`PRODUCTION_` secrets, and `flyctl secrets set` for an immediate fix before a deploy · `docs/runbooks/google-microsoft-panels.md`
+- [x] **T065** [P] [US7] Gate Google and Microsoft in `/providers` on `deps.google` and `deps.microsoft` as well as their flags; add a local `refuse(c, code)` 302 helper and use it for every refusal in `/:provider/start`; redirect a signed-out visitor to `/login?next=/settings/connections`; make `beginOAuthFlow` throw `feature_unavailable` 503; make T063 pass · `apps/api/src/routes/connections.ts`
+- [x] **T066** [P] [US7] Add copy: `provider_unavailable` "Connecting this provider isn't available on this server yet." and `invalid_request` "That connect link isn't valid. Start again from this page."; make T064 pass · `apps/web/src/utils/errors.ts`
+- [x] **T067** [P] [US7] Add a step after the Notion step that sets `GOOGLE_CLIENT_ID`/`_SECRET` from `STAGING_GOOGLE_CLIENT_*`, `GOOGLE_PANELS_CLIENT_ID`/`_SECRET` from `STAGING_GOOGLE_PANELS_CLIENT_*` and `MICROSOFT_CLIENT_ID`/`_SECRET` from `STAGING_MICROSOFT_CLIENT_*`, each pair both-or-neither, failing on a half pair; list the new optional secrets in the header comment (FR-003.4, R20) · `.github/workflows/deploy-staging.yml`
+- [x] **T068** [P] [US7] Add the same step to the staging job and, with `PRODUCTION_` names and `--app ros-desk-production`, to the production job (FR-003.4) · `.github/workflows/deploy-fly.yml`
+- [x] **T069** [P] [US7] Change the `/connections/:provider/start` row: refusals redirect to `/settings/connections?error=<code>` (`provider_unavailable`, `invalid_request`, `limit_reached`) instead of answering JSON · `specs/002-mail-calendar-panels/contracts/api.md`
+- [x] **T070** [P] [US7] Write the owner runbook, modelled on `notion-integration.md`: the Google sign-in client (redirect `/auth/google/callback`), the Google panels client (Calendar API, `calendar.readonly`, redirect `/connections/google/callback`, testing mode with up to 100 test users), the Microsoft app (redirect `/connections/microsoft/callback`), the twelve `STAGING_`/`PRODUCTION_` secrets, and `flyctl secrets set` for an immediate fix before a deploy · `docs/runbooks/google-microsoft-panels.md`
 
 **Checkpoint**: Story 7 passes its API and copy tests; a deploy with the secrets set offers Google and reaches its consent screen.
 
@@ -352,15 +352,15 @@ Files: `apps/web/src/views/ConnectionsView.vue`, `apps/web/src/views/Connections
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T075** [P] [US8] Add failing view tests: with Google offering `['calendar','mail']`, the Google card shows Connect Calendar and Connect Gmail, and Connect Gmail navigates to `/connections/google/start?capabilities=mail` (FR-004.1, scenario 1; fails today, FR-004.3); with `['calendar']` only, no Connect Gmail and the assessment note shows (scenario 2); a calendar-only Google account still shows "Add mail" (scenario 4) · `apps/web/src/views/ConnectionsView.test.ts`
-- [ ] **T076** [P] [US8] Add failing panel tests: no mail accounts and no provider offering mail shows "Mail accounts can't be connected on this server yet." with no link (FR-004.2, scenario 3); a provider offering mail keeps the "Connect a mail account" link; a failed provider fetch keeps the link · `apps/web/src/components/today/InboxPanel.test.ts`
+- [x] **T075** [P] [US8] Add failing view tests: with Google offering `['calendar','mail']`, the Google card shows Connect Calendar and Connect Gmail, and Connect Gmail navigates to `/connections/google/start?capabilities=mail` (FR-004.1, scenario 1; fails today, FR-004.3); with `['calendar']` only, no Connect Gmail and the assessment note shows (scenario 2); a calendar-only Google account still shows "Add mail" (scenario 4) · `apps/web/src/views/ConnectionsView.test.ts`
+- [x] **T076** [P] [US8] Add failing panel tests: no mail accounts and no provider offering mail shows "Mail accounts can't be connected on this server yet." with no link (FR-004.2, scenario 3); a provider offering mail keeps the "Connect a mail account" link; a failed provider fetch keeps the link · `apps/web/src/components/today/InboxPanel.test.ts`
 
 ### Implementation
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T077** [P] [US8] Add Connect Gmail beside Connect Calendar on the Google card, shown when `provider.capabilities` includes `mail` and calling `navigateToOAuth('google', 'mail')`; keep the assessment note for the calendar-only case; make T075 pass · `apps/web/src/views/ConnectionsView.vue`
-- [ ] **T078** [P] [US8] Load the provider list through the existing fetch in `apps/web/src/api/connections.ts` and branch the empty state as R21 says; make T076 pass · `apps/web/src/components/today/InboxPanel.vue`
+- [x] **T077** [P] [US8] Add Connect Gmail beside Connect Calendar on the Google card, shown when `provider.capabilities` includes `mail` and calling `navigateToOAuth('google', 'mail')`; keep the assessment note for the calendar-only case; make T075 pass · `apps/web/src/views/ConnectionsView.vue`
+- [x] **T078** [P] [US8] Load the provider list through the existing fetch in `apps/web/src/api/connections.ts` and branch the empty state as R21 says; make T076 pass · `apps/web/src/components/today/InboxPanel.vue`
 
 **⟶ Wait for Wave 1 to finish, then:**
 
@@ -376,8 +376,8 @@ Files: `tests/e2e/tests/smoke.spec.ts`, `tests/e2e/tests/settings-currency.spec.
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T080** [P] [US9] Add a ci-project test (no `@local` tag): sign up, open `/settings#st-currency`, pick EUR, see "Currency updated.", then see the month's spent tile end in EUR (FR-005.2, R22). It passes today because it fills the gap that hid BUG-005; confirm it fails when the URL is changed to bare `/settings` · `tests/e2e/tests/settings-currency.spec.ts`
-- [ ] **T081** [P] [US9] Change the currency test's navigation to `page.goto('/settings#st-currency')` (FR-005.1); verify with the e2e-local workflow after merge, or locally on `desk-local` with the `local-secrets` values · `tests/e2e/tests/smoke.spec.ts`
+- [x] **T080** [P] [US9] Add a ci-project test (no `@local` tag): sign up, open `/settings#st-currency`, pick EUR, see "Currency updated.", then see the month's spent tile end in EUR (FR-005.2, R22). It passes today because it fills the gap that hid BUG-005; confirm it fails when the URL is changed to bare `/settings` · `tests/e2e/tests/settings-currency.spec.ts`
+- [x] **T081** [P] [US9] Change the currency test's navigation to `page.goto('/settings#st-currency')` (FR-005.1); verify with the e2e-local workflow after merge, or locally on `desk-local` with the `local-secrets` values · `tests/e2e/tests/smoke.spec.ts`
 
 **Checkpoint**: the smoke currency test passes against staging, and CI now covers the same control.
 

@@ -32,7 +32,10 @@ describe('toPanelErrorKind', () => {
 
 describe('connectErrorCopy', () => {
   const fallback = connectErrorCopy('no_such_code');
-  it.each(['provider_unavailable', 'invalid_request'])('has its own copy for %s', (code) => {
-    expect(connectErrorCopy(code)).not.toBe(fallback);
-  });
+  it.each(['provider_unavailable', 'invalid_request', 'feature_unavailable'])(
+    'has its own copy for %s',
+    (code) => {
+      expect(connectErrorCopy(code)).not.toBe(fallback);
+    },
+  );
 });

@@ -184,6 +184,60 @@ describe('ConnectorsView connect outcomes (spec 005 T028)', () => {
     expect(tone).toBe('critical');
   });
 
+  describe('list failures (FR-002.6)', () => {
+    const failList = async (code: string, status: number, onlyOnce = false) => {
+      const err = await apiError(code, status);
+      let first = true;
+      apiFetch.mockImplementation(async (url: string) => {
+        if (url === '/notion/databases') {
+          if (!onlyOnce || first) {
+            first = false;
+            throw err;
+          }
+          return { databases: [db('Ready', 'ready')] };
+        }
+        return { connection: { status: 'connected', direction: 'both', workspaceName: 'W' } };
+      });
+    };
+
+    it('source_unreachable shows an inline message and Try again reloads the list', async () => {
+      await failList('source_unreachable', 503, true);
+      const el = await mount();
+      await vi.waitFor(() => expect(alertText(el)).toContain("Notion couldn't be reached."));
+      expect(alertText(el)).not.toContain('server said so');
+      expect(push).not.toHaveBeenCalled();
+      (await waitButton(el, 'Try again')).click();
+      await vi.waitFor(() => expect(tableSelect(el)).toBeTruthy());
+      expect(alertText(el)).toBe('');
+    });
+
+    it('scope_denied asks to reconnect to share tables', async () => {
+      await failList('scope_denied', 403);
+      const el = await mount();
+      await vi.waitFor(() =>
+        expect(alertText(el)).toContain(
+          'Desk needs access to your Notion tables. Reconnect to share them.',
+        ),
+      );
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it('conflict moves to the reconnect state', async () => {
+      await failList('conflict', 409);
+      const el = await mount();
+      await waitButton(el, 'Reconnect Notion');
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it('any other code gets its own message, never the server text', async () => {
+      await failList('internal', 500);
+      const el = await mount();
+      await vi.waitFor(() => expect(alertText(el)).not.toBe(''));
+      expect(alertText(el)).not.toContain('server said so');
+      expect(push).not.toHaveBeenCalled();
+    });
+  });
+
   it('a 409 from the databases list switches to the Reconnect Notion state, no toast', async () => {
     const conflict = await apiError('conflict', 409);
     apiFetch.mockImplementation(async (url: string) => {
@@ -366,18 +420,53 @@ describe('ConnectorsView create the table (spec 005 BUG-002 Story 6, T057)', () 
     script([db('Unrelated', 'none'), db('Other', 'none'), db('Third', 'none')]);
     const el = await mount();
     const create = await waitButton(el, 'Create Expenses table in Notion');
-    expect(el.textContent).toContain('None of the tables shared with Desk has the expense layout.');
-    expect(el.textContent).toMatch(/3 skipped/);
+    expect(el.textContent).toContain('None of the 3 shared tables has the expense layout.');
+    expect(el.textContent).not.toMatch(/skipped/);
     expect(create.classList.contains('primary')).toBe(true);
     expect(tableSelect(el)).toBeFalsy();
     expect(button(el, 'Link table')).toBeUndefined();
   });
 
-  it('with nothing shared omits the skipped count', async () => {
+  it('with one unmatched table uses the singular', async () => {
+    script([db('Unrelated', 'none')]);
+    const el = await mount();
+    await waitButton(el, 'Create Expenses table in Notion');
+    expect(el.textContent).toContain('None of the 1 shared table has the expense layout.');
+  });
+
+  it('with nothing shared says so, without a count', async () => {
     script([]);
     const el = await mount();
     await waitButton(el, 'Create Expenses table in Notion');
-    expect(el.textContent).not.toMatch(/skipped/);
+    expect(el.textContent).toContain('No tables are shared with Desk yet.');
+    expect(el.textContent).not.toMatch(/skipped|None of the/);
+  });
+
+  it('after a failed Link the pressed button has focus again', async () => {
+    let fail!: () => void;
+    const gate = new Promise<void>((r) => (fail = r));
+    script([db('Fix', 'fixable', ['Currency'])]);
+    const base = apiFetch.getMockImplementation()!;
+    const err = await apiError('source_unreachable', 503);
+    apiFetch.mockImplementation(async (u: string, init?: Init) => {
+      if (u === '/notion/connection' && init?.method === 'PUT') {
+        await gate;
+        throw err;
+      }
+      return base(u, init);
+    });
+    const el = await mount();
+    await vi.waitFor(() => expect(tableSelect(el)).toBeTruthy());
+    choose(tableSelect(el), 'ds-Fix');
+    const link = await waitButton(el, 'Link table');
+    link.focus();
+    link.click();
+    await vi.waitFor(() => expect(link.disabled).toBe(true));
+    const refocus = vi.spyOn(link, 'focus'); // a browser drops focus from a control that becomes disabled
+    fail();
+    await vi.waitFor(() => expect(alertText(el)).toContain('Try again'));
+    await vi.waitFor(() => expect(refocus).toHaveBeenCalled());
+    expect(document.activeElement).toBe(link);
   });
 
   it('Create is disabled while it runs, then the linked state follows the 201', async () => {

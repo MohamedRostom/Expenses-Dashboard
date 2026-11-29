@@ -130,6 +130,34 @@ describe('ConnectionsView — ?reconnect=<id>', () => {
     app.unmount();
   });
 
+  it('shows the unavailable copy, not the server message, when reconnect answers feature_unavailable', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url === '/connections/acc-1/reconnect' && init?.method === 'POST') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              error: { code: 'feature_unavailable', message: 'Provider not configured' },
+            }),
+            { status: 503 },
+          ),
+        );
+      }
+      return fetchMockFor({})(url, init);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    window.history.pushState({}, '', '/settings/connections?reconnect=acc-1');
+    const { el, app } = await mount();
+
+    await vi.waitFor(() =>
+      expect(el.textContent).toContain(
+        "Connecting this provider isn't available on this server yet.",
+      ),
+    );
+    expect(el.textContent).not.toContain('Provider not configured');
+    app.unmount();
+  });
+
   it('ignores a reconnect query param that names no account of the user', async () => {
     const fetchMock = fetchMockFor({ url: 'https://accounts.google.com/o/oauth2/consent' });
     vi.stubGlobal('fetch', fetchMock);
@@ -678,6 +706,16 @@ describe('ConnectionsView — Google connect buttons (BUG-004)', () => {
     const { el, app } = await mount();
     await vi.waitFor(() => expect(button(el, 'Connect Gmail')).toBeDefined());
     expect(button(el, 'Connect Calendar')).toBeUndefined();
+    expect(button(el, 'Connect Gmail')!.classList.contains('primary')).toBe(true);
+    app.unmount();
+  });
+
+  it('with both offered, Connect Calendar is primary and Connect Gmail secondary', async () => {
+    vi.stubGlobal('fetch', fetchWithGoogle(['calendar', 'mail']));
+    const { el, app } = await mount();
+    await vi.waitFor(() => expect(button(el, 'Connect Gmail')).toBeDefined());
+    expect(button(el, 'Connect Calendar')!.classList.contains('primary')).toBe(true);
+    expect(button(el, 'Connect Gmail')!.classList.contains('secondary')).toBe(true);
     app.unmount();
   });
 });

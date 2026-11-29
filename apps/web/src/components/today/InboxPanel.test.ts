@@ -385,6 +385,62 @@ describe('InboxPanel', () => {
       expect(el.textContent).not.toContain("can't be connected");
     });
 
+    it('shows neither empty-state variant until the provider fetch settles', async () => {
+      let settle!: (v: unknown) => void;
+      vi.mocked(getProviders).mockReturnValue(new Promise((r) => (settle = r)) as never);
+      const el = await render(noMailAccounts);
+      await flush();
+      expect(el.querySelector('.empty-state')).toBeNull();
+      expect(el.textContent).not.toContain('Connect a mail account');
+      settle({ providers: [{ id: 'google', capabilities: ['calendar'] }] });
+      await flush();
+      expect(el.textContent).toContain("Mail accounts can't be connected on this server yet.");
+    });
+
+    it('keeps the link when the provider fetch fails', async () => {
+      vi.mocked(getProviders).mockRejectedValue(new Error('boom'));
+      const el = await render(noMailAccounts);
+      await flush();
+      expect(el.textContent).toContain('Connect a mail account');
+    });
+  });
+
+  describe('empty state (BUG-004)', () => {
+    const noMailAccounts = (s: ReturnType<typeof useTodayStore>) => {
+      s.payload = payload({ accounts: [], messages: [] });
+    };
+    const flush = async () => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+      await nextTick();
+    };
+
+    it('says mail cannot be connected when no provider offers mail, with no link', async () => {
+      vi.mocked(getProviders).mockResolvedValue({
+        providers: [{ id: 'google', capabilities: ['calendar'] }],
+      } as never);
+      const el = await render(noMailAccounts);
+      await flush();
+      expect(el.querySelector('.empty-state')?.textContent?.trim()).toBe(
+        "Mail accounts can't be connected on this server yet.",
+      );
+      expect(el.textContent).not.toContain('Connect a mail account');
+    });
+
+    it('does the same for an empty provider list', async () => {
+      vi.mocked(getProviders).mockResolvedValue({ providers: [] } as never);
+      const el = await render(noMailAccounts);
+      await flush();
+      expect(el.textContent).toContain("Mail accounts can't be connected on this server yet.");
+      expect(el.textContent).not.toContain('Connect a mail account');
+    });
+
+    it('keeps the link when a provider offers mail', async () => {
+      const el = await render(noMailAccounts);
+      await flush();
+      expect(el.textContent).toContain('Connect a mail account');
+      expect(el.textContent).not.toContain("can't be connected");
+    });
+
     it('keeps the link when the provider fetch fails', async () => {
       vi.mocked(getProviders).mockRejectedValue(new Error('boom'));
       const el = await render(noMailAccounts);

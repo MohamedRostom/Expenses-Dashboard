@@ -14,6 +14,7 @@ import {
   patchConnection,
   deleteConnection,
 } from '../api/connections.js';
+import { ApiError } from '../api/client.js';
 import { accountErrorCopy, connectErrorCopy } from '../utils/errors.js';
 import { revokeInstructionsFor } from '../utils/privacy-text.js';
 import StandardsForm from '../components/connections/StandardsForm.vue';
@@ -89,7 +90,12 @@ async function startReconnect(accountId: string) {
       passwordNeededFor.value = accountId;
     }
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to reconnect';
+    error.value =
+      err instanceof ApiError && err.code === 'feature_unavailable'
+        ? connectErrorCopy(err.code)
+        : err instanceof Error
+          ? err.message
+          : 'Failed to reconnect';
   }
 }
 
@@ -282,6 +288,7 @@ async function confirmDisconnect() {
                 </Button>
                 <Button
                   v-if="provider.capabilities.includes('mail')"
+                  :variant="provider.capabilities.includes('calendar') ? 'secondary' : 'primary'"
                   :disabled="isLimitReached"
                   @click="navigateToOAuth(provider.id, 'mail')"
                 >

@@ -1,10 +1,17 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import { createApp, nextTick, type Component } from 'vue';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import CalendarPanel from './CalendarPanel.vue';
 import InboxPanel from './InboxPanel.vue';
 import { useTodayStore } from '../../stores/today.js';
+
+// InboxPanel holds its empty state until the provider list settles (spec 005 BUG-005).
+vi.mock('../../api/connections.js', () => ({
+  getProviders: vi
+    .fn()
+    .mockResolvedValue({ providers: [{ id: 'google', capabilities: ['calendar', 'mail'] }] }),
+}));
 
 async function render(panel: Component, setup: (store: ReturnType<typeof useTodayStore>) => void) {
   const stub = { template: '<div />' };
@@ -20,6 +27,7 @@ async function render(panel: Component, setup: (store: ReturnType<typeof useToda
   setup(useTodayStore());
   const el = document.createElement('div');
   createApp(panel).use(pinia).use(router).mount(el);
+  await new Promise((r) => setTimeout(r));
   await nextTick();
   return el.textContent ?? '';
 }

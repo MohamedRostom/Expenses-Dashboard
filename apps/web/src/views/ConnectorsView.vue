@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Button, Dialog, PanelFrame, Select, Skeleton, useToast } from '@desk/ui';
 import {
@@ -23,6 +23,9 @@ const databases = ref<ListNotionDatabasesResponseT['databases']>([]);
 const selectedDataSourceId = ref('');
 const busy = ref<'link' | 'create' | null>(null);
 const writeError = ref('');
+const alertEl = ref<HTMLElement | null>(null);
+// Why the table list couldn't load (FR-002.6); null while it has loaded or hasn't been asked for.
+const listError = ref<{ text: string; retry: boolean } | null>(null);
 const direction = ref<NotionDirectionT>('both');
 const syncing = ref(false);
 const disconnectOpen = ref(false);
@@ -109,6 +112,7 @@ async function load() {
 }
 
 async function loadDatabases() {
+  listError.value = null;
   try {
     const res = await apiFetch<ListNotionDatabasesResponseT>('/notion/databases');
     databases.value = res.databases;
@@ -127,10 +131,17 @@ async function loadDatabases() {
       connection.value = { ...connection.value, status: 'reconnect_needed' };
       return;
     }
-    toast.push(
-      err instanceof ApiError ? err.message : 'Failed to load Notion databases.',
-      'critical',
-    );
+    databases.value = [];
+    const code = err instanceof ApiError ? err.code : '';
+    listError.value =
+      code === 'source_unreachable'
+        ? { text: "Notion couldn't be reached.", retry: true }
+        : code === 'scope_denied'
+          ? {
+              text: 'Desk needs access to your Notion tables. Reconnect to share them.',
+              retry: false,
+            }
+          : { text: "Couldn't load your Notion tables.", retry: true };
   }
 }
 
@@ -185,9 +196,16 @@ async function failWrite(err: unknown, kind: 'link' | 'create') {
   }
 }
 
-async function linkTable() {
+// Disabling a control while it runs drops its focus; hand it back (or to the alert) when done.
+async function restoreFocus(pressed: HTMLElement | null) {
+  await nextTick();
+  (pressed?.isConnected ? pressed : alertEl.value)?.focus();
+}
+
+async function linkTable(e?: Event) {
   const c = chosen.value;
   if (!c || busy.value) return;
+  const pressed = (e?.currentTarget as HTMLElement | null) ?? null;
   busy.value = 'link';
   writeError.value = '';
   try {
@@ -205,11 +223,13 @@ async function linkTable() {
     await failWrite(err, 'link');
   } finally {
     busy.value = null;
+    void restoreFocus(pressed);
   }
 }
 
-async function createTable() {
+async function createTable(e?: Event) {
   if (busy.value) return;
+  const pressed = (e?.currentTarget as HTMLElement | null) ?? null;
   busy.value = 'create';
   writeError.value = '';
   try {
@@ -223,6 +243,7 @@ async function createTable() {
     await failWrite(err, 'create');
   } finally {
     busy.value = null;
+    void restoreFocus(pressed);
   }
 }
 
@@ -334,9 +355,18 @@ onMounted(() => {
 
         <PanelFrame heading="Sync">
           <div class="desk-connectors-body">
-            <p v-if="offered.length === 0">
-              None of the tables shared with Desk has the expense layout.
-              <template v-if="skipped > 0">{{ skipped }} skipped.</template>
+            <p v-if="listError" role="alert" class="desk-connectors-error">
+              {{ listError.text }}
+              <Button v-if="listError.retry" variant="secondary" size="sm" @click="loadDatabases"
+                >Try again</Button
+              >
+            </p>
+            <p v-else-if="offered.length === 0">
+              {{
+                skipped === 0
+                  ? 'No tables are shared with Desk yet.'
+                  : `None of the ${skipped} shared ${skipped === 1 ? 'table' : 'tables'} has the expense layout.`
+              }}
             </p>
             <template v-else>
               <div class="desk-connectors-table">
@@ -373,7 +403,15 @@ onMounted(() => {
                 }}</Button
               >
             </div>
-            <p v-if="writeError" role="alert" class="desk-connectors-error">{{ writeError }}</p>
+            <p
+              v-if="writeError"
+              ref="alertEl"
+              tabindex="-1"
+              role="alert"
+              class="desk-connectors-error"
+            >
+              {{ writeError }}
+            </p>
           </div>
 
           <div class="desk-connectors-actions desk-connectors-body">
@@ -469,8 +507,7 @@ p {
   color: var(--color-fg-muted);
 }
 .desk-connectors-error {
-  padding-inline-start: var(--space-2);
-  border-inline-start: var(--space-1) solid var(--color-critical);
+  color: var(--color-critical);
 }
 .desk-connectors-table,
 .desk-connectors-actions {
