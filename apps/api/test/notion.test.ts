@@ -272,7 +272,7 @@ describe('Notion OAuth + connection', () => {
     expect(body.connection.workspaceName).toBe('Fake Workspace');
   });
 
-  it('lists databases with a compatibility flag', async () => {
+  it('lists databases with their layout match', async () => {
     const user = await h.asUser('notion-list@test.com');
     await connectViaOAuth(user.sessionToken);
 
@@ -283,7 +283,8 @@ describe('Notion OAuth + connection', () => {
         databaseId: string;
         dataSourceId: string;
         title: string;
-        compatible: boolean;
+        match: string;
+        missing: string[];
       }>;
     };
     expect(body.databases.length).toBeGreaterThan(0);
@@ -291,21 +292,108 @@ describe('Notion OAuth + connection', () => {
     // containers of data sources, and queries/writes go against the data source id.
     expect(body.databases[0]!.databaseId).toBeTruthy();
     expect(body.databases[0]!.dataSourceId).toBeTruthy();
-    expect(body.databases[0]!.compatible).toBe(true);
+    // the fake's default table has only Expense, Amount and Date
+    expect(body.databases[0]!.match).toBe('fixable');
+    expect(body.databases[0]!.missing).toContain('Currency');
   });
 
-  it('creates a database with the known layout', async () => {
-    const user = await h.asUser('notion-create@test.com');
-    await connectViaOAuth(user.sessionToken);
+  describe('table choice (BUG-002)', () => {
+    type Opt = { title: string; match: string; missing: string[] };
+    const fresh = async (email: string) => {
+      h.notionFake.resetTables();
+      h.notionFake.patches.length = 0;
+      const user = await h.asUser(email);
+      await connectViaOAuth(user.sessionToken);
+      return user;
+    };
 
-    const res = await user.post('/notion/databases', {
-      parentPageId: 'page-1',
-      title: 'My Expenses',
+    it('lists ready, fixable, none, then by title; trashed tables are absent (FR-002.1)', async () => {
+      const user = await fresh('notion-order@test.com');
+      h.notionFake.clearTables();
+      h.notionFake.addTable('Zed none', 'none');
+      h.notionFake.addTable('Beta fixable', 'fixable');
+      h.notionFake.addTable('Gone', 'trashed');
+      h.notionFake.addTable('Zed ready', 'ready');
+      h.notionFake.addTable('Alpha ready', 'ready');
+      const body = (await (await user.get('/notion/databases')).json()) as { databases: Opt[] };
+      expect(body.databases.map((d) => [d.title, d.match])).toEqual([
+        ['Alpha ready', 'ready'],
+        ['Zed ready', 'ready'],
+        ['Beta fixable', 'fixable'],
+        ['Zed none', 'none'],
+      ]);
+      expect(body.databases[0]!.missing).toEqual([]);
+      expect(body.databases[2]!.missing).toContain('Expense ID');
+      h.notionFake.resetTables();
     });
-    expect(res.status).toBe(201);
-    const body = (await res.json()) as { database: { id: string; dataSourceId: string } };
-    expect(body.database.id).toBeTruthy();
-    expect(body.database.dataSourceId).toBeTruthy();
+
+    it('PUT connection on a fixable table adds its missing columns, then links it (FR-002.3)', async () => {
+      const user = await fresh('notion-put-fixable@test.com');
+      h.notionFake.clearTables();
+      const t = h.notionFake.addTable('Fixable', 'fixable');
+      const res = await user.put('/notion/connection', { ...t, direction: 'both' });
+      expect(res.status).toBe(200);
+      expect(h.notionFake.patches).toHaveLength(1);
+      expect(h.notionFake.patches[0]).toContain('Currency');
+      expect(h.notionFake.patches[0]).not.toContain('Expense');
+      expect((await rowFor(user.userId))!.dataSourceId).toBe(t.dataSourceId);
+      h.notionFake.resetTables();
+    });
+
+    it('PUT connection on a none table is 422 validation_failed and changes nothing (FR-002.4)', async () => {
+      const user = await fresh('notion-put-none@test.com');
+      h.notionFake.clearTables();
+      const t = h.notionFake.addTable('Nope', 'none');
+      const before = await rowFor(user.userId);
+      const res = await user.put('/notion/connection', { ...t, direction: 'both' });
+      expect(res.status).toBe(422);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+        'validation_failed',
+      );
+      expect(await rowFor(user.userId)).toEqual(before);
+      expect(h.notionFake.patches).toEqual([]);
+      h.notionFake.resetTables();
+    });
+
+    it('POST /notion/databases creates the table in the workspace and links it (FR-002.5)', async () => {
+      const user = await fresh('notion-create@test.com');
+      const res = await user.post('/notion/databases', { direction: 'both' });
+      expect(res.status).toBe(201);
+      const body = (await res.json()) as {
+        connection: { databaseId: string; dataSourceId: string; direction: string };
+      };
+      expect(body.connection.databaseId).toBeTruthy();
+      expect(body.connection.dataSourceId).toBeTruthy();
+      expect(body.connection.direction).toBe('both');
+      expect(h.notionFake.lastCreateParent).toEqual({ type: 'workspace', workspace: true });
+      expect((await rowFor(user.userId))!.dataSourceId).toBe(body.connection.dataSourceId);
+    });
+
+    it.each([
+      ['forbidden', 403, 'scope_denied'],
+      ['not_found', 404, 'not_found'],
+      ['server_error', 503, 'source_unreachable'],
+    ] as const)('Notion %s on list, link and create answers %s %s', async (kind, status, code) => {
+      const user = await fresh(`notion-err-${kind}@test.com`);
+      const before = await rowFor(user.userId);
+      const calls: Array<() => Promise<Response>> = [
+        () => user.get('/notion/databases'),
+        () =>
+          user.put('/notion/connection', {
+            databaseId: 'd',
+            dataSourceId: 'ds',
+            direction: 'both',
+          }),
+        () => user.post('/notion/databases', { direction: 'both' }),
+      ];
+      for (const call of calls) {
+        h.notionFake.failNextWith(kind);
+        const res = await call();
+        expect(res.status).toBe(status);
+        expect(((await res.json()) as { error: { code: string } }).error.code).toBe(code);
+      }
+      expect(await rowFor(user.userId)).toEqual(before);
+    });
   });
 
   it('PUT connection reconnecting to the same table resumes links; a different table starts fresh', async () => {
@@ -415,7 +503,7 @@ describe('Notion OAuth + connection', () => {
     expect((await b.get('/notion/connection')).status).toBe(404);
     expect((await b.get('/notion/databases')).status).toBe(404);
     expect((await b.put('/notion/connection', table('b'))).status).toBe(404);
-    expect((await b.post('/notion/databases', { parentPageId: 'p', title: 'T' })).status).toBe(404);
+    expect((await b.post('/notion/databases', { direction: 'both' })).status).toBe(404);
     expect((await b.post('/notion/sync', {})).status).toBe(404);
     expect((await b.delete('/notion/connection')).status).toBe(404);
     expect(await rowFor(a.userId)).toEqual(before);
@@ -789,7 +877,43 @@ describe('Notion token renewal and revoke', () => {
 
     h.notionFake.failNextWith('unauthorized');
     h.notionFake.failNextWith('refresh_refused');
-    await expect(svc.createDatabase(id, 'page', 'T')).rejects.toMatchObject({ status: 409 });
+    await expect(svc.createDatabase(id, 'both')).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('a Notion 403/404/5xx on a database call logs exactly one notion.databases line with only the code', async () => {
+    for (const [kind, code] of [
+      ['forbidden', 'http_403'],
+      ['not_found', 'http_404'],
+      ['server_error', 'http_500'],
+    ] as const) {
+      const { svc, logged } = rig();
+      const id = await connected(svc, `notion-log-${kind}@test.com`);
+      logged.length = 0;
+      h.notionFake.failNextWith(kind);
+      await expect(svc.listDatabases(id)).rejects.toBeDefined();
+      const lines = logged.filter((e) => e.event === 'notion.databases');
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({ notionError: code, hashedUserId: expect.any(String) });
+      const text = JSON.stringify(lines[0]);
+      expect(text).not.toContain(id);
+      expect(text).not.toContain('at-old');
+    }
+  });
+
+  it('createDatabase as the first link enqueues notion.sync, after the table is created', async () => {
+    const { svc, enqueued } = rig();
+    const u = await h.asUser('notion-create-enqueue@test.com');
+    await svc.connect(u.userId, {
+      access_token: 'at',
+      refresh_token: 'rt',
+      workspace_id: 'w',
+      workspace_name: 'W',
+      bot_id: 'b',
+    });
+    enqueued.length = 0;
+    await svc.createDatabase(u.userId, 'both');
+    expect(enqueued).toEqual(['notion.sync']);
+    expect((await rowFor(u.userId))!.databaseId).toBeTruthy();
   });
 
   // PR #49 review: a new workspace's database can't hold the old workspace's pages.

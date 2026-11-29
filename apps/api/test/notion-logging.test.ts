@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { notionConnections } from '@desk/db';
 import { Hono } from 'hono';
 import { startHarness, TEST_SECRET_BOX_KEY, type Harness } from './harness.js';
 import { createSecretBox } from '../src/adapters/secret-box.js';
@@ -78,11 +80,10 @@ describe('Notion failure logging', () => {
       workspace_name: 'W',
       bot_id: 'b',
     });
-    await svc.setConnection(u.userId, {
-      databaseId: 'd',
-      dataSourceId: 'ds',
-      direction: 'to_notion',
-    });
+    await h.db
+      .update(notionConnections)
+      .set({ databaseId: 'd', dataSourceId: 'ds', direction: 'to_notion' })
+      .where(eq(notionConnections.userId, u.userId));
     expect((await svc.syncNow(u.userId)).status).toBe('reconnect_needed');
 
     // 4. failed revoke

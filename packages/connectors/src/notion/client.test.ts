@@ -9,6 +9,7 @@ import refreshInvalid from './fixtures/token-refresh-400-invalid-grant.json' wit
 import revokeOk from './fixtures/revoke-200.json' with { type: 'json' };
 import searchEmpty from './fixtures/search-empty-200.json' with { type: 'json' };
 import { NotionClient, NotionAuthError } from './client.js';
+import { KNOWN_LAYOUT, NotionLayoutError } from './known-layout.js';
 import { FakeNotion } from './fake.js';
 
 function jsonResponse(
@@ -124,7 +125,13 @@ describe('NotionClient (replaying hand-authored 2025-09-03 fixtures)', () => {
     const fetchImpl = vi.fn(async (url: string) => {
       urls.push(url);
       return urls.length === 1
-        ? jsonResponse(200, { properties: { Expense: {}, Amount: {} } })
+        ? jsonResponse(200, {
+            properties: {
+              Expense: { type: 'title' },
+              Amount: { type: 'number' },
+              Date: { type: 'date' },
+            },
+          })
         : jsonResponse(200, { properties: {} });
     });
     const client = new NotionClient('token', fetchImpl as unknown as typeof fetch);
@@ -162,6 +169,91 @@ describe('NotionClient (replaying hand-authored 2025-09-03 fixtures)', () => {
       title: '💷 Expenses',
       properties: {},
     });
+  });
+});
+
+describe('NotionClient table listing, creating and fixing (BUG-002)', () => {
+  const make = (fetchImpl: unknown) => new NotionClient('token', fetchImpl as typeof fetch);
+  const bodyOf = (call: unknown) => JSON.parse((call as [string, RequestInit])[1].body as string);
+
+  it('searchDatabases: page_size 100, follows next_cursor, stops after 10 pages', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, { results: [], next_cursor: 'more', has_more: true }),
+    );
+    await make(fetchImpl).searchDatabases();
+    expect(fetchImpl).toHaveBeenCalledTimes(10);
+    const first = bodyOf(fetchImpl.mock.calls[0]);
+    expect(first).toMatchObject({
+      page_size: 100,
+      filter: { property: 'object', value: 'data_source' },
+    });
+    expect(first.start_cursor).toBeUndefined();
+    expect(bodyOf(fetchImpl.mock.calls[1]).start_cursor).toBe('more');
+  });
+
+  it('searchDatabases: drops in_trash and archived results', async () => {
+    const r = (id: string, extra: object) => ({ id, name: id, properties: {}, ...extra });
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, {
+        results: [r('a', {}), r('b', { in_trash: true }), r('c', { archived: true })],
+        next_cursor: null,
+        has_more: false,
+      }),
+    );
+    const out = await make(fetchImpl).searchDatabases();
+    expect(out.map((d) => d.dataSourceId)).toEqual(['a']);
+  });
+
+  it('createDatabase: workspace parent, known layout, ids from data_sources[0]', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, { id: 'db-new', data_sources: [{ id: 'ds-new' }] }),
+    );
+    const out = await make(fetchImpl).createDatabase('Expenses');
+    const body = bodyOf(fetchImpl.mock.calls[0]);
+    expect(body.parent).toEqual({ type: 'workspace', workspace: true });
+    expect(body.initial_data_source).toEqual({ properties: KNOWN_LAYOUT });
+    expect(out).toEqual({ id: 'db-new', dataSourceId: 'ds-new' });
+  });
+
+  const scripted = (properties: unknown) =>
+    vi.fn(async (_url: string, init: RequestInit) =>
+      init.method === 'GET' ? jsonResponse(200, { properties }) : jsonResponse(200, {}),
+    );
+  const patches = (f: ReturnType<typeof scripted>) =>
+    f.mock.calls.filter((c) => c[1].method === 'PATCH');
+
+  it('ensureLayout: refuses a none table without any PATCH', async () => {
+    const f = scripted({ Name: { type: 'title' } });
+    await expect(make(f).ensureLayout('ds')).rejects.toBeInstanceOf(NotionLayoutError);
+    expect(patches(f)).toHaveLength(0);
+  });
+
+  it('ensureLayout: PATCHes only the missing names of a fixable table', async () => {
+    const f = scripted({
+      Expense: { type: 'title' },
+      Amount: { type: 'number' },
+      Date: { type: 'date' },
+      Category: { type: 'select' },
+      'Paid with': { type: 'select' },
+      Kind: { type: 'select' },
+      Notes: { type: 'rich_text' },
+      'Added via': { type: 'select' },
+    });
+    const out = await make(f).ensureLayout('ds');
+    expect(out.added).toEqual(['Currency', 'Expense ID']);
+    expect(patches(f)).toHaveLength(1);
+    expect(bodyOf(patches(f)[0])).toEqual({
+      properties: { Currency: KNOWN_LAYOUT.Currency, 'Expense ID': KNOWN_LAYOUT['Expense ID'] },
+    });
+  });
+
+  it('ensureLayout: sends no PATCH for a ready table', async () => {
+    const full = Object.fromEntries(
+      Object.entries(KNOWN_LAYOUT).map(([n, v]) => [n, { type: Object.keys(v as object)[0] }]),
+    );
+    const f = scripted(full);
+    expect(await make(f).ensureLayout('ds')).toEqual({ added: [] });
+    expect(patches(f)).toHaveLength(0);
   });
 });
 
@@ -287,10 +379,55 @@ describe('FakeNotion (same scenarios as NotionClient, in-memory)', () => {
     await expect(fake.queryDataSource('ds-1')).rejects.toBeInstanceOf(NotionAuthError);
   });
 
-  it('ensureLayout: adds the missing known-layout properties to the sparse starting layout', async () => {
+  it('ensureLayout: adds the missing columns to the default fixable table and records the PATCH', async () => {
     const fake = new FakeNotion();
-    const result = await fake.ensureLayout('db-1');
-    expect(result.added).toContain('Currency');
-    expect(result.added).toContain('Expense ID');
+    const result = await fake.ensureLayout('fake-db-1');
+    expect(result.added).toEqual([
+      'Currency',
+      'Category',
+      'Paid with',
+      'Kind',
+      'Notes',
+      'Added via',
+      'Expense ID',
+    ]);
+    expect(fake.patches).toEqual([result.added]);
+    expect((await fake.searchDatabases())[0]?.properties.Currency).toEqual({ type: 'select' });
+  });
+
+  it('ensureLayout: refuses a none table, treats an unknown id as ready', async () => {
+    const fake = new FakeNotion();
+    const bad = fake.addTable('Other', 'none');
+    await expect(fake.ensureLayout(bad.dataSourceId)).rejects.toBeInstanceOf(NotionLayoutError);
+    expect(await fake.ensureLayout('who-knows')).toEqual({ added: [] });
+    expect(fake.patches).toEqual([]);
+  });
+
+  it('createDatabase: adds its own ready table and records the parent', async () => {
+    const fake = new FakeNotion();
+    const created = await fake.createDatabase('Expenses');
+    expect(fake.lastCreateParent).toEqual({ type: 'workspace', workspace: true });
+    const all = await fake.searchDatabases();
+    expect(all.find((d) => d.dataSourceId === created.dataSourceId)?.title).toBe('Expenses');
+    expect(await fake.ensureLayout(created.dataSourceId)).toEqual({ added: [] });
+  });
+
+  it.each([
+    ['forbidden', 403],
+    ['not_found', 404],
+    ['server_error', 500],
+  ] as const)('failNextWith(%s): searchDatabases throws status %s once', async (kind, status) => {
+    const fake = new FakeNotion();
+    fake.failNextWith(kind);
+    await expect(fake.searchDatabases()).rejects.toMatchObject({ status });
+    await expect(fake.searchDatabases()).resolves.toBeDefined();
+  });
+
+  it('clearTables empties the list; a trashed table carries inTrash', async () => {
+    const fake = new FakeNotion();
+    fake.clearTables();
+    expect(await fake.searchDatabases()).toEqual([]);
+    fake.addTable('Old', 'trashed');
+    expect((await fake.searchDatabases())[0]).toMatchObject({ title: 'Old', inTrash: true });
   });
 });

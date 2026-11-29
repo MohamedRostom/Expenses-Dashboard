@@ -15,7 +15,8 @@ import {
   NotionClient,
   NotionAuthError,
   NotionApiError,
-  KNOWN_LAYOUT,
+  NotionLayoutError,
+  classifyLayout,
 } from '@desk/connectors/notion';
 import type { NotionPageResult } from '@desk/connectors/notion';
 import {
@@ -71,18 +72,6 @@ const ADDED_VIA_TO_NOTION: Record<string, string> = {
   phone: 'Phone',
   import: 'Dashboard', // no "Import" option in KNOWN_LAYOUT — closest fit
 };
-
-/** Does `db.properties` collide on a KNOWN_LAYOUT property name with an incompatible type?
- * ensureLayout is additive-only, so anything else is fine to connect to. */
-function isCompatible(properties: Record<string, unknown>): boolean {
-  for (const [name, spec] of Object.entries(KNOWN_LAYOUT)) {
-    const existing = properties[name] as { type?: string } | undefined;
-    if (!existing) continue;
-    const expectedType = Object.keys(spec as Record<string, unknown>)[0];
-    if (existing.type && expectedType && existing.type !== expectedType) return false;
-  }
-  return true;
-}
 
 export function createNotionService(
   db: Db,
@@ -376,31 +365,56 @@ export function createNotionService(
     }
   }
 
-  /** Database calls the user makes from Settings: a connection Notion no longer accepts is a 409
-   * conflict (as in routes/connections.ts), so the UI can show its reconnect state. */
+  /** Database calls the user makes from Settings. A connection Notion no longer accepts is a 409
+   * conflict (as in routes/connections.ts), so the UI can show its reconnect state; withFreshToken
+   * has already logged that case. Every other failure is logged once here with Notion's code. */
   async function databaseCall<T>(userId: string, fn: (n: NotionClient) => Promise<T>) {
     try {
       return await withFreshToken(userId, 'notion.databases', fn);
     } catch (err) {
+      if (err instanceof ApiError) throw err; // e.g. no connection: 404 from requireConnection
       if (err instanceof NotionAuthError) {
         throw new ApiError('conflict', 'Notion needs to be reconnected', 409);
       }
-      throw err;
+      if (err instanceof NotionLayoutError) {
+        await logFailure('notion.databases', 'layout_refused', userId, err);
+        throw new ApiError('validation_failed', 'That table cannot be used for expenses', 422);
+      }
+      await logFailure('notion.databases', 'failed', userId, err);
+      if (err instanceof NotionApiError && err.status === 403) {
+        throw new ApiError('scope_denied', 'Notion did not share that table', 403);
+      }
+      if (err instanceof NotionApiError && err.status === 404) {
+        throw new ApiError('not_found', 'That table is no longer in Notion', 404);
+      }
+      throw new ApiError('source_unreachable', 'Notion is unavailable', 503);
     }
   }
 
+  const MATCH_ORDER = { ready: 0, fixable: 1, none: 2 };
+
   async function listDatabases(userId: string) {
     const dbs = await databaseCall(userId, (n) => n.searchDatabases());
-    return dbs.map((d) => ({
-      databaseId: d.databaseId,
-      dataSourceId: d.dataSourceId,
-      title: d.title,
-      compatible: isCompatible(d.properties),
-    }));
+    return dbs
+      .map((d) => ({
+        databaseId: d.databaseId,
+        dataSourceId: d.dataSourceId,
+        title: d.title,
+        ...classifyLayout(d.properties),
+      }))
+      .sort(
+        (a, b) => MATCH_ORDER[a.match] - MATCH_ORDER[b.match] || a.title.localeCompare(b.title),
+      );
   }
 
-  async function createDatabase(userId: string, parentPageId: string, title: string) {
-    return await databaseCall(userId, (n) => n.createDatabase(parentPageId, title));
+  /** Creates the "Expenses" table in the workspace and links it (first link starts the sync). */
+  async function createDatabase(userId: string, direction: 'to_notion' | 'from_notion' | 'both') {
+    const created = await databaseCall(userId, (n) => n.createDatabase('Expenses'));
+    await setConnection(userId, {
+      databaseId: created.id,
+      dataSourceId: created.dataSourceId,
+      direction,
+    });
   }
 
   /** PUT /notion/connection: reconnecting to the same table resumes links; to a different
@@ -417,6 +431,9 @@ export function createNotionService(
     const conn = await requireConnection(userId);
     const changingDatabase = conn.databaseId !== null && conn.databaseId !== input.databaseId;
     const isFirstConnection = conn.databaseId === null;
+
+    // Fix the table's layout (or refuse it) before anything is stored or scheduled.
+    await databaseCall(userId, (n) => n.ensureLayout(input.dataSourceId));
 
     await db
       .update(notionConnections)

@@ -4,7 +4,7 @@ import {
   type NotionPageResult,
   type QueryDataSourceResult,
 } from './client.js';
-import { KNOWN_LAYOUT } from './known-layout.js';
+import { KNOWN_LAYOUT, NotionLayoutError, classifyLayout } from './known-layout.js';
 import queryFixture from './fixtures/query-data-source.json' with { type: 'json' };
 
 let pageCounter = 0;
@@ -14,18 +14,71 @@ let pageCounter = 0;
  * for the (later) sync service's own tests without a real Notion workspace. */
 export class FakeNotion {
   private readonly pages = new Map<string, NotionPageResult>();
-  private readonly databaseProperties = new Set<string>(['Expense', 'Amount']); // a sparse starting layout, like Rostom's existing table
-  private failNext: 'rate_limited' | 'unauthorized' | null = null;
+  private readonly tables = new Map<string, FakeTable>();
+  private tableCounter = 0;
+  private failNext: 'rate_limited' | 'unauthorized' | FakeApiFailure | null = null;
   private failOauth: 'refresh_refused' | 'revoke_error' | null = null;
   private sharedContent = true;
   private tokenCounter = 0;
 
   constructor(seed: NotionPageResult[] = queryFixture.response.body.results as NotionPageResult[]) {
     for (const p of seed) this.pages.set(p.id, p);
+    this.resetTables();
+  }
+
+  /** Added column names of each PATCH the fake received, in order (assert "only X was added"). */
+  readonly patches: string[][] = [];
+  /** The parent of the last createDatabase call. */
+  lastCreateParent: Record<string, unknown> | null = null;
+
+  /** Back to the one default shared table: like Rostom's, Expense/Amount/Date only (fixable). */
+  resetTables(): void {
+    this.tables.clear();
+    this.tables.set('fake-db-1', {
+      databaseId: 'fake-db-1',
+      dataSourceId: 'fake-db-1',
+      title: '💷 Expenses',
+      properties: typed(CORE),
+      inTrash: false,
+    });
+  }
+
+  clearTables(): void {
+    this.tables.clear();
+  }
+
+  /** Scripts a shared table: ready (every column), fixable (core three), none (a `Name` title
+   * only, can't be fixed) or trashed (ready, but in the bin). */
+  addTable(title: string, kind: 'ready' | 'fixable' | 'none' | 'trashed'): FakeIds {
+    this.tableCounter += 1;
+    const ids = {
+      databaseId: `fake-db-s${this.tableCounter}`,
+      dataSourceId: `fake-ds-${this.tableCounter}`,
+    };
+    this.tables.set(ids.dataSourceId, {
+      ...ids,
+      title,
+      properties:
+        kind === 'fixable'
+          ? typed(CORE)
+          : kind === 'none'
+            ? { Name: { type: 'title' } }
+            : typed(Object.keys(KNOWN_LAYOUT)),
+      inTrash: kind === 'trashed',
+    });
+    return ids;
+  }
+
+  /** A data source's typed columns. An id the fake doesn't know is a ready table. */
+  describeTable(dataSourceId: string): Record<string, { type: string }> {
+    this.maybeFail();
+    return this.tables.get(dataSourceId)?.properties ?? typed(Object.keys(KNOWN_LAYOUT));
   }
 
   /** Makes the next call throw/behave as if Notion returned this status once. */
-  failNextWith(kind: 'rate_limited' | 'unauthorized' | 'refresh_refused' | 'revoke_error'): void {
+  failNextWith(
+    kind: 'rate_limited' | 'unauthorized' | 'refresh_refused' | 'revoke_error' | FakeApiFailure,
+  ): void {
     if (kind === 'refresh_refused' || kind === 'revoke_error') this.failOauth = kind;
     else this.failNext = kind;
   }
@@ -70,6 +123,15 @@ export class FakeNotion {
     if (this.failNext === 'unauthorized') {
       this.failNext = null;
       throw new NotionAuthError();
+    }
+    if (
+      this.failNext === 'forbidden' ||
+      this.failNext === 'not_found' ||
+      this.failNext === 'server_error'
+    ) {
+      const status = { forbidden: 403, not_found: 404, server_error: 500 }[this.failNext];
+      this.failNext = null;
+      throw new NotionApiError(`Notion ${status}`, status);
     }
     if (this.failNext === 'rate_limited') {
       // A real 429 is retried once by NotionClient and then succeeds — the fake models that
@@ -138,35 +200,46 @@ export class FakeNotion {
       databaseId: string;
       dataSourceId: string;
       title: string;
-      properties: Record<string, unknown>;
+      properties: Record<string, { type: string }>;
+      inTrash: boolean;
     }>
   > {
     this.maybeFail();
-    return [
-      {
-        databaseId: 'fake-db-1',
-        dataSourceId: 'fake-db-1',
-        title: '💷 Expenses',
-        properties: Object.fromEntries([...this.databaseProperties].map((n) => [n, {}])),
-      },
-    ];
+    return [...this.tables.values()].map((t) => ({ ...t, properties: { ...t.properties } }));
   }
 
   async createDatabase(
-    _parentPageId: string,
     title: string,
+    parent: Record<string, unknown> = { type: 'workspace', workspace: true },
   ): Promise<{ id: string; dataSourceId: string }> {
     this.maybeFail();
-    const id = `fake-db-created-${title.replace(/\s+/g, '-').toLowerCase()}`;
-    for (const name of Object.keys(KNOWN_LAYOUT)) this.databaseProperties.add(name);
-    return { id, dataSourceId: id };
+    this.lastCreateParent = parent;
+    const ids = this.addTable(title, 'ready');
+    return { id: ids.databaseId, dataSourceId: ids.dataSourceId };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for parity with the real NotionClient's signature that callers rely on.
-  async ensureLayout(_databaseId: string): Promise<{ added: string[] }> {
+  async ensureLayout(dataSourceId: string): Promise<{ added: string[] }> {
     this.maybeFail();
-    const missing = Object.keys(KNOWN_LAYOUT).filter((name) => !this.databaseProperties.has(name));
-    for (const name of missing) this.databaseProperties.add(name);
+    const table = this.tables.get(dataSourceId);
+    if (!table) return { added: [] }; // an unknown id is a ready table
+    const { match, missing } = classifyLayout(table.properties);
+    if (match === 'none') throw new NotionLayoutError();
+    if (missing.length === 0) return { added: [] };
+    Object.assign(table.properties, typed(missing));
+    this.patches.push(missing);
     return { added: missing };
   }
 }
+
+type FakeApiFailure = 'forbidden' | 'not_found' | 'server_error';
+type FakeIds = { databaseId: string; dataSourceId: string };
+type FakeTable = FakeIds & {
+  title: string;
+  properties: Record<string, { type: string }>;
+  inTrash: boolean;
+};
+const CORE = ['Expense', 'Amount', 'Date'];
+const typed = (names: string[]): Record<string, { type: string }> =>
+  Object.fromEntries(
+    names.map((n) => [n, { type: Object.keys(KNOWN_LAYOUT[n] as object)[0] as string }]),
+  );

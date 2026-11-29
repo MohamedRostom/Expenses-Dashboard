@@ -139,8 +139,10 @@ export function createNotionRoutes(deps: NotionRoutesDeps) {
   app.post('/notion/databases', async (c) => {
     const user = requireAuth(c);
     const input = CreateNotionDatabaseRequest.parse(await c.req.json());
-    const created = await deps.notion.createDatabase(user.id, input.parentPageId, input.title);
-    return c.json({ database: created }, 201);
+    await deps.notion.createDatabase(user.id, input.direction);
+    const conn = await deps.notion.getConnection(user.id);
+    if (!conn) throw new ApiError('not_found', 'No Notion connection', 404);
+    return c.json({ connection: toConnectionResponse(conn) }, 201);
   });
 
   app.post('/notion/sync', async (c) => {
