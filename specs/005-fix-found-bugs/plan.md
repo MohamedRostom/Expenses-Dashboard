@@ -299,3 +299,34 @@ apps/web/src/components/today/InboxPanel.vue (+ .test.ts)    # empty state branc
 ```
 
 **Structure Decision**: two web components and their tests; no file shared with BUG-002 or BUG-003.
+
+---
+
+# BUG-005 and BUG-006: nightly smoke drift, staging cold-start health check
+
+**Branch**: `fix/005-bug-002-notion-database` | **Date**: 2026-11-29 | **Spec**: [spec.md](./spec.md), Stories 9 and 10, FR-005.1–.2, FR-006.1–.2
+
+## Summary
+
+BUG-005 is a test that lost its way: Settings gained tabs on 2026-11-25 and the `@local` smoke test still opens the Account tab. The fix opens `/settings#st-currency`, the hash link `SettingsView.vue` already resolves (line 152). A new ci-project test changes the default currency the same way, so the next layout change fails a pull request instead of the nightly run. BUG-006 is operational. Staging scales to zero, and a wake logged a failed health check while the app was still booting. The plan reproduces it on purpose, raises the check's grace period in `infra/fly/fly.toml`, and leaves the always-on choice to Rostom because it costs money. No app code changes. Research R22 and R23 hold the reasoning.
+
+## Constitution Check (BUG-005, BUG-006)
+
+| Principle | Check | Result |
+|---|---|---|
+| I. Test-First | BUG-005 is a test defect: the fixed smoke test is the proof, and the new ci test closes the gap that hid it. BUG-006 is proved by forced wakes (SC-006.1). | Pass |
+| II. One Codebase, Two Runtimes | Fly config only; Workers has no machine to wake. | Pass |
+| III. Money Is Exact; IV. Every User Is an Island | Not touched. | Pass |
+| V. Decide Once, Write It Down | R22, R23; the always-on choice is recorded as Rostom's (FR-006.2). | Pass |
+| VI. Simplicity and Finished Surfaces | One URL, one test file, one config value. | Pass |
+| Security baseline | Nothing new. | Pass |
+
+## Project Structure (BUG-005, BUG-006)
+
+```text
+tests/e2e/tests/smoke.spec.ts               # /settings#st-currency
+tests/e2e/tests/settings-currency.spec.ts   # new ci-project test of the same control
+infra/fly/fly.toml                          # health check grace_period
+```
+
+**Structure Decision**: tests and one config value; no file shared with BUG-002 to BUG-004.

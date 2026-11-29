@@ -26,6 +26,8 @@ A bug belongs here when it was found on a deployed environment (preview, staging
 | BUG-002 | Linking Notion needs an expenses table the user built by hand | 2026-11-29, after the BUG-001 fix (PR #49) | Every environment with Notion configured | High — a new user can't start syncing | Open |
 | BUG-003 | Connecting Google shows raw `{"error":{"code":"validation_failed","message":"Provider not configured"}}` | 2026-11-29, on staging | Staging and production (Google and Microsoft) | High — calendar and mail panels can't be connected | Open |
 | BUG-004 | "Connect a mail account" leads to Google's calendar consent; Gmail can't be connected directly | 2026-11-29, on staging with `panels.google_mail` on | Every environment where Google mail is offered | Medium — Gmail only reachable through "Add mail" on a calendar account | Open |
+| BUG-005 | Nightly e2e-local smoke fails: "changing the default currency" can't find the currency control | 2026-11-28, e2e-local run 46130970726 | Staging, through the `desk-local` runner | Medium — the nightly post-deploy check is red, which hides real regressions | Open |
+| BUG-006 | Staging health check fails when the machine wakes from auto-stop | 2026-11-29, staging Fly logs | Staging (production shares `infra/fly/fly.toml`) | Low — a failed check and a slow first request after idle; in-process jobs pause while stopped | Open |
 
 ### BUG-001 diagnosis (recorded 2026-09-26)
 
@@ -46,6 +48,14 @@ Two product defects turn that missing configuration into a dead end. The Connect
 ### BUG-004 diagnosis (recorded 2026-11-29)
 
 With every panel flag on in staging, including `panels.google_mail`, the inbox panel's "Connect a mail account" link opens Connections. There, the Google card has a single button, Connect Calendar, hard-wired to ask Google for calendar access. Choosing it shows Google's calendar consent screen again. The server offers Google with both calendar and mail, but the page only builds a mail request through "Add mail" on an account already connected for calendar. That breaks spec 002 FR-001: a user can't connect a mailbox from a provider directly. When no provider offers mail, the same inbox link still leads to a page where nothing can connect mail.
+
+### BUG-005 diagnosis (recorded 2026-11-29)
+
+On 2026-11-25 (commit `11d0012`) Settings became tabbed, and Default currency moved to the Preferences tab. The `@local` smoke test still opens `/settings`, which lands on the Account tab, so its wait for the "Default currency" combobox runs out at 150 s on both the first try and the retry (page snapshot from the runner confirms the Account tab was showing). No ci-project test changes the default currency through Settings, so CI stayed green; only the nightly e2e-local run against real staging saw the drift. The other `@local` specs that open Settings already use hash links (`#st-sessions`) and still pass.
+
+### BUG-006 diagnosis (recorded 2026-11-29)
+
+Staging runs one machine with `auto_stop_machines = "stop"` and `min_machines_running = 0`. After idle, Fly's proxy stops it (2026-11-29 01:47:06, exit 130, requested stop), and the next request starts it again. The app took about four seconds to boot, run migrations and listen (01:49:25 to 01:49:29). The health check reported a failure at 01:49:26, inside that window and inside the configured 10 s grace period, with Fly's warning that requests may fail intermittently. While the machine is stopped, the in-process job runner is stopped too, so jobs such as the currency re-derive wait for the next wake or the hourly safety net. Fly's CLI keeps only the last ~100 log lines, so earlier occurrences can't be counted from it.
 
 ## Clarifications
 
@@ -210,6 +220,32 @@ A user whose inbox panel is empty follows "Connect a mail account" and finds a w
 
 ---
 
+### User Story 9 - The nightly smoke run stays green while staging is healthy (BUG-005, Priority: P2)
+
+Rostom trusts a red nightly e2e-local run to mean staging broke, not that a test lost its way after a layout change.
+
+**Independent Test**: Run the smoke spec's currency test on `desk-local` against staging and see it pass; then confirm a ci-project test covers the same Settings control.
+
+**Acceptance Scenarios**:
+
+1. **Given** Settings with tabs, **When** the smoke test changes the default currency, **Then** it opens the Preferences tab through `/settings#st-currency` and passes.
+2. **Given** a future change that moves the currency control, **When** CI runs, **Then** a ci-project test fails on the pull request, before any nightly run.
+
+---
+
+### User Story 10 - Waking staging doesn't report a failure (BUG-006, Priority: P3)
+
+The first request after staging has been idle is served without a failed health check, and Rostom decides, knowing the cost, whether staging stays awake.
+
+**Independent Test**: Stop the staging machine, send one request, and read the logs from the wake.
+
+**Acceptance Scenarios**:
+
+1. **Given** a stopped staging machine, **When** a request wakes it, **Then** no health check failure is logged before the app listens.
+2. **Given** a machine that was stopped while jobs were due, **When** it wakes, **Then** those jobs run within one runner cycle.
+
+---
+
 ### Edge Cases
 
 - A connect attempt returns to the dashboard after the user signed out, or signed in as a different account, in between: nothing is stored and the user sees the expired-attempt message.
@@ -257,6 +293,10 @@ A user whose inbox panel is empty follows "Connect a mail account" and finds a w
 - **FR-004.1**: When a provider offers mail, Connections MUST let the user connect it for mail directly, without connecting calendar first. For Google this is a Connect Gmail button beside Connect Calendar that requests the mail capability only.
 - **FR-004.2**: When no provider offers mail, the inbox panel's empty state MUST say mail accounts can't be connected on this server yet and MUST NOT link to Connections. If the provider list can't be loaded, the link stays.
 - **FR-004.3**: Each scenario in Story 8 MUST be covered by an automated test, and the missing Connect Gmail MUST have a test that fails against today's behaviour before the fix is written.
+- **FR-005.1**: The `@local` smoke test MUST reach Default currency through `/settings#st-currency`.
+- **FR-005.2**: A ci-project test MUST change the default currency through the Settings screen by the same route, so a Settings layout change fails CI before the nightly run.
+- **FR-006.1**: A wake from auto-stop MUST NOT log a failed health check before the app listens. The grace period is raised to cover boot plus migrations, in the one `fly.toml` staging and production share.
+- **FR-006.2**: Whether staging keeps one machine running (`min_machines_running = 1`) is Rostom's decision because it costs money. Until he decides, cold starts stay and the hourly jobs safety net remains the backstop.
 
 ### Key Entities
 
@@ -283,6 +323,8 @@ A user whose inbox panel is empty follows "Connect a mail account" and finds a w
 - **SC-003.3**: After the owner adds the Google panels secrets, a staging user goes from Connect Google to Google's consent screen in one click.
 - **SC-004.1**: With Gmail offered, a user goes from the inbox panel's empty state to Google's consent screen asking for mail in two clicks, without connecting calendar first.
 - **SC-004.2**: With no mail provider offered, 0 inbox empty states link to a page that can't connect mail.
+- **SC-005.1**: Three consecutive nightly e2e-local runs pass after the fix.
+- **SC-006.1**: Five forced wakes of staging log 0 failed health checks.
 
 ## Assumptions
 

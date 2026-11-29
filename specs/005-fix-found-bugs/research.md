@@ -187,3 +187,23 @@ The message comes from `apps/api/src/routes/connections.ts:248`. `deps.google` t
 **Rationale**: spec 002 grants connector scopes per connection and per capability, so a user may want Gmail without calendar. The server already advertises mail when the flag allows it, so the fix belongs where the page ignores that.
 
 **Alternatives considered**: one "Connect Google" asking for both (it requests a restricted Gmail scope from users who only want calendar); a `?capability=mail` deep link from the inbox (the page would still need the button, and the button alone fixes the path).
+
+---
+
+# Research: BUG-005 and BUG-006
+
+## R22: Keep the nightly smoke test on the moved control, and make CI notice the next move
+
+**Decision**: the smoke test opens `/settings#st-currency`. `selectFromHash` in `SettingsView.vue` maps `#st-<section>` to its tab, so this lands on Preferences. A new ci-project test, `settings-currency.spec.ts`, changes the default currency the same way and checks the month total's currency.
+
+**Rationale**: the other `@local` Settings tests already use hash links (`#st-sessions`) and kept passing. The ci test is the missing guard: Settings changes run through CI on every pull request, while e2e-local only runs nightly on `main`.
+
+**Alternatives considered**: clicking the Preferences tab by name (breaks again if the tab is renamed, while the section id is the page's own anchor); tagging the smoke test to run in CI too (it needs real staging and a registered account).
+
+## R23: Waking staging without a failed health check
+
+**Decision**: first reproduce it: stop the machine, wake it with one request, and read the logs. Then raise `grace_period` from `10s` to `30s` in `[[http_service.checks]]` and repeat five wakes (SC-006.1). Keep `auto_stop_machines` and `min_machines_running = 0` until Rostom decides on cost.
+
+**Rationale**: the app needs about four seconds to boot and migrate, and the logged failure fell inside that window. A longer grace period costs nothing. The check logged a failure one second after start, inside the existing 10 s grace, so the cause may also be the proxy probing before the app is ready. The reproduction tells which one it is before more is changed.
+
+**Alternatives considered**: `min_machines_running = 1` (removes cold starts and keeps the job runner alive, but it's a recurring cost and the file is shared with production, so it's Rostom's call); moving migrations out of start-up (a larger change for a four-second boot).

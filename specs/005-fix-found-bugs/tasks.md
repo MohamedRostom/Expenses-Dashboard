@@ -6,7 +6,7 @@
 
 **Tests**: included and mandatory. Constitution Principle I and FR-001.11 require every behaviour change to start with a failing test, so each story lists its tests first; each test must be run and seen failing before its implementation task starts.
 
-**Living spec**: Phases 1–8 cover BUG-001; Phases 9–13 (T045–T079, at the end of this file) cover BUG-002, BUG-003 and BUG-004. A later bug appends its own phases with IDs continuing from the last task here — never renumber.
+**Living spec**: Phases 1–8 cover BUG-001; Phases 9–15 (T045–T084, at the end of this file) cover BUG-002 to BUG-006. A later bug appends its own phases with IDs continuing from the last task here — never renumber.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -213,7 +213,7 @@ One agent on US1 while another does Phase 2; then US3 and US4 in parallel, coord
 
 ---
 
-# BUG-002, BUG-003 and BUG-004 (added 2026-11-29)
+# BUG-002 to BUG-006 (added 2026-11-29)
 
 **Input**: spec.md Stories 5–7 (FR-002.1–.8, FR-003.1–.5, SC-002.1–.4, SC-003.1–.3), plan.md §BUG-002 and §BUG-003, research.md R12–R20, data-model.md §BUG-002 changes.
 
@@ -221,7 +221,7 @@ One agent on US1 while another does Phase 2; then US3 and US4 in parallel, coord
 
 **Tests**: mandatory and written first, as for BUG-001. Each test task is run and seen failing before the implementation it guards.
 
-**Ownership**: every file below has one owner phase. Stories 5 and 6 edit the same screen (`ConnectorsView.vue`) and the same server files, so their server work is foundational (Phase 9) and their screen work ships as one phase (Phase 10). Story 7 (BUG-003) shares no file with BUG-002, so Phase 11 can run alongside Phases 9 and 10. Story 8 (BUG-004) owns two other web files, so Phase 12 can run alongside all three.
+**Ownership**: every file below has one owner phase. Stories 5 and 6 edit the same screen (`ConnectorsView.vue`) and the same server files, so their server work is foundational (Phase 9) and their screen work ships as one phase (Phase 10). Story 7 (BUG-003) shares no file with BUG-002, so Phase 11 can run alongside Phases 9 and 10. Story 8 (BUG-004) owns two other web files, so Phase 12 can run alongside all three. Stories 9 and 10 (BUG-005, BUG-006) touch only tests and Fly config, so Phases 13 and 14 can run alongside everything.
 
 ---
 
@@ -370,25 +370,55 @@ Files: `apps/web/src/views/ConnectionsView.vue`, `apps/web/src/views/Connections
 
 ---
 
-## Phase 13: Polish (BUG-002 to BUG-004)
+## Phase 13: User Story 9, nightly smoke follows Settings (BUG-005, P2)
+
+Files: `tests/e2e/tests/smoke.spec.ts`, `tests/e2e/tests/settings-currency.spec.ts` (new)
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T071** [P] Add `[Unreleased] → Fixed` lines for BUG-002 (find, fix, create and link the Notion table) BUG-003 (connect never shows JSON; credentials reach staging and production) and BUG-004 (Connect Gmail directly; honest inbox empty state) · `CHANGELOG.md`
+- [ ] **T080** [P] [US9] Add a ci-project test (no `@local` tag): sign up, open `/settings#st-currency`, pick EUR, see "Currency updated.", then see the month's spent tile end in EUR (FR-005.2, R22). It passes today because it fills the gap that hid BUG-005; confirm it fails when the URL is changed to bare `/settings` · `tests/e2e/tests/settings-currency.spec.ts`
+- [ ] **T081** [P] [US9] Change the currency test's navigation to `page.goto('/settings#st-currency')` (FR-005.1); verify with the e2e-local workflow after merge, or locally on `desk-local` with the `local-secrets` values · `tests/e2e/tests/smoke.spec.ts`
+
+**Checkpoint**: the smoke currency test passes against staging, and CI now covers the same control.
+
+---
+
+## Phase 14: User Story 10, waking staging cleanly (BUG-006, P3)
+
+Files: `infra/fly/fly.toml`
+
+- [ ] **T082** [US10] `needs-rostom` go-ahead (it stops staging briefly): reproduce with `flyctl machine stop 2870903ce35748 -a ros-desk-staging`, one `curl -s -o /dev/null -w '%{http_code} %{time_total}' https://ros-desk-staging.fly.dev/healthz`, then `flyctl logs -a ros-desk-staging --no-tail`; record the wake time and whether and when a check failed (R23) · (no file)
+
+**⟶ Wait, then:**
+
+- [ ] **T083** [US10] Raise `grace_period` from `"10s"` to `"30s"` under `[[http_service.checks]]` (FR-006.1). After the next staging deploy, repeat T082's wake five times (SC-006.1). If a check still fails inside the grace window, record it in the BUG-006 diagnosis and keep the bug open rather than changing more · `infra/fly/fly.toml`
+- [ ] **T084** `needs-rostom`: decide whether staging keeps one machine running (`min_machines_running = 1`). It costs money, and the file is shared with production, so a staging-only value would be set at deploy time, not in the shared file (FR-006.2) · (no file)
+
+**Checkpoint**: waking staging logs no failed check, or the remaining cause is written down.
+
+---
+
+## Phase 15: Polish (BUG-002 to BUG-006)
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T071** [P] Add `[Unreleased] → Fixed` lines for BUG-002 (find, fix, create and link the Notion table) BUG-003 (connect never shows JSON; credentials reach staging and production) BUG-004 (Connect Gmail directly; honest inbox empty state), BUG-005 (nightly smoke follows the Settings tabs) and BUG-006 (no failed health check on wake) · `CHANGELOG.md`
 - [ ] **T072** [P] Validate against the Success Criteria: lint, typecheck, unit, API (coverage on `apps/api` not lower than `main` and at least 85 %), `pnpm worker:build`, OpenAPI not stale, and e2e `pnpm test:e2e --project=ci` at `--workers=2`; confirm SC-002.1, SC-002.3, SC-002.4, SC-003.1, SC-003.2, SC-004.1 and SC-004.2 from those runs · (no file)
 
 **⟶ Wait for Wave 1 to finish, then:**
 
-- [ ] **T073** `needs-rostom`: on staging after deploy, with a real Notion account, create the table from Connectors and confirm Notion accepted the workspace parent (FR-002.7). If it refuses, switch `createDatabase` to research R13's fallback before release. Link Rostom's own table and confirm the first sync has no missing-column errors (SC-002.2). Confirm Connect Google reaches Google's consent screen in one click (SC-003.3). Record results in the PR description · (no file)
-- [ ] **T074** After the tag carrying these fixes passes the staging smoke, set the BUG-002, BUG-003 and BUG-004 Bug Register rows to `Fixed in vX.Y.Z` and update spec 005's line in CLAUDE.md "Current state" · `specs/005-fix-found-bugs/spec.md`, `CLAUDE.md`
+- [ ] **T073** `needs-rostom`: on staging after deploy, with a real Notion account, create the table from Connectors and confirm Notion accepted the workspace parent (FR-002.7). If it refuses, switch `createDatabase` to research R13's fallback before release. Link Rostom's own table and confirm the first sync has no missing-column errors (SC-002.2). Confirm Connect Google reaches Google's consent screen in one click (SC-003.3). Confirm three consecutive nightly e2e-local runs pass (SC-005.1). Record results in the PR description · (no file)
+- [ ] **T074** After the tag carrying these fixes passes the staging smoke, set the BUG-002 to BUG-006 Bug Register rows to `Fixed in vX.Y.Z` and update spec 005's line in CLAUDE.md "Current state" · `specs/005-fix-found-bugs/spec.md`, `CLAUDE.md`
 
 ---
 
-## Dependencies & Execution Order (BUG-002 to BUG-004)
+## Dependencies & Execution Order (BUG-002 to BUG-006)
 
 - **Phase 9** (foundational, BUG-002): no dependency on BUG-001's open tasks. Wave 1 (T048, T049) blocks Wave 2 (T050, T051), which blocks Wave 3 (T052, T053), which blocks T054.
 - **Phase 10** (US5, US6): after Phase 9. Test waves T055 ∥ T056, then T057 ∥ T058; implementation is serial on one file: T059 → T060 → T061 → T062.
 - **Phase 11** (US7): independent of Phases 9 and 10, so it can run alongside them. T063 ∥ T064, then T065–T070 all in parallel.
 - **Phase 12** (US8): independent of Phases 9–11. T075 ∥ T076, then T077 ∥ T078, then T079.
-- **Phase 13** (Polish): after Phases 10, 11 and 12. T071 ∥ T072, then T073 → T074.
-- **Phase 8** (Stage 2 cut-over, T044) stays the last task of this spec, after Phases 9–13.
+- **Phase 13** (US9): independent. T080 ∥ T081.
+- **Phase 14** (US10): independent. T082 → T083; T084 is Rostom's decision at any time.
+- **Phase 15** (Polish): after Phases 10–14. T071 ∥ T072, then T073 → T074.
+- **Phase 8** (Stage 2 cut-over, T044) stays the last task of this spec, after Phases 9–15.
