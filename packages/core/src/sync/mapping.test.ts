@@ -10,13 +10,15 @@ describe('toNotionProperties', () => {
       currencyOriginal: 'GBP',
       expenseDate: '2026-09-10',
       categoryName: 'Eating out',
-      paidWith: 'Card',
-      kind: 'Variable',
+      paidWith: 'card',
+      kind: 'variable',
       notes: null,
       addedVia: 'Dashboard',
     });
 
     expect(props.Amount).toEqual({ number: 3.5 });
+    expect(props['Paid with']).toEqual({ select: { name: 'Card' } });
+    expect(props.Kind).toEqual({ select: { name: 'Variable' } });
     expect(props.Currency).toEqual({ select: { name: 'GBP' } });
     expect(props['Expense ID']).toEqual({ rich_text: [{ text: { content: 'exp-1' } }] });
   });
@@ -29,12 +31,14 @@ describe('toNotionProperties', () => {
       currencyOriginal: 'GBP',
       expenseDate: '2026-09-10',
       categoryName: null,
-      paidWith: 'Cash',
-      kind: 'One-off',
+      paidWith: 'bank_transfer',
+      kind: 'one_off',
       notes: 'a note',
       addedVia: 'Phone',
     });
 
+    expect(props['Paid with']).toEqual({ select: { name: 'Bank transfer' } });
+    expect(props.Kind).toEqual({ select: { name: 'One-off' } });
     expect(props.Category).toEqual({ select: null });
     expect(props.Notes).toEqual({ rich_text: [{ text: { content: 'a note' } }] });
   });
@@ -69,7 +73,32 @@ describe('fromNotionProperties', () => {
       expect(result.row.amountOriginal).toBe(350);
       expect(result.row.currencyOriginal).toBe('GBP');
       expect(result.row.categoryName).toBe('Eating out');
+      // Notion's labels become the values Desk stores (expenses_kind_check, paid_with check).
+      expect(result.row.paidWith).toBe('card');
+      expect(result.row.kind).toBe('variable');
     }
+  });
+
+  it.each([
+    ['Bank transfer', 'One-off', 'bank_transfer', 'one_off'],
+    // Desk wrote its stored values into Notion before labels were mapped; read them back too.
+    ['bank_transfer', 'one_off', 'bank_transfer', 'one_off'],
+  ])('reads Paid with %s and Kind %s as Desk values', (paid, kind, paidWith, expectedKind) => {
+    const result = fromNotionProperties(
+      page({ 'Paid with': { select: { name: paid } }, Kind: { select: { name: kind } } }),
+    );
+    expect(result.ok && [result.row.paidWith, result.row.kind]).toEqual([paidWith, expectedKind]);
+  });
+
+  it('rejects a Paid with or Kind option Desk does not know, with a reason', () => {
+    expect(fromNotionProperties(page({ 'Paid with': { select: { name: 'Amex' } } }))).toEqual({
+      ok: false,
+      reason: 'unknown Paid with "Amex"',
+    });
+    expect(fromNotionProperties(page({ Kind: { select: { name: 'Monthly' } } }))).toEqual({
+      ok: false,
+      reason: 'unknown Kind "Monthly"',
+    });
   });
 
   it.each([
