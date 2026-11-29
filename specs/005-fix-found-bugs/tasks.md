@@ -427,6 +427,19 @@ Files: `apps/api/src/services/notion.ts`, `apps/api/test/notion.test.ts`, `apps/
 
 ---
 
+## Phase 17: PR #52 review fixes
+
+Files: `packages/connectors/src/notion/*`, `infra/mocks/src/notion-fake-routes.ts`, `packages/core/src/sync/mapping*.ts`, `apps/api/src/services/notion.ts`, `apps/api/src/routes/notion.ts`, `apps/api/test/notion.test.ts`, `packages/contracts/src/notion.ts`, `apps/web/src/views/*`, `apps/web/src/utils/errors.ts`, docs
+
+- [x] **T088** [P] Connectors, from the PR #52 review: the search reports truncation; add pagination and real-client error tests; the fake shares `expectedType` and gains a 400 kind · `packages/connectors/src/notion/*`, `infra/mocks/src/notion-fake-routes.ts`
+- [x] **T089** [P] Core mapping, from the PR #52 review: use `Object.hasOwn`, typed label maps and a throwing guard; add a round-trip property test · `packages/core/src/sync/mapping*.ts`
+- [x] **T090** API and contracts, from the PR #52 review, after T088: add `details.reason`; map other Notion 4xx to 422 `notion_rejected`; add `truncated` to the list; create links without `ensureLayout` and logs `create_unlinked`; the sync log carries `errorKind`; compare data sources on relink; add an ownership case with user B connected · `apps/api/src/services/notion.ts`, `apps/api/src/routes/notion.ts`, `apps/api/test/notion.test.ts`, `packages/contracts/src/notion.ts`
+- [x] **T091** Web, from the PR #52 review, after T090: `failWrite` branches on `details.reason`; the link, create and reconnect errors show coded copy, never the server message (older load, sync and disconnect banners are unchanged); a truncation line; a MonthView test and the SettingsView comment · `apps/web/src/views/*`, `apps/web/src/utils/errors.ts`
+- [x] **T092** [P] Docs, from the PR #52 review: fly.toml comment, CHANGELOG BUG-006 line, runbook, API contract, research R16, data-model, this phase · `infra/fly/fly.toml`, `CHANGELOG.md`, `docs/runbooks/google-microsoft-panels.md`, `specs/001-phased-product-baseline/contracts/api.md`, `specs/005-fix-found-bugs/*`
+- [ ] **T093** `needs-rostom`: from the PR #52 review, record fixtures for `/search` with data sources, `POST /databases` and `GET /data_sources/:id` from a real Notion account, then replay them through the real client and the fake. Needs a real Notion account · `packages/connectors/src/notion/fixtures/`
+
+---
+
 ## Dependencies & Execution Order (BUG-002 to BUG-006)
 
 - **Phase 9** (foundational, BUG-002): no dependency on BUG-001's open tasks. Wave 1 (T048, T049) blocks Wave 2 (T050, T051), which blocks Wave 3 (T052, T053), which blocks T054.
@@ -437,4 +450,5 @@ Files: `apps/api/src/services/notion.ts`, `apps/api/test/notion.test.ts`, `apps/
 - **Phase 14** (US10): independent. T082 → T083; T084 is Rostom's decision at any time.
 - **Phase 15** (Polish): after Phases 10–14. T071 ∥ T072, then T073 → T074.
 - **Phase 16** (US11, BUG-007): independent. T085 → T086, then T087.
-- **Phase 8** (Stage 2 cut-over, T044) stays the last task of this spec, after Phases 9–16.
+- **Phase 17** (PR #52 review fixes): T088 ∥ T089, then T090, then T091; T092 any time; T093 is Rostom's.
+- **Phase 8** (Stage 2 cut-over, T044) stays the last task of this spec, after Phases 9–17.

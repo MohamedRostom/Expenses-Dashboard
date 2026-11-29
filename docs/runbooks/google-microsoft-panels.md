@@ -1,6 +1,6 @@
 # Google and Microsoft credentials (spec 005, BUG-003)
 
-Google sign-in, the Google calendar panel and the Microsoft panels each need their own OAuth client on each deployed environment. A provider whose credentials are missing is not offered on `/settings/connections`, and a stale link to it returns to that page with "Connecting this provider isn't available on this server yet." This runbook is the owner step: Rostom creates the clients and adds the repo secrets; nothing here has been executed by an agent.
+Google sign-in, the Google calendar panel and the Microsoft panels each need their own OAuth client on each deployed environment. Missing Google panels or Microsoft credentials hide that provider on `/settings/connections`, and missing Google sign-in credentials make `/auth/google/*` answer 404 (`apps/api/src/app.ts:98`). A stale link to a hidden provider returns to that page with "Connecting this provider isn't available on this server yet." This runbook is the owner step: Rostom creates the clients and adds the repo secrets; nothing here has been executed by an agent.
 
 Staging is `https://ros-desk-staging.fly.dev` and production is `https://ros-desk-production.fly.dev`. Register both origins on each client, or create one client per environment.
 

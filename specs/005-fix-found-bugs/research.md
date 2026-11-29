@@ -130,7 +130,7 @@ The pieces mostly exist and are unwired. `NotionClient.createDatabase`, `ensureL
 
 ## R16 — Errors reuse existing codes
 
-**Decision**: `databaseCall` maps Notion failures to existing codes. `NotionAuthError` stays `409 conflict` (the reconnect state). Notion `403` becomes `403 scope_denied` ("Desk needs edit access to that table in Notion" on link; "Desk isn't allowed to create pages in your workspace" on create). Notion `404` becomes `404 not_found` ("That table isn't shared with Desk any more", and the list reloads). Notion `5xx` or a network failure becomes `503 source_unreachable`, as `services/places.ts` does. `NotionLayoutError` becomes `422 validation_failed`. Each failure is logged under `notion.databases` through the existing `logFailure`.
+**Decision**: `databaseCall` maps Notion failures to existing codes. `NotionAuthError` stays `409 conflict` (the reconnect state). Notion `403` becomes `403 scope_denied` ("Desk needs edit access to that table in Notion" on link; "Desk isn't allowed to create pages in your workspace" on create). Notion `404` becomes `404 not_found` ("That table isn't shared with Desk any more", and the list reloads). Notion `5xx` or a network failure becomes `503 source_unreachable`, as `services/places.ts` does. `NotionLayoutError` becomes `422 validation_failed`. A 422 `validation_failed` carries `details.reason`, either `layout` (the table has no usable expense layout) or `notion_rejected` (Notion refused the change with another 4xx, 409 included). 429 and 5xx stay `503 source_unreachable`. Each failure is logged under `notion.databases` through the existing `logFailure`.
 
 **Rationale**: the existing codes already say what happened, and the web app branches on code with copy per route (FR-002.6).
 

@@ -83,7 +83,7 @@ Column names match exactly and are case-sensitive, as Notion's are. Extra column
 | `match` | `'ready' \| 'fixable' \| 'none'` | **new** |
 | `missing` | string[] | **new** |
 
-`CreateNotionDatabaseRequest` becomes `{ direction: NotionDirection }`; `parentPageId` and `title` are removed. `POST /notion/databases` answers `201 { connection: NotionConnectionResponse }`. Errors on the list, link and create routes follow research R16: `409 conflict`, `403 scope_denied`, `404 not_found`, `422 validation_failed`, `503 source_unreachable`.
+`CreateNotionDatabaseRequest` becomes `{ direction: NotionDirection }`; `parentPageId` and `title` are removed. `POST /notion/databases` answers `201 { connection: NotionConnectionResponse }`. Errors on the list, link and create routes follow research R16: `409 conflict`, `403 scope_denied`, `404 not_found`, `422 validation_failed`, `503 source_unreachable`. A 422 carries `details.reason`, `layout` or `notion_rejected`. The `GET /notion/databases` response also carries `truncated: boolean`, true when Notion still had more results after 1,000 tables.
 
 ## Sync panel states (web, not persisted)
 
