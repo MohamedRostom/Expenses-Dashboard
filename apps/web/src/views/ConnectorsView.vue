@@ -20,7 +20,9 @@ const connection = ref<NotionConnectionResponseT | null>(null);
 const connected = ref(false);
 const loading = ref(true);
 const databases = ref<ListNotionDatabasesResponseT['databases']>([]);
-const selectedDatabaseId = ref('');
+const selectedDataSourceId = ref('');
+const busy = ref<'link' | 'create' | null>(null);
+const writeError = ref('');
 const direction = ref<NotionDirectionT>('both');
 const syncing = ref(false);
 const disconnectOpen = ref(false);
@@ -37,7 +39,7 @@ const outcome = ref<NotionConnectOutcomeT | null>(null);
 const outcomeCopy: Record<NotionConnectOutcomeT, { text: string; action?: string }> = {
   connected: { text: 'Connected to Notion.' },
   no_pages: {
-    text: 'No pages were shared with Desk.',
+    text: 'No pages were shared with Desk. You can create the table here, or reconnect to share an existing one.',
     action: 'Reconnect to choose pages',
   },
   denied: { text: "Notion wasn't connected.", action: 'Try again' },
@@ -110,8 +112,14 @@ async function loadDatabases() {
   try {
     const res = await apiFetch<ListNotionDatabasesResponseT>('/notion/databases');
     databases.value = res.databases;
-    if (!selectedDatabaseId.value && connection.value?.databaseId) {
-      selectedDatabaseId.value = connection.value.databaseId;
+    const offered = res.databases.filter((d) => d.match !== 'none');
+    if (!offered.some((d) => d.dataSourceId === selectedDataSourceId.value)) {
+      const linkedId = connection.value?.dataSourceId;
+      const ready = offered.filter((d) => d.match === 'ready');
+      // A linked table wins; a lone ready table is preselected only while nothing is linked.
+      selectedDataSourceId.value =
+        offered.find((d) => d.dataSourceId === linkedId)?.dataSourceId ??
+        (!linkedId && ready.length === 1 ? ready[0]!.dataSourceId : '');
     }
   } catch (err) {
     // 409: Notion no longer accepts the connection; the API has marked it reconnect_needed.
@@ -130,22 +138,91 @@ function connect() {
   window.location.href = '/notion/start';
 }
 
-async function saveTable() {
-  const chosen = databases.value.find((d) => d.databaseId === selectedDatabaseId.value);
-  if (!chosen) return;
+// "A", "A and B", "A, B and C".
+const joinNames = (names: string[]) =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+const offered = computed(() => databases.value.filter((d) => d.match !== 'none'));
+const skipped = computed(() => databases.value.length - offered.value.length);
+const chosen = computed(() =>
+  offered.value.find((d) => d.dataSourceId === selectedDataSourceId.value),
+);
+const tableOptions = computed(() => [
+  ...(chosen.value ? [] : [{ value: '', label: 'Choose a table' }]),
+  ...offered.value.map((d) => ({
+    value: d.dataSourceId,
+    label: `${d.title} · ${d.match === 'ready' ? 'ready' : 'needs columns'}`,
+  })),
+]);
+
+// One message per failure cause (FR-002.6); lost access moves to the reconnect state instead.
+async function failWrite(err: unknown, kind: 'link' | 'create') {
+  if (err instanceof ApiError && err.code === 'conflict' && connection.value) {
+    connection.value = { ...connection.value, status: 'reconnect_needed' };
+    return;
+  }
+  const code = err instanceof ApiError ? err.code : '';
+  if (code === 'scope_denied') {
+    writeError.value =
+      kind === 'link'
+        ? 'Desk needs edit access to that table in Notion.'
+        : "Desk isn't allowed to create pages in your workspace.";
+  } else if (code === 'not_found' || code === 'validation_failed') {
+    writeError.value =
+      code === 'not_found'
+        ? "That table isn't shared with Desk any more."
+        : "That table doesn't have the expense layout.";
+    await loadDatabases();
+  } else if (code === 'source_unreachable') {
+    writeError.value = "Notion couldn't be reached. Try again.";
+  } else {
+    writeError.value =
+      err instanceof ApiError
+        ? err.message
+        : kind === 'link'
+          ? 'Failed to link the Notion table.'
+          : 'Failed to create the Notion table.';
+  }
+}
+
+async function linkTable() {
+  const c = chosen.value;
+  if (!c || busy.value) return;
+  busy.value = 'link';
+  writeError.value = '';
   try {
     await apiFetch('/notion/connection', {
       method: 'PUT',
       body: JSON.stringify({
-        databaseId: chosen.databaseId,
-        dataSourceId: chosen.dataSourceId,
+        databaseId: c.databaseId,
+        dataSourceId: c.dataSourceId,
         direction: direction.value,
       }),
     });
-    toast.push('Notion table connected.');
+    toast.push('Notion table linked.');
     await load();
   } catch (err) {
-    toast.push(err instanceof ApiError ? err.message : 'Failed to set Notion table.', 'critical');
+    await failWrite(err, 'link');
+  } finally {
+    busy.value = null;
+  }
+}
+
+async function createTable() {
+  if (busy.value) return;
+  busy.value = 'create';
+  writeError.value = '';
+  try {
+    await apiFetch('/notion/databases', {
+      method: 'POST',
+      body: JSON.stringify({ direction: direction.value }),
+    });
+    toast.push('Expenses table created in Notion and linked.');
+    await load();
+  } catch (err) {
+    await failWrite(err, 'create');
+  } finally {
+    busy.value = null;
   }
 }
 
@@ -256,19 +333,47 @@ onMounted(() => {
         </PanelFrame>
 
         <PanelFrame heading="Sync">
-          <div class="desk-connectors-table desk-connectors-body">
-            <Select
-              v-model="selectedDatabaseId"
-              label="Notion database"
-              :options="
-                databases.map((d) => ({
-                  value: d.databaseId,
-                  label: `${d.title}${d.compatible ? '' : ' (incompatible)'}`,
-                }))
-              "
-            />
-            <Select v-model="direction" label="Sync direction" :options="directionOptions" />
-            <Button :disabled="!selectedDatabaseId" @click="saveTable">Save table</Button>
+          <div class="desk-connectors-body">
+            <p v-if="offered.length === 0">
+              None of the tables shared with Desk has the expense layout.
+              <template v-if="skipped > 0">{{ skipped }} skipped.</template>
+            </p>
+            <template v-else>
+              <div class="desk-connectors-table">
+                <Select
+                  v-model="selectedDataSourceId"
+                  label="Notion table"
+                  :options="tableOptions"
+                />
+              </div>
+              <p v-if="chosen && chosen.match === 'fixable'">
+                Desk will add {{ joinNames(chosen.missing) }} to this table.
+              </p>
+              <p v-if="skipped > 0" class="desk-connectors-muted">
+                {{ skipped }} shared {{ skipped === 1 ? 'table' : 'tables' }} skipped: no expense
+                layout.
+              </p>
+            </template>
+            <div class="desk-connectors-table">
+              <Select v-model="direction" label="Sync direction" :options="directionOptions" />
+              <Button
+                v-if="offered.length > 0"
+                :loading="busy === 'link'"
+                :disabled="!chosen || busy !== null"
+                @click="linkTable"
+                >Link table</Button
+              >
+              <Button
+                :variant="offered.length === 0 ? 'primary' : 'secondary'"
+                :loading="busy === 'create'"
+                :disabled="busy !== null"
+                @click="createTable"
+                >{{
+                  offered.length === 0 ? 'Create Expenses table in Notion' : 'Create a new table'
+                }}</Button
+              >
+            </div>
+            <p v-if="writeError" role="alert" class="desk-connectors-error">{{ writeError }}</p>
           </div>
 
           <div class="desk-connectors-actions desk-connectors-body">
@@ -358,6 +463,14 @@ p {
 .desk-status-connected {
   padding-inline-start: var(--space-2);
   border-inline-start: var(--space-1) solid var(--color-accent);
+}
+.desk-connectors-muted {
+  font-size: var(--text-sm);
+  color: var(--color-fg-muted);
+}
+.desk-connectors-error {
+  padding-inline-start: var(--space-2);
+  border-inline-start: var(--space-1) solid var(--color-critical);
 }
 .desk-connectors-table,
 .desk-connectors-actions {
