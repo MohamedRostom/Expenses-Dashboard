@@ -215,6 +215,10 @@ jobs:
       - run: for f in currency weather sunrise spend_pace fixed_costs; do pnpm flags set "widgets.$f" --global on; done
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # Spec 007 T038: the Event horizon still frame and its Settings option are in the baselines.
+      - run: pnpm flags set "appearance.event_horizon" --global on
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       - name: Compare snapshots
         run: |
           docker run --rm --network host --ipc=host             -v "$PWD:/work" -v /work/node_modules -v /work/tests/e2e/node_modules             -w /work             -e E2E_BASE_URL=http://localhost:5173 -e CI=true             mcr.microsoft.com/playwright:v${{ steps.pw.outputs.version }}-noble             bash -lc "npx -y pnpm@${{ steps.pw.outputs.pnpm }} install --frozen-lockfile --filter @desk/e2e... && cd tests/e2e && npx playwright test --project=visual"

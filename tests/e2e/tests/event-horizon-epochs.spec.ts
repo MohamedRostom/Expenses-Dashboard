@@ -80,19 +80,20 @@ test('fine detail holds after an hour and a week; a copy restart does not jump',
   const o1 = await grabCanvas(page);
   await page.clock.runFor(33);
   const ordinary = await mad(o1, await grabCanvas(page));
+  // Proves the fake clock really drives the page's frames: two frames 33 ms apart must differ.
+  expect(ordinary, 'the clock must advance the animation').toBeGreaterThan(0);
 
   // Either side of the first copy restart at t = 20 s.
   const before = await frameAt(19_960, 20);
   await page.clock.runFor(40);
   const restart = await mad(before, await grabCanvas(page));
-  expect(restart, 'a copy restart must not show as a jump').toBeLessThanOrEqual(
-    1.5 * ordinary + 0.05,
-  );
+  expect(restart, 'a copy restart must not show as a jump').toBeLessThanOrEqual(1.5 * ordinary);
 
   const minute = await detail(await frameAt(60_000));
   const hour = await detail(await frameAt(3_600_000));
   const week = await detail(await frameAt(604_800_000));
   expect(minute).toBeGreaterThan(0);
+  console.log('MEASURED', JSON.stringify({ ordinary, restart, minute, hour, week }));
   expect(Math.abs(hour - minute) / minute, 'after one hour').toBeLessThan(0.1);
   expect(Math.abs(week - minute) / minute, 'after one week').toBeLessThan(0.1);
 });

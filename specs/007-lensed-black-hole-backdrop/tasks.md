@@ -47,10 +47,10 @@ Files: `packages/contracts/src/motion.ts`, `packages/contracts/src/motion.test.t
 **Wave 1 — independent (different files):**
 
 - [x] **T011** [P] [US1] Expect `MOTION_PRESET_IDS` to be the six ids ending in `event-horizon` · packages/contracts/src/motion.test.ts
-- [ ] **T012** [P] [US1] e2e: with the flag on, picking "Event horizon" in Settings sets `data-motion="event-horizon"` and shows the canvas; after a reload and in a second browser context signed in as the same user it is still chosen (FR-001, FR-002) · tests/e2e/tests/event-horizon-settings.spec.ts
-- [ ] **T013** [P] [US1] e2e: in a still frame under reduced motion, read back the canvas pixels: the shadow's measured radius is within 3 % of 3√3/2 times the fixed framing's pixels per unit, a lensed arc appears above the shadow, and the approaching side is brighter than the receding side (FR-003, FR-004, SC-004) · tests/e2e/tests/event-horizon-physics.spec.ts
-- [ ] **T014** [P] [US1] e2e: two canvas readbacks 2 s apart differ inside the disc and match outside it (FR-005) · tests/e2e/tests/event-horizon-motion.spec.ts
-- [ ] **T015** [P] [US1] e2e with Playwright's clock: still frames after one minute, one hour and one week have the same fine detail inside the disc (mean absolute difference between neighbouring pixels within 10 %), and frames either side of a copy's restart differ no more than any two frames 33 ms apart (FR-013, SC-008) · tests/e2e/tests/event-horizon-epochs.spec.ts
+- [x] **T012** [P] [US1] e2e: with the flag on, picking "Event horizon" in Settings sets `data-motion="event-horizon"` and shows the canvas; after a reload and in a second browser context signed in as the same user it is still chosen (FR-001, FR-002) · tests/e2e/tests/event-horizon-settings.spec.ts
+- [x] **T013** [P] [US1] e2e: in a still frame under reduced motion, read back the canvas pixels: the shadow's measured radius is within 3 % of 3√3/2 times the fixed framing's pixels per unit, a lensed arc appears above the shadow, and the approaching side is brighter than the receding side (FR-003, FR-004, SC-004) · tests/e2e/tests/event-horizon-physics.spec.ts
+- [x] **T014** [P] [US1] e2e: two canvas readbacks 2 s apart differ inside the disc and match outside it (FR-005) · tests/e2e/tests/event-horizon-motion.spec.ts
+- [x] **T015** [P] [US1] e2e with Playwright's clock: still frames after one minute, one hour and one week have the same fine detail inside the disc (mean absolute difference between neighbouring pixels within 10 %), and frames either side of a copy's restart differ no more than any two frames 33 ms apart (FR-013, SC-008) · tests/e2e/tests/event-horizon-epochs.spec.ts
 - [x] **T016** [P] [US1] Unit: `applyMotion` writes `none` for `event-horizon` while `appearance.event_horizon` is off (not Particles) and keeps the saved value; with the flag on it writes `event-horizon` (Edge Cases) · apps/web/src/views/theme.test.ts
 - [x] **T017** [P] [US1] Unit: update the exact preset-id list; Settings hides "Event horizon" while its flag prop is off and shows it with the label `Event horizon` and the line `A black hole bending the light of its own disc` while on; with the flag off and the preset saved, None shows as checked (FR-001) · apps/web/src/components/appearance/AppearanceSettings.test.ts
 - [x] **T018** [P] [US1] Contrast: composite the preset's worst pixels (the brightest disc pixel and the darkest shadow pixel at `--motion-alpha-event-horizon`) under every text pair, in all three theme states and both panel modes, for every swatch plus `#ffffff` and `#000000` (FR-006, FR-007, SC-005) · packages/ui/src/contrast.test.ts
@@ -90,7 +90,7 @@ Files: `tests/e2e/tests/event-horizon-stops.spec.ts`
 
 ### Tests
 
-- [ ] **T030** [US2] e2e: wrap `drawArrays` in an init script to count frames; with the preset moving, count zero frames over 5 s under the user's pause, under emulated reduced motion, under save-data (an init script sets `navigator.connection.saveData = true`, since Chromium lacks `prefers-reduced-data`), and while the page is hidden, then count frames again once each clears (FR-008, SC-006) · tests/e2e/tests/event-horizon-stops.spec.ts
+- [x] **T030** [US2] e2e: wrap `drawArrays` in an init script to count frames; with the preset moving, count zero frames over 5 s under the user's pause, under emulated reduced motion, under save-data (an init script sets `navigator.connection.saveData = true`, since Chromium lacks `prefers-reduced-data`), and while the page is hidden, then count frames again once each clears (FR-008, SC-006) · tests/e2e/tests/event-horizon-stops.spec.ts
 
 ### Implementation
 
@@ -109,9 +109,9 @@ Files: `tests/e2e/tests/event-horizon-fallback.spec.ts`, `tests/e2e/tests/event-
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T031** [P] [US3] e2e: with `getContext('webgl2')` returning null, the CSS still drawing shows and the console has no errors; after `WEBGL_lose_context.loseContext()` the still drawing shows within 3 s, and after `restoreContext()` frames resume (FR-009) · tests/e2e/tests/event-horizon-fallback.spec.ts
-- [ ] **T032** [P] [US3] e2e: under CDP CPU throttling the canvas drops from scale 0.5 to 0.35, and at the heaviest throttle it holds a still frame (FR-010) · tests/e2e/tests/event-horizon-detail.spec.ts
-- [ ] **T033** [P] [US3] e2e: with any other preset, no request for the event-horizon chunk is made and the month view's transferred bytes match the run before the feature (FR-011, SC-003) · tests/e2e/tests/event-horizon-loading.spec.ts
+- [x] **T031** [P] [US3] e2e: with `getContext('webgl2')` returning null, the CSS still drawing shows and the console has no errors; after `WEBGL_lose_context.loseContext()` the still drawing shows within 3 s, and after `restoreContext()` frames resume (FR-009) · tests/e2e/tests/event-horizon-fallback.spec.ts
+- [x] **T032** [P] [US3] e2e: under CDP CPU throttling the canvas drops from scale 0.5 to 0.35, and at the heaviest throttle it holds a still frame (FR-010) · tests/e2e/tests/event-horizon-detail.spec.ts
+- [x] **T033** [P] [US3] e2e: with any other preset, no request for the event-horizon chunk is made and the month view's transferred bytes match the run before the feature (FR-011, SC-003) · tests/e2e/tests/event-horizon-loading.spec.ts
 
 ### Implementation
 

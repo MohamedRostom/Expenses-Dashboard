@@ -1723,3 +1723,34 @@ test.describe('@visual usage examples (T044)', () => {
     expect(topmost).toBe(true);
   });
 });
+
+// Spec 007 T038: the Event horizon still frame (reduced motion draws t = 0, so it is deterministic;
+// SwiftShader output in the pinned image was pixel-stable across runs, T002) behind the month view.
+// The visual job switches appearance.event_horizon on globally, like panels.* and widgets.*.
+test.describe('@visual event horizon', () => {
+  for (const vp of [
+    { width: 360, height: 800 },
+    { width: 1280, height: 800 },
+  ]) {
+    for (const theme of ['light', 'dark'] as const) {
+      test(`@visual event horizon month ${theme} ${vp.width}`, async ({ page }) => {
+        await page.setViewportSize(vp);
+        await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+        await signUpAndVerify(
+          page,
+          `visual-eh-${theme}-${vp.width}-${Date.now()}@example.com`,
+          PASSWORD,
+        );
+        const res = await page.request.patch('/me', {
+          headers: await csrfHeaders(page),
+          data: { motionPreset: 'event-horizon' },
+        });
+        expect(res.ok()).toBe(true);
+        await page.goto('/');
+        await page.waitForLoadState('networkidle');
+        await expect(page.locator('[data-testid="event-horizon-canvas"]')).toBeVisible();
+        await expect(page).toHaveScreenshot(`event-horizon-month-${theme}-${vp.width}.png`);
+      });
+    }
+  }
+});

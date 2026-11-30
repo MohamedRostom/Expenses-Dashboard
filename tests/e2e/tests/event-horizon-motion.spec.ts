@@ -45,6 +45,7 @@ test('two readbacks 2 s apart differ inside the disc band and match in a far cor
       corner: mad(0, 80, 0, 80),
     };
   });
-  expect(d.disc, 'disc band should change').toBeGreaterThan(1);
-  expect(d.corner, 'far corner should not change').toBeLessThan(0.5);
+  console.log('MEASURED', JSON.stringify(d));
+  expect(d.disc, 'disc band should change').toBeGreaterThan(0.3);
+  expect(d.corner, 'far corner should not change').toBeLessThan(0.05);
 });

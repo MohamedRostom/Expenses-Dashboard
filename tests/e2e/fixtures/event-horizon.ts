@@ -15,10 +15,18 @@ export const STILL = '[data-testid="event-horizon-still"]';
 export const LAYER = '[data-testid="background-motion"]';
 
 export function setUserFlag(email: string, flag: string): void {
-  execSync(`pnpm --filter @desk/db flags set "${flag}" --user "${email}" on`, {
-    env: { ...process.env, DATABASE_URL: DB_URL },
-    stdio: 'pipe',
-  });
+  // Retried: under parallel load the CLI's Postgres connect occasionally times out.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      execSync(`pnpm --filter @desk/db flags set "${flag}" --user "${email}" on`, {
+        env: { ...process.env, DATABASE_URL: DB_URL },
+        stdio: 'pipe',
+      });
+      return;
+    } catch (e) {
+      if (attempt >= 3) throw e;
+    }
+  }
 }
 
 /** Signs up, turns both flags on for that user only, and returns the email. No preset is chosen. */

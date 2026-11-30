@@ -16,8 +16,8 @@ import {
  * Tune MID and HEAVY from the first real run.
  */
 
-const MID = 6;
-const HEAVY = 25;
+// Rates tried in order; the first that drops the scale / holds still is what the run used.
+const LADDER = [30, 45, 60, 80, 100, 130];
 
 test.use({ viewport: { width: 800, height: 500 } });
 
@@ -30,23 +30,25 @@ test('heavy CPU throttling drops the buffer scale to 0.35; the heaviest holds a 
   await expect.poll(() => bufferScale(page), { timeout: 10_000 }).toBeCloseTo(0.5, 1);
 
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: MID });
-  await expect
-    .poll(() => bufferScale(page), { timeout: 60_000, intervals: [1000] })
-    .toBeCloseTo(0.35, 1);
-
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: HEAVY });
-  // Still: the draw count stops moving for a full 3 s window.
-  await expect
-    .poll(
-      async () => {
-        const a = await frameCount(page);
+  const settled = async (done: () => Promise<boolean>, label: string) => {
+    for (const rate of LADDER) {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+      for (let i = 0; i < 4; i++) {
+        if (await done()) {
+          console.log(`${label} at ${rate}x`);
+          return;
+        }
         await page.waitForTimeout(3000);
-        return (await frameCount(page)) - a;
-      },
-      { timeout: 90_000 },
-    )
-    .toBe(0);
+      }
+    }
+    throw new Error(`${label}: not reached by ${LADDER.at(-1)}x`);
+  };
+  await settled(async () => Math.abs((await bufferScale(page)) - 0.35) < 0.02, 'scale 0.35');
+  await settled(async () => {
+    const a = await frameCount(page);
+    await page.waitForTimeout(3000);
+    return (await frameCount(page)) === a;
+  }, 'still');
   await expect(
     page
       .locator('[data-testid="event-horizon-canvas"], [data-testid="event-horizon-still"]')

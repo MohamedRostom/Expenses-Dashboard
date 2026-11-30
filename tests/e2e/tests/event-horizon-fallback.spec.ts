@@ -11,7 +11,14 @@ import {
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // The Notion connection probe 404s while Notion is off in CI; that is not this feature's error.
+  page.on(
+    'console',
+    (m) =>
+      m.type() === 'error' &&
+      !m.location().url.includes('/notion/connection') &&
+      errors.push(m.text()),
+  );
   page.on('pageerror', (e) => errors.push(e.message));
   return errors;
 }

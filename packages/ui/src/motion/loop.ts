@@ -35,6 +35,7 @@ export function createLoop(opts: LoopOptions): Loop {
   let id: number | null = null;
   let mark = 0; // clock at the last t accounting
   let lastDraw: number | null = null;
+  let lastGap: number | null = null;
   let winStart = 0;
   let winDraws = 0;
   let winLate = 0;
@@ -60,11 +61,16 @@ export function createLoop(opts: LoopOptions): Loop {
     if (lastDraw === null) {
       winStart = n;
       winDraws = winLate = 0;
-    } else if (n - lastDraw > RESUME_GAP) {
-      // System sleep or a clock jump: a resume, not lateness; the window starts over.
-      winStart = n;
-      winDraws = winLate = 0;
-    } else if (n - lastDraw > LATE_GAP) winLate++;
+    } else {
+      const gap = n - lastDraw;
+      if (gap > RESUME_GAP && lastGap !== null && lastGap <= LATE_GAP) {
+        // System sleep or a clock jump after on-time drawing: a resume, not lateness; the window
+        // starts over. Without on-time drawing just before, a long gap is a slow device: late.
+        winStart = n;
+        winDraws = winLate = 0;
+      } else if (gap > LATE_GAP) winLate++;
+      lastGap = gap;
+    }
     winDraws++;
     lastDraw = n;
     draw(t);
@@ -100,6 +106,7 @@ export function createLoop(opts: LoopOptions): Loop {
       moving = true;
       mark = now();
       lastDraw = null;
+      lastGap = null;
       id = raf(tick);
     }
   }

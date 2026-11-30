@@ -162,6 +162,17 @@ describe('createLoop', () => {
     expect(scales).toEqual([0.5, 0.35]);
   });
 
+  it('frames over 1 s apart from the start are late, not resumes: steps down, then holds still (FR-010)', async () => {
+    start();
+    await run(4000, 1300);
+    expect(scales).toEqual([0.5, 0.35]);
+    await run(4000, 1300);
+    const n = draws.length;
+    await run(5000, 1300);
+    expect(draws.length).toBe(n);
+    expect(pending).toBeNull();
+  });
+
   it('does not step down on a steady 60 Hz run', async () => {
     start();
     await run(6000);

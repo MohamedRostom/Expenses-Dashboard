@@ -43,13 +43,11 @@ test('shadow radius, lensed arc and Doppler side match the physics in a still fr
         }
       return s / n;
     };
-    // Dark run along the horizontal through the centre: the first pixel brighter than 25 % of
-    // the brightest pixel within 4 shadow radii on that side.
+    // Dark run along the horizontal through the centre: the shadow is pure black (luma 0), so the
+    // run ends at the first pixel above 1.5. (A relative threshold lands on the ring's soft ramp.)
     const run = (dir: number) => {
       const reach = Math.round(f.shadow * 4);
-      let max = 0;
-      for (let r = 0; r < reach; r++) max = Math.max(max, lum(f.cx + dir * r, f.cy));
-      for (let r = 0; r < reach; r++) if (lum(f.cx + dir * r, f.cy) > 0.25 * max) return r;
+      for (let r = 0; r < reach; r++) if (lum(f.cx + dir * r, f.cy) > 1.5) return r;
       return reach;
     };
     return {
@@ -62,6 +60,7 @@ test('shadow radius, lensed arc and Doppler side match the physics in a still fr
     };
   });
 
+  console.log('MEASURED', JSON.stringify({ ...m, shadow }));
   // SC-004: the mean dark radius is within 3 % of the expected shadow radius.
   const measured = (m.left + m.right) / 2;
   expect(Math.abs(measured - shadow) / shadow, `radius ${measured} vs ${shadow}`).toBeLessThan(
