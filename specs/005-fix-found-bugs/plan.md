@@ -109,3 +109,224 @@ No constitution violations to justify.
 ## Post-design Constitution Re-check
 
 Re-checked after writing `data-model.md` and `contracts/notion-api.md`: still passing. The one design choice that touched a principle — keeping connect attempts in a cookie rather than a table — is covered under IV (user-bound value) and VI (no new table). The cross-cutting `notFound`/SPA-fallback change affects every route; `routes-json.test.ts` guards it for both runtimes via `createApp`.
+
+---
+
+# BUG-002: Linking Notion needs a hand-built table
+
+**Branch**: `fix/005-bug-002-notion-database` | **Date**: 2026-11-29 | **Spec**: [spec.md](./spec.md), Stories 5 and 6, FR-002.1–.8
+
+## Summary
+
+After connecting, Connectors should find the user's expense table among the tables shared with Desk, add any missing columns when the user links it, and create the table itself when none matches. Most of the code exists but isn't wired up. The server gets one pure classifier (`classifyLayout`: ready, fixable or none) that replaces `isCompatible`, a layout check and fix inside `setConnection`, a paginated search, and a create route that makes a private "Expenses" table at the top level of the workspace and links it in one call. On the web side, the Sync panel in `ConnectorsView.vue` offers only matching tables, names the columns it will add, and puts "Create Expenses table in Notion" first when nothing matches.
+
+There is no new dependency, table, migration or error code. One assumption needs real Notion to confirm: that a public connection may create a database with a workspace parent (research R13). A staging check gates the release, and the fallback is already written down.
+
+## Call paths
+
+```calls list shared tables with their match
+  GET /notion/databases @ apps/api/src/routes/notion.ts:133
+~   listDatabases() @ apps/api/src/services/notion.ts:392
+~     searchDatabases() @ packages/connectors/src/notion/client.ts:198
++     classifyLayout() @ packages/connectors/src/notion/known-layout.ts:22
+-   isCompatible() @ apps/api/src/services/notion.ts:77
+```
+note: search follows next_cursor for up to 10 pages and skips tables in the trash.
+
+```calls link a chosen table
+  PUT /notion/connection @ apps/api/src/routes/notion.ts:118
+~   setConnection() @ apps/api/src/services/notion.ts:409
+~     databaseCall() @ apps/api/src/services/notion.ts:381
+~       ensureLayout() @ packages/connectors/src/notion/client.ts:251
++         classifyLayout() @ packages/connectors/src/notion/known-layout.ts:22
+```
+note: the row is updated only after ensureLayout succeeds; databaseCall maps Notion 403/404/5xx to existing codes.
+
+```calls create and link in one action
+  POST /notion/databases @ apps/api/src/routes/notion.ts:139
+~   createDatabase() @ apps/api/src/services/notion.ts:402
+~     createDatabase() @ packages/connectors/src/notion/client.ts:231
+~     setConnection() @ apps/api/src/services/notion.ts:409
+```
+note: the parent becomes the workspace; the body carries only the sync direction, and the response is { connection }.
+
+## Screens
+
+```screen create Connectors, no matching table
+title: Sync
+text: None of the tables shared with Desk has the expense layout. 3 skipped. (new) (1)
+row:
+  field: Sync direction
+  button: Create Expenses table in Notion (new) (2)
+row:
+  button: Sync now
+  button: Disconnect
+```
+1: **Honest count.** The skipped number tells a user with a hand-made table why it isn't offered (wrong title name or column type).
+2: **One action.** Creates, links and starts sync; the button shows a spinner and stays disabled while the call runs.
+
+```screen pick Connectors, matching tables found
+title: Sync
+field: Notion table, "💷 Expenses · ready" (changed) (3)
+text: Desk will add Currency and Expense ID to this table. (new) (4)
+row:
+  field: Sync direction
+  button: Link table (changed) (5)
+  button: Create a new table (new)
+row:
+  button: Sync now
+  button: Disconnect
+```
+3: **Matches only.** Ready tables first, then fixable; preselected when exactly one is ready and nothing is linked yet. Options are keyed by data source id, not database id.
+4: **Shown for fixable tables only.** It names the exact columns `ensureLayout` will add, so linking holds no surprise.
+5: **Renamed from "Save table".** Errors branch on code: 403 says Desk needs edit access, 404 reloads the list, 409 shows the reconnect state, 503 invites a retry.
+
+## Constitution Check (BUG-002)
+
+*Gate before research, re-checked after design below.*
+
+| Principle | Check | Result |
+|---|---|---|
+| I. Test-First | Each change starts from a failing test. `classifyLayout` gets a table-driven unit test (ready, fixable with missing list, title named Name, Amount as text, empty). Client tests cover pagination, the trash skip, the workspace parent and the `ensureLayout` refusal. API tests cover list order and `match`, PUT refusing `none` and adding columns, POST creating and linking, and each error mapping. `ConnectorsView.test.ts` covers the three panel states. e2e-ci covers no match → create and fixable → link. | Pass |
+| II. One Codebase, Two Runtimes | Plain `fetch` through the existing client; no dependency. `worker-build` stays green. | Pass |
+| III. Money Is Exact | Not touched. | Pass |
+| IV. Every User Is an Island | Both routes already sit in `ownership.test.ts` (lines 316–317); the POST row's body changes to `{ direction }`. The server re-reads every chosen table with the user's own token before linking, so a foreign data source id can't be linked. | Pass |
+| V. Decide Once, Write It Down | R12–R17 in `research.md`; the spec's 2026-11-29 clarifications are marked agent-chosen for Rostom's veto. The contract change is regenerated into `openapi.json`. This meets spec 001 FR-014; no ADR is reopened. | Pass |
+| VI. Simplicity and Finished Surfaces | One pure function replaces one; no table, column or error code. The Sync panel keeps skeleton, empty, error and per-code copy. No flag: it completes a shipped screen (constitution 1.1.1), as BUG-001 did. The screen change runs the CLAUDE.md design tools (audit, impeccable, `impeccable detect` at 360 and 1280, finish review) and refreshes the Connectors visual baselines. | Pass |
+| Security baseline | A created table is private to the connecting user. Bodies are parsed with zod at the route. Failures log only Notion's error code (FR-001.12). | Pass |
+
+## Project Structure (BUG-002)
+
+```text
+packages/connectors/src/notion/
+├── known-layout.ts      # + classifyLayout(properties) → { match, missing }
+├── client.ts            # searchDatabases paginates and skips trash; createDatabase(title) with workspace parent; ensureLayout refuses 'none' (NotionLayoutError)
+├── client.test.ts       # pagination, trash, workspace parent, refusal
+└── fake.ts              # typed properties; scriptable tables (ready / fixable / none); create adds its own table
+packages/contracts/src/notion.ts   # NotionDatabaseOption: compatible → match + missing; CreateNotionDatabaseRequest → { direction }
+packages/contracts/openapi.json    # regenerated
+apps/api/src/services/notion.ts    # listDatabases sorts by match; setConnection runs ensureLayout first; createDatabase creates then links; databaseCall maps 403/404/5xx; isCompatible removed
+apps/api/src/routes/notion.ts      # POST /notion/databases → 201 { connection }
+apps/api/test/notion.test.ts       # extended
+apps/api/test/ownership.test.ts    # POST body updated
+apps/web/src/views/ConnectorsView.vue (+ .test.ts)   # match-only picker, columns-to-add line, create action, per-code errors, no_pages copy
+infra/mocks/src/notion-fake-routes.ts   # typed search results; GET /data_sources/:id returns the table's real columns
+tests/e2e/tests/notion.spec.ts     # no match → create; fixable → link; Connectors visual baselines refreshed
+CHANGELOG.md                       # Fixed: BUG-002
+```
+
+**Structure Decision**: everything stays inside the existing Notion slice. No new file outside tests.
+
+## Post-design Constitution Re-check (BUG-002)
+
+Re-checked after writing the BUG-002 section of `data-model.md` (the wire shapes it and research R14 and R16 pin are the contract; `packages/contracts/src/notion.ts` stays the source of truth): still passing. The one point near a principle is the workspace-parent assumption (V, decide and write it down). It is recorded as a risk with its fallback in R13 and gated by the staging check FR-002.7 requires, not left implicit.
+
+---
+
+# BUG-003: Google connect shows raw JSON
+
+**Branch**: `fix/005-bug-002-notion-database`, shared with BUG-002 (Rostom, 2026-11-29: all bugs stay on this branch) | **Date**: 2026-11-29 | **Spec**: [spec.md](./spec.md), Story 7, FR-003.1–.5
+
+## Summary
+
+Staging has no Google panels or Microsoft credentials, yet the Connections page offers both, and the connect step answers its refusal as raw JSON in the browser. The fix has three small parts. `/connections/providers` offers a provider only when it is configured and flagged. `/:provider/start` turns every refusal into a redirect back to Connections with an error code the page already knows how to word. The deploy workflows pass the Google sign-in, Google panels and Microsoft credential pairs from repository secrets, mirroring the Notion step. Then the owner adds the secrets. No dependency, migration or new error code is needed: `feature_unavailable` already exists.
+
+## Call paths
+
+```calls connect step lands every refusal on a page
+  navigateToOAuth() @ apps/web/src/views/ConnectionsView.vue:138
+~   GET /connections/:provider/start @ apps/api/src/routes/connections.ts:219
++     refuse() @ apps/api/src/routes/connections.ts:146
+~     beginOAuthFlow() @ apps/api/src/routes/connections.ts:78
+~   connectErrorCopy() @ apps/web/src/utils/errors.ts:72
+```
+note: refuse() 302s to /settings/connections?error=<code>; GET /connections/providers (line 150) also checks deps.google and deps.microsoft before offering either.
+
+## Constitution Check (BUG-003)
+
+| Principle | Check | Result |
+|---|---|---|
+| I. Test-First | The first test fails today: with `google: undefined`, `GET /connections/google/start?capabilities=calendar` must answer 302 to `/settings/connections?error=provider_unavailable`. Then the providers list, the other refusals, signed-out start, reconnect's 503 and the new copy. | Pass |
+| II. One Codebase, Two Runtimes | Shared route code only; `worker.ts` already passes `google: undefined`, which the fix now handles honestly. | Pass |
+| III. Money Is Exact | Not touched. | Pass |
+| IV. Every User Is an Island | No data access changes; the ownership matrix rows for `/connections/*` keep passing with the new redirect statuses. | Pass |
+| V. Decide Once, Write It Down | R18–R20; spec 002's `contracts/api.md` start row is updated to say refusals redirect. | Pass |
+| VI. Simplicity and Finished Surfaces | One condition per provider, one local redirect helper, two copy lines, one deploy step per job. Every refusal has its own copy. No flag: it fixes a shipped screen. | Pass |
+| Security baseline | Secrets only through repository secrets and `flyctl secrets set --stage`; the both-or-neither rule stops a half-configured provider. | Pass |
+
+## Project Structure (BUG-003)
+
+```text
+apps/api/src/routes/connections.ts       # providers gated on config; start refusals redirect; beginOAuthFlow → feature_unavailable
+apps/api/test/connections*.test.ts       # unconfigured provider, refusals, signed-out start, reconnect 503
+apps/web/src/utils/errors.ts (+ test)    # copy for provider_unavailable, invalid_request
+.github/workflows/deploy-staging.yml     # Google panels + Microsoft secrets step
+.github/workflows/deploy-fly.yml         # same, staging and production jobs
+specs/002-mail-calendar-panels/contracts/api.md   # start row: refusals redirect
+docs/runbooks/                           # owner steps for the Google client and Microsoft app (new runbook, like notion-integration.md)
+CHANGELOG.md                             # Fixed: BUG-003
+```
+
+**Structure Decision**: confined to the connections route, its copy and the two deploy workflows.
+
+---
+
+# BUG-004: Connect a mail account leads to calendar consent
+
+**Branch**: `fix/005-bug-002-notion-database` | **Date**: 2026-11-29 | **Spec**: [spec.md](./spec.md), Story 8, FR-004.1–.3
+
+## Summary
+
+The server already offers Google with calendar and mail when `panels.google_mail` is on, but the Google card in `ConnectionsView.vue` renders one button that always calls `navigateToOAuth(provider.id, 'calendar')` (line 278). The fix adds a Connect Gmail button there, shown when `provider.capabilities` includes `mail`, which calls `navigateToOAuth('google', 'mail')`. `InboxPanel.vue` reads the provider list through the existing fetch in `apps/web/src/api/connections.ts`; when no provider offers mail, its empty state says so instead of linking. No server change, dependency or contract change is needed. Research R21 holds the reasoning.
+
+## Constitution Check (BUG-004)
+
+| Principle | Check | Result |
+|---|---|---|
+| I. Test-First | A view test for Connect Gmail fails today (FR-004.3); the inbox panel test covers both empty states. | Pass |
+| II. One Codebase, Two Runtimes | Web only. | Pass |
+| III. Money Is Exact | Not touched. | Pass |
+| IV. Every User Is an Island | No data access changes; the providers list is per-user already. | Pass |
+| V. Decide Once, Write It Down | R21. Per-capability grants follow spec 002 and ADR-0004. | Pass |
+| VI. Simplicity and Finished Surfaces | One button and one conditional empty state. A failed provider fetch keeps today's link. The CLAUDE.md design tools run on both components. | Pass |
+| Security baseline | Gmail stays behind `panels.google_mail`; nothing is offered that the flag doesn't allow. | Pass |
+
+## Project Structure (BUG-004)
+
+```text
+apps/web/src/views/ConnectionsView.vue (+ .test.ts)          # Connect Gmail when mail is offered
+apps/web/src/components/today/InboxPanel.vue (+ .test.ts)    # empty state branches on whether any provider offers mail
+```
+
+**Structure Decision**: two web components and their tests; no file shared with BUG-002 or BUG-003.
+
+---
+
+# BUG-005 and BUG-006: nightly smoke drift, staging cold-start health check
+
+**Branch**: `fix/005-bug-002-notion-database` | **Date**: 2026-11-29 | **Spec**: [spec.md](./spec.md), Stories 9 and 10, FR-005.1–.2, FR-006.1–.2
+
+## Summary
+
+BUG-005 is a test that lost its way: Settings gained tabs on 2026-11-25 and the `@local` smoke test still opens the Account tab. The fix opens `/settings#st-currency`, the hash link `SettingsView.vue` already resolves (line 152). A new ci-project test changes the default currency the same way, so the next layout change fails a pull request instead of the nightly run. BUG-006 is operational. Staging scales to zero, and a wake logged a failed health check while the app was still booting. The plan reproduces it on purpose, raises the check's grace period in `infra/fly/fly.toml`, and leaves the always-on choice to Rostom because it costs money. No app code changes. Research R22 and R23 hold the reasoning.
+
+## Constitution Check (BUG-005, BUG-006)
+
+| Principle | Check | Result |
+|---|---|---|
+| I. Test-First | BUG-005 is a test defect: the fixed smoke test is the proof, and the new ci test closes the gap that hid it. BUG-006 is proved by forced wakes (SC-006.1). | Pass |
+| II. One Codebase, Two Runtimes | Fly config only; Workers has no machine to wake. | Pass |
+| III. Money Is Exact; IV. Every User Is an Island | Not touched. | Pass |
+| V. Decide Once, Write It Down | R22, R23; the always-on choice is recorded as Rostom's (FR-006.2). | Pass |
+| VI. Simplicity and Finished Surfaces | One URL, one test file, one config value. | Pass |
+| Security baseline | Nothing new. | Pass |
+
+## Project Structure (BUG-005, BUG-006)
+
+```text
+tests/e2e/tests/smoke.spec.ts               # /settings#st-currency
+tests/e2e/tests/settings-currency.spec.ts   # new ci-project test of the same control
+infra/fly/fly.toml                          # health check grace_period
+```
+
+**Structure Decision**: tests and one config value; no file shared with BUG-002 to BUG-004.

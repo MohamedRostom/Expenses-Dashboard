@@ -185,7 +185,7 @@ test.describe('post-deploy smoke @local', () => {
     await createExpense(page, `Smoke currency ${Date.now()}`);
     const toCurrency = 'EUR';
 
-    await page.goto('/settings');
+    await page.goto('/settings#st-currency');
     await pickCurrency(page, /default currency/i, toCurrency);
     await expect(page.getByText('Currency updated.')).toBeVisible({ timeout: 90_000 });
 

@@ -35,10 +35,13 @@ type Due = { lat: string; lon: string; active: string | null };
 /**
  * Fetches one forecast per distinct rounded (lat, lon). Job path: places of users active in the
  * last 24h whose reading is missing or older than 1h. Inline path (`userId`): that user's places
- * with no reading yet. Source failures never throw; only rounded coordinates reach the source, and the
+ * with no reading yet (plus stale ones with `includeStale`). Source failures never throw; only rounded coordinates reach the source, and the
  * stored zone is always the one the source returns for them (`auto`), never a client-sent one.
  */
-export async function refreshReadings(deps: WeatherDeps, opts: { userId?: string } = {}) {
+export async function refreshReadings(
+  deps: WeatherDeps,
+  opts: { userId?: string; includeStale?: boolean } = {},
+) {
   const { db, source, clock, logger } = deps;
   const now = clock.now();
   if (await weatherPausedUntil(db, now)) return;
@@ -49,7 +52,10 @@ export async function refreshReadings(deps: WeatherDeps, opts: { userId?: string
   const staleBefore = new Date(now.getTime() - STALE_MS).toISOString();
   const activeSince = new Date(now.getTime() - ACTIVE_MS).toISOString();
   const scope = opts.userId
-    ? sql`p.user_id = ${opts.userId} AND r.lat IS NULL`
+    ? opts.includeStale
+      ? sql`p.user_id = ${opts.userId}
+            AND (r.lat IS NULL OR r.fetched_at < ${staleBefore}::timestamptz)`
+      : sql`p.user_id = ${opts.userId} AND r.lat IS NULL`
     : sql`u.last_active_at > ${activeSince}::timestamptz
           AND (r.lat IS NULL OR r.fetched_at < ${staleBefore}::timestamptz)`;
   const due = (await db.execute(sql`

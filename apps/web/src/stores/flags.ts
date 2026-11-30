@@ -16,9 +16,10 @@ export const useFlagsStore = defineStore('flags', {
 
   actions: {
     /** Signed in: GET /flags. Signed out: GET /flags/public (never both). A repeat call in the
-     * same auth state is a no-op, so App.vue and the router guard can both call it. */
-    load(): Promise<void> | undefined {
-      const kind = useSessionStore().user ? 'auth' : 'public';
+     * same auth state is a no-op, so App.vue and the router guard can both call it. An explicit
+     * `kind` wins over the session (the guard loads 'auth' before /me has answered). */
+    load(forced?: 'auth' | 'public'): Promise<void> | undefined {
+      const kind = forced ?? (useSessionStore().user ? 'auth' : 'public');
       if (this.loadedFor === kind) return this.pending ?? undefined;
       this.loadedFor = kind;
       const run = this.fetchFlags(kind);
@@ -32,9 +33,12 @@ export const useFlagsStore = defineStore('flags', {
         // A body without `flags` must not leave the store undefined: every isOn() would throw.
         if (this.loadedFor === kind) this.flags = res.flags ?? {};
       } catch {
-        this.loadedFor = null;
-        // On error, flags remain empty/false — routes check isOn() which returns false for missing keys
-        this.flags = {};
+        // A late failure of a superseded kind (e.g. a speculative /flags 401) must not wipe the
+        // set that replaced it. On error the flags stay empty: isOn() is false for missing keys.
+        if (this.loadedFor === kind) {
+          this.loadedFor = null;
+          this.flags = {};
+        }
       }
     },
 

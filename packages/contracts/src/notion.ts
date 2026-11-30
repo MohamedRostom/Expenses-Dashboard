@@ -44,17 +44,18 @@ export const NotionDatabaseOption = z.object({
   databaseId: z.string(),
   dataSourceId: z.string(),
   title: z.string(),
-  compatible: z.boolean(),
+  match: z.enum(['ready', 'fixable', 'none']),
+  missing: z.array(z.string()),
 });
 export type NotionDatabaseOptionT = z.infer<typeof NotionDatabaseOption>;
 
-export const ListNotionDatabasesResponse = z.object({ databases: z.array(NotionDatabaseOption) });
+export const ListNotionDatabasesResponse = z.object({
+  databases: z.array(NotionDatabaseOption),
+  truncated: z.boolean(),
+});
 export type ListNotionDatabasesResponseT = z.infer<typeof ListNotionDatabasesResponse>;
 
-export const CreateNotionDatabaseRequest = z.object({
-  parentPageId: z.string(),
-  title: z.string().min(1),
-});
+export const CreateNotionDatabaseRequest = z.object({ direction: NotionDirection });
 export type CreateNotionDatabaseRequestT = z.infer<typeof CreateNotionDatabaseRequest>;
 
 export const SyncNotionResponse = z.object({

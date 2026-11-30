@@ -15,7 +15,8 @@ import {
   NotionClient,
   NotionAuthError,
   NotionApiError,
-  KNOWN_LAYOUT,
+  NotionLayoutError,
+  classifyLayout,
 } from '@desk/connectors/notion';
 import type { NotionPageResult } from '@desk/connectors/notion';
 import {
@@ -72,18 +73,6 @@ const ADDED_VIA_TO_NOTION: Record<string, string> = {
   import: 'Dashboard', // no "Import" option in KNOWN_LAYOUT — closest fit
 };
 
-/** Does `db.properties` collide on a KNOWN_LAYOUT property name with an incompatible type?
- * ensureLayout is additive-only, so anything else is fine to connect to. */
-function isCompatible(properties: Record<string, unknown>): boolean {
-  for (const [name, spec] of Object.entries(KNOWN_LAYOUT)) {
-    const existing = properties[name] as { type?: string } | undefined;
-    if (!existing) continue;
-    const expectedType = Object.keys(spec as Record<string, unknown>)[0];
-    if (existing.type && expectedType && existing.type !== expectedType) return false;
-  }
-  return true;
-}
-
 export function createNotionService(
   db: Db,
   secretBox: SecretBox,
@@ -102,6 +91,7 @@ export function createNotionService(
     outcome: string,
     userId: string | null,
     cause: unknown,
+    extra?: Record<string, unknown>,
   ): Promise<void> {
     const notionError = typeof cause === 'string' ? cause : notionErrorCode(cause);
     logger.log({
@@ -113,7 +103,19 @@ export function createNotionService(
       event,
       outcome,
       notionError,
+      ...extra,
     });
+  }
+
+  /** `<ErrorName>` plus `:<SQLSTATE>` when the error (or its cause) carries a 5-character code.
+   * Never the message, which can hold SQL and ids. */
+  function errorKind(err: unknown): string {
+    if (!(err instanceof Error)) return 'unknown';
+    const code = [
+      (err as { code?: unknown }).code,
+      (err.cause as { code?: unknown } | undefined)?.code,
+    ].find((c): c is string => typeof c === 'string' && c.length === 5);
+    return code ? `${err.name}:${code}` : err.name;
   }
 
   // ponytail: both debounce maps below are in-memory per-process — fine for Stage 1's single
@@ -376,36 +378,86 @@ export function createNotionService(
     }
   }
 
-  /** Database calls the user makes from Settings: a connection Notion no longer accepts is a 409
-   * conflict (as in routes/connections.ts), so the UI can show its reconnect state. */
+  /** Database calls the user makes from Settings. A connection Notion no longer accepts is a 409
+   * conflict (as in routes/connections.ts), so the UI can show its reconnect state; withFreshToken
+   * has already logged that case. Every other failure is logged once here with Notion's code. */
   async function databaseCall<T>(userId: string, fn: (n: NotionClient) => Promise<T>) {
     try {
       return await withFreshToken(userId, 'notion.databases', fn);
     } catch (err) {
+      if (err instanceof ApiError) throw err; // e.g. no connection: 404 from requireConnection
       if (err instanceof NotionAuthError) {
         throw new ApiError('conflict', 'Notion needs to be reconnected', 409);
       }
+      if (err instanceof NotionLayoutError) {
+        await logFailure('notion.databases', 'layout_refused', userId, err);
+        throw new ApiError('validation_failed', 'That table cannot be used for expenses', 422, {
+          reason: 'layout',
+        });
+      }
+      await logFailure('notion.databases', 'failed', userId, err);
+      if (err instanceof NotionApiError && err.status === 403) {
+        throw new ApiError('scope_denied', 'Notion did not share that table', 403);
+      }
+      if (err instanceof NotionApiError && err.status === 404) {
+        throw new ApiError('not_found', 'That table is no longer in Notion', 404);
+      }
+      // Any other 4xx (not rate limiting) means Notion refused what we sent; 429 and 5xx are outages.
+      if (
+        err instanceof NotionApiError &&
+        err.status >= 400 &&
+        err.status < 500 &&
+        err.status !== 429
+      ) {
+        throw new ApiError('validation_failed', 'Notion refused the change', 422, {
+          reason: 'notion_rejected',
+        });
+      }
+      throw new ApiError('source_unreachable', 'Notion is unavailable', 503);
+    }
+  }
+
+  const MATCH_ORDER = { ready: 0, fixable: 1, none: 2 };
+
+  async function listDatabases(userId: string) {
+    const { databases: dbs, truncated } = await databaseCall(userId, (n) => n.searchDatabases());
+    const databases = dbs
+      .map((d) => ({
+        databaseId: d.databaseId,
+        dataSourceId: d.dataSourceId,
+        title: d.title,
+        ...classifyLayout(d.properties),
+      }))
+      .sort(
+        (a, b) => MATCH_ORDER[a.match] - MATCH_ORDER[b.match] || a.title.localeCompare(b.title),
+      );
+    return { databases, truncated };
+  }
+
+  /** Creates the "Expenses" table in the workspace and links it (first link starts the sync).
+   * The new table already has the right layout, so there is no ensureLayout. If storing the link
+   * fails the table exists in Notion unlinked: log it once (no ids) and let the request fail. */
+  async function createDatabase(userId: string, direction: 'to_notion' | 'from_notion' | 'both') {
+    const conn = await requireConnection(userId);
+    const created = await databaseCall(userId, (n) => n.createDatabase('Expenses'));
+    try {
+      await storeConnection(userId, conn, {
+        databaseId: created.id,
+        dataSourceId: created.dataSourceId,
+        direction,
+      });
+    } catch (err) {
+      await logFailure('notion.databases', 'create_unlinked', userId, err, {
+        errorKind: errorKind(err),
+      });
       throw err;
     }
   }
 
-  async function listDatabases(userId: string) {
-    const dbs = await databaseCall(userId, (n) => n.searchDatabases());
-    return dbs.map((d) => ({
-      databaseId: d.databaseId,
-      dataSourceId: d.dataSourceId,
-      title: d.title,
-      compatible: isCompatible(d.properties),
-    }));
-  }
-
-  async function createDatabase(userId: string, parentPageId: string, title: string) {
-    return await databaseCall(userId, (n) => n.createDatabase(parentPageId, title));
-  }
-
-  /** PUT /notion/connection: reconnecting to the same table resumes links; to a different
-   * table clears the cursor (full reconcile) and every existing notion_page_id (they no
-   * longer point at pages in the new database). */
+  /** PUT /notion/connection: fixes (or refuses) the table's layout, then stores the link.
+   * Reconnecting to the same table (same data source) resumes links; a different one clears the
+   * cursor (full reconcile) and every existing notion_page_id (they no longer point at pages in
+   * the new table). */
   async function setConnection(
     userId: string,
     input: {
@@ -415,7 +467,23 @@ export function createNotionService(
     },
   ) {
     const conn = await requireConnection(userId);
-    const changingDatabase = conn.databaseId !== null && conn.databaseId !== input.databaseId;
+    // Fix the table's layout (or refuse it) before anything is stored or scheduled.
+    await databaseCall(userId, (n) => n.ensureLayout(input.dataSourceId));
+    await storeConnection(userId, conn, input);
+  }
+
+  /** Stores the link, clears page ids when the data source changed, and starts the sync loop on
+   * the first connection. */
+  async function storeConnection(
+    userId: string,
+    conn: NonNullable<Awaited<ReturnType<typeof getConnection>>>,
+    input: {
+      databaseId: string;
+      dataSourceId: string;
+      direction: 'to_notion' | 'from_notion' | 'both';
+    },
+  ) {
+    const changingDatabase = conn.dataSourceId !== null && conn.dataSourceId !== input.dataSourceId;
     const isFirstConnection = conn.databaseId === null;
 
     await db
@@ -545,10 +613,22 @@ export function createNotionService(
       if (err instanceof NotionAuthError) {
         return { status: 'reconnect_needed', applied: 0, skipped: 0, conflicts: 0 };
       }
-      const message = err instanceof Error ? err.message : String(err);
+      // The thrown message is never stored or logged: a failed write's message carries the SQL and
+      // the user's id (spec 005 BUG-007). The log keeps the error name and SQLSTATE, id hashed.
+      const notionFailure = err instanceof NotionApiError;
+      await logFailure(
+        'notion.sync',
+        'failed',
+        userId,
+        notionFailure ? err : 'sync_failed',
+        notionFailure ? undefined : { errorKind: errorKind(err) },
+      );
+      const lastError = notionFailure
+        ? `Notion answered with an error (HTTP ${err.status}).`
+        : 'An unexpected error stopped the sync.';
       await db
         .update(notionConnections)
-        .set({ status: 'error', lastError: message, lastSyncAt: clock.now() })
+        .set({ status: 'error', lastError, lastSyncAt: clock.now() })
         .where(eq(notionConnections.userId, userId));
       return { status: 'error', applied: 0, skipped: 0, conflicts: 0 };
     }

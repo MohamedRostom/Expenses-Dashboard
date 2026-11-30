@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { toRaw } from 'vue';
 import type {
   TemperatureUnitT,
   WidgetCreateT,
@@ -31,6 +32,8 @@ interface Poll {
   users: number;
 }
 const polls = new WeakMap<object, Poll>();
+/** Requests started early by warm() (the month view), handed to the strip once by takeWarm(). */
+const warmed = new WeakMap<object, { load: Promise<void>; types: Promise<WidgetTypeT[]> }>();
 
 export const useWidgetsStore = defineStore('widgets', {
   state: () => ({
@@ -70,6 +73,26 @@ export const useWidgetsStore = defineStore('widgets', {
 
     async types(): Promise<WidgetTypeT[]> {
       return (await getWidgetTypes()).types;
+    },
+
+    /** Start GET /widgets and /widgets/types before the strip mounts; once per store. */
+    warm() {
+      // toRaw: callers reach the store both as Pinia's proxy and as the raw object
+      const key = toRaw(this);
+      if (warmed.has(key)) return;
+      const load = this.load();
+      const types = this.types();
+      // The strip handles these when it takes them; this only keeps an unused rejection quiet.
+      load.catch(() => {});
+      types.catch(() => {});
+      warmed.set(key, { load, types });
+    },
+
+    takeWarm() {
+      const key = toRaw(this);
+      const w = warmed.get(key);
+      warmed.delete(key);
+      return w;
     },
 
     async add(body: WidgetCreateT) {
@@ -127,17 +150,20 @@ export const useWidgetsStore = defineStore('widgets', {
       }
     },
 
-    /** POST /widgets/refresh only when a reading is stale or older than its window. */
-    async refreshIfStale(now: Date) {
+    /** POST /widgets/refresh only when a reading is stale or older than its window.
+     * Resolves true when it posted, false when nothing was due or the server said 429. */
+    async refreshIfStale(now: Date): Promise<boolean> {
       const due = this.widgets.some(
         (w) => w.state === 'stale' || now.getTime() - new Date(w.asOf).getTime() > WINDOW_MS,
       );
-      if (!due) return;
+      if (!due) return false;
       try {
         await postWidgetsRefresh();
+        return true;
       } catch (err) {
         // 429 is not an error: the next poll shows whatever the server has.
         if (!(err instanceof ApiError && err.code === 'rate_limited')) throw err;
+        return false;
       }
     },
 
@@ -175,6 +201,10 @@ export const useWidgetsStore = defineStore('widgets', {
           .catch(() => {});
       };
       document.addEventListener('visibilitychange', poll.onVisibility);
+      // R7: refresh on open too, not only when a hidden tab returns.
+      void this.refreshIfStale(new Date())
+        .then((posted) => (posted ? this.load() : undefined))
+        .catch(() => {});
     },
 
     stop() {

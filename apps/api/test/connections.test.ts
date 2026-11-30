@@ -104,8 +104,10 @@ describe('Connections API — Slice A', () => {
       const providersRes = await user.get('/connections/providers');
       expect(providersRes.status).toBe(404);
 
-      const startRes = await user.get('/connections/google/start');
-      expect(startRes.status).toBe(404);
+      // The connect step is a page visit: with the flag off it goes home, as the SPA does (FR-003.2).
+      const startRes = await user.get('/connections/google/start?capabilities=calendar');
+      expect(startRes.status).toBe(302);
+      expect(startRes.headers.get('location')).toBe('/');
     });
   });
 
@@ -203,13 +205,33 @@ describe('Connections API — Slice A', () => {
       expect(location).toContain('gmail.readonly');
     });
 
-    it('refuses with 409 limit_reached at ten accounts', async () => {
+    it('redirects with error=limit_reached at ten accounts', async () => {
       const user = await harness.asUser('oauth-limit@test.com');
       await seedAccounts(user.userId, 10);
       const res = await user.get('/connections/google/start?capabilities=calendar');
-      expect(res.status).toBe(409);
-      const body = (await res.json()) as { error: { code: string } };
-      expect(body.error.code).toBe('limit_reached');
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).toBe('/settings/connections?error=limit_reached');
+    });
+
+    it('redirects with error=invalid_request for no capability, an unknown provider and standards', async () => {
+      const user = await harness.asUser('oauth-invalid@test.com');
+      for (const path of [
+        '/connections/google/start',
+        '/connections/yahoo/start?capabilities=mail',
+        '/connections/standards/start?capabilities=mail',
+      ]) {
+        const res = await user.get(path);
+        expect(res.status, path).toBe(302);
+        expect(res.headers.get('location'), path).toBe(
+          '/settings/connections?error=invalid_request',
+        );
+      }
+    });
+
+    it('sends a signed-out visitor to sign in, returning to Connections (FR-003.2)', async () => {
+      const res = await harness.app.request('/connections/google/start?capabilities=calendar');
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).toBe('/login?redirect=/settings/connections');
     });
 
     it('at ten accounts, account=<own id> is allowed and account=<not own> is refused', async () => {
@@ -222,7 +244,58 @@ describe('Connections API — Slice A', () => {
       const refused = await user.get(
         `/connections/google/start?capabilities=mail&account=${foreign}`,
       );
-      expect(refused.status).toBe(409);
+      expect(refused.status).toBe(302);
+      expect(refused.headers.get('location')).toBe('/settings/connections?error=limit_reached');
+    });
+  });
+
+  describe('BUG-003: provider not configured on this server', () => {
+    let bare: Harness;
+    beforeAll(async () => {
+      bare = await startHarness(undefined, { omitPanelProviders: true });
+      for (const f of [
+        'panels.today',
+        'panels.google_calendar',
+        'panels.google_mail',
+        'panels.microsoft',
+        'panels.standards',
+      ]) {
+        await setGlobalFlag(bare.db, f, true);
+      }
+    }, 120_000);
+    afterAll(async () => {
+      await bare.close();
+    });
+
+    it('start redirects with error=provider_unavailable and an empty body', async () => {
+      const user = await bare.asUser('bug3-start@test.com');
+      const res = await user.get('/connections/google/start?capabilities=calendar');
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).toBe('/settings/connections?error=provider_unavailable');
+      expect(await res.text()).toBe('');
+    });
+
+    it('providers omits google and microsoft but still lists standards', async () => {
+      const user = await bare.asUser('bug3-providers@test.com');
+      const res = await user.get('/connections/providers');
+      const body = (await res.json()) as { providers: Array<{ id: string }> };
+      expect(body.providers.map((p) => p.id)).toEqual(['standards']);
+    });
+
+    it('reconnect answers 503 feature_unavailable', async () => {
+      const user = await bare.asUser('bug3-reconnect@test.com');
+      const rows = (await bare.db.execute(sql`
+        INSERT INTO connected_accounts
+          (user_id, provider, address, label, colour, capabilities, granted_scopes,
+           credential_enc, status, next_refresh_at)
+        VALUES (${user.userId}, 'google', 'bug3@example.com', 'bug3', 'teal',
+          ARRAY['calendar'], ARRAY['https://www.googleapis.com/auth/calendar.readonly'],
+          decode('00', 'hex'), 'connected', now())
+        RETURNING id`)) as unknown as { id: string }[];
+      const res = await user.post(`/connections/${rows[0]!.id}/reconnect`);
+      expect(res.status).toBe(503);
+      const body = (await res.json()) as { error: { code: string } };
+      expect(body.error.code).toBe('feature_unavailable');
     });
   });
 

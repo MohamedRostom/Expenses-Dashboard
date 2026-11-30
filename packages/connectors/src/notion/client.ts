@@ -1,4 +1,4 @@
-import { KNOWN_LAYOUT } from './known-layout.js';
+import { KNOWN_LAYOUT, NotionLayoutError, classifyLayout } from './known-layout.js';
 import { TokenBucket } from './token-bucket.js';
 
 const BASE_URL = 'https://api.notion.com/v1';
@@ -194,48 +194,64 @@ export class NotionClient {
   /** C10: 2025-09-03 search no longer has a `database` object — a database is a container of
    * data sources, so this lists data sources (POST /search filtered to object=data_source) and
    * returns each one's own id (to query/write against) alongside its parent database id
-   * (to detect "same database, different data source" on reconnect). */
-  async searchDatabases(): Promise<
-    Array<{
+   * (to detect "same database, different data source" on reconnect). `truncated` is true when
+   * the 10-page (1,000 table) cap was hit with more still on offer. */
+  async searchDatabases(): Promise<{
+    databases: Array<{
       databaseId: string;
       dataSourceId: string;
       title: string;
       properties: Record<string, unknown>;
-    }>
-  > {
-    const res = await this.request('/search', {
-      method: 'POST',
-      body: JSON.stringify({ filter: { property: 'object', value: 'data_source' } }),
-    });
-    const body = (await res.json()) as {
-      results: Array<{
-        id: string;
-        name?: string;
-        title?: Array<{ plain_text?: string }>;
-        parent?: { type: 'database_id'; database_id: string };
-        properties: Record<string, unknown>;
-      }>;
+    }>;
+    truncated: boolean;
+  }> {
+    type Result = {
+      id: string;
+      name?: string;
+      title?: Array<{ plain_text?: string }>;
+      parent?: { type: 'database_id'; database_id: string };
+      properties: Record<string, unknown>;
+      in_trash?: boolean;
+      archived?: boolean;
     };
-    return body.results.map((r) => ({
-      databaseId: r.parent?.database_id ?? r.id,
-      dataSourceId: r.id,
-      title: r.name ?? r.title?.[0]?.plain_text ?? 'Untitled',
-      properties: r.properties,
-    }));
+    const out: Result[] = [];
+    let cursor: string | null | undefined;
+    // simplified: first 1,000 shared tables, add a title search if a workspace shares more
+    for (let page = 0; page < 10; page++) {
+      const res = await this.request('/search', {
+        method: 'POST',
+        body: JSON.stringify({
+          filter: { property: 'object', value: 'data_source' },
+          page_size: 100,
+          ...(cursor ? { start_cursor: cursor } : {}),
+        }),
+      });
+      const body = (await res.json()) as { results: Result[]; next_cursor?: string | null };
+      out.push(...body.results);
+      cursor = body.next_cursor;
+      if (!cursor) break;
+    }
+    return {
+      databases: out
+        .filter((r) => !r.in_trash && !r.archived)
+        .map((r) => ({
+          databaseId: r.parent?.database_id ?? r.id,
+          dataSourceId: r.id,
+          title: r.name ?? r.title?.[0]?.plain_text ?? 'Untitled',
+          properties: r.properties,
+        })),
+      truncated: !!cursor,
+    };
   }
 
-  /** Creates a new database under `parentPageId` with the known layout pre-set on its initial
-   * data source (2025-09-03: `properties` moves under `initial_data_source`, and the response's
-   * `data_sources[0].id` is what queries/writes go against — the database id itself is only a
-   * container). */
-  async createDatabase(
-    parentPageId: string,
-    title: string,
-  ): Promise<{ id: string; dataSourceId: string }> {
+  /** Creates a new database in the workspace (top level) with the known layout pre-set on its
+   * initial data source (2025-09-03: `properties` moves under `initial_data_source`, and the
+   * response's `data_sources[0].id` is what queries/writes go against). */
+  async createDatabase(title: string): Promise<{ id: string; dataSourceId: string }> {
     const res = await this.request('/databases', {
       method: 'POST',
       body: JSON.stringify({
-        parent: { page_id: parentPageId },
+        parent: { type: 'workspace', workspace: true },
         title: [{ text: { content: title } }],
         initial_data_source: { properties: KNOWN_LAYOUT },
       }),
@@ -244,15 +260,15 @@ export class NotionClient {
     return { id: body.id, dataSourceId: body.data_sources?.[0]?.id ?? body.id };
   }
 
-  /** Checks the data source's existing properties against KNOWN_LAYOUT and creates any that are
-   * missing (additive only — never removes or renames an existing property, per CLAUDE.md's
-   * "Rostom's existing table ... lacks Currency and Expense ID; the connector offers to add
-   * them on connect"). C10: properties live on `/data_sources/{id}`, not `/databases/{id}`. */
+  /** Classifies the data source's columns (classifyLayout), refuses a table that can't match the
+   * known layout (NotionLayoutError) and adds the missing columns to the rest (additive only —
+   * never removes or renames). C10: properties live on `/data_sources/{id}`. */
   async ensureLayout(dataSourceId: string): Promise<{ added: string[] }> {
     const res = await this.request(`/data_sources/${dataSourceId}`, { method: 'GET' });
     const ds = (await res.json()) as { properties: Record<string, unknown> };
 
-    const missing = Object.keys(KNOWN_LAYOUT).filter((name) => !(name in ds.properties));
+    const { match, missing } = classifyLayout(ds.properties);
+    if (match === 'none') throw new NotionLayoutError();
     if (missing.length === 0) return { added: [] };
 
     const patchProperties: Record<string, unknown> = {};

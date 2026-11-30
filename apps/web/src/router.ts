@@ -145,6 +145,14 @@ router.beforeEach(async (to) => {
   const session = useSessionStore();
   if (!sessionLoaded && session.user === null) {
     sessionLoaded = true;
+    // First load: /flags and the view's chunk start now instead of after /me. A 401 here is
+    // harmless (flags.fetchFlags only resets its own kind) and App.vue then loads the public set.
+    void useFlagsStore().load('auth');
+    for (const record of to.matched) {
+      const loader = record.components?.default;
+      // Every route here is a lazy `() => import()`; resolved components are objects, not functions.
+      if (typeof loader === 'function') void (loader as () => Promise<unknown>)().catch(() => {});
+    }
     try {
       await session.load();
     } catch (err) {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { axeCheck, signUpAndVerify } from '../fixtures/index.js';
 
 /**
@@ -51,9 +51,9 @@ test.describe('Notion two-way sync @local', () => {
       // to the desk-local runner's stored Notion session (cookie reuse), not scripted here.
       await page.waitForURL(/\/settings\/connectors/, { timeout: 60_000 });
 
-      await page.getByLabel(/notion database/i).selectOption({ label: '💷 Expenses' });
+      await page.getByLabel(/notion table/i).selectOption({ label: '💷 Expenses · needs columns' });
       await page.getByLabel(/sync direction/i).selectOption(direction);
-      await page.getByRole('button', { name: /save table/i }).click();
+      await page.getByRole('button', { name: /link table/i }).click();
 
       for (let trial = 1; trial <= 3; trial += 1) {
         if (direction !== 'from_notion') {
@@ -92,6 +92,10 @@ test.describe('Notion two-way sync @local', () => {
  * NOTION_AUTHORIZE_BROWSER_BASE, mode switches at POST /notion/__control).
  */
 const MOCKS_URL = process.env['MOCKS_URL'] ?? 'http://localhost:4000';
+
+// Every group below drives the one global Notion mock, so the file runs in order in one worker
+// (fullyParallel would otherwise run the groups side by side and leak `denied` between them).
+test.describe.configure({ mode: 'default' });
 
 test.describe('Notion connect outcomes', () => {
   // The Notion mock's switches are one global state, so a parallel test's reset would undo
@@ -148,6 +152,103 @@ test.describe('Notion connect outcomes', () => {
     await expect(page.getByText('No pages were shared with Desk.')).toBeVisible();
     await expect(page.getByRole('button', { name: /reconnect to choose pages/i })).toBeVisible();
     await axeCheck(page);
+  });
+});
+
+/**
+ * Spec 005 BUG-002 T056, T058 (ci): linking and creating the expenses table against the Notion
+ * mock, scripted through POST /notion/__control and inspected through GET /notion/__state.
+ */
+test.describe('Notion table picker and create', () => {
+  // Same global mock state as above.
+  test.describe.configure({ mode: 'serial' });
+  test.beforeEach(async ({ request }) => {
+    await request.post(`${MOCKS_URL}/notion/__control`, { data: { reset: true } });
+  });
+  test.afterEach(async ({ request }) => {
+    await request.post(`${MOCKS_URL}/notion/__control`, { data: { reset: true } });
+  });
+
+  async function connect(page: Page, tag: string) {
+    await signUpAndVerify(page, uniqueEmail(tag), PASSWORD);
+    await page.goto('/settings/connectors');
+    await page.getByRole('button', { name: /^connect notion$/i }).click();
+  }
+
+  test('offers only the fixable table, adds only its missing columns, then syncs (SC-002.2 to .4)', async ({
+    page,
+    request,
+  }) => {
+    await request.post(`${MOCKS_URL}/notion/__control`, {
+      data: {
+        tables: [
+          { title: 'Unrelated notes', kind: 'none' },
+          { title: 'Fixable ledger', kind: 'fixable' },
+        ],
+      },
+    });
+    await connect(page, 'notion-link');
+
+    const picker = page.getByLabel('Notion table');
+    await expect(picker.locator('option')).toHaveText([
+      'Choose a table',
+      'Fixable ledger · needs columns',
+    ]);
+    await expect(page.getByText('1 shared table skipped')).toBeVisible();
+
+    await picker.selectOption({ label: 'Fixable ledger · needs columns' });
+    // The columns the mock's fixable table lacks (Expense, Amount and Date are present).
+    const missing = [
+      'Currency',
+      'Category',
+      'Paid with',
+      'Kind',
+      'Notes',
+      'Added via',
+      'Expense ID',
+    ];
+    await expect(
+      page.getByText(
+        'Desk will add Currency, Category, Paid with, Kind, Notes, Added via and Expense ID to this table.',
+      ),
+    ).toBeVisible();
+    await axeCheck(page);
+
+    await page.getByRole('button', { name: /^link table$/i }).click();
+    // Sync now is on screen before Link finishes, so wait on the mock, not the button.
+    await expect
+      .poll(
+        async () =>
+          (
+            (await (await request.get(`${MOCKS_URL}/notion/__state`)).json()) as {
+              patches: string[][];
+            }
+          ).patches,
+      )
+      .toEqual([missing]);
+
+    await page.getByRole('button', { name: /^sync now$/i }).click();
+    await expect(page.getByText(/synced \(/i)).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('creates the table from Desk when nothing matches (SC-002.1)', async ({ page, request }) => {
+    await request.post(`${MOCKS_URL}/notion/__control`, { data: { tables: [] } });
+    await connect(page, 'notion-create');
+
+    await expect(page.getByText('No tables are shared with Desk yet.')).toBeVisible();
+    await axeCheck(page);
+    await page.getByRole('button', { name: /^create expenses table in notion$/i }).click();
+
+    await expect(page.getByLabel('Notion table').locator('option:checked')).toContainText(
+      'Expenses · ready',
+    );
+    const state = (await (await request.get(`${MOCKS_URL}/notion/__state`)).json()) as {
+      createParent: unknown;
+    };
+    expect(state.createParent).toEqual({ type: 'workspace', workspace: true });
+
+    await page.getByRole('button', { name: /^sync now$/i }).click();
+    await expect(page.getByText(/synced \(/i)).toBeVisible({ timeout: 30_000 });
   });
 });
 

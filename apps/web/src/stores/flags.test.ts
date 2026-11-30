@@ -85,4 +85,30 @@ describe('FlagsStore', () => {
     expect(store.flags).toEqual({});
     expect(store.isOn('any.flag')).toBe(false);
   });
+
+  it('an explicit kind overrides the session-derived one', async () => {
+    const mockFetch = vi.spyOn(client, 'apiFetch').mockResolvedValue({ flags: { a: true } });
+    const store = useFlagsStore(); // no session user
+    await store.load('auth');
+    expect(mockFetch.mock.calls.map((c) => c[0])).toEqual(['/flags']);
+    expect(store.flags).toEqual({ a: true });
+  });
+
+  it('a late 401 for auth never wipes a public set loaded meanwhile', async () => {
+    let reject!: (e: unknown) => void;
+    const mockFetch = vi.spyOn(client, 'apiFetch');
+    mockFetch.mockImplementation((path: string) =>
+      path === '/flags'
+        ? new Promise((_, r) => (reject = r))
+        : Promise.resolve({ flags: { p: true } }),
+    );
+    const store = useFlagsStore();
+    const speculative = store.load('auth');
+    await store.load(); // signed out: public
+    expect(store.flags).toEqual({ p: true });
+    reject(new Error('401'));
+    await speculative;
+    expect(store.flags).toEqual({ p: true });
+    expect(store.loadedFor).toBe('public');
+  });
 });

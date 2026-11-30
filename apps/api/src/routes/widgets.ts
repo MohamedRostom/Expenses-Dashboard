@@ -101,7 +101,26 @@ export function createWidgetsRoutes(
     if (!(await limiter.hit(`widgets.refresh:${user.id}`, 1, 60_000))) {
       throw new ApiError('rate_limited', 'Refresh was just requested; try again shortly', 429);
     }
-    const body: WidgetsRefreshResponseT = { queued: await service.markDue(user) };
+    const queued = await service.markDue(user);
+    try {
+      // fetch now; readings that fail stay due for the job
+      await refreshReadings(
+        { db, source: weather, clock, logger },
+        { userId: user.id, includeStale: true },
+      );
+    } catch (error) {
+      logger.log({
+        requestId: '',
+        hashedUserId: null,
+        route: '/widgets/refresh',
+        status: 0,
+        durationMs: 0,
+        event: 'widget_refresh_failed',
+        // the name only: a failed query's message carries its parameters, the user's id among them
+        errorKind: error instanceof Error ? error.name : 'unknown',
+      });
+    }
+    const body: WidgetsRefreshResponseT = { queued };
     return c.json(body, 202);
   });
 

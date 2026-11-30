@@ -49,7 +49,7 @@ export function createNotionRoutes(deps: NotionRoutesDeps) {
 
   app.get('/notion/start', (c) => {
     const user = c.get('user');
-    if (!user) return c.redirect('/login?next=/settings/connectors', 302);
+    if (!user) return c.redirect('/login?redirect=/settings/connectors', 302);
     const state = crypto.randomUUID();
     setCookie(c, OAUTH_STATE_COOKIE, `${state}.${user.id}`, {
       httpOnly: true,
@@ -132,15 +132,17 @@ export function createNotionRoutes(deps: NotionRoutesDeps) {
 
   app.get('/notion/databases', async (c) => {
     const user = requireAuth(c);
-    const databases = await deps.notion.listDatabases(user.id);
-    return c.json({ databases });
+    const { databases, truncated } = await deps.notion.listDatabases(user.id);
+    return c.json({ databases, truncated });
   });
 
   app.post('/notion/databases', async (c) => {
     const user = requireAuth(c);
     const input = CreateNotionDatabaseRequest.parse(await c.req.json());
-    const created = await deps.notion.createDatabase(user.id, input.parentPageId, input.title);
-    return c.json({ database: created }, 201);
+    await deps.notion.createDatabase(user.id, input.direction);
+    const conn = await deps.notion.getConnection(user.id);
+    if (!conn) throw new ApiError('not_found', 'No Notion connection', 404);
+    return c.json({ connection: toConnectionResponse(conn) }, 201);
   });
 
   app.post('/notion/sync', async (c) => {

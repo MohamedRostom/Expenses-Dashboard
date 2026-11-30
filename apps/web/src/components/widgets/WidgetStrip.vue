@@ -76,12 +76,14 @@ async function refresh() {
 
 onMounted(async () => {
   // The catalogue is independent of the widget list; fetch both at once.
-  const types = store.types().catch((err) => {
+  // The month view may have started both requests already (store.warm()); reuse them.
+  const warm = store.takeWarm();
+  const types = (warm?.types ?? store.types()).catch((err) => {
     typesError.value = toPanelErrorKind(err);
     return [];
   });
   try {
-    await store.load();
+    await (warm?.load ?? store.load());
   } catch {
     // store.error carries the kind of failure; a failed strip stays quiet, the month view is intact.
   }
@@ -321,7 +323,8 @@ async function onDragEnd() {
 }
 .desk-widget-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  /* auto-fit: the widgets share the whole row, resizing as one is added or removed. */
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: var(--space-3);
 }
 .desk-sr-only {

@@ -10,6 +10,35 @@ describe('LoginView', () => {
     document.body.innerHTML = '';
   });
 
+  it('returns to the page the API sent a signed-out visitor from (spec 005 FR-003.2)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(new Response(JSON.stringify({ user: { id: '1' } }), { status: 200 })),
+    );
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/login', component: LoginView },
+        { path: '/settings/connections', component: { template: '<div />' } },
+      ],
+    });
+    // The exact Location GET /connections/:provider/start answers when signed out.
+    await router.push('/login?redirect=/settings/connections');
+    await router.isReady();
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    setActivePinia(createPinia());
+    const app = createApp(LoginView).use(createPinia()).use(router);
+    app.mount(el);
+    await nextTick();
+    el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/settings/connections'));
+    app.unmount();
+  });
+
   it('calls /auth/login with the entered credentials on submit', async () => {
     const fetchMock = vi
       .fn()

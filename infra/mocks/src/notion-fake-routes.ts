@@ -10,8 +10,22 @@
 // when authorize='denied'), POST /oauth/token (code exchange now also returns refresh_token;
 // grant_type refresh_token -> 400 invalid_grant when refresh='refused', else rotated tokens),
 // POST /oauth/revoke (500 when revoke='error'), POST /search (empty results when sharedContent=false).
+//
+// BUG-002 table scripting: __control also takes
+//   tables?: Array<{ title, kind: 'ready'|'fixable'|'none'|'trashed' }>  (replaces the shared tables)
+//   fail?: 'forbidden'|'not_found'|'server_error'|null  (the next Notion call fails once with 403/404/500)
+// POST /search lists each table with typed properties, parent and in_trash; GET /data_sources/:id
+// returns that table's columns; PATCH /data_sources/:id adds the missing ones (400 for a table that
+// cannot match); POST /databases records its parent. GET /__state returns { patches, createParent,
+// tables } so tests can assert what was added or created without touching the mock. Reset restores
+// the default fixable table.
 import { Hono } from 'hono';
-import { FakeNotion, NotionAuthError, NotionApiError } from '@desk/connectors/notion';
+import {
+  FakeNotion,
+  NotionAuthError,
+  NotionApiError,
+  NotionLayoutError,
+} from '@desk/connectors/notion';
 
 export function createNotionMockApp(fake: FakeNotion = new FakeNotion()) {
   const app = new Hono();
@@ -31,8 +45,20 @@ export function createNotionMockApp(fake: FakeNotion = new FakeNotion()) {
     const b = (await c.req.json()) as Partial<typeof sw> & {
       sharedContent?: boolean;
       reset?: boolean;
+      tables?: Array<{ title: string; kind: 'ready' | 'fixable' | 'none' | 'trashed' }>;
+      fail?: 'forbidden' | 'not_found' | 'server_error' | null;
     };
-    if (b.reset) Object.assign(sw, { authorize: 'ok', refresh: 'ok', revoke: 'ok' });
+    if (b.reset) {
+      Object.assign(sw, { authorize: 'ok', refresh: 'ok', revoke: 'ok' });
+      fake.resetTables();
+      fake.patches.length = 0;
+      fake.lastCreateParent = null;
+    }
+    if (b.tables) {
+      fake.clearTables();
+      for (const t of b.tables) fake.addTable(t.title, t.kind);
+    }
+    if (b.fail) fake.failNextWith(b.fail);
     if (b.authorize) sw.authorize = b.authorize;
     if (b.refresh) sw.refresh = b.refresh;
     if (b.revoke) sw.revoke = b.revoke;
@@ -40,6 +66,18 @@ export function createNotionMockApp(fake: FakeNotion = new FakeNotion()) {
     if (typeof b.sharedContent === 'boolean') fake.setSharedContent(b.sharedContent);
     return c.json({ ...sw });
   });
+
+  app.get('/__state', async (c) =>
+    c.json({
+      patches: fake.patches,
+      createParent: fake.lastCreateParent,
+      tables: (await fake.searchDatabases()).databases.map((t) => ({
+        title: t.title,
+        dataSourceId: t.dataSourceId,
+        properties: Object.keys(t.properties),
+      })),
+    }),
+  );
 
   app.get('/oauth/authorize', (c) => {
     const redirect = c.req.query('redirect_uri');
@@ -86,7 +124,7 @@ export function createNotionMockApp(fake: FakeNotion = new FakeNotion()) {
 
   app.post('/search', async (c) => {
     try {
-      const results = await fake.searchDatabases();
+      const results = (await fake.searchDatabases()).databases;
       if (!(await fake.hasSharedContent())) return c.json({ results: [] });
       return c.json({
         results: results.map((d) => ({
@@ -94,6 +132,7 @@ export function createNotionMockApp(fake: FakeNotion = new FakeNotion()) {
           name: d.title,
           parent: { type: 'database_id', database_id: d.databaseId },
           properties: d.properties,
+          in_trash: d.inTrash,
         })),
       });
     } catch (err) {
@@ -103,9 +142,12 @@ export function createNotionMockApp(fake: FakeNotion = new FakeNotion()) {
 
   app.post('/databases', async (c) => {
     try {
-      const body = (await c.req.json()) as { title?: Array<{ text?: { content?: string } }> };
+      const body = (await c.req.json()) as {
+        title?: Array<{ text?: { content?: string } }>;
+        parent?: Record<string, unknown>;
+      };
       const title = body.title?.[0]?.text?.content ?? 'Untitled';
-      const created = await fake.createDatabase('fake-parent-page', title);
+      const created = await fake.createDatabase(title, body.parent);
       return c.json({ id: created.id, data_sources: [{ id: created.dataSourceId }] }, 201);
     } catch (err) {
       return handleError(err);
@@ -113,9 +155,12 @@ export function createNotionMockApp(fake: FakeNotion = new FakeNotion()) {
   });
 
   app.get('/data_sources/:id', async (c) => {
-    // ensureLayout's GET — the fake tracks a flat property set, not per-data-source, so this
-    // returns the fake's current view regardless of :id (fine for a single-connection fake).
-    return c.json({ properties: {} });
+    // ensureLayout's GET: that table's typed columns (an unknown id is a ready table).
+    try {
+      return c.json({ properties: fake.describeTable(c.req.param('id')) });
+    } catch (err) {
+      return handleError(err);
+    }
   });
 
   app.patch('/data_sources/:id', async (c) => {
@@ -123,6 +168,9 @@ export function createNotionMockApp(fake: FakeNotion = new FakeNotion()) {
       await fake.ensureLayout(c.req.param('id'));
       return c.json({ ok: true });
     } catch (err) {
+      if (err instanceof NotionLayoutError) {
+        return c.json({ message: err.message }, 400);
+      }
       return handleError(err);
     }
   });

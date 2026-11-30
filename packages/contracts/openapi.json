@@ -2321,15 +2321,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "parentPageId": {
-            "type": "string"
-          },
-          "title": {
+          "direction": {
             "type": "string",
-            "minLength": 1
+            "enum": ["to_notion", "from_notion", "both"]
           }
         },
-        "required": ["parentPageId", "title"],
+        "required": ["direction"],
         "additionalProperties": false
       },
       "CurrenciesResponse": {
@@ -3958,16 +3955,26 @@
                 "title": {
                   "type": "string"
                 },
-                "compatible": {
-                  "type": "boolean"
+                "match": {
+                  "type": "string",
+                  "enum": ["ready", "fixable", "none"]
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
-              "required": ["databaseId", "dataSourceId", "title", "compatible"],
+              "required": ["databaseId", "dataSourceId", "title", "match", "missing"],
               "additionalProperties": false
             }
+          },
+          "truncated": {
+            "type": "boolean"
           }
         },
-        "required": ["databases"],
+        "required": ["databases", "truncated"],
         "additionalProperties": false
       },
       "LoginRequest": {
@@ -4366,11 +4373,18 @@
           "title": {
             "type": "string"
           },
-          "compatible": {
-            "type": "boolean"
+          "match": {
+            "type": "string",
+            "enum": ["ready", "fixable", "none"]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
-        "required": ["databaseId", "dataSourceId", "title", "compatible"],
+        "required": ["databaseId", "dataSourceId", "title", "match", "missing"],
         "additionalProperties": false
       },
       "NotionDirection": {
