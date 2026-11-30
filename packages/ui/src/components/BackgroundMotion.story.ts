@@ -9,6 +9,7 @@ export default defineStory({
     { name: 'grid', props: {} },
     { name: 'particles', props: {} },
     { name: 'grain', props: {} },
+    { name: 'event-horizon', props: {} },
   ],
   states: [
     { name: 'animating', props: {} },

@@ -68,6 +68,7 @@ watch(
       session.user?.panelsTranslucent,
       session.user?.motionPaused,
       flags.isOn('appearance.motion'),
+      flags.isOn('appearance.event_horizon'),
       hidden.value,
       scheme.value,
     ] as const,
@@ -75,6 +76,7 @@ watch(
     applyMotion(session.user ?? null, {
       enabled: flags.isOn('appearance.motion'),
       hidden: hidden.value,
+      eventHorizon: flags.isOn('appearance.event_horizon'),
     }),
   { immediate: true, flush: 'post' },
 );

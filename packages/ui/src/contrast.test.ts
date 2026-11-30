@@ -37,6 +37,7 @@ const alphas = (block: string) => ({
   grid: num(block, '--motion-alpha-grid'),
   particles: num(block, '--motion-alpha-particles'),
   grain: num(block, '--motion-alpha-grain'),
+  horizon: num(block, '--motion-alpha-event-horizon'),
 });
 const LIGHT = "[data-theme='light'],";
 const DARK = ":root[data-theme='dark'],";
@@ -103,6 +104,10 @@ describe('SC-004 background layer contrast matrix', () => {
         grid: compositeOver(theme === 'light' ? ink : tint, t.grid, ground),
         particles: compositeOver(tint, t.particles * DOT_COVERAGE, ground),
         grain: compositeOver(tint, t.grain, ground),
+        // Event horizon (spec 007, FR-007): the shader's brightest pixel is near-white (1, 0.97, 0.92) at full
+        // alpha, its darkest the black shadow, each scaled by the token. The tint only colours the cooler outer disc.
+        'horizon-disc': compositeOver('#fff8eb', t.horizon, ground),
+        'horizon-shadow': compositeOver('#000000', t.horizon, ground),
       };
     };
     for (const [groundName, ground] of [

@@ -1,7 +1,58 @@
 <script setup lang="ts">
-// No props and no script: the preset, tint and pause state are read by CSS from the attributes on
-// <html> (data-motion, data-motion-paused, --motion-tint). See DESIGN.md "Background layer".
+// No props: the preset, tint and pause state are read by CSS from the attributes on <html> (data-motion,
+// data-motion-paused, --motion-tint). See DESIGN.md "Background layer". The one script is the Event horizon
+// preset (spec 007): while <html data-motion="event-horizon"> it mounts a canvas and lazily imports the
+// WebGL renderer (the only import of it, so it stays a separate chunk); without WebGL it shows a CSS still.
 // The warm ground (ADR-0008) is always drawn, still, from --ground-tint; the presets sit above it.
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+
+const active = ref(false);
+const fellBack = ref(false);
+const canvas = ref<HTMLCanvasElement | null>(null);
+let handle: { release(): void } | null = null;
+let run = 0; // bumped on every change so a late import never starts a second loop
+let observer: MutationObserver | undefined;
+
+function stop() {
+  run++;
+  handle?.release();
+  handle = null;
+}
+
+async function sync() {
+  const on = document.documentElement.getAttribute('data-motion') === 'event-horizon';
+  if (on === active.value) return;
+  stop();
+  fellBack.value = false;
+  active.value = on;
+  if (!on) return;
+  const mine = run;
+  await nextTick();
+  const el = canvas.value;
+  if (!el) return;
+  const { startEventHorizon } = await import('../motion/eventHorizon');
+  if (mine !== run) return;
+  const h = startEventHorizon(el, {
+    onFallback() {
+      if (mine === run) fellBack.value = true;
+    },
+  });
+  if (mine === run) handle = h;
+  else h.release();
+}
+
+onMounted(() => {
+  observer = new MutationObserver(sync);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-motion'],
+  });
+  void sync();
+});
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  stop();
+});
 </script>
 
 <template>
@@ -17,6 +68,13 @@
       <i class="desk-motion__dots" />
       <i class="desk-motion__dots" />
     </div>
+    <canvas
+      v-if="active && !fellBack"
+      ref="canvas"
+      class="desk-motion__horizon"
+      data-testid="event-horizon-canvas"
+    />
+    <div v-else-if="active" class="desk-motion__horizon-still" data-testid="event-horizon-still" />
     <svg class="desk-motion__grain" xmlns="http://www.w3.org/2000/svg">
       <filter id="desk-motion-noise">
         <feTurbulence
@@ -85,7 +143,9 @@
 :root[data-motion='aurora'] .desk-motion__aurora,
 :root[data-motion='grid'] .desk-motion__grid,
 :root[data-motion='particles'] .desk-motion__particles,
-:root[data-motion='grain'] .desk-motion__grain {
+:root[data-motion='grain'] .desk-motion__grain,
+:root[data-motion='event-horizon'] .desk-motion__horizon,
+:root[data-motion='event-horizon'] .desk-motion__horizon-still {
   display: block;
 }
 .desk-motion__aurora,
@@ -226,6 +286,45 @@
   }
 }
 
+/* Event horizon (spec 007): the canvas is drawn by the lazy WebGL renderer; the still drawing below is its
+ * fallback and the Settings thumbnail. Units: 1 u = one Schwarzschild radius, 12 u across 38 % of the short
+ * side; the hole sits at 50 % across and 42 % down (FRAMING in motion/eventHorizon.ts). */
+.desk-motion__horizon {
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: var(--motion-alpha-event-horizon);
+}
+.desk-motion__horizon-still {
+  --eh-u: calc(min(100vw, 100vh) * 0.38 / 12);
+  inset: 0;
+  opacity: var(--motion-alpha-event-horizon);
+}
+.desk-motion__horizon-still,
+.motion-thumb[data-preset='event-horizon'] {
+  background-image:
+    radial-gradient(
+      ellipse calc(3.4 * var(--eh-u)) calc(2.9 * var(--eh-u)) at 50% calc(42% - 0.35 * var(--eh-u)),
+      transparent 82%,
+      color-mix(in srgb, white 70%, var(--motion-tint, currentColor)) 90%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse calc(12 * var(--eh-u)) calc(1.7 * var(--eh-u)) at 50% 42%,
+      transparent 20%,
+      white 25%,
+      color-mix(in srgb, white 35%, var(--motion-tint, currentColor)) 40%,
+      transparent 100%
+    ),
+    radial-gradient(
+      circle calc(2.9 * var(--eh-u)) at 50% 42%,
+      black 0 88%,
+      white 93%,
+      transparent 100%
+    );
+  background-repeat: no-repeat;
+}
+
 /* Still: paused when the user or the page asks, no animation under reduced motion or data. The
  * still frame is the base state, i.e. each preset's 0% keyframe. */
 :root[data-motion-paused] .desk-motion * {
@@ -330,5 +429,8 @@
     transparent 0 50%
   );
   background-size: 3px 3px;
+}
+.motion-thumb[data-preset='event-horizon'] {
+  --eh-u: calc(40px * 0.38 / 12);
 }
 </style>

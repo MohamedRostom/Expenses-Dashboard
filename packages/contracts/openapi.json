@@ -1916,7 +1916,7 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain"]
+                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
               },
               "motionColour": {
                 "type": "string",
@@ -2841,7 +2841,7 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain"]
+                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
               },
               "motionColour": {
                 "type": "string",
@@ -4025,7 +4025,7 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain"]
+                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
               },
               "motionColour": {
                 "type": "string",
@@ -4144,7 +4144,7 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain"]
+                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
               },
               "motionColour": {
                 "type": "string",
@@ -4535,7 +4535,7 @@
           },
           "motionPreset": {
             "type": "string",
-            "enum": ["none", "aurora", "grid", "particles", "grain"]
+            "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
           },
           "motionColour": {
             "type": "string",
@@ -4634,7 +4634,7 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain"]
+                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
               },
               "motionColour": {
                 "type": "string",
@@ -6089,7 +6089,7 @@
           },
           "motionPreset": {
             "type": "string",
-            "enum": ["none", "aurora", "grid", "particles", "grain"]
+            "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
           },
           "motionColour": {
             "type": "string",
@@ -6215,7 +6215,7 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain"]
+                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
               },
               "motionColour": {
                 "type": "string",

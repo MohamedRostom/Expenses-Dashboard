@@ -118,6 +118,18 @@ describe('applyMotion', () => {
     expect(tint()).toBe('#7fd1a8');
   });
 
+  it('event-horizon saved: none while its flag is off, kept when on, others unaffected', () => {
+    const eh = { motionPreset: 'event-horizon' };
+    applyMotion(eh, { enabled: true, hidden: false, eventHorizon: false });
+    expect(el.getAttribute('data-motion')).toBe('none');
+    applyMotion(eh, on);
+    expect(el.getAttribute('data-motion')).toBe('none');
+    applyMotion(eh, { enabled: true, hidden: false, eventHorizon: true });
+    expect(el.getAttribute('data-motion')).toBe('event-horizon');
+    applyMotion(prefs, { enabled: true, hidden: false, eventHorizon: false });
+    expect(el.getAttribute('data-motion')).toBe('aurora');
+  });
+
   it('pauses when the page is hidden', () => {
     applyMotion({ motionPreset: 'grid' }, { enabled: true, hidden: true });
     expect(el.hasAttribute('data-motion-paused')).toBe(true);

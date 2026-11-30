@@ -180,6 +180,17 @@ describe('createLoop', () => {
     expect(scales).toEqual([0.5]);
   });
 
+  it('a gap over 1 s between draws (system sleep) is a resume, not lateness, and t still advances', async () => {
+    start();
+    await run(100);
+    const before = draws.at(-1)!;
+    clock += 5000;
+    pending?.(clock);
+    expect(draws.at(-1)! - before).toBeGreaterThan(4.9);
+    await run(3000);
+    expect(scales).toEqual([0.5]);
+  });
+
   it('release() removes every listener, the observer and the scheduled frame', async () => {
     const docAdd = vi.spyOn(document, 'addEventListener');
     const docRemove = vi.spyOn(document, 'removeEventListener');

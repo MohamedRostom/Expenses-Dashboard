@@ -76,14 +76,16 @@ function isDark(): boolean {
  * whatever is saved. `hidden` is document.hidden, supplied by the caller's visibility listener. */
 export function applyMotion(
   prefs: MotionPrefs | null,
-  opts: { enabled: boolean; hidden: boolean },
+  opts: { enabled: boolean; hidden: boolean; eventHorizon?: boolean },
 ): void {
   if (typeof document === 'undefined') return;
   const el = document.documentElement;
   const on = opts.enabled;
-  const preset = (MOTION_PRESET_IDS as readonly string[]).includes(prefs?.motionPreset ?? '')
+  let preset = (MOTION_PRESET_IDS as readonly string[]).includes(prefs?.motionPreset ?? '')
     ? prefs!.motionPreset!
     : 'particles';
+  // Spec 007: a saved event-horizon shows as still ground while its flag is off (the saved value stays).
+  if (preset === 'event-horizon' && opts.eventHorizon !== true) preset = 'none';
   const saved = /^#[0-9a-f]{6}$/i.test(prefs?.motionColour ?? '')
     ? prefs!.motionColour!
     : DEFAULT_TINT;

@@ -17,8 +17,10 @@ const props = withDefaults(
     motion?: boolean;
     /** Free colour controls (appearance.accent, ADR-0008). */
     colours?: boolean;
+    /** Event horizon preset (appearance.event_horizon, spec 007). */
+    eventHorizon?: boolean;
   }>(),
-  { motion: true, colours: false },
+  { motion: true, colours: false, eventHorizon: false },
 );
 
 const session = useSessionStore();
@@ -29,6 +31,10 @@ const PRESETS: Record<MotionPresetId, { label: string; blurb: string }> = {
   grid: { label: 'Board grid', blurb: 'A fine grid that shimmers like a departures board.' },
   particles: { label: 'Particles', blurb: 'Small points floating upward. The default.' },
   grain: { label: 'Grain', blurb: 'A quiet film grain.' },
+  'event-horizon': {
+    label: 'Event horizon',
+    blurb: 'A black hole bending the light of its own disc',
+  },
 };
 const SWATCH_NAMES: Record<string, string> = {
   'signal-mint': 'Signal mint',
@@ -69,7 +75,14 @@ const FONT_NAMES: Record<FontId, { label: string; blurb: string }> = {
 };
 const font = computed(() => session.user?.font ?? 'system');
 
-const preset = computed(() => session.user?.motionPreset ?? 'particles');
+// A saved event-horizon reads as None while its flag is off (App.vue's applyMotion does the same).
+const preset = computed(() => {
+  const p = session.user?.motionPreset ?? 'particles';
+  return p === 'event-horizon' && !props.eventHorizon ? 'none' : p;
+});
+const presetIds = computed(() =>
+  MOTION_PRESET_IDS.filter((id) => props.eventHorizon || id !== 'event-horizon'),
+);
 const colour = computed(() => (session.user?.motionColour ?? '#7fd1a8').toLowerCase());
 const translucent = computed(() => session.user?.panelsTranslucent !== false);
 const paused = computed(() => session.user?.motionPaused === true);
@@ -307,7 +320,7 @@ onBeforeUnmount(() => {
         >Saved to your account and shown on every screen.</span
       >
       <label
-        v-for="id in MOTION_PRESET_IDS"
+        v-for="id in presetIds"
         :key="id"
         class="desk-appearance-preset"
         :data-checked="preset === id"

@@ -45,6 +45,9 @@ export default defineConfig(({ command }) => ({
       // this pwa.spec.ts's link[rel="manifest"] checks always timed out finding nothing.
       devOptions: { enabled: true },
       workbox: {
+        // Spec 007 FR-011: the Event horizon renderer is a lazy chunk fetched only when that preset
+        // is chosen; precaching it would download it for every user.
+        globIgnores: ['**/eventHorizon-*.js'],
         navigateFallback: '/index.html',
         // C9: same API prefixes as the dev proxy list below — the SW must never serve the SPA
         // shell for these (OAuth redirects, capture webhooks, etc. need the real response).

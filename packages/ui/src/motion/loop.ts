@@ -16,6 +16,7 @@ export interface Loop {
 
 const MIN_GAP = 29; // ms; a 60 Hz display gets every second frame
 const LATE_GAP = 50; // ms between draws that counts as late
+const RESUME_GAP = 1000; // ms; a longer gap between draws is a resume
 const WINDOW = 2000; // ms of moving per lateness check
 const LATE_SHARE = 0.1;
 
@@ -57,6 +58,10 @@ export function createLoop(opts: LoopOptions): Loop {
     t += (n - mark) / 1000;
     mark = n;
     if (lastDraw === null) {
+      winStart = n;
+      winDraws = winLate = 0;
+    } else if (n - lastDraw > RESUME_GAP) {
+      // System sleep or a clock jump: a resume, not lateness; the window starts over.
       winStart = n;
       winDraws = winLate = 0;
     } else if (n - lastDraw > LATE_GAP) winLate++;

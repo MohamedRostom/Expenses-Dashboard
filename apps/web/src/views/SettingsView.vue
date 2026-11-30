@@ -655,6 +655,7 @@ async function confirmDelete() {
               <AppearanceSettings
                 :theme="theme"
                 :motion="flags.isOn('appearance.motion')"
+                :event-horizon="flags.isOn('appearance.event_horizon')"
                 :colours="flags.isOn('appearance.accent')"
               />
             </div>

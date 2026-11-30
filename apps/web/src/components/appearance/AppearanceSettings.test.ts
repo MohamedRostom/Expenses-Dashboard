@@ -92,11 +92,31 @@ describe('AppearanceSettings controls', () => {
       ),
     ).toEqual(['none', 'aurora', 'grid', 'particles', 'grain']);
     expect(group.querySelectorAll('.motion-thumb[aria-hidden="true"]')).toHaveLength(5);
+    expect(group.textContent).not.toContain('Event horizon');
     const checked = inputs.filter((i) => i.getAttribute('aria-checked') === 'true');
     expect(checked).toHaveLength(1);
     expect(checked[0]!.closest('label')!.textContent).toContain('Particles');
     expect(group.textContent).toContain('Aurora drift');
     expect(group.textContent).toContain('Board grid');
+  });
+
+  it('offers Event horizon as a sixth preset only when the eventHorizon prop is on', async () => {
+    const { el } = await setup('light', {}, { eventHorizon: true });
+    const inputs = radios(el, 'Background motion');
+    expect(inputs).toHaveLength(6);
+    expect(
+      inputs.at(-1)!.closest('label')!.querySelector('.motion-thumb')?.getAttribute('data-preset'),
+    ).toBe('event-horizon');
+    const text = el.querySelector('[aria-label="Background motion"]')!.textContent!;
+    expect(text).toContain('Event horizon');
+    expect(text).toContain('A black hole bending the light of its own disc');
+  });
+
+  it('with the flag off and event-horizon saved, None is the checked radio', async () => {
+    const { el } = await setup('light', { motionPreset: 'event-horizon' });
+    const checked = radios(el, 'Background motion').filter((i) => i.checked);
+    expect(checked).toHaveLength(1);
+    expect(checked[0]!.value).toBe('none');
   });
 
   it('shows the Motion colour group with six named round 44px buttons and a Custom input in light (T045)', async () => {
