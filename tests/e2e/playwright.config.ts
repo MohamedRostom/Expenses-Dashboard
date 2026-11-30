@@ -43,6 +43,9 @@ export default defineConfig({
     },
     // Chromium only, no `channel`: the pinned mcr.microsoft.com/playwright image ships Chromium,
     // not Edge. Run via the update-snapshots workflow / ci.yml `visual` job (docs/runbooks/visual-snapshots.md).
+    // Spec 007 T002 (2026-11-30): this image draws WebGL 2 through SwiftShader by default (ANGLE on
+    // Vulkan SwiftShader) and a fixed frame was pixel-identical within and across three runs, so no
+    // `--use-angle` launch argument is pinned. Pin `--use-angle=swiftshader` here if that ever drifts.
     {
       name: 'visual',
       grep: /@visual/,

@@ -1,0 +1,78 @@
+/** Light-path table and disc epochs for the Event horizon background (spec 007, R2 and R11).
+ * Units: Schwarzschild radius = 1. A ray with impact parameter b obeys u'' = -u + 1.5u^2,
+ * u = 1/r, u(0) = 0, u'(0) = 1/b, in its own plane at in-plane angle psi. */
+export const LENS = { bMax: 16, psiMax: 3 * Math.PI, nB: 1024, nPsi: 512 } as const;
+export const B_CRIT = (3 * Math.sqrt(3)) / 2;
+
+/** u = 1/r by impact parameter (column) and in-plane angle (row), clamped to [0, 1]: 1 once captured, 0 once escaped.
+ * Row-major, index = row * nB + col. Texel centres: b = (col + 0.5) / nB * bMax, psi = (row + 0.5) / nPsi * psiMax,
+ * so a shader samples at (b / bMax, psi / psiMax). */
+export function buildLensTable(): Float32Array {
+  const { bMax, psiMax, nB, nPsi } = LENS;
+  const out = new Float32Array(nB * nPsi);
+  const dRow = psiMax / nPsi;
+  const h = dRow / 4;
+  const acc = (u: number) => -u + 1.5 * u * u;
+  for (let col = 0; col < nB; col++) {
+    let u = 0;
+    let w = 1 / (((col + 0.5) / nB) * bMax);
+    let psi = 0;
+    let peaked = false;
+    let done = 0; // value of the rest of the column once captured (1) or escaped (0)
+    let finished = false;
+    for (let row = 0; row < nPsi; row++) {
+      const target = (row + 0.5) * dRow;
+      if (!finished) {
+        while (psi < target - 1e-12 && !finished) {
+          const step = Math.min(h, target - psi);
+          const k1u = w,
+            k1w = acc(u);
+          const k2u = w + 0.5 * step * k1w,
+            k2w = acc(u + 0.5 * step * k1u);
+          const k3u = w + 0.5 * step * k2w,
+            k3w = acc(u + 0.5 * step * k2u);
+          const k4u = w + step * k3w,
+            k4w = acc(u + step * k3u);
+          u += (step / 6) * (k1u + 2 * k2u + 2 * k3u + k4u);
+          w += (step / 6) * (k1w + 2 * k2w + 2 * k3w + k4w);
+          psi += step;
+          if (w <= 0) peaked = true;
+          if (u >= 1) {
+            finished = true;
+            done = 1;
+          } else if (u < 0 && peaked) {
+            finished = true;
+            done = 0;
+          }
+        }
+      }
+      out[row * nB + col] = finished ? done : Math.min(1, Math.max(0, u));
+    }
+  }
+  return out;
+}
+
+export const EPOCH_S = 20;
+
+const TAU = 2 * Math.PI;
+const hashOffset = (k: number) => (((k * 2654435761) >>> 0) / 2 ** 32) * TAU;
+
+/** Two copies of the disc pattern (R11): B runs half a cycle behind A. Phases in [0, 1); weights are triangle waves
+ * (0 at a restart, 1 mid-cycle) summing to 1; offsets in [0, 2pi) change at each restart. */
+export function epochs(tSeconds: number): {
+  phase: [number, number];
+  weight: [number, number];
+  offset: [number, number];
+} {
+  const xA = tSeconds / EPOCH_S;
+  const xB = xA + 0.5;
+  const nA = Math.floor(xA);
+  const nB = Math.floor(xB);
+  const pA = xA - nA;
+  const pB = xB - nB;
+  return {
+    phase: [pA, pB],
+    weight: [1 - Math.abs(2 * pA - 1), 1 - Math.abs(2 * pB - 1)],
+    offset: [hashOffset(2 * nA), hashOffset(2 * nB + 1)],
+  };
+}

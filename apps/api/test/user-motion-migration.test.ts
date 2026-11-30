@@ -1,9 +1,9 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { readFileSync } from 'node:fs';
 import { MOTION_PRESET_IDS } from '@desk/contracts';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { runMigrations } from '@desk/db/migrate';
-import { createDb, users } from '@desk/db';
+import { createDb, flags, users } from '@desk/db';
 
 describe('users motion columns migration', () => {
   let container: StartedPostgreSqlContainer;
@@ -47,11 +47,53 @@ describe('users motion columns migration', () => {
 
   // Lives here, not in contracts, because contracts has no node types.
   it('CHECK lists every MOTION_PRESET_IDS entry', () => {
-    const sql = readFileSync(
-      new URL('../../../packages/db/migrations/0012_user_motion.sql', import.meta.url),
+    const text = readFileSync(
+      new URL('../../../packages/db/migrations/0018_event_horizon.sql', import.meta.url),
       'utf8',
     );
-    for (const id of MOTION_PRESET_IDS) expect(sql).toContain(`'${id}'`);
+    for (const id of MOTION_PRESET_IDS) expect(text).toContain(`'${id}'`);
+    expect(text).toContain("'event-horizon'");
+  });
+
+  it('0018 accepts event-horizon, rejects unknown ids, and adds the flag off', async () => {
+    const url = container.getConnectionUri();
+    const { db, close } = createDb(url);
+    try {
+      const [u] = await db
+        .insert(users)
+        .values({ email: 'horizon@desk.test', defaultCurrency: 'GBP' })
+        .returning();
+      await db
+        .update(users)
+        .set({ motionPreset: 'event-horizon' as never })
+        .where(eq(users.id, u!.id));
+      await expect(
+        db.update(users).set({ motionPreset: 'sparkle' }).where(eq(users.id, u!.id)),
+      ).rejects.toThrow();
+      const [f] = await db.select().from(flags).where(eq(flags.key, 'appearance.event_horizon'));
+      expect(f?.defaultOn).toBe(false);
+      // Re-running the migration's INSERT must not change a flag someone switched on.
+      await db
+        .update(flags)
+        .set({ defaultOn: true })
+        .where(eq(flags.key, 'appearance.event_horizon'));
+      const migration = readFileSync(
+        new URL('../../../packages/db/migrations/0018_event_horizon.sql', import.meta.url),
+        'utf8',
+      );
+      expect(migration).not.toContain('UPDATE "users"');
+      const insert = migration
+        .split('--> statement-breakpoint')
+        .find((st) => /INSERT INTO "flags"/.test(st))!;
+      await db.execute(sql.raw(insert));
+      const [again] = await db
+        .select()
+        .from(flags)
+        .where(eq(flags.key, 'appearance.event_horizon'));
+      expect(again?.defaultOn).toBe(true);
+    } finally {
+      await close();
+    }
   });
 });
 

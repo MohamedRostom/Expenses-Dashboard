@@ -10,8 +10,8 @@ Files: `docs/adr/ADR-0009-webgl-background-preset.md`, `tests/e2e/playwright.con
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T001** [P] Write ADR-0009 "WebGL background preset" (Accepted by Rostom 2026-11-26), amending DESIGN.md's Background layer rule to allow one lazily loaded WebGL 2 preset under the same stop rules; signed-out pages keep their AuthBackdrop and the landing site its own background; record the 2026-11-30 amendment (light traced once into a table, two cross-faded disc copies) (R2, R10, R11) · docs/adr/ADR-0009-webgl-background-preset.md
-- [ ] **T002** [P] Spike: draw a fixed WebGL 2 frame in the `visual` project inside the Playwright container, screenshot it twice and in two runs, and pin `--use-angle=swiftshader` in the visual project's launch arguments if the shots differ (R9) · tests/e2e/playwright.config.ts
+- [x] **T001** [P] Write ADR-0009 "WebGL background preset" (Accepted by Rostom 2026-11-26), amending DESIGN.md's Background layer rule to allow one lazily loaded WebGL 2 preset under the same stop rules; signed-out pages keep their AuthBackdrop and the landing site its own background; record the 2026-11-30 amendment (light traced once into a table, two cross-faded disc copies) (R2, R10, R11) · docs/adr/ADR-0009-webgl-background-preset.md
+- [x] **T002** [P] Spike: draw a fixed WebGL 2 frame in the `visual` project inside the Playwright container, screenshot it twice and in two runs, and pin `--use-angle=swiftshader` in the visual project's launch arguments if the shots differ (R9) · tests/e2e/playwright.config.ts
 
 ## Phase 2: Foundational
 
@@ -21,19 +21,19 @@ The stored value, the flag, the physics table and the loop controller block ever
 
 **Wave 1 — independent (different files), tests first:**
 
-- [ ] **T003** [P] Migration test: after 0018, `users_motion_preset_check` accepts `event-horizon` and still rejects an unknown id, existing rows keep their value, and flag `appearance.event_horizon` exists with `default_on = false` and stays off when the migration's insert runs again; point the CHECK-lists-every-id assertion at 0018 instead of 0012 · apps/api/test/user-motion-migration.test.ts
-- [ ] **T004** [P] Expect `appearance.event_horizon` in the all-flags check · apps/api/test/all-flags.test.ts
-- [ ] **T005** [P] Lens unit tests (FR-003, FR-013, SC-004): `buildLensTable()` captures every ray with b < 3√3/2 and none just above it; a ray's least r on the table satisfies b² = r³/(r - 1) within 0.5 %; at b = 200 the escape angle exceeds π by 2/b within 5 %; values stay in [0, 1]. `epochs(t)`: both phases stay in [0, 1) and the two weights sum to 1 at any t up to one week; weights are continuous as t crosses a restart; a copy restarts only while its weight is 0; the offsets change at each restart and repeat for the same t · packages/ui/src/motion/lens.test.ts
-- [ ] **T006** [P] Loop unit tests with a fake clock and fake rAF: draws at most 30 frames a second with time-based `t`; under each of the user's pause (`data-motion-paused`), reduced motion, reduced data and a hidden tab it draws exactly one frame and then none; it resumes when all clear; it drops from scale 0.5 to 0.35 when more than 10 % of frames miss 33 ms over 2 s and holds still after 0.35 is late; while still, a resize or a restored context redraws the still frame once; `release()` removes every listener and observer (FR-008, FR-010) · packages/ui/src/motion/loop.test.ts
+- [x] **T003** [P] Migration test: after 0018, `users_motion_preset_check` accepts `event-horizon` and still rejects an unknown id, existing rows keep their value, and flag `appearance.event_horizon` exists with `default_on = false` and stays off when the migration's insert runs again; point the CHECK-lists-every-id assertion at 0018 instead of 0012 · apps/api/test/user-motion-migration.test.ts
+- [x] **T004** [P] Expect `appearance.event_horizon` in the all-flags check · apps/api/test/all-flags.test.ts
+- [x] **T005** [P] Lens unit tests (FR-003, FR-013, SC-004): `buildLensTable()` captures every ray with b < 3√3/2 and none just above it; a ray's least r on the table satisfies b² = r³/(r - 1) within 0.5 %; at b = 200 the escape angle exceeds π by 2/b within 5 %; values stay in [0, 1]. `epochs(t)`: both phases stay in [0, 1) and the two weights sum to 1 at any t up to one week; weights are continuous as t crosses a restart; a copy restarts only while its weight is 0; the offsets change at each restart and repeat for the same t · packages/ui/src/motion/lens.test.ts
+- [x] **T006** [P] Loop unit tests with a fake clock and fake rAF: draws at most 30 frames a second with time-based `t`; under each of the user's pause (`data-motion-paused`), reduced motion, reduced data and a hidden tab it draws exactly one frame and then none; it resumes when all clear; it drops from scale 0.5 to 0.35 when more than 10 % of frames miss 33 ms over 2 s and holds still after 0.35 is late; while still, a resize or a restored context redraws the still frame once; `release()` removes every listener and observer (FR-008, FR-010) · packages/ui/src/motion/loop.test.ts
 
 **⟶ Wait for Wave 1 to finish, then:**
 
 **Wave 2 — independent (different files):**
 
-- [ ] **T007** [P] Write migration 0018: drop and re-add `users_motion_preset_check` with the six ids, insert `appearance.event_horizon` with `default_on = false` and `ON CONFLICT ("key") DO NOTHING`, and add journal entry 18 (hand-written like 0012 to 0017) · packages/db/migrations/0018_event_horizon.sql, packages/db/migrations/meta/_journal.json
-- [ ] **T008** [P] Add `appearance.event_horizon` to `ALL_FLAGS` and the seed · packages/db/src/flags.ts, packages/db/src/seed.ts
-- [ ] **T009** [P] Write `lens.ts`: `buildLensTable()` integrates u'' = -u + 1.5u² by RK4 in double precision for 1024 values of b in [0, 16] and 512 angles in [0, 3π], u clamped to [0, 1]; `epochs(t)` returns two phases, weights and offsets for a 20 s cycle with the second copy half a cycle behind; no DOM (R2, R11) · packages/ui/src/motion/lens.ts
-- [ ] **T010** [P] Write the loop controller: 30 fps rAF driver, the four stop conditions (MutationObserver on `<html>`, two `matchMedia` queries, `visibilitychange`), a ResizeObserver, resolution tiers 0.5 and 0.35 then still, still-frame redraw after resize or restore, `release()` (R4 to R6) · packages/ui/src/motion/loop.ts
+- [x] **T007** [P] Write migration 0018: drop and re-add `users_motion_preset_check` with the six ids, insert `appearance.event_horizon` with `default_on = false` and `ON CONFLICT ("key") DO NOTHING`, and add journal entry 18 (hand-written like 0012 to 0017) · packages/db/migrations/0018_event_horizon.sql, packages/db/migrations/meta/_journal.json
+- [x] **T008** [P] Add `appearance.event_horizon` to `ALL_FLAGS` and the seed · packages/db/src/flags.ts, packages/db/src/seed.ts
+- [x] **T009** [P] Write `lens.ts`: `buildLensTable()` integrates u'' = -u + 1.5u² by RK4 in double precision for 1024 values of b in [0, 16] and 512 angles in [0, 3π], u clamped to [0, 1]; `epochs(t)` returns two phases, weights and offsets for a 20 s cycle with the second copy half a cycle behind; no DOM (R2, R11) · packages/ui/src/motion/lens.ts
+- [x] **T010** [P] Write the loop controller: 30 fps rAF driver, the four stop conditions (MutationObserver on `<html>`, two `matchMedia` queries, `visibilitychange`), a ResizeObserver, resolution tiers 0.5 and 0.35 then still, still-frame redraw after resize or restore, `release()` (R4 to R6) · packages/ui/src/motion/loop.ts
 
 ## Phase 3: User Story 1 - Choose a moving black hole as the background (P1, MVP)
 
