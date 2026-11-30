@@ -438,6 +438,19 @@ Files: `packages/connectors/src/notion/*`, `infra/mocks/src/notion-fake-routes.t
 - [x] **T092** [P] Docs, from the PR #52 review: fly.toml comment, CHANGELOG BUG-006 line, runbook, API contract, research R16, data-model, this phase · `infra/fly/fly.toml`, `CHANGELOG.md`, `docs/runbooks/google-microsoft-panels.md`, `specs/001-phased-product-baseline/contracts/api.md`, `specs/005-fix-found-bugs/*`
 - [ ] **T093** `needs-rostom`: from the PR #52 review, record fixtures for `/search` with data sources, `POST /databases` and `GET /data_sources/:id` from a real Notion account, then replay them through the real client and the fake. Needs a real Notion account · `packages/connectors/src/notion/fixtures/`
 
+
+## Phase 18: User Story 12, the month view opens quickly with current widgets (BUG-008, P2)
+
+Files: `apps/api/src/adapters/session-store.ts`, `apps/api/src/middleware/session.ts`, `apps/api/src/static.ts`, `apps/api/src/node.ts`, `apps/api/src/services/weather.ts`, `apps/api/src/routes/widgets.ts`, `apps/web/src/router.ts`, `apps/web/src/stores/{flags,widgets}.ts`, `apps/web/src/views/MonthView.vue`, `apps/web/src/components/widgets/WidgetStrip.vue`, docs
+
+- [x] **T094** [P] API: the session is checked and extended in one statement, and a user already seen on that session loads alongside it (FR-008.1) · `apps/api/src/adapters/session-store.ts`, `apps/api/src/middleware/session.ts`
+- [x] **T095** [P] API: hashed assets are compressed and cached for a year, everything else `no-cache` (FR-008.4) · `apps/api/src/static.ts`, `apps/api/src/node.ts`
+- [x] **T096** [P] API: `POST /widgets/refresh` fetches the caller's due readings before answering (FR-008.3) · `apps/api/src/services/weather.ts`, `apps/api/src/routes/widgets.ts`
+- [x] **T097** [P] Web: `/me`, `/flags` and the view's chunk load together; the month view warms the widget requests; opening the strip asks for a refresh when a reading is over an hour old (FR-008.2, FR-008.3) · `apps/web/src/router.ts`, `apps/web/src/stores/*`, `apps/web/src/views/MonthView.vue`, `apps/web/src/components/widgets/WidgetStrip.vue`
+- [x] **T098** Docs: BUG-008 in the spec, this phase, CHANGELOG · `specs/005-fix-found-bugs/*`, `CHANGELOG.md`
+- [ ] **T099** `needs-rostom`: put the app and the database in one region, either Neon in `aws-eu-west-2` (London) or Fly in US East. Measured cost of the distance: about 85 ms a query, 0.5 to 1.1 s a request. Neon's region is fixed per project, so production needs a new project and a data copy · `infra/fly/*.toml`, Neon console
+- [ ] **T100** `needs-rostom`: set `auto_stop_machines = "suspend"` so an idle machine resumes from a memory snapshot instead of an 8.3 s boot (no extra cost; 256 MB qualifies); optionally keep one production machine running (`min_machines_running = 1`, about $2 a month, see FR-006.2) · `infra/fly/fly.toml`
+
 ---
 
 ## Dependencies & Execution Order (BUG-002 to BUG-006)
@@ -451,4 +464,4 @@ Files: `packages/connectors/src/notion/*`, `infra/mocks/src/notion-fake-routes.t
 - **Phase 15** (Polish): after Phases 10–14. T071 ∥ T072, then T073 → T074.
 - **Phase 16** (US11, BUG-007): independent. T085 → T086, then T087.
 - **Phase 17** (PR #52 review fixes): T088 ∥ T089, then T090, then T091; T092 any time; T093 is Rostom's.
-- **Phase 8** (Stage 2 cut-over, T044) stays the last task of this spec, after Phases 9–17.
+- **Phase 8** (Stage 2 cut-over, T044) stays the last task of this spec, after Phases 9–18.

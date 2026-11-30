@@ -29,6 +29,7 @@ A bug belongs here when it was found on a deployed environment (preview, staging
 | BUG-005 | Nightly e2e-local smoke fails: "changing the default currency" can't find the currency control | 2026-11-28, e2e-local run 46130970726 | Staging, through the `desk-local` runner | Medium — the nightly post-deploy check is red, which hides real regressions | Open |
 | BUG-006 | Staging health check fails when the machine wakes from auto-stop | 2026-11-29, staging Fly logs | Staging (production shares `infra/fly/fly.toml`) | Low — a failed check and a slow first request after idle; in-process jobs pause while stopped | Open |
 | BUG-007 | A failed Notion sync shows the raw database error, with its SQL and the user's id, under Connectors "Last error" | 2026-11-29, while testing the BUG-002 fix locally | Every environment with Notion configured | Medium — internal query text and ids reach the screen | Open |
+| BUG-008 | The app takes about 12 s to show the month after an idle spell, and about 3.6 s when warm; widget weather can be hours old when the page opens | 2026-11-29, measured on the PR #52 preview | Every Fly environment (staging, production, previews) | Medium — slow first paint on every visit, stale widgets | Open |
 
 ### BUG-001 diagnosis (recorded 2026-09-26)
 
@@ -61,6 +62,10 @@ Staging runs one machine with `auto_stop_machines = "stop"` and `min_machines_ru
 ### BUG-007 diagnosis (recorded 2026-11-29)
 
 `applySync` in `apps/api/src/services/notion.ts` catches any error from a sync pass and stores `err.message` as the connection's `lastError`. Connectors shows that text under "Last error" and in the "Sync failed: …" toast. When the pass fails on a database write, the message is Drizzle's "Failed query: insert into "expenses" … params: …", which lists the row's values, including the user's id. It was first seen when a Notion Kind label broke `expenses_kind_check` (fixed with BUG-002); a Notion row with Amount 0 still reaches the same path through `expenses_amount_original_nonzero`. The failure is also not logged, so the cause is only visible on screen.
+
+### BUG-008 diagnosis (recorded 2026-11-29)
+
+Measured on the PR #52 preview with Chrome's performance trace, `fly logs` and `fly ssh`. Waking a stopped machine takes 8.3 s: 0.7 s for the VM, about 4 s for Node to start and connect, about 3 s for migrations and 0.8 s for the first query. The database is Neon in us-east-2 and the app runs in Fly's lhr, so each query costs about 85 ms (`/healthz`, one `SELECT 1`, takes 88 ms), and requests that run 6 to 12 queries in series take 0.5 to 1.1 s. Every signed-in request spends three of them in the session middleware (read the session, update it, read the user). The web app loads in four rounds, each waiting for the last: `/me`, then `/flags`, then the month view's chunk and data, then the widget strip's chunk and data. Weather readings are refreshed by an hourly in-process job that stops with the machine, and the web app asks for a refresh only when a hidden tab returns, although spec 003 R7 says it should on open. Hashed assets are served with no `Cache-Control` and no compression.
 
 ## Clarifications
 
@@ -266,6 +271,21 @@ A user presses Sync now and the pass fails. Connectors says the sync failed in p
 
 ---
 
+### User Story 12 - The month view opens quickly and its widgets are current (BUG-008, Priority: P2)
+
+A signed-in user opens Desk. The month's figures appear without waiting on one request after another, and any widget reading older than an hour is fetched again as the page opens.
+
+**Why this priority**: Every visit pays the delay; stale weather reads as broken.
+
+**Independent Test**: Open the month view with a weather reading two hours old, then read the network panel and the widget's as-of time.
+
+**Acceptance Scenarios**:
+
+1. **Given** a signed-in user opening the month view, **When** the page loads, **Then** `/me`, `/flags` and the month view's chunk are requested together, and the widget data is requested with the month data.
+2. **Given** a weather reading older than an hour, **When** the month view opens, **Then** the app asks for a refresh and the widget shows a reading fetched after the page opened.
+
+---
+
 ### Edge Cases
 
 - A connect attempt returns to the dashboard after the user signed out, or signed in as a different account, in between: nothing is stored and the user sees the expired-attempt message.
@@ -319,6 +339,11 @@ A user presses Sync now and the pass fails. Connectors says the sync failed in p
 - **FR-006.2**: Whether staging keeps one machine running (`min_machines_running = 1`) is Rostom's decision because it costs money. Until he decides, cold starts stay and the hourly jobs safety net remains the backstop.
 - **FR-007.1**: A failed sync MUST store and show one of two fixed messages, chosen by cause: "Notion answered with an error (HTTP n)." for a Notion error, and "An unexpected error stopped the sync." for anything else. The error's own text is never stored or shown.
 - **FR-007.2**: Each failed sync MUST log one `notion.sync` line with the hashed user id and Notion's error code, or `sync_failed` when the cause is not Notion's, never the error's text.
+- **FR-008.1**: A signed-in request MUST validate and extend its session in one database statement, and MUST NOT wait for that statement before loading a user it has already seen on that session.
+- **FR-008.2**: The web app MUST start `/me`, `/flags` and the target view's code together on first load, and the month view MUST request the widget data alongside its own data; the strip still mounts after the month data (spec 003 R7).
+- **FR-008.3**: Opening the month view MUST ask for a widget refresh when any reading is older than an hour, and `POST /widgets/refresh` MUST fetch the caller's due readings before it answers.
+- **FR-008.4**: Hashed assets MUST be served compressed with a one-year immutable cache; every other file MUST be `no-cache`.
+- **FR-008.5**: Putting the app and the database in one region, and suspending instead of stopping idle machines, are Rostom's decisions (region move, cost); see T099 and T100.
 
 ### Key Entities
 
@@ -348,6 +373,8 @@ A user presses Sync now and the pass fails. Connectors says the sync failed in p
 - **SC-005.1**: Three consecutive nightly e2e-local runs pass after the fix.
 - **SC-006.1**: Five forced wakes of staging log 0 failed health checks.
 - **SC-007.1**: After a sync fails on a database write, Connectors' Last error and the API's `lastError` contain no SQL text and no user id.
+- **SC-008.1**: On the preview with a warm machine, every request the month view needs has started within one round trip of `/me` returning (two rounds instead of four).
+- **SC-008.2**: A weather reading two hours old is replaced within a few seconds of opening the month view.
 
 ## Assumptions
 

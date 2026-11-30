@@ -60,6 +60,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Fixed
 
+- The month view opens faster and its widgets are current (BUG-008): a signed-in request checks its session in one query instead of three, `/me`, `/flags` and the view's code load together, the widget data loads alongside the month's, opening the page refreshes any widget reading older than an hour (fetched before `POST /widgets/refresh` answers), and hashed assets are served compressed with a one-year cache.
 - Notion table (BUG-002): Connectors lists only the shared tables with the expense layout, says which columns Desk will add to a table that lacks some, and adds them when you link it. When none matches it explains why and creates a private "Expenses" table in your workspace and links it in one step. Rows made in Notion now sync: their Paid with and Kind labels map to Desk's values instead of failing the first sync.
 - Connect Google (BUG-003): Connections offers Google and Microsoft only when the server can connect them, and the connect step always lands back on Connections with a message instead of showing raw JSON. Staging and production deploys now pass the Google sign-in, Google calendar and Microsoft credentials.
 - Connect Gmail (BUG-004): the Google card has its own Connect Gmail button when mail is offered, and the inbox says when mail can't be connected on this server instead of linking to a page that can't do it.
