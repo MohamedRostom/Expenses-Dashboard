@@ -1,6 +1,11 @@
 name: deploy-staging
 
 # main -> ros-desk-staging.fly.dev. Needs repo secrets FLY_API_TOKEN and STAGING_DATABASE_URL.
+# Optional: STAGING_NOTION_CLIENT_ID + STAGING_NOTION_CLIENT_SECRET (both or neither; see
+# docs/runbooks/notion-integration.md).
+# Optional Google and Microsoft pairs, each both or neither: STAGING_GOOGLE_CLIENT_ID/_SECRET (sign-in),
+# STAGING_GOOGLE_PANELS_CLIENT_ID/_SECRET (calendar), STAGING_MICROSOFT_CLIENT_ID/_SECRET
+# (docs/runbooks/google-microsoft-panels.md).
 # Repo variable DEPLOYMENT_FLAG=false pauses this deploy (skipped, not failed); unset/true deploys
 # as normal. Also gates deploy-fly.yml's staging->smoke->promote pipeline.
 on:
@@ -65,6 +70,50 @@ jobs:
         env:
           RESEND_API_KEY: ${{ secrets.STAGING_RESEND_API_KEY }}
           MAIL_FROM: ${{ secrets.STAGING_MAIL_FROM }}
+      - if: steps.gate.outputs.skip != 'true'
+        name: Notion secrets, only when both STAGING_NOTION_CLIENT_ID and STAGING_NOTION_CLIENT_SECRET are set
+        # Neither set: /notion/* answers feature_unavailable. Exactly one set is a config mistake
+        # (env.ts refuses it at start), so fail here with a clear message instead.
+        run: |
+          if [ -n "$NOTION_CLIENT_ID" ] && [ -n "$NOTION_CLIENT_SECRET" ]; then
+            flyctl secrets set --config infra/fly/fly.toml --stage NOTION_CLIENT_ID="$NOTION_CLIENT_ID" NOTION_CLIENT_SECRET="$NOTION_CLIENT_SECRET"
+          elif [ -n "$NOTION_CLIENT_ID" ] || [ -n "$NOTION_CLIENT_SECRET" ]; then
+            echo "::error::Set both STAGING_NOTION_CLIENT_ID and STAGING_NOTION_CLIENT_SECRET, or neither"
+            exit 1
+          fi
+        env:
+          NOTION_CLIENT_ID: ${{ secrets.STAGING_NOTION_CLIENT_ID }}
+          NOTION_CLIENT_SECRET: ${{ secrets.STAGING_NOTION_CLIENT_SECRET }}
+      - if: steps.gate.outputs.skip != 'true'
+        name: Google and Microsoft panel secrets, each pair set only when both STAGING_ values are present
+        # Neither of a pair set: that provider is not offered on the connections page. Exactly
+        # one set is a config mistake, so fail here with a clear message.
+        run: |
+          if [ -n "$GOOGLE_CLIENT_ID" ] && [ -n "$GOOGLE_CLIENT_SECRET" ]; then
+            flyctl secrets set --config infra/fly/fly.toml --stage GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET"
+          elif [ -n "$GOOGLE_CLIENT_ID" ] || [ -n "$GOOGLE_CLIENT_SECRET" ]; then
+            echo "::error::Set both STAGING_GOOGLE_CLIENT_ID and STAGING_GOOGLE_CLIENT_SECRET, or neither"
+            exit 1
+          fi
+          if [ -n "$GOOGLE_PANELS_CLIENT_ID" ] && [ -n "$GOOGLE_PANELS_CLIENT_SECRET" ]; then
+            flyctl secrets set --config infra/fly/fly.toml --stage GOOGLE_PANELS_CLIENT_ID="$GOOGLE_PANELS_CLIENT_ID" GOOGLE_PANELS_CLIENT_SECRET="$GOOGLE_PANELS_CLIENT_SECRET"
+          elif [ -n "$GOOGLE_PANELS_CLIENT_ID" ] || [ -n "$GOOGLE_PANELS_CLIENT_SECRET" ]; then
+            echo "::error::Set both STAGING_GOOGLE_PANELS_CLIENT_ID and STAGING_GOOGLE_PANELS_CLIENT_SECRET, or neither"
+            exit 1
+          fi
+          if [ -n "$MICROSOFT_CLIENT_ID" ] && [ -n "$MICROSOFT_CLIENT_SECRET" ]; then
+            flyctl secrets set --config infra/fly/fly.toml --stage MICROSOFT_CLIENT_ID="$MICROSOFT_CLIENT_ID" MICROSOFT_CLIENT_SECRET="$MICROSOFT_CLIENT_SECRET"
+          elif [ -n "$MICROSOFT_CLIENT_ID" ] || [ -n "$MICROSOFT_CLIENT_SECRET" ]; then
+            echo "::error::Set both STAGING_MICROSOFT_CLIENT_ID and STAGING_MICROSOFT_CLIENT_SECRET, or neither"
+            exit 1
+          fi
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.STAGING_GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.STAGING_GOOGLE_CLIENT_SECRET }}
+          GOOGLE_PANELS_CLIENT_ID: ${{ secrets.STAGING_GOOGLE_PANELS_CLIENT_ID }}
+          GOOGLE_PANELS_CLIENT_SECRET: ${{ secrets.STAGING_GOOGLE_PANELS_CLIENT_SECRET }}
+          MICROSOFT_CLIENT_ID: ${{ secrets.STAGING_MICROSOFT_CLIENT_ID }}
+          MICROSOFT_CLIENT_SECRET: ${{ secrets.STAGING_MICROSOFT_CLIENT_SECRET }}
       - if: steps.gate.outputs.skip != 'true'
         run: >-
           flyctl deploy . --config infra/fly/fly.toml --dockerfile infra/fly/Dockerfile

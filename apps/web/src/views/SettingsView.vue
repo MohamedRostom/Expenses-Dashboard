@@ -733,7 +733,7 @@ async function confirmDelete() {
   white-space: nowrap;
 }
 .desk-settings-view {
-  /* The month view's 1160px panel grid, plus the gutters this padding takes out. */
+  /* Settings keeps the old 1160px panel grid width (the month view no longer caps), plus the gutters this padding takes out. */
   max-width: calc(1160px + 2 * var(--gutter-fluid));
   margin: 0 auto;
   padding: var(--space-4) var(--gutter-fluid) var(--space-12);

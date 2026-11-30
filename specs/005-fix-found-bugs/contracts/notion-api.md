@@ -30,7 +30,7 @@ New `ErrorCode` value: `feature_unavailable` (HTTP 503). Generic — reused by a
 
 | Condition | Response |
 |---|---|
-| not signed in | `302` → `/login?next=/settings/connectors` |
+| not signed in | `302` → `/login?redirect=/settings/connectors` |
 | signed in | sets `__Host-desk_notion_oauth`; `302` → Notion authorize URL (`owner=user`, `state`, `redirect_uri=<APP_ORIGIN>/notion/callback`) |
 
 ### `GET /notion/callback` (browser navigation)

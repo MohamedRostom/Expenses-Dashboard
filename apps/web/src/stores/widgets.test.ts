@@ -1,4 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia';
+import { toRaw } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as WidgetsApiModule from '../api/widgets.js';
 import type * as ClientModule from '../api/client.js';
@@ -285,6 +286,90 @@ describe('Widgets store', () => {
     });
   });
 
+  describe('warm()', () => {
+    it('starts one GET /widgets and one GET /widgets/types; takeWarm() hands them out once', async () => {
+      const { api, store } = await setup();
+      vi.mocked(api.getWidgets).mockResolvedValue(response([widget()]));
+      vi.mocked(api.getWidgetTypes).mockResolvedValue({ types: [] });
+      store.warm();
+      store.warm();
+      const warm = store.takeWarm();
+      expect(warm).toBeDefined();
+      await Promise.all([warm!.load, warm!.types]);
+      expect(api.getWidgets).toHaveBeenCalledOnce();
+      expect(api.getWidgetTypes).toHaveBeenCalledOnce();
+      expect(store.widgets).toHaveLength(1);
+      expect(store.takeWarm()).toBeUndefined();
+    });
+
+    it('takeWarm() finds what warm() started when one caller has the raw store (seen in e2e)', async () => {
+      const { api, store } = await setup();
+      vi.mocked(api.getWidgets).mockResolvedValue(response([widget()]));
+      vi.mocked(api.getWidgetTypes).mockResolvedValue({ types: [] });
+      toRaw(store).warm();
+      const warm = store.takeWarm();
+      expect(warm).toBeDefined();
+      await Promise.all([warm!.load, warm!.types]);
+      expect(api.getWidgets).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('refresh on open (spec 003 R7)', () => {
+    it('start() posts when a reading is stale or old, then reloads once', async () => {
+      const { api, store } = await setup();
+      vi.mocked(api.getWidgets).mockResolvedValue(response([]));
+      vi.mocked(api.postWidgetsRefresh).mockResolvedValue({ queued: 1 });
+      store.widgets = [widget({ asOf: '2026-10-03T10:59:00Z' })];
+      store.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(api.postWidgetsRefresh).toHaveBeenCalledOnce();
+      expect(api.getWidgets).toHaveBeenCalledOnce();
+      store.stop();
+    });
+
+    it('start() does not post when every reading is fresh', async () => {
+      const { api, store } = await setup();
+      store.widgets = [widget({ asOf: '2026-10-03T11:30:00Z' })];
+      store.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(api.postWidgetsRefresh).not.toHaveBeenCalled();
+      expect(api.getWidgets).not.toHaveBeenCalled();
+      store.stop();
+    });
+
+    it('a 429 neither reloads nor throws', async () => {
+      const { api, store } = await setup();
+      vi.mocked(api.postWidgetsRefresh).mockRejectedValue(new ApiError('rate_limited', 'x', 429));
+      store.widgets = [widget({ state: 'stale' })];
+      store.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(api.postWidgetsRefresh).toHaveBeenCalledOnce();
+      expect(api.getWidgets).not.toHaveBeenCalled();
+      store.stop();
+    });
+
+    it('a second start() owner does not post again', async () => {
+      const { api, store } = await setup();
+      vi.mocked(api.getWidgets).mockResolvedValue(response([widget({ state: 'stale' })]));
+      vi.mocked(api.postWidgetsRefresh).mockResolvedValue({ queued: 1 });
+      store.widgets = [widget({ state: 'stale' })];
+      store.start();
+      store.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(api.postWidgetsRefresh).toHaveBeenCalledOnce();
+      store.stop();
+      store.stop();
+    });
+
+    it('refreshIfStale() reports whether it posted', async () => {
+      const { api, store } = await setup();
+      vi.mocked(api.postWidgetsRefresh).mockResolvedValue({ queued: 1 });
+      expect(await store.refreshIfStale(NOW)).toBe(false);
+      store.widgets = [widget({ state: 'stale' })];
+      expect(await store.refreshIfStale(NOW)).toBe(true);
+    });
+  });
+
   describe('polling ownership (T071)', () => {
     const POLL = 300_000;
 
@@ -292,7 +377,6 @@ describe('Widgets store', () => {
       const { api, store } = await setup();
       vi.mocked(api.getWidgets).mockResolvedValue(response([]));
       vi.mocked(api.postWidgetsRefresh).mockResolvedValue({ queued: 1 });
-      store.widgets = [widget({ state: 'stale' })];
       store.start();
       store.start();
       store.stop();

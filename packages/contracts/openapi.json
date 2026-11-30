@@ -2321,15 +2321,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "parentPageId": {
-            "type": "string"
-          },
-          "title": {
+          "direction": {
             "type": "string",
-            "minLength": 1
+            "enum": ["to_notion", "from_notion", "both"]
           }
         },
-        "required": ["parentPageId", "title"],
+        "required": ["direction"],
         "additionalProperties": false
       },
       "CurrenciesResponse": {
@@ -2625,7 +2622,8 @@
           "source_limit_reached",
           "place_not_found",
           "source_paused",
-          "place_required"
+          "place_required",
+          "feature_unavailable"
         ]
       },
       "ErrorEnvelope": {
@@ -2655,7 +2653,8 @@
                   "source_limit_reached",
                   "place_not_found",
                   "source_paused",
-                  "place_required"
+                  "place_required",
+                  "feature_unavailable"
                 ]
               },
               "message": {
@@ -3956,16 +3955,26 @@
                 "title": {
                   "type": "string"
                 },
-                "compatible": {
-                  "type": "boolean"
+                "match": {
+                  "type": "string",
+                  "enum": ["ready", "fixable", "none"]
+                },
+                "missing": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
-              "required": ["databaseId", "dataSourceId", "title", "compatible"],
+              "required": ["databaseId", "dataSourceId", "title", "match", "missing"],
               "additionalProperties": false
             }
+          },
+          "truncated": {
+            "type": "boolean"
           }
         },
-        "required": ["databases"],
+        "required": ["databases", "truncated"],
         "additionalProperties": false
       },
       "LoginRequest": {
@@ -4302,6 +4311,11 @@
         ],
         "additionalProperties": false
       },
+      "NotionConnectOutcome": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string",
+        "enum": ["connected", "no_pages", "denied", "expired", "failed", "unavailable"]
+      },
       "NotionConnectionResponse": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4321,7 +4335,7 @@
           },
           "status": {
             "type": "string",
-            "enum": ["connected", "error", "disconnected"]
+            "enum": ["connected", "error", "reconnect_needed", "disconnected"]
           },
           "lastSyncAt": {
             "type": ["string", "null"]
@@ -4344,7 +4358,7 @@
       "NotionConnectionStatus": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string",
-        "enum": ["connected", "error", "disconnected"]
+        "enum": ["connected", "error", "reconnect_needed", "disconnected"]
       },
       "NotionDatabaseOption": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4359,11 +4373,18 @@
           "title": {
             "type": "string"
           },
-          "compatible": {
-            "type": "boolean"
+          "match": {
+            "type": "string",
+            "enum": ["ready", "fixable", "none"]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
-        "required": ["databaseId", "dataSourceId", "title", "compatible"],
+        "required": ["databaseId", "dataSourceId", "title", "match", "missing"],
         "additionalProperties": false
       },
       "NotionDirection": {
@@ -5458,7 +5479,7 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": ["connected", "error", "disconnected"]
+            "enum": ["connected", "error", "reconnect_needed", "disconnected"]
           },
           "lastSyncAt": {
             "type": ["string", "null"]

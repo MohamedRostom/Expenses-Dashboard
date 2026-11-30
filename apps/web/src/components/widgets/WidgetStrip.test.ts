@@ -72,6 +72,31 @@ describe('WidgetStrip', () => {
     app.unmount();
   });
 
+  it('uses the warmed requests instead of fetching again', async () => {
+    const api = await import('../../api/widgets.js');
+    vi.mocked(api.getWidgets).mockResolvedValue({
+      widgets: [widget('w1', { asOf: new Date().toISOString() })],
+      limit: 8,
+      temperatureUnit: 'C',
+    });
+    vi.mocked(api.getWidgetTypes).mockResolvedValue({ types: [type('currency', 'Currency')] });
+    const { default: WidgetStrip } = await import('./WidgetStrip.vue');
+    const { useWidgetsStore } = await import('../../stores/widgets.js');
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useWidgetsStore().warm();
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const app = createApp(WidgetStrip).use(pinia);
+    app.mount(el);
+    await new Promise((r) => setTimeout(r, 0));
+    await nextTick();
+    expect(api.getWidgets).toHaveBeenCalledOnce();
+    expect(api.getWidgetTypes).toHaveBeenCalledOnce();
+    expect(el.querySelectorAll('.desk-widget-grid > *').length).toBeGreaterThan(0);
+    app.unmount();
+  });
+
   describe('failed load (T080)', () => {
     async function mountFailing(err: unknown) {
       const api = await import('../../api/widgets.js');
@@ -419,7 +444,7 @@ describe('WidgetStrip: refresh button', () => {
   it('asks the server to refresh, then reloads the strip; a touch-size button with a name', async () => {
     const api = await import('../../api/widgets.js');
     vi.mocked(api.postWidgetsRefresh).mockResolvedValue({ queued: 1 });
-    const { el } = await mount([widget('w1')]);
+    const { el } = await mount([widget('w1', { asOf: new Date().toISOString() })]);
     const btn = el.querySelector<HTMLButtonElement>('[data-testid="refresh-widgets"]')!;
     expect(btn.getAttribute('aria-label')).toBe('Refresh widgets');
     const loadsBefore = vi.mocked(api.getWidgets).mock.calls.length;

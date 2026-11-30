@@ -3,8 +3,24 @@ import { z } from 'zod';
 export const NotionDirection = z.enum(['to_notion', 'from_notion', 'both']);
 export type NotionDirectionT = z.infer<typeof NotionDirection>;
 
-export const NotionConnectionStatus = z.enum(['connected', 'error', 'disconnected']);
+export const NotionConnectionStatus = z.enum([
+  'connected',
+  'error',
+  'reconnect_needed',
+  'disconnected',
+]);
 export type NotionConnectionStatusT = z.infer<typeof NotionConnectionStatus>;
+
+/** Result of the OAuth callback, carried back to the web app as a query value. */
+export const NotionConnectOutcome = z.enum([
+  'connected',
+  'no_pages',
+  'denied',
+  'expired',
+  'failed',
+  'unavailable',
+]);
+export type NotionConnectOutcomeT = z.infer<typeof NotionConnectOutcome>;
 
 export const NotionConnectionResponse = z.object({
   workspaceName: z.string(),
@@ -28,17 +44,18 @@ export const NotionDatabaseOption = z.object({
   databaseId: z.string(),
   dataSourceId: z.string(),
   title: z.string(),
-  compatible: z.boolean(),
+  match: z.enum(['ready', 'fixable', 'none']),
+  missing: z.array(z.string()),
 });
 export type NotionDatabaseOptionT = z.infer<typeof NotionDatabaseOption>;
 
-export const ListNotionDatabasesResponse = z.object({ databases: z.array(NotionDatabaseOption) });
+export const ListNotionDatabasesResponse = z.object({
+  databases: z.array(NotionDatabaseOption),
+  truncated: z.boolean(),
+});
 export type ListNotionDatabasesResponseT = z.infer<typeof ListNotionDatabasesResponse>;
 
-export const CreateNotionDatabaseRequest = z.object({
-  parentPageId: z.string(),
-  title: z.string().min(1),
-});
+export const CreateNotionDatabaseRequest = z.object({ direction: NotionDirection });
 export type CreateNotionDatabaseRequestT = z.infer<typeof CreateNotionDatabaseRequest>;
 
 export const SyncNotionResponse = z.object({

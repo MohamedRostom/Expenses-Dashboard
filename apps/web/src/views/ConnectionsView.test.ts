@@ -130,6 +130,75 @@ describe('ConnectionsView — ?reconnect=<id>', () => {
     app.unmount();
   });
 
+  it('shows the unavailable copy, not the server message, when reconnect answers feature_unavailable', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url === '/connections/acc-1/reconnect' && init?.method === 'POST') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              error: { code: 'feature_unavailable', message: 'Provider not configured' },
+            }),
+            { status: 503 },
+          ),
+        );
+      }
+      return fetchMockFor({})(url, init);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    window.history.pushState({}, '', '/settings/connections?reconnect=acc-1');
+    const { el, app } = await mount();
+
+    await vi.waitFor(() =>
+      expect(el.textContent).toContain(
+        "Connecting this provider isn't available on this server yet.",
+      ),
+    );
+    expect(el.textContent).not.toContain('Provider not configured');
+    app.unmount();
+  });
+
+  it('maps any ApiError code to its copy, never the server message', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation((url: string, init?: RequestInit) =>
+          url === '/connections/acc-1/reconnect' && init?.method === 'POST'
+            ? Promise.resolve(
+                new Response(
+                  JSON.stringify({ error: { code: 'not_found', message: 'RAW SERVER TEXT' } }),
+                  { status: 404 },
+                ),
+              )
+            : fetchMockFor({})(url, init),
+        ),
+    );
+    window.history.pushState({}, '', '/settings/connections?reconnect=acc-1');
+    const { el, app } = await mount();
+    await vi.waitFor(() => expect(el.textContent).toContain("That account isn't connected"));
+    expect(el.textContent).not.toContain('RAW SERVER TEXT');
+    app.unmount();
+  });
+
+  it('shows a plain failure line, not the thrown message, for a non-ApiError', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation((url: string, init?: RequestInit) =>
+          url === '/connections/acc-1/reconnect' && init?.method === 'POST'
+            ? Promise.reject(new TypeError('RAW SERVER TEXT'))
+            : fetchMockFor({})(url, init),
+        ),
+    );
+    window.history.pushState({}, '', '/settings/connections?reconnect=acc-1');
+    const { el, app } = await mount();
+    await vi.waitFor(() => expect(el.textContent).toContain('Failed to reconnect'));
+    expect(el.textContent).not.toContain('RAW SERVER TEXT');
+    app.unmount();
+  });
+
   it('ignores a reconnect query param that names no account of the user', async () => {
     const fetchMock = fetchMockFor({ url: 'https://accounts.google.com/o/oauth2/consent' });
     vi.stubGlobal('fetch', fetchMock);
@@ -621,5 +690,73 @@ describe('ConnectionsView board look (spec 006 T050c)', () => {
     ]);
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
+  });
+});
+
+describe('ConnectionsView — Google connect buttons (BUG-004)', () => {
+  function fetchWithGoogle(capabilities: string[]) {
+    return vi.fn().mockImplementation((url: string) => {
+      if (url === '/connections/providers') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ providers: [{ id: 'google', capabilities }] }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url === '/connections') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ accounts: [], limit: 10 }), { status: 200 }),
+        );
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+  }
+  const button = (el: HTMLElement, name: string) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === name);
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+    Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
+    window.history.replaceState({}, '', '/settings/connections');
+  });
+
+  it('offers Connect Calendar and Connect Gmail; Connect Gmail asks for mail only', async () => {
+    vi.stubGlobal('fetch', fetchWithGoogle(['calendar', 'mail']));
+    const assignSpy = spyOnHrefAssignment();
+    const { el, app } = await mount();
+    await vi.waitFor(() => expect(button(el, 'Connect Gmail')).toBeDefined());
+    expect(button(el, 'Connect Calendar')).toBeDefined();
+    expect(el.textContent).not.toContain('pending a security assessment');
+    button(el, 'Connect Gmail')!.click();
+    expect(assignSpy).toHaveBeenCalledWith('/connections/google/start?capabilities=mail');
+    app.unmount();
+  });
+
+  it('calendar-only Google: no Connect Gmail, assessment note shows', async () => {
+    vi.stubGlobal('fetch', fetchWithGoogle(['calendar']));
+    const { el, app } = await mount();
+    await vi.waitFor(() => expect(button(el, 'Connect Calendar')).toBeDefined());
+    expect(button(el, 'Connect Gmail')).toBeUndefined();
+    expect(el.textContent).toContain('pending a security assessment');
+    app.unmount();
+  });
+
+  it('mail-only Google: Connect Gmail shown, Connect Calendar absent', async () => {
+    vi.stubGlobal('fetch', fetchWithGoogle(['mail']));
+    const { el, app } = await mount();
+    await vi.waitFor(() => expect(button(el, 'Connect Gmail')).toBeDefined());
+    expect(button(el, 'Connect Calendar')).toBeUndefined();
+    expect(button(el, 'Connect Gmail')!.classList.contains('primary')).toBe(true);
+    app.unmount();
+  });
+
+  it('with both offered, Connect Calendar is primary and Connect Gmail secondary', async () => {
+    vi.stubGlobal('fetch', fetchWithGoogle(['calendar', 'mail']));
+    const { el, app } = await mount();
+    await vi.waitFor(() => expect(button(el, 'Connect Gmail')).toBeDefined());
+    expect(button(el, 'Connect Calendar')!.classList.contains('primary')).toBe(true);
+    expect(button(el, 'Connect Gmail')!.classList.contains('secondary')).toBe(true);
+    app.unmount();
   });
 });

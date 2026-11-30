@@ -73,8 +73,9 @@ deletedAt), importBatches[], notion: { connected, direction, databaseId }, versi
 | GET | `/notion/start` | | 302 to Notion consent | Public OAuth |
 | GET | `/notion/callback` | `?code&state` | 302 to `/settings/connectors` | Stores encrypted token |
 | GET | `/notion/connection` | | `{ connection: { status, direction, workspaceName, databaseId, lastSyncAt, lastError } or null }` | |
-| GET | `/notion/databases` | | `{ databases: [{ id, title, compatible }] }` | Candidate tables in the workspace |
-| PUT | `/notion/connection` | `{ databaseId? or createDatabase: { parentPageId }, direction }` | 200 | Creates the known layout when asked |
+| GET | `/notion/databases` | | `{ databases: [{ databaseId, dataSourceId, title, match, missing }], truncated }` | Candidate tables; `truncated` is true when Notion shares more than 1,000 |
+| PUT | `/notion/connection` | `{ databaseId, dataSourceId, direction }` | 200 | Links a table; adds missing columns first |
+| POST | `/notion/databases` | `{ direction }` | `201 { connection }` | Creates a private "Expenses" table and links it |
 | POST | `/notion/sync` | | 202 `{ job }` | Sync now |
 | DELETE | `/notion/connection` | | 204 | Disconnect, data kept both sides |
 | GET | `/expenses/:id/versions` | | `{ versions[] }` | Change history |

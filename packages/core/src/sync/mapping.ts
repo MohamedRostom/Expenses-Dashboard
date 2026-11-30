@@ -39,19 +39,49 @@ export interface NotionPage {
   properties: NotionPageProperties;
 }
 
+/** Desk stores enum values; Notion's known layout shows labels (known-layout.ts options). */
+type PaidWith = 'card' | 'cash' | 'bank_transfer' | 'other';
+type Kind = 'fixed' | 'variable' | 'one_off';
+
+const PAID_WITH_LABEL: Record<PaidWith, string> = {
+  card: 'Card',
+  cash: 'Cash',
+  bank_transfer: 'Bank transfer',
+  other: 'Other',
+};
+const KIND_LABEL: Record<Kind, string> = {
+  fixed: 'Fixed',
+  variable: 'Variable',
+  one_off: 'One-off',
+};
+
+/** Own-key check, so 'constructor' / 'toString' are not mistaken for stored values. */
+function isKey<K extends string>(labels: Record<K, string>, name: string): name is K {
+  return Object.hasOwn(labels, name);
+}
+
+/** Label (or a value Desk wrote before labels were mapped) -> stored value; undefined if unknown. */
+function toValue(labels: Record<string, string>, name: string): string | undefined {
+  if (Object.hasOwn(labels, name)) return name;
+  return Object.keys(labels).find((value) => labels[value] === name);
+}
+
 /** Local -> Notion, for a page create/update body. `amountOriginal` is minor units; Notion's
  * Amount is a plain number property so we convert to major units using the currency's own
  * exponent (JPY has 0, KWD has 3, most have 2). */
 export function toNotionProperties(expense: LocalExpenseLike): Record<string, unknown> {
   const exponent = getCurrency(expense.currencyOriginal).exponent;
+  const { paidWith, kind } = expense;
+  if (!isKey(PAID_WITH_LABEL, paidWith)) throw new Error(`unknown Paid with "${paidWith}"`);
+  if (!isKey(KIND_LABEL, kind)) throw new Error(`unknown Kind "${kind}"`);
   return {
     Expense: { title: [{ text: { content: expense.description } }] },
     Amount: { number: expense.amountOriginal / 10 ** exponent },
     Currency: { select: { name: expense.currencyOriginal } },
     Date: { date: { start: expense.expenseDate } },
     Category: expense.categoryName ? { select: { name: expense.categoryName } } : { select: null },
-    'Paid with': { select: { name: expense.paidWith } },
-    Kind: { select: { name: expense.kind } },
+    'Paid with': { select: { name: PAID_WITH_LABEL[paidWith] } },
+    Kind: { select: { name: KIND_LABEL[kind] } },
     Notes: { rich_text: expense.notes ? [{ text: { content: expense.notes } }] : [] },
     'Added via': { select: { name: expense.addedVia } },
     'Expense ID': { rich_text: [{ text: { content: expense.id } }] },
@@ -106,6 +136,10 @@ export function fromNotionProperties(
   if (!paidWith) return { ok: false, reason: 'missing Paid with' };
   if (!kind) return { ok: false, reason: 'missing Kind' };
   if (!addedVia) return { ok: false, reason: 'missing Added via' };
+  const paidWithValue = toValue(PAID_WITH_LABEL, paidWith);
+  if (!paidWithValue) return { ok: false, reason: `unknown Paid with "${paidWith}"` };
+  const kindValue = toValue(KIND_LABEL, kind);
+  if (!kindValue) return { ok: false, reason: `unknown Kind "${kind}"` };
 
   return {
     ok: true,
@@ -118,8 +152,8 @@ export function fromNotionProperties(
       currencyOriginal: currency,
       expenseDate: date,
       categoryName: p.Category?.select?.name ?? null,
-      paidWith,
-      kind,
+      paidWith: paidWithValue,
+      kind: kindValue,
       notes: joinPlainText(p.Notes?.rich_text) ?? null,
       addedVia,
       expenseId: joinPlainText(p['Expense ID']?.rich_text) ?? null,
