@@ -70,6 +70,8 @@ vi.mock('../api/client.js', () => ({
           ],
         },
       };
+    if (path === '/widgets') return { widgets: [], limit: 8, temperatureUnit: 'C' };
+    if (path === '/widgets/types') return { types: [] };
     if (path === '/categories')
       return {
         categories: [
@@ -423,6 +425,15 @@ describe('MonthView category rows (T032)', () => {
     all.click();
     await flush();
     expect(el.querySelectorAll('[data-panel="entries"] tbody tr')).toHaveLength(10);
+  });
+
+  it('starts the widget requests on mount, before the strip mounts', async () => {
+    const { apiFetch } = await import('../api/client.js');
+    vi.mocked(apiFetch).mockClear();
+    await mount();
+    const paths = vi.mocked(apiFetch).mock.calls.map((c) => c[0]);
+    expect(paths.filter((p) => p === '/widgets')).toHaveLength(1);
+    expect(paths.filter((p) => p === '/widgets/types')).toHaveLength(1);
   });
 
   it('mounts the widget strip directly after the greeting row, before the tiles', async () => {

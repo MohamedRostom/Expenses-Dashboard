@@ -1,10 +1,10 @@
 import { serve } from '@hono/node-server';
-import { serveStatic } from '@hono/node-server/serve-static';
 import { readFile } from 'node:fs/promises';
 import postgres from 'postgres';
 import { createDb, setGlobalFlag } from '@desk/db';
 import { runMigrations } from '@desk/db/migrate';
 import pkg from '../package.json' with { type: 'json' };
+import { mountStatic } from './static.js';
 import { createApp, type Clock } from './app.js';
 import { parseEnv } from './env.js';
 import { passwordHasher } from './adapters/password.js';
@@ -155,7 +155,7 @@ const app = createApp({
   graphApiBase: env.GRAPH_API_BASE,
 });
 
-app.use('/*', serveStatic({ root: './public' }));
+mountStatic(app, './public');
 app.use('/*', async (c) => {
   // SPA fallback: any route serveStatic didn't match (client routes like /login, /register, ...)
   // gets index.html with the per-request CSP nonce substituted in. Only for page navigations
@@ -165,6 +165,7 @@ app.use('/*', async (c) => {
     (c.req.header('accept') ?? '').includes('text/html');
   if (!wantsPage) return c.notFound();
   const html = await readFile('./public/index.html', 'utf8');
+  c.header('Cache-Control', 'no-cache');
   return c.html(html.replaceAll('%NONCE%', c.get('cspNonce')));
 });
 

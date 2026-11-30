@@ -410,8 +410,10 @@ function uniquePlace(timeZone = 'Europe/London') {
     name: `Zq${letters(8)}`,
     admin1: 'Testshire',
     country: 'Testland',
-    lat: 10 + rnd(7000) / 100,
-    lon: -170 + rnd(34000) / 100,
+    // toFixed: -170 + 25221 / 100 is 82.21000000000001, which an exact SQL match on the stored
+    // 82.21 misses (the paused-source test's backdating then updated nothing).
+    lat: +(10 + rnd(7000) / 100).toFixed(2),
+    lon: +(-170 + rnd(34000) / 100).toFixed(2),
     timeZone,
   };
 }

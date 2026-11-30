@@ -25,6 +25,7 @@ import {
 import { apiFetch, ApiError } from '../api/client.js';
 import { useExpensesStore } from '../stores/expenses.js';
 import { useSessionStore } from '../stores/session.js';
+import { useWidgetsStore } from '../stores/widgets.js';
 import { useShortcuts } from '../composables/useShortcuts.js';
 import { formatMoney, formatMonth } from '../utils/format.js';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
@@ -43,7 +44,10 @@ import {
 /** How long the undo banner stays after a delete. */
 const UNDO_WINDOW_MS = 10_000;
 
-const WidgetStrip = defineAsyncComponent(() => import('../components/widgets/WidgetStrip.vue'));
+const importStrip = () => import('../components/widgets/WidgetStrip.vue');
+let stripChunk: ReturnType<typeof importStrip> | undefined;
+const loadStrip = () => (stripChunk ??= importStrip());
+const WidgetStrip = defineAsyncComponent(loadStrip);
 
 const route = useRoute();
 const router = useRouter();
@@ -149,6 +153,10 @@ onMounted(() => {
   loadTrend();
   loadCategoryNames();
   void loadNotionStatus();
+  // The strip still mounts after the month renders (R7); its chunk and data start now.
+  useWidgetsStore().warm();
+  // A failed prefetch is forgotten so the strip's own load retries it.
+  void loadStrip().catch(() => (stripChunk = undefined));
   loadQueue();
   window.addEventListener('online', onBackOnline);
 });

@@ -1,11 +1,15 @@
 import { computeExpiresAt, PgSessionStore, type Db } from '../../src/adapters/session-store.js';
 
 /** Tiny in-memory fake of the sessions table implementing the minimal Db port. */
-function fakeDb(): Db {
+function fakeDb(): Db & { rows: Record<string, unknown>[]; calls: string[] } {
   const rows: Record<string, unknown>[] = [];
+  const calls: string[] = [];
   let seq = 0;
   const db = {
+    rows,
+    calls,
     async query(sql: string, params: unknown[]): Promise<{ rows: unknown[] }> {
+      calls.push(sql);
       if (sql.startsWith('INSERT')) {
         const [userId, tokenHash, now, expiresAt, userAgent, ip] = params;
         const row = {
@@ -34,11 +38,18 @@ function fakeDb(): Db {
         return { rows: found };
       }
       if (sql.startsWith('UPDATE sessions SET last_seen_at')) {
-        const [tokenHash, now, expiresAt] = params;
-        const row = rows.find((r) => r.token_hash === tokenHash);
+        const [tokenHash, now, slideMs, capMs] = params as [string, Date, number, number];
+        const row = rows.find(
+          (r) =>
+            r.token_hash === tokenHash &&
+            r.revoked_at === null &&
+            new Date(r.expires_at as string).getTime() > Date.now(),
+        );
         if (!row) return { rows: [] };
         row.last_seen_at = now;
-        row.expires_at = expiresAt;
+        row.expires_at = new Date(
+          Math.min(now.getTime() + slideMs, new Date(row.created_at as string).getTime() + capMs),
+        );
         return { rows: [row] };
       }
       if (sql.startsWith('UPDATE sessions SET revoked_at = now() WHERE token_hash')) {
@@ -58,7 +69,7 @@ function fakeDb(): Db {
       throw new Error(`fakeDb: unhandled sql: ${sql}`);
     },
   };
-  return db as Db;
+  return db as unknown as Db & { rows: Record<string, unknown>[]; calls: string[] };
 }
 
 describe('computeExpiresAt', () => {
@@ -109,5 +120,44 @@ describe('PgSessionStore', () => {
     expect(await store.get('keep')).not.toBeNull();
     expect(await store.get('drop')).toBeNull();
     expect(await store.get('other-user')).not.toBeNull();
+  });
+
+  it('touch is a single statement', async () => {
+    const db = fakeDb();
+    const store = new PgSessionStore(db);
+    await store.create({ userId: 'u1', tokenHash: 'h1' });
+    db.calls.length = 0;
+    expect(await store.touch('h1')).not.toBeNull();
+    expect(db.calls).toHaveLength(1);
+  });
+
+  it('touch returns null for a revoked session', async () => {
+    const store = new PgSessionStore(fakeDb());
+    await store.create({ userId: 'u1', tokenHash: 'h1' });
+    await store.revoke('h1');
+    expect(await store.touch('h1')).toBeNull();
+  });
+
+  it('touch returns null for an expired session', async () => {
+    const db = fakeDb();
+    const store = new PgSessionStore(db);
+    await store.create({ userId: 'u1', tokenHash: 'h1' });
+    db.rows[0]!['expires_at'] = new Date(Date.now() - 1000);
+    expect(await store.touch('h1')).toBeNull();
+  });
+
+  it('touch slides expiry by 30 days but caps it at created + 90 days', async () => {
+    const db = fakeDb();
+    const store = new PgSessionStore(db);
+    const s = await store.create({ userId: 'u1', tokenHash: 'h1' });
+    const day = 24 * 60 * 60 * 1000;
+    const touched = await store.touch('h1');
+    expect(touched!.expiresAt.getTime() - touched!.lastSeenAt.getTime()).toBe(30 * day);
+    // Created 80 days ago: sliding would reach day 110, the cap is day 90.
+    const created = new Date(Date.now() - 80 * day);
+    db.rows[0]!['created_at'] = created;
+    const capped = await store.touch('h1');
+    expect(capped!.expiresAt.getTime()).toBe(created.getTime() + 90 * day);
+    expect(s.userId).toBe('u1');
   });
 });

@@ -76,12 +76,14 @@ async function refresh() {
 
 onMounted(async () => {
   // The catalogue is independent of the widget list; fetch both at once.
-  const types = store.types().catch((err) => {
+  // The month view may have started both requests already (store.warm()); reuse them.
+  const warm = store.takeWarm();
+  const types = (warm?.types ?? store.types()).catch((err) => {
     typesError.value = toPanelErrorKind(err);
     return [];
   });
   try {
-    await store.load();
+    await (warm?.load ?? store.load());
   } catch {
     // store.error carries the kind of failure; a failed strip stays quiet, the month view is intact.
   }

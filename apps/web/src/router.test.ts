@@ -120,4 +120,35 @@ describe('router auth guard', () => {
 
     expect(router.currentRoute.value.name).toBe('settings-connections');
   });
+
+  it('starts /flags and the route chunk before /me resolves, with one /flags request', async () => {
+    const session = useSessionStore();
+    let meDone!: () => void;
+    vi.spyOn(session, 'load').mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          meDone = () => {
+            session.user = { id: '1', onboardingCompletedAt: 'x' } as never;
+            resolve();
+          };
+        }),
+    );
+    // sessionLoaded is module state: a fresh module instance gives a first navigation.
+    vi.resetModules();
+    const fetchSpy = vi
+      .spyOn(await import('./api/client.js'), 'apiFetch')
+      .mockResolvedValue({ flags: {} });
+    const fresh = await import('./router.js');
+    const loader = vi.fn(async () => ({ default: { template: '<div />' } }));
+    fresh.router.getRoutes().find((r) => r.name === 'add')!.components!.default = loader;
+
+    const nav = fresh.router.push('/add');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fetchSpy.mock.calls.map((c) => c[0])).toEqual(['/flags']);
+    expect(loader).toHaveBeenCalledOnce();
+
+    meDone();
+    await nav;
+    expect(fetchSpy.mock.calls.map((c) => c[0])).toEqual(['/flags']);
+  });
 });

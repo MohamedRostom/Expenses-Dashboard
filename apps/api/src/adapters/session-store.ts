@@ -95,13 +95,13 @@ export class PgSessionStore implements SessionStore {
   }
 
   async touch(tokenHash: string): Promise<Session | null> {
-    const existing = await this.get(tokenHash);
-    if (!existing) return null;
-    const now = new Date();
-    const expiresAt = computeExpiresAt(existing.createdAt, now);
+    // One round trip; same expiry rule as computeExpiresAt.
     const { rows } = await this.db.query<SessionRow>(
-      `UPDATE sessions SET last_seen_at = $2, expires_at = $3 WHERE token_hash = $1 RETURNING *`,
-      [tokenHash, now, expiresAt],
+      `UPDATE sessions SET last_seen_at = $2,
+         expires_at = LEAST($2::timestamptz + $3::float8 * interval '1 millisecond', created_at + $4::float8 * interval '1 millisecond')
+       WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now()
+       RETURNING *`,
+      [tokenHash, new Date(), THIRTY_DAYS_MS, NINETY_DAYS_MS],
     );
     return rows[0] ? rowToSession(rows[0]) : null;
   }

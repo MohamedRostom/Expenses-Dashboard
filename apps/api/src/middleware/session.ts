@@ -37,6 +37,13 @@ export function sessionMiddleware(
   sessions: SessionStore,
   clock: { now(): Date } = { now: () => new Date() },
 ): MiddlewareHandler<{ Variables: SessionVariables }> {
+  // tokenHash -> userId, ids only: validity still comes from touch() on every request. It lets
+  // the user SELECT run alongside touch instead of after it.
+  // ponytail: per-process, cleared past 10,000 entries; Stage 2 isolates start empty. Add LRU/TTL if it matters.
+  const hints = new Map<string, string>();
+  const loadUser = async (id: string) =>
+    (await db.select().from(users).where(eq(users.id, id)).limit(1))[0];
+
   return async (c, next) => {
     c.set('user', null);
     c.set('session', null);
@@ -44,10 +51,20 @@ export function sessionMiddleware(
     const token = STATIC_ASSET_RE.test(c.req.path) ? undefined : getCookie(c, SESSION_COOKIE);
     if (token) {
       const tokenHash = await hashToken(token);
-      const session = await sessions.touch(tokenHash);
+      const hinted = hints.get(tokenHash);
+      const [session, hintedUser] = await Promise.all([
+        sessions.touch(tokenHash),
+        hinted ? loadUser(hinted) : undefined,
+      ]);
+      if (!session) hints.delete(tokenHash);
       if (session) {
-        const [user] = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
+        const user =
+          hintedUser && hintedUser.id === session.userId
+            ? hintedUser
+            : await loadUser(session.userId);
         if (user) {
+          if (hints.size > 10_000) hints.clear();
+          hints.set(tokenHash, user.id);
           c.set('user', user);
           c.set('session', session);
 
