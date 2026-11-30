@@ -75,6 +75,7 @@ The Settings radio for "Event horizon" shows a small still thumbnail like the ot
 - A very wide or very tall screen: the black hole stays centred behind the content and never crowds the figures at 360 px.
 - Panels set to opaque, forced colours or print: the same rules as the other presets apply (hidden under forced colours and print).
 - The tab stays open for hours: memory and frame time stay flat.
+- The tab stays open for days: the disc looks as it did in its first minute, never wound into finer and finer rings by its own turning, and the motion never jumps.
 - A person switches presets quickly back and forth: no extra drawing loops pile up.
 
 ## Requirements *(mandatory)*
@@ -83,16 +84,17 @@ The Settings radio for "Event horizon" shows a small still thumbnail like the ot
 
 - **FR-001**: Settings › Appearance MUST offer "Event horizon" as a sixth background preset, behind its own feature flag, with a still thumbnail and the line "A black hole bending the light of its own disc".
 - **FR-002**: The chosen preset MUST be saved on the account like the other presets and restored on every device.
-- **FR-003**: The image MUST be computed by tracing light paths around a non-rotating black hole, so the shadow, the thin disc and its lensed image above and below the shadow come from the bending itself, not from a drawn shape.
+- **FR-003**: The image MUST be computed by tracing light paths around a non-rotating black hole, so the shadow, the thin disc and its lensed image above and below the shadow come from the bending itself, not from a drawn shape. Because the view never moves, the light paths MUST be traced once when the preset starts and reused for every frame, so a frame costs a lookup, not a trace.
 - **FR-004**: The side of the disc moving toward the viewer MUST be brighter than the side moving away, and the disc MUST dim toward its inner edge from gravitational redshift.
 - **FR-005**: The disc MUST turn continuously, inner parts faster than outer, slow enough to stay calm (one inner revolution takes at least 30 seconds).
 - **FR-006**: The disc colour MUST follow the person's motion colour, the same way the other presets do, and MUST never use Delay Amber or Cancel Red.
 - **FR-007**: Every text pair MUST meet the same contrast over this preset as over the existing presets, in all three theme states and both panel modes.
 - **FR-008**: The preset MUST hold one still frame, drawing nothing further, while the person has paused motion, the system asks for reduced motion or reduced data, or the tab is hidden.
-- **FR-009**: Where 3D drawing is unavailable, or the graphics context is lost and does not return, a still drawn black hole MUST be shown instead.
+- **FR-009**: Where 3D drawing (WebGL 2) is unavailable, or the graphics context is lost and does not return, a still drawn black hole MUST be shown instead.
 - **FR-010**: The preset MUST lower its own detail when frames run late, and MUST hold a still image if the lowest detail still runs late.
 - **FR-011**: Nothing for this preset MUST be downloaded or run unless the preset is chosen.
 - **FR-012**: The background MUST stay hidden under forced colours and in print, sit behind all content, take no input and be hidden from assistive technology, like the other presets.
+- **FR-013**: The disc's pattern MUST never wind itself into rings finer than it started with, however long the page stays open, and the motion MUST never visibly jump or restart.
 
 ### Key Entities
 
@@ -110,12 +112,13 @@ The Settings radio for "Event horizon" shows a small still thumbnail like the ot
 - **SC-005**: The contrast check passes for every text pair over the preset in all three theme states and both panel modes.
 - **SC-006**: With any of the four stop conditions set, zero frames are drawn over 5 seconds.
 - **SC-007**: After one hour open, memory use and frame time are within 10 % of their values after one minute.
+- **SC-008**: With the clock moved on by one hour and by one week, the disc's finest pattern detail in a still frame is within 10 % of its detail in the first minute (FR-013).
 
 ## Non-goals
 
 - A spinning (Kerr) black hole, stars or a background galaxy behind it.
 - Recreating the look, name or any frame of a film. The preset is named and drawn as a generic black hole.
-- The landing site: it keeps its own fixed background.
+- The landing site and the signed-out pages: they keep their own backgrounds (the landing's fixed one, the signed-out AuthBackdrop).
 - Letting the person tune the black hole (size, angle, speed).
 
 ## Change-level rules
@@ -127,7 +130,7 @@ The Settings radio for "Event horizon" shows a small still thumbnail like the ot
 ## Verification plan
 
 1. Unit tests prove the stop conditions, the detail lowering, the fallback and the clean-up on preset change.
-2. An end-to-end test in Chromium picks the preset, checks it is saved, checks frames stop under each stop condition, and measures the shadow radius in a still frame (SC-004).
+2. An end-to-end test in Chromium picks the preset, checks it is saved, checks frames stop under each stop condition, and measures the shadow radius in a still frame (SC-004). Chromium does not implement the reduced-data media query, so the end-to-end reduced-data check goes through the browser's save-data signal, and the renderer's own reduced-data check is proven by unit tests.
 3. Visual baselines of a still frame at 360 and 1280, light and dark.
 4. The composite contrast test gains this preset.
 5. Lighthouse on the month view with the preset chosen.
@@ -136,6 +139,7 @@ The Settings radio for "Event horizon" shows a small still thumbnail like the ot
 ## Assumptions
 
 - Name "Event horizon" and the Settings line above are defaults; the owner may rename.
+- The drawing needs WebGL 2, which nearly every current browser has; the few without it get the still drawing (FR-009).
 - The frame rate target is 30 frames a second: the motion is slow, so 30 looks smooth and halves the cost (research R4).
 - The shadow sits centred, slightly above the middle of the screen, seen from just above the disc plane so the lensed far side of the disc arches over the shadow.
 - Feature flag name `appearance.event_horizon`, off in production until announced.
