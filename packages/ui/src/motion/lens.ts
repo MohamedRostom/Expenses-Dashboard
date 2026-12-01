@@ -8,12 +8,29 @@ export const B_CRIT = (3 * Math.sqrt(3)) / 2;
  * Row-major, index = row * nB + col. Texel centres: b = (col + 0.5) / nB * bMax, psi = (row + 0.5) / nPsi * psiMax,
  * so a shader samples at (b / bMax, psi / psiMax). */
 export function buildLensTable(): Float32Array {
+  const out = new Float32Array(LENS.nB * LENS.nPsi);
+  fillColumns(out, 0, LENS.nB);
+  return out;
+}
+
+const BATCH_COLS = 16;
+
+/** Same table, built 16 columns at a time with a yield to the event loop between batches (no long main-thread task). */
+export async function buildLensTableAsync(): Promise<Float32Array> {
+  const out = new Float32Array(LENS.nB * LENS.nPsi);
+  for (let from = 0; from < LENS.nB; from += BATCH_COLS) {
+    fillColumns(out, from, Math.min(LENS.nB, from + BATCH_COLS));
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  return out;
+}
+
+function fillColumns(out: Float32Array, colFrom: number, colTo: number): void {
   const { bMax, psiMax, nB, nPsi } = LENS;
-  const out = new Float32Array(nB * nPsi);
   const dRow = psiMax / nPsi;
   const h = dRow / 4;
   const acc = (u: number) => -u + 1.5 * u * u;
-  for (let col = 0; col < nB; col++) {
+  for (let col = colFrom; col < colTo; col++) {
     let u = 0;
     let w = 1 / (((col + 0.5) / nB) * bMax);
     let psi = 0;
@@ -49,7 +66,6 @@ export function buildLensTable(): Float32Array {
       out[row * nB + col] = finished ? done : Math.min(1, Math.max(0, u));
     }
   }
-  return out;
 }
 
 export const EPOCH_S = 20;

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { B_CRIT, EPOCH_S, LENS, buildLensTable, epochs } from './lens.js';
+import { describe, expect, it, vi } from 'vitest';
+import { B_CRIT, EPOCH_S, LENS, buildLensTable, buildLensTableAsync, epochs } from './lens.js';
 
 const { nB, nPsi, bMax, psiMax } = LENS;
 const table = buildLensTable();
@@ -110,5 +110,17 @@ describe('epochs', () => {
       expect(epochs(t - 0.05).offset[1]).not.toBe(epochs(t - 0.05).offset[0]);
     }
     expect(epochs(12345.678)).toEqual(epochs(12345.678));
+  });
+});
+
+describe('buildLensTableAsync', () => {
+  it('is element-for-element identical to the sync table and yields between 16-column batches', async () => {
+    const spy = vi.spyOn(globalThis, 'setTimeout');
+    const t = await buildLensTableAsync();
+    const yields = spy.mock.calls.filter((c) => c[1] === 0).length;
+    spy.mockRestore();
+    expect(yields).toBeGreaterThanOrEqual(nB / 16);
+    expect(t.length).toBe(table.length);
+    expect(t.every((v, i) => Object.is(v, table[i]))).toBe(true);
   });
 });

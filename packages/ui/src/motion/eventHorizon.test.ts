@@ -6,16 +6,16 @@ const table = new Float32Array(4);
 const loop = { redraw: vi.fn(), release: vi.fn() };
 vi.mock('./lens', async (orig) => ({
   ...(await orig<typeof Lens>()),
-  buildLensTable: vi.fn(() => table),
+  buildLensTableAsync: vi.fn(async () => table),
 }));
 vi.mock('./loop', () => ({ createLoop: vi.fn(() => loop) }));
 
-import { buildLensTable } from './lens';
+import { buildLensTableAsync } from './lens';
 import { createLoop } from './loop';
 import { FRAG } from './eventHorizon.glsl';
 import { FRAMING, startEventHorizon } from './eventHorizon';
 
-function fakeGl(opts: { compileOk?: boolean } = {}) {
+function fakeGl(opts: { compileOk?: boolean; ext?: { done: () => boolean } } = {}) {
   const lose = { loseContext: vi.fn() };
   const gl: Record<string, unknown> = {
     VERTEX_SHADER: 1,
@@ -33,7 +33,10 @@ function fakeGl(opts: { compileOk?: boolean } = {}) {
     createProgram: vi.fn(() => ({})),
     attachShader: vi.fn(),
     linkProgram: vi.fn(),
-    getProgramParameter: vi.fn(() => true),
+    COMPLETION_STATUS_KHR: 9,
+    getProgramParameter: vi.fn((_p: unknown, pname: number) =>
+      pname === 9 ? (opts.ext?.done() ?? true) : true,
+    ),
     deleteShader: vi.fn(),
     deleteProgram: vi.fn(),
     deleteTexture: vi.fn(),
@@ -51,13 +54,16 @@ function fakeGl(opts: { compileOk?: boolean } = {}) {
     clearColor: vi.fn(),
     clear: vi.fn(),
     drawArrays: vi.fn(),
-    getExtension: vi.fn(() => lose),
+    getExtension: vi.fn((n: string) =>
+      n === 'KHR_parallel_shader_compile' ? (opts.ext ? { COMPLETION_STATUS_KHR: 9 } : null) : lose,
+    ),
   };
   return { gl, lose };
 }
 
 let canvas: HTMLCanvasElement;
 const roDisconnect = vi.fn();
+const flush = () => vi.advanceTimersByTimeAsync(0);
 
 function mount(gl: unknown) {
   canvas.getContext = vi.fn(() => gl) as never;
@@ -75,6 +81,7 @@ beforeEach(() => {
       disconnect = roDisconnect;
     },
   );
+  vi.stubGlobal('requestAnimationFrame', (cb: () => void) => setTimeout(cb, 16));
   vi.mocked(createLoop).mockClear();
   loop.redraw.mockClear();
   loop.release.mockClear();
@@ -98,16 +105,18 @@ describe('startEventHorizon', () => {
     expect(createLoop).not.toHaveBeenCalled();
   });
 
-  it('falls back, quietly, when a shader does not compile', () => {
+  it('falls back, quietly, when a shader does not compile', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { onFallback } = mount(fakeGl({ compileOk: false }).gl);
+    await flush();
     expect(onFallback).toHaveBeenCalledOnce();
     expect(err).not.toHaveBeenCalled();
   });
 
-  it('uploads the traced table once, as R16F from a Float32Array', () => {
+  it('uploads the traced table once, as R16F from a Float32Array', async () => {
     const { gl } = fakeGl();
     const { onFallback } = mount(gl);
+    await flush();
     const up = vi.mocked(gl.texImage2D as never) as unknown as ReturnType<typeof vi.fn>;
     expect(up).toHaveBeenCalledOnce();
     const a = up.mock.calls[0]!;
@@ -119,9 +128,10 @@ describe('startEventHorizon', () => {
     expect(createLoop).toHaveBeenCalledOnce();
   });
 
-  it('a lost context not restored within 3 s falls back and releases', () => {
+  it('a lost context not restored within 3 s falls back and releases', async () => {
     const { gl } = fakeGl();
     const { onFallback } = mount(gl);
+    await flush();
     const ev = new Event('webglcontextlost', { cancelable: true });
     canvas.dispatchEvent(ev);
     expect(ev.defaultPrevented).toBe(true);
@@ -132,15 +142,16 @@ describe('startEventHorizon', () => {
     expect(loop.release).toHaveBeenCalled();
   });
 
-  it('a second context loss before a restore leaves no orphan timer behind', () => {
+  it('a second context loss before a restore leaves no orphan timer behind', async () => {
     const { gl } = fakeGl();
     const { onFallback } = mount(gl);
+    await flush();
     canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
     vi.advanceTimersByTime(1000);
     canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
     vi.advanceTimersByTime(2000);
     canvas.dispatchEvent(new Event('webglcontextrestored'));
-    vi.advanceTimersByTime(6000);
+    await vi.advanceTimersByTimeAsync(6000);
     expect(onFallback).not.toHaveBeenCalled();
   });
 
@@ -158,6 +169,7 @@ describe('startEventHorizon', () => {
       html.style.setProperty('--motion-tint', '#c9a7ff');
       const { gl } = fakeGl();
       mount(gl);
+      await flush();
       expect(drawWith(gl)).toEqual([201 / 255, 167 / 255, 255 / 255]);
       html.style.setProperty('--motion-tint', '#102030');
       await Promise.resolve(); // MutationObserver microtask
@@ -176,26 +188,68 @@ describe('startEventHorizon', () => {
     });
   });
 
-  it('a context restored in time recompiles and re-uploads the same table, with no fallback', () => {
+  it('a context restored in time recompiles and re-uploads the same table, with no fallback', async () => {
     const { gl } = fakeGl();
     const { onFallback } = mount(gl);
+    await flush();
     const up = gl.texImage2D as ReturnType<typeof vi.fn>;
     const first = up.mock.calls[0]![8];
     canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
     vi.advanceTimersByTime(2000);
     canvas.dispatchEvent(new Event('webglcontextrestored'));
-    vi.advanceTimersByTime(5000);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(onFallback).not.toHaveBeenCalled();
     expect(gl.createProgram).toHaveBeenCalledTimes(2);
     expect(up).toHaveBeenCalledTimes(2);
     expect(up.mock.calls[1]![8]).toBe(first);
-    expect(vi.mocked(buildLensTable).mock.calls.length).toBeLessThanOrEqual(1); // cached per page
+    expect(vi.mocked(buildLensTableAsync).mock.calls.length).toBeLessThanOrEqual(1); // cached per page
     expect(loop.redraw).toHaveBeenCalled();
   });
 
-  it('release() stops the loop, observers and listeners, and loses the context', () => {
+  it('with KHR_parallel_shader_compile, link status is read only once completion reports true, then the loop starts', async () => {
+    let done = false;
+    const { gl } = fakeGl({ ext: { done: () => done } });
+    const { onFallback } = mount(gl);
+    await vi.advanceTimersByTimeAsync(100);
+    const linkReads = () =>
+      (gl.getProgramParameter as ReturnType<typeof vi.fn>).mock.calls.filter((c) => c[1] === 4)
+        .length;
+    expect(linkReads()).toBe(0);
+    expect(createLoop).not.toHaveBeenCalled();
+    done = true;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(linkReads()).toBe(1);
+    expect(createLoop).toHaveBeenCalledOnce();
+    expect(onFallback).not.toHaveBeenCalled();
+  });
+
+  it('release() while the table or compile is pending: no upload, no loop, no fallback', async () => {
+    const { gl } = fakeGl({ ext: { done: () => false } });
+    const { handle, onFallback } = mount(gl);
+    await vi.advanceTimersByTimeAsync(50);
+    handle.release();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(gl.texImage2D).not.toHaveBeenCalled();
+    expect(createLoop).not.toHaveBeenCalled();
+    expect(onFallback).not.toHaveBeenCalled();
+  });
+
+  it('release() before the table resolves leaves no GL calls after it', async () => {
+    const { gl } = fakeGl();
+    const { handle, onFallback } = mount(gl);
+    handle.release();
+    (gl.useProgram as ReturnType<typeof vi.fn>).mockClear();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(gl.texImage2D).not.toHaveBeenCalled();
+    expect(gl.useProgram).not.toHaveBeenCalled();
+    expect(createLoop).not.toHaveBeenCalled();
+    expect(onFallback).not.toHaveBeenCalled();
+  });
+
+  it('release() stops the loop, observers and listeners, and loses the context', async () => {
     const { gl, lose } = fakeGl();
     const { handle, onFallback } = mount(gl);
+    await flush();
     const rm = vi.spyOn(canvas, 'removeEventListener');
     const disc = vi.spyOn(MutationObserver.prototype, 'disconnect');
     handle.release();

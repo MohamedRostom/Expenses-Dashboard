@@ -27,6 +27,15 @@ From `tests/e2e/tests/event-horizon-physics.spec.ts` and `event-horizon-epochs.s
 - Disc fine detail at 1 minute, 1 hour and 1 week (Playwright clock): 0.4262, 0.4306, 0.4227, within about 1 % (limit 10 %).
 - Frame difference across a copy's restart: 0.00959, against 0.00946 for two ordinary frames 33 ms apart (ratio 1.01, limit 1.5).
 
+## PR #55 preview on Fly.io (2026-12-01)
+
+Preview `https://ros-desk-pr-55.fly.dev` (app `ros-desk-pr-55`, one shared vCPU, 256 MB, `lhr`, auto-stop when idle).
+
+- **Smoke:** `smoke.spec.ts --project=local` against the preview: 7 passed (sign-up, sign-in, expenses, currency; accounts deleted).
+- **FR-011 on the deployed build:** the live `sw.js` precaches `index.html` and never the `eventHorizon` chunk; `index.html` does not reference it.
+- **Fly metrics** (Prometheus API, last 30 minutes, smoke run included): memory used about 119 MB of 210 MB usable; CPU busy 7.6 % over 10 minutes; edge response time p50 10 ms, p95 94 ms, p99 239 ms; 447 × 200 and no 5xx (2 × 401 from unauthenticated probes, 1 × 404).
+- **Cold start:** the machine auto-stops when idle. The first request after a stop took 4.3 s (the proxy logs "instance refused connection" until Node listens about 3 s after boot, then retries); later requests 120 to 135 ms. This is the preview's scale-to-zero, unrelated to this feature.
+
 ## Owner checks still open
 
 - SC-001 and verification step 6 (T043): the look and smoothness on a real mid-range phone and laptop, and when to turn `appearance.event_horizon` on.

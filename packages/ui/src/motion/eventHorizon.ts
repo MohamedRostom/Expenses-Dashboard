@@ -1,13 +1,13 @@
 /** WebGL 2 renderer for the Event horizon background (spec 007). Lazy chunk: imported only by BackgroundMotion.vue. */
 import { FRAG, VERT } from './eventHorizon.glsl';
-import { LENS, buildLensTable, epochs } from './lens';
+import { LENS, buildLensTableAsync, epochs } from './lens';
 import { createLoop, type Loop } from './loop';
 
 /** Hole centre at 50 % across and 42 % down; units per drawing-buffer pixel = discOuter / (minFraction * min(w, h)). */
 export const FRAMING = { cx: 0.5, cyFromTop: 0.42, minFraction: 0.38, discOuter: 12 } as const;
 
 const LOST_GRACE_MS = 3000;
-let table: Float32Array | undefined; // traced once per page
+let table: Promise<Float32Array> | undefined; // traced once per page, in batches, off the critical path
 
 function parseTint(): [number, number, number] {
   const hex = getComputedStyle(document.documentElement).getPropertyValue('--motion-tint').trim();
@@ -42,7 +42,6 @@ export function startEventHorizon(
 
   let program: WebGLProgram | null = null;
   let tex: WebGLTexture | null = null;
-  // eslint-disable-next-line prefer-const -- assigned once below; callbacks made earlier (and createLoop's own setScale) read it
   let loop: Loop | undefined;
   let scale = 0.5;
   let lostTimer: ReturnType<typeof setTimeout> | undefined;
@@ -51,37 +50,52 @@ export function startEventHorizon(
   let tint = parseTint();
   const loc: Record<string, WebGLUniformLocation | null> = {};
 
-  const compile = (type: number, src: string) => {
-    const s = gl.createShader(type)!;
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
-  };
+  let epoch = 0; // bumped by release and context loss: an async setup from an older epoch stops quietly
 
-  /** Compile, link and upload; false on any failure. */
-  function setup(): boolean {
-    const vs = compile(gl!.VERTEX_SHADER, VERT);
-    const fs = compile(gl!.FRAGMENT_SHADER, FRAG);
-    if (!vs || !fs) return false;
-    program = gl!.createProgram()!;
-    gl!.attachShader(program, vs);
-    gl!.attachShader(program, fs);
-    gl!.linkProgram(program);
-    if (!gl!.getProgramParameter(program, gl!.LINK_STATUS)) return false;
-    gl!.deleteShader(vs);
-    gl!.deleteShader(fs);
-    gl!.useProgram(program);
+  /** Compile, link and upload; false on any failure. Compiling starts at once and overlaps the table build;
+   * with KHR_parallel_shader_compile the status is not read (which would block) until the driver is done. */
+  async function setup(): Promise<boolean> {
+    const mine = ++epoch;
+    const g = gl!;
+    const tablePromise = (table ??= buildLensTableAsync());
+    const make = (type: number, src: string) => {
+      const sh = g.createShader(type)!;
+      g.shaderSource(sh, src);
+      g.compileShader(sh);
+      return sh;
+    };
+    const vs = make(g.VERTEX_SHADER, VERT);
+    const fs = make(g.FRAGMENT_SHADER, FRAG);
+    const prog = g.createProgram()!;
+    g.attachShader(prog, vs);
+    g.attachShader(prog, fs);
+    g.linkProgram(prog);
+    program = prog;
+    const ext = g.getExtension('KHR_parallel_shader_compile');
+    if (ext)
+      while (epoch === mine && !g.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR))
+        await new Promise((r) => requestAnimationFrame(r));
+    const t = await tablePromise;
+    if (epoch !== mine) return true; // released or context lost meanwhile: nothing more to do, nothing to report
+    if (
+      !g.getShaderParameter(vs, g.COMPILE_STATUS) ||
+      !g.getShaderParameter(fs, g.COMPILE_STATUS) ||
+      !g.getProgramParameter(prog, g.LINK_STATUS)
+    )
+      return false;
+    g.deleteShader(vs);
+    g.deleteShader(fs);
+    g.useProgram(prog);
     for (const n of ['uLens', 'uRes', 'uUnitsPerPx', 'uTint', 'uPhase', 'uWeight', 'uOffset'])
-      loc[n] = gl!.getUniformLocation(program, n);
-    table ??= buildLensTable();
-    tex = gl!.createTexture();
-    gl!.bindTexture(gl!.TEXTURE_2D, tex);
-    gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.R16F, LENS.nB, LENS.nPsi, 0, gl!.RED, gl!.FLOAT, table);
-    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MIN_FILTER, gl!.LINEAR);
-    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MAG_FILTER, gl!.LINEAR);
-    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE);
-    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE);
-    gl!.uniform1i(loc.uLens!, 0);
+      loc[n] = g.getUniformLocation(prog, n);
+    tex = g.createTexture();
+    g.bindTexture(g.TEXTURE_2D, tex);
+    g.texImage2D(g.TEXTURE_2D, 0, g.R16F, LENS.nB, LENS.nPsi, 0, g.RED, g.FLOAT, t);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+    g.uniform1i(loc.uLens!, 0);
     return true;
   }
 
@@ -128,6 +142,7 @@ export function startEventHorizon(
   const onLost = (ev: Event) => {
     ev.preventDefault();
     lost = true;
+    epoch++;
     freeGl();
     clearTimeout(lostTimer);
     lostTimer = setTimeout(() => {
@@ -135,40 +150,51 @@ export function startEventHorizon(
       onFallback();
     }, LOST_GRACE_MS);
   };
-  const onRestored = () => {
+  function startLoop() {
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    loop = createLoop({
+      draw,
+      setScale(s) {
+        scale = s;
+        resize();
+      },
+    });
+    ro.observe(canvas);
+  }
+  const onRestored = async () => {
     clearTimeout(lostTimer);
     lostTimer = undefined;
-    if (!setup()) {
+    const mine = epoch + 1; // setup() will take this epoch
+    const ok = await setup();
+    if (epoch !== mine) return;
+    if (!ok) {
       release();
       onFallback();
       return;
     }
     lost = false;
-    resize();
-    loop?.redraw();
+    if (loop) {
+      resize();
+      loop.redraw();
+    } else startLoop(); // context lost before the first setup finished
   };
-
-  if (!setup()) {
-    freeGl();
-    onFallback();
-    return { release() {} };
-  }
 
   canvas.addEventListener('webglcontextlost', onLost);
   canvas.addEventListener('webglcontextrestored', onRestored);
-  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
-  loop = createLoop({
-    draw,
-    setScale(s) {
-      scale = s;
-      resize();
-    },
+  void setup().then((ok) => {
+    if (released || lost || loop) return;
+    if (!ok) {
+      release();
+      onFallback();
+      return;
+    }
+    startLoop();
   });
-  ro.observe(canvas);
 
   function release() {
     if (released) return;
     released = true;
+    epoch++;
     clearTimeout(lostTimer);
     loop?.release();
     ro.disconnect();
