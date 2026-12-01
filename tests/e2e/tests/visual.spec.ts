@@ -1746,6 +1746,8 @@ test.describe('@visual event horizon', () => {
           data: { motionPreset: 'event-horizon' },
         });
         expect(res.ok()).toBe(true);
+        // Same frozen clock as the screens (openScreen), so the greeting and month never move.
+        await page.clock.install({ time: FIXED_NOW });
         await page.goto('/');
         await page.waitForLoadState('networkidle');
         await expect(page.locator('[data-testid="event-horizon-canvas"]')).toBeVisible();
