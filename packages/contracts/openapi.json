@@ -1928,6 +1928,11 @@
               "motionPaused": {
                 "type": "boolean"
               },
+              "panelOpacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
               "accentCustom": {
                 "anyOf": [
                   {
@@ -1992,6 +1997,7 @@
               "motionColour",
               "panelsTranslucent",
               "motionPaused",
+              "panelOpacity",
               "accentCustom",
               "groundTint",
               "navColour",
@@ -2853,6 +2859,11 @@
               "motionPaused": {
                 "type": "boolean"
               },
+              "panelOpacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
               "accentCustom": {
                 "anyOf": [
                   {
@@ -2917,6 +2928,7 @@
               "motionColour",
               "panelsTranslucent",
               "motionPaused",
+              "panelOpacity",
               "accentCustom",
               "groundTint",
               "navColour",
@@ -4037,6 +4049,11 @@
               "motionPaused": {
                 "type": "boolean"
               },
+              "panelOpacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
               "accentCustom": {
                 "anyOf": [
                   {
@@ -4097,6 +4114,7 @@
               "motionColour",
               "panelsTranslucent",
               "motionPaused",
+              "panelOpacity",
               "accentCustom",
               "groundTint",
               "navColour",
@@ -4155,6 +4173,11 @@
               },
               "motionPaused": {
                 "type": "boolean"
+              },
+              "panelOpacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
               },
               "accentCustom": {
                 "anyOf": [
@@ -4220,6 +4243,7 @@
               "motionColour",
               "panelsTranslucent",
               "motionPaused",
+              "panelOpacity",
               "accentCustom",
               "groundTint",
               "navColour",
@@ -4584,6 +4608,11 @@
           "motionPaused": {
             "type": "boolean"
           },
+          "panelOpacity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
           "defaultCurrency": {
             "type": "string",
             "minLength": 3,
@@ -4645,6 +4674,11 @@
               },
               "motionPaused": {
                 "type": "boolean"
+              },
+              "panelOpacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
               },
               "accentCustom": {
                 "anyOf": [
@@ -4710,6 +4744,7 @@
               "motionColour",
               "panelsTranslucent",
               "motionPaused",
+              "panelOpacity",
               "accentCustom",
               "groundTint",
               "navColour",
@@ -6101,6 +6136,11 @@
           "motionPaused": {
             "type": "boolean"
           },
+          "panelOpacity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
           "accentCustom": {
             "anyOf": [
               {
@@ -6161,6 +6201,7 @@
           "motionColour",
           "panelsTranslucent",
           "motionPaused",
+          "panelOpacity",
           "accentCustom",
           "groundTint",
           "navColour",
@@ -6227,6 +6268,11 @@
               "motionPaused": {
                 "type": "boolean"
               },
+              "panelOpacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
               "accentCustom": {
                 "anyOf": [
                   {
@@ -6287,6 +6333,7 @@
               "motionColour",
               "panelsTranslucent",
               "motionPaused",
+              "panelOpacity",
               "accentCustom",
               "groundTint",
               "navColour",

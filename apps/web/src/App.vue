@@ -66,6 +66,7 @@ watch(
       session.user?.motionPreset,
       session.user?.motionColour,
       session.user?.panelsTranslucent,
+      session.user?.panelOpacity,
       session.user?.motionPaused,
       flags.isOn('appearance.motion'),
       flags.isOn('appearance.event_horizon'),

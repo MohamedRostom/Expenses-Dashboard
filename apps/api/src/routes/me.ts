@@ -67,6 +67,7 @@ function toUserResponse(u: SessionUser): MeResponseT['user'] {
     motionColour: u.motionColour,
     panelsTranslucent: u.panelsTranslucent,
     motionPaused: u.motionPaused,
+    panelOpacity: u.panelOpacity,
     accentCustom: u.accentCustom,
     groundTint: u.groundTint,
     navColour: u.navColour,
@@ -115,6 +116,7 @@ export function createMeRoutes(deps: MeRoutesDeps) {
     if (patchBody.panelsTranslucent !== undefined)
       patch.panelsTranslucent = patchBody.panelsTranslucent;
     if (patchBody.motionPaused !== undefined) patch.motionPaused = patchBody.motionPaused;
+    if (patchBody.panelOpacity !== undefined) patch.panelOpacity = patchBody.panelOpacity;
     if (patchBody.timeZone !== undefined) patch.timeZone = patchBody.timeZone;
     if (patchBody.temperatureUnit !== undefined) patch.temperatureUnit = patchBody.temperatureUnit;
     if (patchBody.onboardingCompletedAt !== undefined) {

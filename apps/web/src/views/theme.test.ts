@@ -67,6 +67,7 @@ describe('applyMotion', () => {
     el.removeAttribute('data-motion-paused');
     el.removeAttribute('data-panels');
     el.style.removeProperty('--motion-tint');
+    el.style.removeProperty('--panel-opacity');
     vi.unstubAllGlobals();
   });
 
@@ -134,6 +135,23 @@ describe('applyMotion', () => {
     expect(el.getAttribute('data-motion')).toBe('event-horizon');
     applyMotion(prefs, { enabled: true, hidden: false, eventHorizon: false });
     expect(el.getAttribute('data-motion')).toBe('aurora');
+  });
+
+  it('panel opacity: sets --panel-opacity from 0 to 99, removes it at 100, solid, flag off or signed out', () => {
+    const op = () => el.style.getPropertyValue('--panel-opacity');
+    applyMotion({ panelOpacity: 40 }, on);
+    expect(op()).toBe('0.4');
+    applyMotion({ panelOpacity: 0 }, on);
+    expect(op()).toBe('0');
+    applyMotion({ panelOpacity: 100 }, on);
+    expect(op()).toBe('');
+    applyMotion({ panelOpacity: 40, panelsTranslucent: false }, on);
+    expect(op()).toBe('');
+    applyMotion({ panelOpacity: 40 }, { enabled: false, hidden: false });
+    expect(op()).toBe('');
+    applyMotion({ panelOpacity: 40 }, on);
+    applyMotion(null, on);
+    expect(op()).toBe('');
   });
 
   it('pauses when the page is hidden', () => {

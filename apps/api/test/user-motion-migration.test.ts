@@ -28,6 +28,7 @@ describe('users motion columns migration', () => {
       expect(u!.motionColour).toBe('#7fd1a8');
       expect(u!.panelsTranslucent).toBe(true);
       expect(u!.motionPaused).toBe(false);
+      expect(u!.panelOpacity).toBe(100);
       for (const id of MOTION_PRESET_IDS) {
         await db.update(users).set({ motionPreset: id }).where(eq(users.id, u!.id));
       }

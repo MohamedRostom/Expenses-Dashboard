@@ -62,6 +62,7 @@ export interface MotionPrefs {
   motionColour?: string;
   panelsTranslucent?: boolean;
   motionPaused?: boolean;
+  panelOpacity?: number;
 }
 
 const DEFAULT_TINT = '#7fd1a8';
@@ -102,6 +103,11 @@ export function applyMotion(
   el.style.setProperty('--motion-tint', isDark() ? MOTION_DARK_TINT : saved);
   if (on && prefs?.panelsTranslucent === false) el.setAttribute('data-panels', 'solid');
   else el.removeAttribute('data-panels');
+  // Glass panel opacity (surface.css): only below 100 and only while the panels are glass.
+  const opacity = prefs?.panelOpacity ?? 100;
+  if (on && prefs?.panelsTranslucent !== false && opacity >= 0 && opacity < 100)
+    el.style.setProperty('--panel-opacity', String(opacity / 100));
+  else el.style.removeProperty('--panel-opacity');
   if (on && (prefs?.motionPaused === true || opts.hidden || saveData)) {
     el.setAttribute('data-motion-paused', '');
   } else {

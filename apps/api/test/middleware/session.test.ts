@@ -21,6 +21,7 @@ const fakeUser = {
   motionColour: '#7fd1a8',
   panelsTranslucent: true,
   motionPaused: false,
+  panelOpacity: 100,
   accentCustom: null,
   groundTint: null,
   navColour: null,

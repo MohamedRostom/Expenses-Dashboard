@@ -51,6 +51,7 @@ type Patch = {
   motionPreset?: MotionPresetId;
   motionColour?: string;
   panelsTranslucent?: boolean;
+  panelOpacity?: number;
   motionPaused?: boolean;
   accentCustom?: string | null;
   groundTint?: string | null;
@@ -85,6 +86,7 @@ const presetIds = computed(() =>
 );
 const colour = computed(() => (session.user?.motionColour ?? '#7fd1a8').toLowerCase());
 const translucent = computed(() => session.user?.panelsTranslucent !== false);
+const opacity = computed(() => session.user?.panelOpacity ?? 100);
 const paused = computed(() => session.user?.motionPaused === true);
 
 // The colour row belongs to light only; "system" follows the OS (the same split as applyTheme).
@@ -411,6 +413,24 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
+    <label v-if="motion && translucent" class="desk-appearance-slider">
+      <span>Panel opacity</span>
+      <input
+        type="range"
+        min="0"
+        max="100"
+        step="5"
+        aria-label="Panel opacity"
+        :aria-valuetext="`${opacity} %`"
+        :value="opacity"
+        @input="queue({ panelOpacity: Number(($event.target as HTMLInputElement).value) })"
+      />
+      <output aria-hidden="true">{{ opacity }} %</output>
+    </label>
+    <p v-if="motion && translucent && opacity < 100" class="desk-appearance-hint">
+      The background shows through the panels, so text over a busy background can be harder to read.
+    </p>
+
     <div v-if="error" class="desk-appearance-error">
       <p role="alert">{{ error }}</p>
       <Button type="button" variant="secondary" @click="retry">Try again</Button>
@@ -637,6 +657,25 @@ onBeforeUnmount(() => {
 .desk-appearance-custom input::-moz-color-swatch {
   border: 1px solid var(--color-border);
   border-radius: 50%;
+}
+.desk-appearance-slider {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target-min);
+}
+.desk-appearance-slider input {
+  inline-size: 100%;
+  min-block-size: var(--target-min);
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+.desk-appearance-slider output {
+  min-inline-size: 5ch;
+  text-align: end;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .desk-appearance-switches {
   display: flex;

@@ -33,6 +33,7 @@ function toUserResponse(user: UserRow): UserResponseT {
     motionColour: user.motionColour,
     panelsTranslucent: user.panelsTranslucent,
     motionPaused: user.motionPaused,
+    panelOpacity: user.panelOpacity,
     accentCustom: user.accentCustom,
     groundTint: user.groundTint,
     navColour: user.navColour,

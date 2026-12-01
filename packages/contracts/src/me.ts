@@ -40,6 +40,7 @@ export const PatchMeRequest = z.object({
   font: z.enum(FONT_IDS).optional(),
   panelsTranslucent: z.boolean().optional(),
   motionPaused: z.boolean().optional(),
+  panelOpacity: z.number().int().min(0).max(100).optional(),
   defaultCurrency: z.string().length(3).optional(),
   timeZone: z.string().optional(),
   onboardingCompletedAt: z.string().nullable().optional(),

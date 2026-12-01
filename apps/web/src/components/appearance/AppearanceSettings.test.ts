@@ -214,6 +214,35 @@ describe('AppearanceSettings controls', () => {
     expect(p.getAttribute('aria-checked')).toBe('true');
   });
 
+  it('has a Panel opacity slider from 0 to 100 that previews at once and saves panelOpacity', async () => {
+    const { el, session, api } = await setup('light', { panelOpacity: 60 });
+    const s = el.querySelector<HTMLInputElement>(
+      'input[type="range"][aria-label="Panel opacity"]',
+    )!;
+    expect([s.min, s.max, s.value]).toEqual(['0', '100', '60']);
+    expect(el.textContent).toContain('60 %');
+    s.value = '0';
+    s.dispatchEvent(new Event('input', { bubbles: true }));
+    await nextTick();
+    expect(session.user?.panelOpacity).toBe(0);
+    expect(el.textContent).toContain('0 %');
+    api.mockResolvedValue({ user: { ...baseUser, panelOpacity: 0 } });
+    await vi.advanceTimersByTimeAsync(401);
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(bodyOf(api, 0)).toEqual({ panelOpacity: 0 });
+  });
+
+  it('shows the slider at 100 by default and hides it while panels are solid', async () => {
+    const a = await setup('light');
+    expect(
+      a.el.querySelector<HTMLInputElement>('input[type="range"][aria-label="Panel opacity"]')!
+        .value,
+    ).toBe('100');
+    document.body.innerHTML = '';
+    const b = await setup('light', { panelsTranslucent: false });
+    expect(b.el.querySelector('[aria-label="Panel opacity"]')).toBeNull();
+  });
+
   it('every control is at least 44 px (the shared target token)', async () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync('src/components/appearance/AppearanceSettings.vue', 'utf8');

@@ -14,6 +14,7 @@ export interface User {
   motionPreset?: string;
   motionColour?: string;
   panelsTranslucent?: boolean;
+  panelOpacity?: number;
   motionPaused?: boolean;
   /** Free colours (ADR-0008): #rrggbb or null for the default. */
   accentCustom?: string | null;
