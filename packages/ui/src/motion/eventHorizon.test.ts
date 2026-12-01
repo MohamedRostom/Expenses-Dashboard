@@ -71,12 +71,17 @@ function mount(gl: unknown) {
   return { onFallback, handle: startEventHorizon(canvas, { onFallback }) };
 }
 
+let roCallback: (() => void) | undefined;
+
 beforeEach(() => {
   vi.useFakeTimers();
   canvas = document.createElement('canvas');
   vi.stubGlobal(
     'ResizeObserver',
     class {
+      constructor(cb: () => void) {
+        roCallback = cb;
+      }
       observe() {}
       disconnect = roDisconnect;
     },
@@ -95,6 +100,21 @@ afterEach(() => {
 describe('startEventHorizon', () => {
   it('frames the hole at 50 % across, 42 % down, 12 units across 38 % of the short side', () => {
     expect(FRAMING).toEqual({ cx: 0.5, cyFromTop: 0.42, minFraction: 0.38, discOuter: 12 });
+  });
+
+  it('the first observer callback at an unchanged size does not redraw; a real resize does (one still frame, FR-008)', async () => {
+    const { gl } = fakeGl();
+    Object.defineProperty(canvas, 'clientWidth', { configurable: true, value: 800 });
+    Object.defineProperty(canvas, 'clientHeight', { configurable: true, value: 600 });
+    mount(gl);
+    await flush();
+    vi.mocked(createLoop).mock.calls[0]![0].setScale(0.5); // what createLoop does on creation
+    loop.redraw.mockClear();
+    roCallback!();
+    expect(loop.redraw).not.toHaveBeenCalled();
+    Object.defineProperty(canvas, 'clientWidth', { configurable: true, value: 1000 });
+    roCallback!();
+    expect(loop.redraw).toHaveBeenCalledOnce();
   });
 
   it('falls back, quietly, with no webgl2 context', () => {

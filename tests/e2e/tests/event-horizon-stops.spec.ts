@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  frameCount,
   addFrameCounter,
   framesOver,
   setHidden,
@@ -55,6 +56,9 @@ test('save-data stops the loop and clearing it resumes', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('__saveData', '1'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-motion-paused', '');
+  // A fresh renderer under a stop condition draws its one still frame (FR-008) once its table is
+  // ready; count from then on.
+  await expect.poll(() => frameCount(page), { timeout: 15_000 }).toBeGreaterThan(0);
   expect(await framesOver(page, 5000)).toBe(0);
   await page.evaluate(() => localStorage.removeItem('__saveData'));
   await page.reload();

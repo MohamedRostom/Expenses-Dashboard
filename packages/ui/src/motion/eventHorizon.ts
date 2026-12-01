@@ -99,12 +99,15 @@ export function startEventHorizon(
     return true;
   }
 
-  function resize() {
+  /** Sizes the drawing buffer; true when it changed (which clears the canvas). */
+  function resize(): boolean {
     const w = Math.max(1, Math.round(canvas.clientWidth * scale));
     const h = Math.max(1, Math.round(canvas.clientHeight * scale));
+    const changed = canvas.width !== w || canvas.height !== h;
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     gl!.viewport(0, 0, w, h);
+    return changed;
   }
 
   function draw(t: number) {
@@ -131,9 +134,10 @@ export function startEventHorizon(
     tex = null;
   }
 
+  // Its first callback reports the size createLoop already set; only a real change needs a redraw,
+  // so a start under a stop condition draws its one still frame once (FR-008).
   const ro = new ResizeObserver(() => {
-    resize();
-    loop?.redraw();
+    if (resize()) loop?.redraw();
   });
   const mo = new MutationObserver(() => {
     tint = parseTint();
