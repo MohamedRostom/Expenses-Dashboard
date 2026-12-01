@@ -139,12 +139,12 @@ Files: `DESIGN.md`, `CLAUDE.md`, `CHANGELOG.md`, `tests/e2e/tests/visual.spec.ts
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T035** [P] DESIGN.md: add the Event horizon row to the preset table with its caps, amend the Technique line per ADR-0009, and update the Settings preset count · DESIGN.md
-- [ ] **T036** [P] CLAUDE.md: note the sixth preset, ADR-0009, and that `appearance.event_horizon` is off by default, unlike the accent and motion flags · CLAUDE.md
-- [ ] **T037** [P] CHANGELOG line under Unreleased · CHANGELOG.md
+- [x] **T035** [P] DESIGN.md: add the Event horizon row to the preset table with its caps, amend the Technique line per ADR-0009, and update the Settings preset count · DESIGN.md
+- [x] **T036** [P] CLAUDE.md: note the sixth preset, ADR-0009, and that `appearance.event_horizon` is off by default, unlike the accent and motion flags · CLAUDE.md
+- [x] **T037** [P] CHANGELOG line under Unreleased · CHANGELOG.md
 - [ ] **T038** [P] Visual baselines of the still frame at 360 and 1280 in light and dark, plus the Settings thumbnail, generated in the container · tests/e2e/tests/visual.spec.ts
-- [ ] **T039** [P] CI: switch `appearance.event_horizon` off globally beside the other appearance flags; in the Lighthouse job switch it on and add `event-horizon` to the preset loop, holding performance at 0.9 and accessibility at 0.95 on the month view (SC-002) · .github/workflows/ci.yml
-- [ ] **T040** [P] One-hour soak in Chromium recording heap size and frame time at minute 1 and minute 60, within 10 % (SC-007), written up with the numbers · specs/007-lensed-black-hole-backdrop/verification.md
+- [x] **T039** [P] CI: switch `appearance.event_horizon` off globally beside the other appearance flags; in the Lighthouse job switch it on and add `event-horizon` to the preset loop, holding performance at 0.9 and accessibility at 0.95 on the month view (SC-002) · .github/workflows/ci.yml
+- [x] **T040** [P] One-hour soak in Chromium recording heap size and frame time at minute 1 and minute 60, within 10 % (SC-007), written up with the numbers · specs/007-lensed-black-hole-backdrop/verification.md
 
 **⟶ Wait for Wave 1 to finish, then:**
 
