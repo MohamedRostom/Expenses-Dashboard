@@ -12,6 +12,7 @@ vi.mock('./loop', () => ({ createLoop: vi.fn(() => loop) }));
 
 import { buildLensTable } from './lens';
 import { createLoop } from './loop';
+import { FRAG } from './eventHorizon.glsl';
 import { FRAMING, startEventHorizon } from './eventHorizon';
 
 function fakeGl(opts: { compileOk?: boolean } = {}) {
@@ -129,6 +130,50 @@ describe('startEventHorizon', () => {
     vi.advanceTimersByTime(1);
     expect(onFallback).toHaveBeenCalledOnce();
     expect(loop.release).toHaveBeenCalled();
+  });
+
+  it('a second context loss before a restore leaves no orphan timer behind', () => {
+    const { gl } = fakeGl();
+    const { onFallback } = mount(gl);
+    canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    vi.advanceTimersByTime(1000);
+    canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+    vi.advanceTimersByTime(2000);
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    vi.advanceTimersByTime(6000);
+    expect(onFallback).not.toHaveBeenCalled();
+  });
+
+  describe('tint (FR-006)', () => {
+    const html = document.documentElement;
+    afterEach(() => html.removeAttribute('style'));
+    const drawWith = (gl: Record<string, unknown>) => {
+      const opts = vi.mocked(createLoop).mock.calls.at(-1)![0];
+      (gl.uniform3f as ReturnType<typeof vi.fn>).mockClear();
+      opts.draw(0);
+      return (gl.uniform3f as ReturnType<typeof vi.fn>).mock.calls.at(-1)!.slice(1);
+    };
+
+    it('draws with --motion-tint from <html>, and follows a style change', async () => {
+      html.style.setProperty('--motion-tint', '#c9a7ff');
+      const { gl } = fakeGl();
+      mount(gl);
+      expect(drawWith(gl)).toEqual([201 / 255, 167 / 255, 255 / 255]);
+      html.style.setProperty('--motion-tint', '#102030');
+      await Promise.resolve(); // MutationObserver microtask
+      expect(drawWith(gl)).toEqual([16 / 255, 32 / 255, 48 / 255]);
+    });
+
+    it('has no amber or red literal in the shader: only the near-white core and white', () => {
+      const lits = [...FRAG.matchAll(/vec3\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)/g)].map(
+        (m) => m.slice(1).join(','),
+      );
+      // Only vec3 literals made purely of numbers are colours (the rest are directions); each must be
+      // the near-white core or the unit axis, never an amber or red.
+      expect(lits.filter((v) => v !== '1.0,0.97,0.92' && v !== '0.0,0.0,1.0')).toEqual([]);
+      expect(FRAG).toContain('vec3(1.0)');
+      expect(FRAG).not.toMatch(/#[0-9a-f]{3,6}b/i);
+    });
   });
 
   it('a context restored in time recompiles and re-uploads the same table, with no fallback', () => {

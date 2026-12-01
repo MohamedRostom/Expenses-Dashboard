@@ -129,6 +129,7 @@ export function startEventHorizon(
     ev.preventDefault();
     lost = true;
     freeGl();
+    clearTimeout(lostTimer);
     lostTimer = setTimeout(() => {
       release();
       onFallback();

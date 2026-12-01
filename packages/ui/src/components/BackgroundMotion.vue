@@ -28,11 +28,20 @@ async function sync() {
   if (!on) return;
   const mine = run;
   await nextTick();
-  const el = canvas.value;
-  if (!el) return;
-  const { startEventHorizon } = await import('../motion/eventHorizon');
   if (mine !== run) return;
-  const h = startEventHorizon(el, {
+  const el = canvas.value;
+  if (!el) {
+    fellBack.value = true;
+    return;
+  }
+  // Offline or a stale deploy: the chunk is gone, so keep the CSS still drawing.
+  const mod = await import('../motion/eventHorizon').catch(() => null);
+  if (mine !== run) return;
+  if (!mod) {
+    fellBack.value = true;
+    return;
+  }
+  const h = mod.startEventHorizon(el, {
     onFallback() {
       if (mine === run) fellBack.value = true;
     },

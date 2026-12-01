@@ -27,6 +27,7 @@ export function createLoop(opts: LoopOptions): Loop {
   const caf = opts.caf ?? ((id) => window.cancelAnimationFrame(id));
   const rm = window.matchMedia('(prefers-reduced-motion: reduce)');
   const rd = window.matchMedia('(prefers-reduced-data: reduce)');
+  const fc = window.matchMedia('(forced-colors: active)'); // the layer is display: none then
 
   let t = 0; // seconds spent moving
   let drawnT: number | null = null;
@@ -94,7 +95,10 @@ export function createLoop(opts: LoopOptions): Loop {
   function update() {
     if (dead) return;
     const still =
-      root.hasAttribute('data-motion-paused') || reduced() || document.visibilityState === 'hidden';
+      root.hasAttribute('data-motion-paused') ||
+      reduced() ||
+      fc.matches ||
+      document.visibilityState === 'hidden';
     if (still) {
       if (moving) {
         t += (now() - mark) / 1000;
@@ -115,6 +119,7 @@ export function createLoop(opts: LoopOptions): Loop {
   mo.observe(root, { attributes: true, attributeFilter: ['data-motion-paused'] });
   rm.addEventListener('change', update);
   rd.addEventListener('change', update);
+  fc.addEventListener('change', update);
   document.addEventListener('visibilitychange', update);
 
   opts.setScale(scale);
@@ -130,6 +135,7 @@ export function createLoop(opts: LoopOptions): Loop {
       mo.disconnect();
       rm.removeEventListener('change', update);
       rd.removeEventListener('change', update);
+      fc.removeEventListener('change', update);
       document.removeEventListener('visibilitychange', update);
     },
   };

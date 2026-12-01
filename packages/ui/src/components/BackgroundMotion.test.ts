@@ -151,5 +151,25 @@ describe('BackgroundMotion', () => {
       expect(el.querySelector('.desk-motion')!.getAttribute('aria-hidden')).toBe('true');
       app.unmount();
     });
+
+    it('shows the still drawing when the renderer chunk fails to load', async () => {
+      vi.doMock('../motion/eventHorizon', () => {
+        throw new Error('Failed to fetch dynamically imported module');
+      });
+      const html = document.documentElement;
+      html.setAttribute('data-motion', 'event-horizon');
+      const el = document.createElement('div');
+      const app = createApp(BackgroundMotion);
+      app.mount(el);
+      try {
+        await vi.waitFor(() =>
+          expect(el.querySelector('[data-testid="event-horizon-still"]')).not.toBeNull(),
+        );
+        expect(el.querySelector('[data-testid="event-horizon-canvas"]')).toBeNull();
+      } finally {
+        app.unmount();
+        vi.doUnmock('../motion/eventHorizon');
+      }
+    });
   });
 });

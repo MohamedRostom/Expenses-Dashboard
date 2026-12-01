@@ -38,3 +38,13 @@ test('with Particles chosen no response carries the event-horizon shader', async
   expect(await page.evaluate(() => document.documentElement.dataset['motion'])).toBe('particles');
   expect(hits).toEqual([]);
 });
+
+test('the production service worker precaches other assets but not the renderer chunk (FR-011)', async ({
+  request,
+}) => {
+  const res = await request.get('http://localhost:4173/sw.js');
+  expect(res.ok()).toBe(true);
+  const sw = await res.text();
+  expect(sw).toContain('index.html');
+  expect(sw).not.toContain('eventHorizon');
+});

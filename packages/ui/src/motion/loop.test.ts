@@ -13,6 +13,7 @@ const mq: Record<string, Mq> = {};
 const q = (k: string) => mq[k] as Mq;
 const RM = '(prefers-reduced-motion: reduce)';
 const RD = '(prefers-reduced-data: reduce)';
+const FC = '(forced-colors: active)';
 
 function setMq(k: string, matches: boolean) {
   q(k).matches = matches;
@@ -51,7 +52,7 @@ beforeEach(() => {
   hidden = false;
   draws = [];
   scales = [];
-  for (const k of [RM, RD]) mq[k] = { matches: false, fns: new Set() };
+  for (const k of [RM, RD, FC]) mq[k] = { matches: false, fns: new Set() };
   vi.stubGlobal('matchMedia', (k: string) => ({
     get matches() {
       return q(k).matches;
@@ -87,6 +88,7 @@ const conditions: [string, () => Promise<void>, () => Promise<void>, boolean][] 
   ],
   ['reduced motion', async () => setMq(RM, true), async () => setMq(RM, false), true],
   ['reduced data', async () => setMq(RD, true), async () => setMq(RD, false), true],
+  ['forced colours', async () => setMq(FC, true), async () => setMq(FC, false), false],
   [
     'hidden tab',
     async () => {
@@ -216,6 +218,7 @@ describe('createLoop', () => {
     );
     expect(q(RM).fns.size).toBe(0);
     expect(q(RD).fns.size).toBe(0);
+    expect(q(FC).fns.size).toBe(0);
     const n = draws.length;
     setMq(RM, true);
     await run(500);
