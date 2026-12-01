@@ -142,14 +142,14 @@ Files: `DESIGN.md`, `CLAUDE.md`, `CHANGELOG.md`, `tests/e2e/tests/visual.spec.ts
 - [x] **T035** [P] DESIGN.md: add the Event horizon row to the preset table with its caps, amend the Technique line per ADR-0009, and update the Settings preset count · DESIGN.md
 - [x] **T036** [P] CLAUDE.md: note the sixth preset, ADR-0009, and that `appearance.event_horizon` is off by default, unlike the accent and motion flags · CLAUDE.md
 - [x] **T037** [P] CHANGELOG line under Unreleased · CHANGELOG.md
-- [ ] **T038** [P] Visual baselines of the still frame at 360 and 1280 in light and dark, plus the Settings thumbnail, generated in the container · tests/e2e/tests/visual.spec.ts
+- [x] **T038** [P] Visual baselines of the still frame at 360 and 1280 in light and dark, plus the Settings thumbnail, generated in the container · tests/e2e/tests/visual.spec.ts
 - [x] **T039** [P] CI: switch `appearance.event_horizon` off globally beside the other appearance flags; in the Lighthouse job switch it on and add `event-horizon` to the preset loop, holding performance at 0.9 and accessibility at 0.95 on the month view (SC-002) · .github/workflows/ci.yml
 - [x] **T040** [P] One-hour soak in Chromium recording heap size and frame time at minute 1 and minute 60, within 10 % (SC-007), written up with the numbers · specs/007-lensed-black-hole-backdrop/verification.md
 
 **⟶ Wait for Wave 1 to finish, then:**
 
-- [ ] **T041** Design tools: `npx -y impeccable@4.1.0 detect` on the changed files and the routes at 360 and 1280, then the `impeccable-finish-reviewer` agent; the commit carries a "Design tools" section
-- [ ] **T042** Validate against Success Criteria: lint, typecheck, unit, API, `worker:build`, OpenAPI not stale, e2e `ci` and `visual` at `--workers=2`
+- [x] **T041** Design tools: `npx -y impeccable@4.1.0 detect` on the changed files and the routes at 360 and 1280, then the `impeccable-finish-reviewer` agent; the commit carries a "Design tools" section
+- [x] **T042** Validate against Success Criteria: lint, typecheck, unit, API, `worker:build`, OpenAPI not stale, e2e `ci` and `visual` at `--workers=2`
 - [ ] **T043** `needs-rostom`: view it on a real phone and laptop (SC-001, verification step 6) and decide when to turn the flag on
 
 ## Dependencies & Execution Order
