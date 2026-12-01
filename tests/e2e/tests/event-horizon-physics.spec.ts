@@ -24,6 +24,9 @@ test('shadow radius, lensed arc and Doppler side match the physics in a still fr
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   await signedInEventHorizon(page, 'physics');
   await isolateCanvas(page);
+  // The shadow is opaque black and the sky around it transparent. Event horizon's own ground is black
+  // too, so a grey sky goes behind the canvas here, or the dark run would carry on past the edge.
+  await page.addStyleTag({ content: '.desk-motion__ground { background: #222 !important; }' });
   await page.waitForTimeout(500); // the still frame is drawn once; let it land
   const { cx, cy, u, shadow } = framing(W, H);
 

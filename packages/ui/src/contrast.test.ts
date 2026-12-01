@@ -49,7 +49,6 @@ const alphas = (block: string) => ({
   grid: num(block, '--motion-alpha-grid'),
   particles: num(block, '--motion-alpha-particles'),
   grain: num(block, '--motion-alpha-grain'),
-  horizon: num(block, '--motion-alpha-event-horizon'),
 });
 const LIGHT = "[data-theme='light'],";
 const DARK = ":root[data-theme='dark'],";
@@ -57,8 +56,6 @@ const THEMES = {
   light: {
     block: LIGHT,
     glass: [GLASS.light.rgb, GLASS.light.alpha],
-    ehGlass: horizonGlass(LIGHT, '--color-surface-glass-event-horizon'),
-    ehStrong: horizonGlass(LIGHT, '--color-surface-glass-strong-event-horizon'),
     blueC: '#8fb3ff',
     amberC: '#f5c27a',
     ...alphas(LIGHT),
@@ -66,8 +63,6 @@ const THEMES = {
   dark: {
     block: DARK,
     glass: [GLASS.dark.rgb, GLASS.dark.alpha],
-    ehGlass: horizonGlass(DARK, '--color-surface-glass-event-horizon'),
-    ehStrong: horizonGlass(DARK, '--color-surface-glass-strong-event-horizon'),
     blueC: '#344eaa',
     amberC: '#8c601e',
     ...alphas(DARK),
@@ -99,9 +94,10 @@ describe('compositeOver', () => {
 });
 
 describe('Event horizon panel override', () => {
-  it('raises the canvas alphas to 0.5 light and 0.6 dark', () => {
-    expect(THEMES.light.horizon).toBe(0.5);
-    expect(THEMES.dark.horizon).toBe(0.6);
+  it('always draws dark: canvas alpha 0.6 and its glass live in the dark blocks only', () => {
+    expect(num(DARK, '--motion-alpha-event-horizon')).toBe(0.6);
+    const open = css.indexOf('{', css.indexOf(LIGHT));
+    expect(css.slice(open, css.indexOf('}', open))).not.toMatch(/--[\w-]*event-horizon/);
   });
   it('overrides the glass only under :root[data-motion=event-horizon], and never the solid mode', () => {
     const rules = [
@@ -137,10 +133,6 @@ describe('SC-004 background layer contrast matrix', () => {
         grid: compositeOver(theme === 'light' ? ink : tint, t.grid, ground),
         particles: compositeOver(tint, t.particles * DOT_COVERAGE, ground),
         grain: compositeOver(tint, t.grain, ground),
-        // Event horizon (spec 007, FR-007): the shader's brightest pixel is white (the shader whitens the core up to 1, 1, 1) at full
-        // alpha, its darkest the black shadow, each scaled by the token. The tint only colours the cooler outer disc.
-        'horizon-disc': compositeOver('#ffffff', t.horizon, ground),
-        'horizon-shadow': compositeOver('#000000', t.horizon, ground),
       };
     };
     for (const [groundName, ground] of [
@@ -150,28 +142,34 @@ describe('SC-004 background layer contrast matrix', () => {
       for (const tint of SWATCHES) {
         for (const [preset, backdrop] of Object.entries(backdrops(tint, ground))) {
           for (const panel of ['glass', 'opaque'] as const) {
-            const glass = preset.startsWith('horizon') ? t.ehGlass : t.glass;
             const surface =
-              panel === 'opaque' ? raised : compositeOver(glass[0], glass[1], backdrop);
+              panel === 'opaque' ? raised : compositeOver(t.glass[0], t.glass[1], backdrop);
             it.each(TEXT)(
               `${theme} ${groundName} ${preset} ${tint} ${panel}: %s >= 4.5:1`,
               (name) => {
                 expect(contrastRatio(token(t.block, name), surface)).toBeGreaterThanOrEqual(4.5);
               },
             );
-            if (panel === 'glass' && preset.startsWith('horizon'))
-              it.each(TEXT)(
-                `${theme} ${groundName} ${preset} ${tint} glass-strong: %s >= 4.5:1`,
-                (name) => {
-                  const s = compositeOver(t.ehStrong[0], t.ehStrong[1], backdrop);
-                  expect(contrastRatio(token(t.block, name), s)).toBeGreaterThanOrEqual(4.5);
-                },
-              );
           }
         }
       }
     }
   }
+});
+
+// Event horizon (spec 007, FR-007) always draws dark over a black ground. The shader's brightest pixel is
+// white (it whitens the core up to 1, 1, 1), its darkest the black shadow, each scaled by the canvas alpha.
+describe('Event horizon contrast: dark palette over black', () => {
+  const alpha = num(DARK, '--motion-alpha-event-horizon');
+  const backdrops = { disc: compositeOver('#ffffff', alpha, '#000000'), shadow: '#000000' };
+  for (const [where, backdrop] of Object.entries(backdrops))
+    for (const glass of ['-', '-strong-']) {
+      const [rgb, a] = horizonGlass(DARK, `--color-surface-glass${glass}event-horizon`);
+      it.each(TEXT)(`${where} glass${glass.slice(0, -1)}: %s >= 4.5:1`, (name) => {
+        const surface = compositeOver(rgb, a, backdrop);
+        expect(contrastRatio(token(DARK, name), surface)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
 });
 
 // ADR-0008: the warm ground is always drawn, so it is the backdrop under every panel. The real stops

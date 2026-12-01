@@ -3,6 +3,7 @@ import { createRouter, createMemoryHistory } from 'vue-router';
 import { createApp, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App.vue';
+import { GROUND_TINT, safeAccent } from '@desk/ui';
 import appSource from './App.vue?raw';
 import sidebarSource from './components/shell/AppSidebar.vue?raw';
 import bottomBarSource from './components/shell/BottomBar.vue?raw';
@@ -191,6 +192,24 @@ describe('App free colours (ADR-0008)', () => {
     session.user = { ...(session.user as object), theme: 'dark' } as never;
     await flush();
     expect(v('--color-accent')).not.toBe(light);
+    app.unmount();
+  });
+
+  it('redraws the accent for dark when Event horizon is picked in the light theme (spec 007)', async () => {
+    const flags = {
+      'appearance.accent': true,
+      'appearance.motion': true,
+      'appearance.event_horizon': true,
+    };
+    const { app } = await mount('/', true, withFlags(flags));
+    const session = useSessionStore();
+    session.user = { ...session.user, accentCustom: '#e8c11a', theme: 'light' } as never;
+    await flush();
+    expect(v('--color-accent')).toBe(safeAccent('#e8c11a', false, GROUND_TINT));
+    (session.user as { motionPreset: string }).motionPreset = 'event-horizon'; // in place, as a field write
+    await flush();
+    expect(html.getAttribute('data-motion')).toBe('event-horizon');
+    expect(v('--color-accent')).toBe(safeAccent('#e8c11a', true, '#000000'));
     app.unmount();
   });
 });

@@ -88,10 +88,13 @@ const translucent = computed(() => session.user?.panelsTranslucent !== false);
 const paused = computed(() => session.user?.motionPaused === true);
 
 // The colour row belongs to light only; "system" follows the OS (the same split as applyTheme).
+// Event horizon always draws dark (spec 007, tokens.css), whatever the theme.
 const dark = computed(() =>
-  props.theme === 'system'
-    ? typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
-    : props.theme === 'dark',
+  preset.value === 'event-horizon'
+    ? true
+    : props.theme === 'system'
+      ? typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
+      : props.theme === 'dark',
 );
 
 // "Drawn a little darker" note: the accent the screen draws (safeAccent, as in applyFreeColours)

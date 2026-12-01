@@ -441,5 +441,6 @@ onBeforeUnmount(() => {
 }
 .motion-thumb[data-preset='event-horizon'] {
   --eh-u: calc(40px * 0.38 / 12);
+  background-color: black; /* it always draws on black (tokens.css) */
 }
 </style>

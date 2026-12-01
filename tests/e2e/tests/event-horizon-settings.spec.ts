@@ -43,3 +43,32 @@ test('picking Event horizon sets data-motion, shows the canvas, and survives a r
   await expect(other.locator(CANVAS)).toBeVisible({ timeout: 15_000 });
   await context.close();
 });
+
+test('Event horizon draws on black with the dark palette, even in the light theme', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await signUpWithFlags(page, 'black');
+  await page.goto('/settings#sg-look');
+  await page.waitForLoadState('networkidle');
+  const look = () =>
+    page.evaluate(() => {
+      const html = getComputedStyle(document.documentElement);
+      const ground = document.querySelector('.desk-motion__ground')!;
+      return {
+        scheme: html.colorScheme,
+        ground: getComputedStyle(ground).backgroundColor.replace(/\s+/g, ' '),
+        text: getComputedStyle(document.body).color,
+      };
+    });
+  const before = await look();
+  expect(before.scheme).toBe('light');
+  expect(before.ground).not.toMatch(/^(rgb\(0, 0, 0\)|color\(srgb 0 0 0\))$/);
+
+  await presets(page).getByRole('radio', { name: 'Event horizon' }).check();
+  await expect.poll(look).toEqual({
+    scheme: 'dark',
+    ground: expect.stringMatching(/^(rgb\(0, 0, 0\)|color\(srgb 0 0 0\))$/),
+    text: 'rgb(242, 242, 238)', // --color-fg, dark
+  });
+});

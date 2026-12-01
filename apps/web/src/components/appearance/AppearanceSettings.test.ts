@@ -194,6 +194,11 @@ describe('AppearanceSettings controls', () => {
     vi.unstubAllGlobals();
   });
 
+  it('hides the Motion colour group under Event horizon in light, which always draws dark (spec 007)', async () => {
+    const { el } = await setup('light', { motionPreset: 'event-horizon' }, { eventHorizon: true });
+    expect(el.querySelector('[aria-label="Motion colour"]')).toBeNull();
+  });
+
   it('disables the colour group with a note while the preset is None', async () => {
     const { el } = await setup('light', { motionPreset: 'none' });
     const g = el.querySelector('[role="radiogroup"][aria-label="Motion colour"]')!;

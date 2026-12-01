@@ -24,9 +24,6 @@
   --shadow-raised: 0 1px 2px rgb(20 23 27 / 0.06), 0 16px 40px rgb(20 23 27 / 0.08);
   --color-surface-glass: rgb(255 255 255 / 0.76);
   --color-surface-glass-strong: rgb(255 255 255 / 0.82); /* sidebar and top bar */
-  /* Event horizon only (applied at the end of this file): firmer glass so text holds AA over its worst pixels. */
-  --color-surface-glass-event-horizon: rgb(255 255 255 / 0.83);
-  --color-surface-glass-strong-event-horizon: rgb(255 255 255 / 0.83);
   --color-glass-line: rgb(255 255 255 / 0.6);
   /* Warm ground (ADR-0008): the tint is user-chosen and shared by both themes, mixed into the base at
      no more than --ground-cap percent (glassyColours.ts GROUND_CAP). */
@@ -48,7 +45,6 @@
   --auth-backdrop-4: #b8c6e0; /* navy, lifted for light */
   --motion-alpha-particles: 0.63;
   --motion-alpha-grain: 0.118;
-  --motion-alpha-event-horizon: 0.5;
   --shadow-overlay: 0 8px 24px rgb(20 23 27 / 0.16), 0 2px 6px rgb(20 23 27 / 0.08);
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
@@ -132,6 +128,8 @@
     --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 16px 40px rgb(0 0 0 / 0.38);
     --color-surface-glass: rgb(26 21 18 / 0.7);
     --color-surface-glass-strong: rgb(26 21 18 / 0.84);
+    /* Event horizon only (it always draws dark; applied at the end of this file): firmer glass so text
+       holds AA over its brightest pixels. */
     --color-surface-glass-event-horizon: rgb(26 21 18 / 0.82);
     --color-surface-glass-strong-event-horizon: rgb(26 21 18 / 0.84);
     --color-glass-line: rgb(255 255 255 / 0.12);
@@ -163,8 +161,10 @@
     --palette-slate: #b9c6d4;
   }
 }
+/* Spec 007: Event horizon draws on black, so it takes this dark palette whatever the theme. */
 :root[data-theme='dark'],
-[data-theme='dark'] {
+[data-theme='dark'],
+:root[data-motion='event-horizon'] {
   color-scheme: dark;
   --color-bg: #0e1114;
   --color-surface: #171b20;
@@ -272,30 +272,35 @@
   }
 }
 :root[data-theme='dark'][data-accent='concourse-blue'],
+:root[data-motion='event-horizon'][data-accent='concourse-blue'],
 [data-accent='concourse-blue'][data-theme='dark'] {
   --color-accent: #2368c7;
   --color-accent-fg: #f2f2ee;
   --color-selection: #1d2734;
 }
 :root[data-theme='dark'][data-accent='platform-teal'],
+:root[data-motion='event-horizon'][data-accent='platform-teal'],
 [data-accent='platform-teal'][data-theme='dark'] {
   --color-accent: #117471;
   --color-accent-fg: #f2f2ee;
   --color-selection: #1d3534;
 }
 :root[data-theme='dark'][data-accent='violet'],
+:root[data-motion='event-horizon'][data-accent='violet'],
 [data-accent='violet'][data-theme='dark'] {
   --color-accent: #8451bd;
   --color-accent-fg: #f2f2ee;
   --color-selection: #282130;
 }
 :root[data-theme='dark'][data-accent='slate'],
+:root[data-motion='event-horizon'][data-accent='slate'],
 [data-accent='slate'][data-theme='dark'] {
   --color-accent: #586b7e;
   --color-accent-fg: #f2f2ee;
   --color-selection: #26292c;
 }
 :root[data-theme='dark'][data-accent='plum'],
+:root[data-motion='event-horizon'][data-accent='plum'],
 [data-accent='plum'][data-theme='dark'] {
   --color-accent: #a63f99;
   --color-accent-fg: #f2f2ee;
@@ -348,8 +353,11 @@
     Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif;
 }
 
-/* Spec 007: the motion is never dimmed, so the panels firm up instead (DESIGN.md Background layer). Last, to win the cascade. */
+/* Spec 007: the motion is never dimmed, so the panels firm up instead, over a pure black ground (the
+   user's tint is not mixed in). DESIGN.md Background layer. Last, to win the cascade. */
 :root[data-motion='event-horizon'] {
   --color-surface-glass: var(--color-surface-glass-event-horizon);
   --color-surface-glass-strong: var(--color-surface-glass-strong-event-horizon);
+  --ground-base: #000000;
+  --ground-cap: 0;
 }

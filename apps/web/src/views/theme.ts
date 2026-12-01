@@ -49,7 +49,9 @@ export function applyFreeColours(prefs: FreeColours | null, enabled: boolean): v
   const tint = on ? hexOrNull(prefs.groundTint) : null;
   const accent = on ? hexOrNull(prefs.accentCustom) : null;
   const nav = on ? hexOrNull(prefs.navColour) : null;
-  const drawn = accent ? safeAccent(accent, isDark(), tint ?? GROUND_TINT) : null;
+  // Event horizon (spec 007) draws over pure black: the tint is not mixed into the ground.
+  const ground = horizon() ? '#000000' : (tint ?? GROUND_TINT);
+  const drawn = accent ? safeAccent(accent, isDark(), ground) : null;
   set(['--ground-tint'], tint ? [tint] : null);
   set(['--color-accent', '--color-accent-fg'], drawn ? [drawn, onColour(drawn)] : null);
   set(['--nav-colour', '--nav-colour-fg'], nav ? [nav, onColour(nav)] : null);
@@ -64,8 +66,12 @@ export interface MotionPrefs {
 
 const DEFAULT_TINT = '#7fd1a8';
 
-/** Effective theme: explicit data-theme wins, otherwise the system preference (same split as applyTheme). */
+const horizon = () => document.documentElement.getAttribute('data-motion') === 'event-horizon';
+
+/** Effective theme: Event horizon always draws dark (tokens.css), then an explicit data-theme wins,
+ * otherwise the system preference (same split as applyTheme). */
 function isDark(): boolean {
+  if (horizon()) return true;
   const explicit = document.documentElement.getAttribute('data-theme');
   if (explicit) return explicit === 'dark';
   return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;

@@ -99,6 +99,12 @@ describe('applyMotion', () => {
     expect(tint()).toBe(MOTION_DARK_TINT);
   });
 
+  it('event horizon draws dark: the dark tint even in the light theme (spec 007)', () => {
+    el.setAttribute('data-theme', 'light');
+    applyMotion({ ...prefs, motionPreset: 'event-horizon' }, { ...on, eventHorizon: true });
+    expect(tint()).toBe(MOTION_DARK_TINT);
+  });
+
   it('explicit light beats a dark system preference', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     el.setAttribute('data-theme', 'light');
@@ -156,6 +162,7 @@ describe('applyFreeColours (ADR-0008)', () => {
 
   afterEach(() => {
     el.removeAttribute('data-theme');
+    el.removeAttribute('data-motion');
     for (const k of VARS) el.style.removeProperty(k);
     vi.unstubAllGlobals();
   });
@@ -199,6 +206,14 @@ describe('applyFreeColours (ADR-0008)', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     applyFreeColours({ ...picked, groundTint: null }, true);
     expect(v('--color-accent')).toBe(safeAccent('#e8c11a', false, GROUND_TINT));
+  });
+
+  it('event horizon draws the accent for dark over a black ground, even in the light theme', () => {
+    el.setAttribute('data-theme', 'light');
+    el.setAttribute('data-motion', 'event-horizon');
+    applyFreeColours(picked, true);
+    expect(v('--color-accent')).toBe(safeAccent('#e8c11a', true, '#000000'));
+    expect(v('--color-accent')).not.toBe(safeAccent('#e8c11a', false, '#2244aa'));
   });
 
   it('removes a variable when its colour is null, independently of the others', () => {
