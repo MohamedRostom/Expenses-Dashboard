@@ -86,7 +86,7 @@ The Settings radio for "Event horizon" shows a small still thumbnail like the ot
 - **FR-002**: The chosen preset MUST be saved on the account like the other presets and restored on every device.
 - **FR-003**: The image MUST be computed by tracing light paths around a non-rotating black hole, so the shadow, the thin disc and its lensed image above and below the shadow come from the bending itself, not from a drawn shape. Because the view never moves, the light paths MUST be traced once when the preset starts and reused for every frame, so a frame costs a lookup, not a trace.
 - **FR-004**: The side of the disc moving toward the viewer MUST be brighter than the side moving away, and the disc MUST dim toward its inner edge from gravitational redshift.
-- **FR-005**: The disc MUST turn continuously, inner parts faster than outer, slow enough to stay calm (one inner revolution takes at least 30 seconds).
+- **FR-005**: The disc MUST turn continuously, inner parts faster than outer, slow enough to stay calm (one inner revolution takes at least 30 seconds). A few brighter clumps ride round at their own radius's speed, so the eye can follow the turning (Rostom, 2026-12-01: "is it possible to make this blackhole revolving?").
 - **FR-006**: The disc colour MUST follow the person's motion colour, the same way the other presets do, and MUST never use Delay Amber or Cancel Red.
 - **FR-007**: Every text pair MUST meet the same contrast over this preset as over the existing presets, in all three theme states and both panel modes.
 - **FR-008**: The preset MUST hold one still frame, drawing nothing further, while the person has paused motion, the system asks for reduced motion or reduced data, or the tab is hidden.
@@ -120,6 +120,7 @@ The Settings radio for "Event horizon" shows a small still thumbnail like the ot
 - Recreating the look, name or any frame of a film. The preset is named and drawn as a generic black hole.
 - The landing site and the signed-out pages: they keep their own backgrounds (the landing's fixed one, the signed-out AuthBackdrop).
 - Letting the person tune the black hole (size, angle, speed).
+- Turning the whole disc as one piece (one speed at every radius, so no cross-fade is needed): parked 2026-12-01, to reconsider after Rostom reviews the clumps. It would drop "inner parts faster than outer" from FR-005.
 
 ## Change-level rules
 

@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { B_CRIT, EPOCH_S, LENS, buildLensTable, buildLensTableAsync, epochs } from './lens.js';
+import {
+  B_CRIT,
+  CLUMPS,
+  EPOCH_S,
+  LENS,
+  TURN_S,
+  buildLensTable,
+  buildLensTableAsync,
+  clumpAngles,
+  epochs,
+} from './lens.js';
 
 const { nB, nPsi, bMax, psiMax } = LENS;
 const table = buildLensTable();
@@ -110,6 +120,40 @@ describe('epochs', () => {
       expect(epochs(t - 0.05).offset[1]).not.toBe(epochs(t - 0.05).offset[0]);
     }
     expect(epochs(12345.678)).toEqual(epochs(12345.678));
+  });
+});
+
+describe('clumpAngles (FR-005)', () => {
+  const TAU = 2 * Math.PI;
+  const wrap = (d: number) => ((((d + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
+  const period = (r: number) => TURN_S * (r / 3) ** 1.5;
+
+  it('turns no faster than once per 30 s, inner clumps faster than outer', () => {
+    expect(TURN_S).toBeGreaterThanOrEqual(30);
+    const radii = CLUMPS.map((c) => c.r);
+    for (const r of radii) expect(r).toBeGreaterThanOrEqual(3);
+    expect([...radii].sort((a, b) => a - b)).toEqual(radii);
+    const step = clumpAngles(1).map((a, i) => wrap(a - clumpAngles(0)[i]!));
+    for (let i = 1; i < step.length; i++) expect(step[i]!).toBeLessThan(step[i - 1]!);
+  });
+
+  it('stays in [0, 2pi) and moves by the same small step per frame after a week', () => {
+    for (const t0 of [0, 59.9, 3600, 86_400.5, 604_800]) {
+      const a = clumpAngles(t0);
+      const b = clumpAngles(t0 + 1 / 30);
+      a.forEach((v, i) => {
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThan(TAU);
+        expect(Math.abs(wrap(b[i]! - v) - TAU / 30 / period(CLUMPS[i]!.r))).toBeLessThan(1e-9);
+      });
+    }
+  });
+
+  it('starts at each clump start angle and comes back after one period', () => {
+    expect(clumpAngles(0)).toEqual(CLUMPS.map((c) => c.start));
+    CLUMPS.forEach((c, i) => {
+      expect(Math.abs(wrap(clumpAngles(period(c.r))[i]! - c.start))).toBeLessThan(1e-9);
+    });
   });
 });
 

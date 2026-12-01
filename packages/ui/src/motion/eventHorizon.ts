@@ -1,6 +1,6 @@
 /** WebGL 2 renderer for the Event horizon background (spec 007). Lazy chunk: imported only by BackgroundMotion.vue. */
 import { FRAG, VERT } from './eventHorizon.glsl';
-import { LENS, buildLensTableAsync, epochs } from './lens';
+import { LENS, buildLensTableAsync, clumpAngles, epochs } from './lens';
 import { createLoop, type Loop } from './loop';
 
 /** Hole centre at 50 % across and 42 % down; units per drawing-buffer pixel = discOuter / (minFraction * min(w, h)). */
@@ -86,7 +86,16 @@ export function startEventHorizon(
     g.deleteShader(vs);
     g.deleteShader(fs);
     g.useProgram(prog);
-    for (const n of ['uLens', 'uRes', 'uUnitsPerPx', 'uTint', 'uPhase', 'uWeight', 'uOffset'])
+    for (const n of [
+      'uLens',
+      'uRes',
+      'uUnitsPerPx',
+      'uTint',
+      'uPhase',
+      'uWeight',
+      'uOffset',
+      'uClump',
+    ])
       loc[n] = g.getUniformLocation(prog, n);
     tex = g.createTexture();
     g.bindTexture(g.TEXTURE_2D, tex);
@@ -118,6 +127,7 @@ export function startEventHorizon(
     const e = epochs(t);
     g.uniform2f(loc.uRes!, w, h);
     g.uniform1f(loc.uUnitsPerPx!, FRAMING.discOuter / (FRAMING.minFraction * Math.min(w, h)));
+    g.uniform3f(loc.uClump!, ...clumpAngles(t));
     g.uniform3f(loc.uTint!, ...tint);
     g.uniform2f(loc.uPhase!, e.phase[0], e.phase[1]);
     g.uniform2f(loc.uWeight!, e.weight[0], e.weight[1]);

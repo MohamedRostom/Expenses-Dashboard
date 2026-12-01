@@ -92,3 +92,22 @@ export function epochs(tSeconds: number): {
     offset: [hashOffset(2 * nA), hashOffset(2 * nB + 1)],
   };
 }
+
+/** Seconds per turn at the inner edge (r = 3); radius r takes TURN_S (r/3)^1.5 (FR-005: at least 30 s). */
+export const TURN_S = 30;
+
+/** Brighter clumps the eye can follow round the disc (FR-005), each at its own radius and start angle. */
+export const CLUMPS = [
+  { r: 3.8, start: 0 },
+  { r: 5.2, start: 2.1 },
+  { r: 7.5, start: 4.2 },
+] as const;
+
+/** Clump angles in [0, 2pi), worked out in float64 so they stay exact over days.
+ * simplified: a clump keeps its shape instead of shearing (it never winds up); a real hot spot smears into an arc. */
+export function clumpAngles(tSeconds: number): [number, number, number] {
+  return CLUMPS.map(({ r, start }) => {
+    const turns = tSeconds / (TURN_S * (r / 3) ** 1.5) + start / TAU;
+    return (turns - Math.floor(turns)) * TAU;
+  }) as [number, number, number];
+}
