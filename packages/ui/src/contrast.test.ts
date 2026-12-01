@@ -30,6 +30,18 @@ function token(blockStart: string, name: string): string {
 }
 
 // Glass comes from DESIGN.md; the motion alphas are read from tokens.css so the test gates the shipped values.
+// Event horizon firms its panels up (the motion is never dimmed): glass colour and alpha, normal and strong.
+const horizonGlass = (block: string, name: string): [string, number] => {
+  const open = css.indexOf('{', css.indexOf(block));
+  const m = css
+    .slice(open, css.indexOf('}', open))
+    .match(new RegExp(String.raw`${name}:\s*rgb\((\d+) (\d+) (\d+) / ([0-9.]+)\)`));
+  if (!m) throw new Error(`token ${name} not found in ${block}`);
+  return [
+    '#' + [1, 2, 3].map((i) => Number(m[i]).toString(16).padStart(2, '0')).join(''),
+    Number(m[4]),
+  ];
+};
 const alphas = (block: string) => ({
   tintA: num(block, '--motion-alpha-aurora'),
   blue: num(block, '--motion-alpha-aurora-blue'),
@@ -45,6 +57,8 @@ const THEMES = {
   light: {
     block: LIGHT,
     glass: [GLASS.light.rgb, GLASS.light.alpha],
+    ehGlass: horizonGlass(LIGHT, '--color-surface-glass-event-horizon'),
+    ehStrong: horizonGlass(LIGHT, '--color-surface-glass-strong-event-horizon'),
     blueC: '#8fb3ff',
     amberC: '#f5c27a',
     ...alphas(LIGHT),
@@ -52,6 +66,8 @@ const THEMES = {
   dark: {
     block: DARK,
     glass: [GLASS.dark.rgb, GLASS.dark.alpha],
+    ehGlass: horizonGlass(DARK, '--color-surface-glass-event-horizon'),
+    ehStrong: horizonGlass(DARK, '--color-surface-glass-strong-event-horizon'),
     blueC: '#344eaa',
     amberC: '#8c601e',
     ...alphas(DARK),
@@ -79,6 +95,23 @@ describe('compositeOver', () => {
     expect(compositeOver('#ffffff', 0.5, '#000000')).toBe('#808080');
     expect(compositeOver('#123456', 1, '#ffffff')).toBe('#123456');
     expect(compositeOver('#123456', 0, '#ffffff')).toBe('#ffffff');
+  });
+});
+
+describe('Event horizon panel override', () => {
+  it('raises the canvas alphas to 0.5 light and 0.6 dark', () => {
+    expect(THEMES.light.horizon).toBe(0.5);
+    expect(THEMES.dark.horizon).toBe(0.6);
+  });
+  it('overrides the glass only under :root[data-motion=event-horizon], and never the solid mode', () => {
+    const rules = [
+      ...css.matchAll(
+        /([^{}]+)\{[^{}]*--color-surface-glass(?:-strong)?:\s*var\(--color-surface-glass(?:-strong)?-event-horizon\)[^{}]*\}/g,
+      ),
+    ];
+    expect(rules).toHaveLength(1);
+    expect(rules[0]![1]!.trim().endsWith(":root[data-motion='event-horizon']")).toBe(true);
+    expect(css).not.toMatch(/data-panels[^{]*event-horizon/);
   });
 });
 
@@ -117,14 +150,23 @@ describe('SC-004 background layer contrast matrix', () => {
       for (const tint of SWATCHES) {
         for (const [preset, backdrop] of Object.entries(backdrops(tint, ground))) {
           for (const panel of ['glass', 'opaque'] as const) {
+            const glass = preset.startsWith('horizon') ? t.ehGlass : t.glass;
             const surface =
-              panel === 'opaque' ? raised : compositeOver(t.glass[0], t.glass[1], backdrop);
+              panel === 'opaque' ? raised : compositeOver(glass[0], glass[1], backdrop);
             it.each(TEXT)(
               `${theme} ${groundName} ${preset} ${tint} ${panel}: %s >= 4.5:1`,
               (name) => {
                 expect(contrastRatio(token(t.block, name), surface)).toBeGreaterThanOrEqual(4.5);
               },
             );
+            if (panel === 'glass' && preset.startsWith('horizon'))
+              it.each(TEXT)(
+                `${theme} ${groundName} ${preset} ${tint} glass-strong: %s >= 4.5:1`,
+                (name) => {
+                  const s = compositeOver(t.ehStrong[0], t.ehStrong[1], backdrop);
+                  expect(contrastRatio(token(t.block, name), s)).toBeGreaterThanOrEqual(4.5);
+                },
+              );
           }
         }
       }
