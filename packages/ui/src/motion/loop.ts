@@ -93,8 +93,9 @@ export function createLoop(opts: LoopOptions): Loop {
   }
 
   function update() {
-    if (dead) return;
+    // A loop that gave up stays still for good but still settles on the right frame.
     const still =
+      dead ||
       root.hasAttribute('data-motion-paused') ||
       reduced() ||
       fc.matches ||

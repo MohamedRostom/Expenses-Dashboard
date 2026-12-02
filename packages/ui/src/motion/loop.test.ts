@@ -164,6 +164,21 @@ describe('createLoop', () => {
     expect(scales).toEqual([0.5, 0.35]);
   });
 
+  it('after giving up, reduced motion still settles it on frame 0, and nothing restarts it', async () => {
+    start();
+    await run(4400, 100); // steps down to 0.35, then gives up
+    expect(pending).toBeNull();
+    const last = draws.at(-1);
+    setMq(RM, true);
+    expect(draws.at(-1)).toBe(0);
+    setMq(RM, false); // back to the frame it stopped on, like a pause, but never moving again
+    expect(draws.at(-1)).toBe(last);
+    const n = draws.length;
+    await run(2000);
+    expect(draws.length).toBe(n);
+    expect(pending).toBeNull();
+  });
+
   it('frames over 1 s apart from the start are late, not resumes: steps down, then holds still (FR-010)', async () => {
     start();
     await run(4000, 1300);
