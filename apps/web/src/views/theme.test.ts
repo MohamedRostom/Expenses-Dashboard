@@ -67,6 +67,7 @@ describe('applyMotion', () => {
     el.removeAttribute('data-motion-paused');
     el.removeAttribute('data-panels');
     el.style.removeProperty('--motion-tint');
+    el.style.removeProperty('--panel-opacity');
     vi.unstubAllGlobals();
   });
 
@@ -99,6 +100,12 @@ describe('applyMotion', () => {
     expect(tint()).toBe(MOTION_DARK_TINT);
   });
 
+  it('event horizon draws dark: the dark tint even in the light theme (spec 007)', () => {
+    el.setAttribute('data-theme', 'light');
+    applyMotion({ ...prefs, motionPreset: 'event-horizon' }, { ...on, eventHorizon: true });
+    expect(tint()).toBe(MOTION_DARK_TINT);
+  });
+
   it('explicit light beats a dark system preference', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     el.setAttribute('data-theme', 'light');
@@ -116,6 +123,35 @@ describe('applyMotion', () => {
     applyMotion({ motionPreset: 'bogus', motionColour: 'red' } as never, on);
     expect(el.getAttribute('data-motion')).toBe('particles');
     expect(tint()).toBe('#7fd1a8');
+  });
+
+  it('event-horizon saved: none while its flag is off, kept when on, others unaffected', () => {
+    const eh = { motionPreset: 'event-horizon' };
+    applyMotion(eh, { enabled: true, hidden: false, eventHorizon: false });
+    expect(el.getAttribute('data-motion')).toBe('none');
+    applyMotion(eh, on);
+    expect(el.getAttribute('data-motion')).toBe('none');
+    applyMotion(eh, { enabled: true, hidden: false, eventHorizon: true });
+    expect(el.getAttribute('data-motion')).toBe('event-horizon');
+    applyMotion(prefs, { enabled: true, hidden: false, eventHorizon: false });
+    expect(el.getAttribute('data-motion')).toBe('aurora');
+  });
+
+  it('panel opacity: sets --panel-opacity from 0 to 99, removes it at 100, solid, flag off or signed out', () => {
+    const op = () => el.style.getPropertyValue('--panel-opacity');
+    applyMotion({ panelOpacity: 40 }, on);
+    expect(op()).toBe('0.4');
+    applyMotion({ panelOpacity: 0 }, on);
+    expect(op()).toBe('0');
+    applyMotion({ panelOpacity: 100 }, on);
+    expect(op()).toBe('');
+    applyMotion({ panelOpacity: 40, panelsTranslucent: false }, on);
+    expect(op()).toBe('');
+    applyMotion({ panelOpacity: 40 }, { enabled: false, hidden: false });
+    expect(op()).toBe('');
+    applyMotion({ panelOpacity: 40 }, on);
+    applyMotion(null, on);
+    expect(op()).toBe('');
   });
 
   it('pauses when the page is hidden', () => {
@@ -144,6 +180,7 @@ describe('applyFreeColours (ADR-0008)', () => {
 
   afterEach(() => {
     el.removeAttribute('data-theme');
+    el.removeAttribute('data-motion');
     for (const k of VARS) el.style.removeProperty(k);
     vi.unstubAllGlobals();
   });
@@ -187,6 +224,14 @@ describe('applyFreeColours (ADR-0008)', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     applyFreeColours({ ...picked, groundTint: null }, true);
     expect(v('--color-accent')).toBe(safeAccent('#e8c11a', false, GROUND_TINT));
+  });
+
+  it('event horizon draws the accent for dark over a black ground, even in the light theme', () => {
+    el.setAttribute('data-theme', 'light');
+    el.setAttribute('data-motion', 'event-horizon');
+    applyFreeColours(picked, true);
+    expect(v('--color-accent')).toBe(safeAccent('#e8c11a', true, '#000000'));
+    expect(v('--color-accent')).not.toBe(safeAccent('#e8c11a', false, '#2244aa'));
   });
 
   it('removes a variable when its colour is null, independently of the others', () => {

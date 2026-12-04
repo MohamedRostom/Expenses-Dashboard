@@ -38,3 +38,32 @@ describe('.surface (T012, DESIGN.md Glass, ADR-0008)', () => {
     expect(rule).toContain('-webkit-backdrop-filter: none');
   });
 });
+
+describe('panel opacity (Settings slider, --panel-opacity on <html>, 0 to 1)', () => {
+  const at = css.indexOf('@supports (background: color-mix(');
+  const block = css
+    .slice(at, css.indexOf('@supports not (backdrop-filter'))
+    .replace(/\s+/g, ' ')
+    .replace(/\( /g, '(')
+    .replace(/ \)/g, ')');
+  it('scales the fill and the blur, unset = 1 (the glass as designed)', () => {
+    expect(at).toBeGreaterThanOrEqual(0);
+    for (const glass of ['--color-surface-glass', '--color-surface-glass-strong'])
+      expect(block).toContain(
+        `color-mix(in srgb, var(${glass}) calc(var(--panel-opacity, 1) * 100%), transparent)`,
+      );
+    for (const prop of ['-webkit-backdrop-filter', 'backdrop-filter'])
+      expect(block).toContain(
+        `${prop}: blur(calc(var(--blur-surface) * var(--panel-opacity, 1))) saturate(calc(1 + 0.5 * var(--panel-opacity, 1)))`,
+      );
+  });
+  it('sits before every opaque fallback, so solid, forced colours and reduced transparency still win', () => {
+    for (const sel of [
+      '@supports not (backdrop-filter: blur(1px))',
+      ":root[data-panels='solid'] .surface",
+      '@media (forced-colors: active)',
+      '@media (prefers-reduced-transparency: reduce)',
+    ])
+      expect(css.indexOf(sel)).toBeGreaterThan(at);
+  });
+});

@@ -14,6 +14,8 @@ export const UserResponse = z.object({
   motionColour: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   panelsTranslucent: z.boolean(),
   motionPaused: z.boolean(),
+  /** Glass panel opacity, 0 (no fill, no blur) to 100 (the glass as designed). */
+  panelOpacity: z.number().int().min(0).max(100),
   /** Free colours (ADR-0008): hex, or null for the default. */
   accentCustom: z
     .string()

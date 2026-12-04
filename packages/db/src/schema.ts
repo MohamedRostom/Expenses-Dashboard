@@ -8,6 +8,7 @@ import {
   index,
   inet,
   integer,
+  smallint,
   jsonb,
   numeric,
   pgTable,
@@ -42,6 +43,8 @@ export const users = pgTable(
     motionColour: text('motion_colour').notNull().default('#7fd1a8'),
     panelsTranslucent: boolean('panels_translucent').notNull().default(true),
     motionPaused: boolean('motion_paused').notNull().default(false),
+    // Glass panel opacity, 0-100 (migration 0019 CHECK); 100 is the glass as designed.
+    panelOpacity: smallint('panel_opacity').notNull().default(100),
     // Free colours (ADR-0008): lowercase #rrggbb, NULL = the default.
     accentCustom: text('accent_custom'),
     groundTint: text('ground_tint'),

@@ -346,11 +346,18 @@ describe('ownership matrix', () => {
         motionColour: '#112233',
         panelsTranslucent: false,
         motionPaused: true,
+        panelOpacity: 20,
       });
       expect(res.status).toBe(200);
       const after = ((await (await userB.get('/me')).json()) as { user: Record<string, unknown> })
         .user;
-      for (const k of ['motionPreset', 'motionColour', 'panelsTranslucent', 'motionPaused']) {
+      for (const k of [
+        'motionPreset',
+        'motionColour',
+        'panelsTranslucent',
+        'motionPaused',
+        'panelOpacity',
+      ]) {
         expect(after[k]).toEqual(before[k]);
       }
     });

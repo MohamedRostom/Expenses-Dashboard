@@ -88,7 +88,7 @@ describe('db seed', () => {
     });
 
     // Theme selection and colours are on for everyone by default (Rostom, 2026-11-20; migration 0014).
-    it('has both appearance flags on by default', async () => {
+    it('has accent and motion on by default and event horizon off (spec 007)', async () => {
       const url = container.getConnectionUri();
       await seed(url);
       const { db, close } = createDb(url);
@@ -96,6 +96,7 @@ describe('db seed', () => {
         const rows = await db.select().from(flags).where(like(flags.key, 'appearance.%'));
         expect(rows.map((r) => [r.key, r.defaultOn]).sort()).toEqual([
           ['appearance.accent', true],
+          ['appearance.event_horizon', false],
           ['appearance.motion', true],
         ]);
       } finally {

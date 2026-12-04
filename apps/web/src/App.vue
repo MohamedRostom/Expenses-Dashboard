@@ -66,8 +66,10 @@ watch(
       session.user?.motionPreset,
       session.user?.motionColour,
       session.user?.panelsTranslucent,
+      session.user?.panelOpacity,
       session.user?.motionPaused,
       flags.isOn('appearance.motion'),
+      flags.isOn('appearance.event_horizon'),
       hidden.value,
       scheme.value,
     ] as const,
@@ -75,15 +77,20 @@ watch(
     applyMotion(session.user ?? null, {
       enabled: flags.isOn('appearance.motion'),
       hidden: hidden.value,
+      eventHorizon: flags.isOn('appearance.event_horizon'),
     }),
   { immediate: true, flush: 'post' },
 );
 // ADR-0008 free colours: accent, ground tint and nav highlight. Signed out shows none (user is
-// null). "Dark" is read from the effective theme, so the theme and the system scheme are inputs.
+// null). "Dark" is read from the effective theme, so the theme and the system scheme are inputs,
+// and so is the preset: Event horizon always draws dark over black (spec 007). Runs after applyMotion.
 watch(
   () =>
     [
       session.user?.theme,
+      session.user?.motionPreset,
+      flags.isOn('appearance.motion'),
+      flags.isOn('appearance.event_horizon'),
       session.user?.accentCustom,
       session.user?.groundTint,
       session.user?.navColour,

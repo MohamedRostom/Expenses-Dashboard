@@ -13,6 +13,7 @@ export const ALL_FLAGS: readonly string[] = [
   'panels.standards',
   'appearance.accent',
   'appearance.motion',
+  'appearance.event_horizon',
   ...WIDGET_KINDS.map((k) => `widgets.${k}`),
 ];
 

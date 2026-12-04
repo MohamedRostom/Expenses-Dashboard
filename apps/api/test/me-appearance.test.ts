@@ -187,3 +187,41 @@ describe('me font (page font setting)', () => {
     expect((await j(await user.get('/me'))).user.font).toBe('system');
   });
 });
+
+describe('me panel opacity (Settings slider)', () => {
+  let h: Harness;
+
+  beforeAll(async () => {
+    h = await startHarness();
+  }, 120_000);
+
+  afterAll(async () => {
+    await h.close();
+  });
+
+  it('defaults to 100, the glass as designed', async () => {
+    const user = await h.asUser('opacity-default@example.com');
+    expect((await j(await user.get('/me'))).user.panelOpacity).toBe(100);
+  });
+
+  it('PATCH /me stores 0 to 100 and it round-trips through /me and the export', async () => {
+    const user = await h.asUser('opacity-patch@example.com');
+    for (const v of [0, 35, 100]) {
+      const res = await user.patch('/me', { panelOpacity: v });
+      expect(res.status).toBe(200);
+      expect((await j(res)).user.panelOpacity).toBe(v);
+    }
+    await user.patch('/me', { panelOpacity: 40 });
+    expect((await j(await user.get('/me'))).user.panelOpacity).toBe(40);
+    expect((await j(await user.get('/me/export'))).user.panelOpacity).toBe(40);
+  });
+
+  it('rejects anything but a whole number from 0 to 100 with 400 and keeps the saved one', async () => {
+    const user = await h.asUser('opacity-bad@example.com');
+    for (const bad of [-1, 101, 50.5, '50', null]) {
+      const res = await user.patch('/me', { panelOpacity: bad });
+      expect(res.status, String(bad)).toBe(400);
+    }
+    expect((await j(await user.get('/me'))).user.panelOpacity).toBe(100);
+  });
+});

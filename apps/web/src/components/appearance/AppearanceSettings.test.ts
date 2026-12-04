@@ -92,11 +92,31 @@ describe('AppearanceSettings controls', () => {
       ),
     ).toEqual(['none', 'aurora', 'grid', 'particles', 'grain']);
     expect(group.querySelectorAll('.motion-thumb[aria-hidden="true"]')).toHaveLength(5);
+    expect(group.textContent).not.toContain('Event horizon');
     const checked = inputs.filter((i) => i.getAttribute('aria-checked') === 'true');
     expect(checked).toHaveLength(1);
     expect(checked[0]!.closest('label')!.textContent).toContain('Particles');
     expect(group.textContent).toContain('Aurora drift');
     expect(group.textContent).toContain('Board grid');
+  });
+
+  it('offers Event horizon as a sixth preset only when the eventHorizon prop is on', async () => {
+    const { el } = await setup('light', {}, { eventHorizon: true });
+    const inputs = radios(el, 'Background motion');
+    expect(inputs).toHaveLength(6);
+    expect(
+      inputs.at(-1)!.closest('label')!.querySelector('.motion-thumb')?.getAttribute('data-preset'),
+    ).toBe('event-horizon');
+    const text = el.querySelector('[aria-label="Background motion"]')!.textContent!;
+    expect(text).toContain('Event horizon');
+    expect(text).toContain('A black hole bending the light of its own disc');
+  });
+
+  it('with the flag off and event-horizon saved, None is the checked radio', async () => {
+    const { el } = await setup('light', { motionPreset: 'event-horizon' });
+    const checked = radios(el, 'Background motion').filter((i) => i.checked);
+    expect(checked).toHaveLength(1);
+    expect(checked[0]!.value).toBe('none');
   });
 
   it('shows the Motion colour group with six named round 44px buttons and a Custom input in light (T045)', async () => {
@@ -174,6 +194,11 @@ describe('AppearanceSettings controls', () => {
     vi.unstubAllGlobals();
   });
 
+  it('hides the Motion colour group under Event horizon in light, which always draws dark (spec 007)', async () => {
+    const { el } = await setup('light', { motionPreset: 'event-horizon' }, { eventHorizon: true });
+    expect(el.querySelector('[aria-label="Motion colour"]')).toBeNull();
+  });
+
   it('disables the colour group with a note while the preset is None', async () => {
     const { el } = await setup('light', { motionPreset: 'none' });
     const g = el.querySelector('[role="radiogroup"][aria-label="Motion colour"]')!;
@@ -187,6 +212,35 @@ describe('AppearanceSettings controls', () => {
     const p = el.querySelector('[role="switch"][aria-label="Pause background motion"]')!;
     expect(t.getAttribute('aria-checked')).toBe('true');
     expect(p.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('has a Panel opacity slider from 0 to 100 that previews at once and saves panelOpacity', async () => {
+    const { el, session, api } = await setup('light', { panelOpacity: 60 });
+    const s = el.querySelector<HTMLInputElement>(
+      'input[type="range"][aria-label="Panel opacity"]',
+    )!;
+    expect([s.min, s.max, s.value]).toEqual(['0', '100', '60']);
+    expect(el.textContent).toContain('60 %');
+    s.value = '0';
+    s.dispatchEvent(new Event('input', { bubbles: true }));
+    await nextTick();
+    expect(session.user?.panelOpacity).toBe(0);
+    expect(el.textContent).toContain('0 %');
+    api.mockResolvedValue({ user: { ...baseUser, panelOpacity: 0 } });
+    await vi.advanceTimersByTimeAsync(401);
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(bodyOf(api, 0)).toEqual({ panelOpacity: 0 });
+  });
+
+  it('shows the slider at 100 by default and hides it while panels are solid', async () => {
+    const a = await setup('light');
+    expect(
+      a.el.querySelector<HTMLInputElement>('input[type="range"][aria-label="Panel opacity"]')!
+        .value,
+    ).toBe('100');
+    document.body.innerHTML = '';
+    const b = await setup('light', { panelsTranslucent: false });
+    expect(b.el.querySelector('[aria-label="Panel opacity"]')).toBeNull();
   });
 
   it('every control is at least 44 px (the shared target token)', async () => {

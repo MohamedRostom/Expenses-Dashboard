@@ -49,7 +49,9 @@ export function applyFreeColours(prefs: FreeColours | null, enabled: boolean): v
   const tint = on ? hexOrNull(prefs.groundTint) : null;
   const accent = on ? hexOrNull(prefs.accentCustom) : null;
   const nav = on ? hexOrNull(prefs.navColour) : null;
-  const drawn = accent ? safeAccent(accent, isDark(), tint ?? GROUND_TINT) : null;
+  // Event horizon (spec 007) draws over pure black: the tint is not mixed into the ground.
+  const ground = horizon() ? '#000000' : (tint ?? GROUND_TINT);
+  const drawn = accent ? safeAccent(accent, isDark(), ground) : null;
   set(['--ground-tint'], tint ? [tint] : null);
   set(['--color-accent', '--color-accent-fg'], drawn ? [drawn, onColour(drawn)] : null);
   set(['--nav-colour', '--nav-colour-fg'], nav ? [nav, onColour(nav)] : null);
@@ -60,12 +62,17 @@ export interface MotionPrefs {
   motionColour?: string;
   panelsTranslucent?: boolean;
   motionPaused?: boolean;
+  panelOpacity?: number;
 }
 
 const DEFAULT_TINT = '#7fd1a8';
 
-/** Effective theme: explicit data-theme wins, otherwise the system preference (same split as applyTheme). */
+const horizon = () => document.documentElement.getAttribute('data-motion') === 'event-horizon';
+
+/** Effective theme: Event horizon always draws dark (tokens.css), then an explicit data-theme wins,
+ * otherwise the system preference (same split as applyTheme). */
 function isDark(): boolean {
+  if (horizon()) return true;
   const explicit = document.documentElement.getAttribute('data-theme');
   if (explicit) return explicit === 'dark';
   return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
@@ -76,14 +83,16 @@ function isDark(): boolean {
  * whatever is saved. `hidden` is document.hidden, supplied by the caller's visibility listener. */
 export function applyMotion(
   prefs: MotionPrefs | null,
-  opts: { enabled: boolean; hidden: boolean },
+  opts: { enabled: boolean; hidden: boolean; eventHorizon?: boolean },
 ): void {
   if (typeof document === 'undefined') return;
   const el = document.documentElement;
   const on = opts.enabled;
-  const preset = (MOTION_PRESET_IDS as readonly string[]).includes(prefs?.motionPreset ?? '')
+  let preset = (MOTION_PRESET_IDS as readonly string[]).includes(prefs?.motionPreset ?? '')
     ? prefs!.motionPreset!
     : 'particles';
+  // Spec 007: a saved event-horizon shows as still ground while its flag is off (the saved value stays).
+  if (preset === 'event-horizon' && opts.eventHorizon !== true) preset = 'none';
   const saved = /^#[0-9a-f]{6}$/i.test(prefs?.motionColour ?? '')
     ? prefs!.motionColour!
     : DEFAULT_TINT;
@@ -94,6 +103,11 @@ export function applyMotion(
   el.style.setProperty('--motion-tint', isDark() ? MOTION_DARK_TINT : saved);
   if (on && prefs?.panelsTranslucent === false) el.setAttribute('data-panels', 'solid');
   else el.removeAttribute('data-panels');
+  // Glass panel opacity (surface.css): only below 100 and only while the panels are glass.
+  const opacity = prefs?.panelOpacity ?? 100;
+  if (on && prefs?.panelsTranslucent !== false && opacity >= 0 && opacity < 100)
+    el.style.setProperty('--panel-opacity', String(opacity / 100));
+  else el.style.removeProperty('--panel-opacity');
   if (on && (prefs?.motionPaused === true || opts.hidden || saveData)) {
     el.setAttribute('data-motion-paused', '');
   } else {

@@ -122,6 +122,11 @@ jobs:
       - run: pnpm flags set "appearance.motion" --global off
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # Spec 007: appearance.event_horizon defaults off (the e2e seed turns every flag on); each
+      # event-horizon test switches it on per-user.
+      - run: pnpm flags set "appearance.event_horizon" --global off
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       - run: pnpm test:e2e --project=ci
         env:
           CI: 'true'
@@ -151,7 +156,10 @@ jobs:
       # Spec 006 T030: appearance.motion is switched on first, then the same two pages are measured
       # once per costliest preset (Particles = account default, Aurora drift) with performance held
       # at the spec 004 numbers (/ 0.69, /settings 0.86) and accessibility at 0.95.
-      - run: pnpm flags set "appearance.motion" --global on
+      # Spec 007 T039: Event horizon (WebGL 2) is measured the same way, its flag switched on here.
+      - run: |
+          pnpm flags set "appearance.motion" --global on
+          pnpm flags set "appearance.event_horizon" --global on
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       - name: Lighthouse signed in
@@ -159,7 +167,7 @@ jobs:
         env:
           LHCI_BUILD_CONTEXT__CURRENT_HASH: ${{ github.sha }}
         run: |
-          for preset in particles aurora; do
+          for preset in particles aurora event-horizon; do
             COOKIE=$(MOTION_PRESET=$preset sh lighthouse-session.sh)
             echo "::add-mask::$COOKIE"
             pnpm exec lhci autorun --config=./lighthouserc.session.json --upload.outputDir="./lighthouse-reports/session/$preset" --collect.settings.extraHeaders="{\"Cookie\":\"$COOKIE\"}"
@@ -205,6 +213,10 @@ jobs:
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       - run: for f in currency weather sunrise spend_pace fixed_costs; do pnpm flags set "widgets.$f" --global on; done
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # Spec 007 T038: the Event horizon still frame and its Settings option are in the baselines.
+      - run: pnpm flags set "appearance.event_horizon" --global on
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       - name: Compare snapshots

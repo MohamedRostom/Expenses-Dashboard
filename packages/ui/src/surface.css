@@ -12,6 +12,28 @@
 .surface-strong {
   background: var(--color-surface-glass-strong);
 }
+/* Settings › Appearance panel opacity: --panel-opacity on <html>, 0 (no fill, no blur) to 1 (the glass
+   as designed; unset = 1). Before the opaque fallbacks below, so they still win. */
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  .surface {
+    background: color-mix(
+      in srgb,
+      var(--color-surface-glass) calc(var(--panel-opacity, 1) * 100%),
+      transparent
+    );
+    -webkit-backdrop-filter: blur(calc(var(--blur-surface) * var(--panel-opacity, 1)))
+      saturate(calc(1 + 0.5 * var(--panel-opacity, 1)));
+    backdrop-filter: blur(calc(var(--blur-surface) * var(--panel-opacity, 1)))
+      saturate(calc(1 + 0.5 * var(--panel-opacity, 1)));
+  }
+  .surface-strong {
+    background: color-mix(
+      in srgb,
+      var(--color-surface-glass-strong) calc(var(--panel-opacity, 1) * 100%),
+      transparent
+    );
+  }
+}
 @supports not (backdrop-filter: blur(1px)) {
   .surface,
   .surface-strong {

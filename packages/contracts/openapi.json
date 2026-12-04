@@ -1916,7 +1916,7 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain"]
+                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
               },
               "motionColour": {
                 "type": "string",
@@ -1927,6 +1927,11 @@
               },
               "motionPaused": {
                 "type": "boolean"
+              },
+              "panelOpacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
               },
               "accentCustom": {
                 "anyOf": [
@@ -1992,6 +1997,7 @@
               "motionColour",
               "panelsTranslucent",
               "motionPaused",
+              "panelOpacity",
               "accentCustom",
               "groundTint",
               "navColour",
@@ -2841,7 +2847,7 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain"]
+                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
               },
               "motionColour": {
                 "type": "string",
@@ -2852,6 +2858,11 @@
               },
               "motionPaused": {
                 "type": "boolean"
+              },
+              "panelOpacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
               },
               "accentCustom": {
                 "anyOf": [
@@ -2917,6 +2928,7 @@
               "motionColour",
               "panelsTranslucent",
               "motionPaused",
+              "panelOpacity",
               "accentCustom",
               "groundTint",
               "navColour",
@@ -4025,7 +4037,7 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain"]
+                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
               },
               "motionColour": {
                 "type": "string",
@@ -4036,6 +4048,11 @@
               },
               "motionPaused": {
                 "type": "boolean"
+              },
+              "panelOpacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
               },
               "accentCustom": {
                 "anyOf": [
@@ -4097,6 +4114,7 @@
               "motionColour",
               "panelsTranslucent",
               "motionPaused",
+              "panelOpacity",
               "accentCustom",
               "groundTint",
               "navColour",
@@ -4144,7 +4162,7 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain"]
+                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
               },
               "motionColour": {
                 "type": "string",
@@ -4155,6 +4173,11 @@
               },
               "motionPaused": {
                 "type": "boolean"
+              },
+              "panelOpacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
               },
               "accentCustom": {
                 "anyOf": [
@@ -4220,6 +4243,7 @@
               "motionColour",
               "panelsTranslucent",
               "motionPaused",
+              "panelOpacity",
               "accentCustom",
               "groundTint",
               "navColour",
@@ -4535,7 +4559,7 @@
           },
           "motionPreset": {
             "type": "string",
-            "enum": ["none", "aurora", "grid", "particles", "grain"]
+            "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
           },
           "motionColour": {
             "type": "string",
@@ -4583,6 +4607,11 @@
           },
           "motionPaused": {
             "type": "boolean"
+          },
+          "panelOpacity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
           },
           "defaultCurrency": {
             "type": "string",
@@ -4634,7 +4663,7 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain"]
+                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
               },
               "motionColour": {
                 "type": "string",
@@ -4645,6 +4674,11 @@
               },
               "motionPaused": {
                 "type": "boolean"
+              },
+              "panelOpacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
               },
               "accentCustom": {
                 "anyOf": [
@@ -4710,6 +4744,7 @@
               "motionColour",
               "panelsTranslucent",
               "motionPaused",
+              "panelOpacity",
               "accentCustom",
               "groundTint",
               "navColour",
@@ -6089,7 +6124,7 @@
           },
           "motionPreset": {
             "type": "string",
-            "enum": ["none", "aurora", "grid", "particles", "grain"]
+            "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
           },
           "motionColour": {
             "type": "string",
@@ -6100,6 +6135,11 @@
           },
           "motionPaused": {
             "type": "boolean"
+          },
+          "panelOpacity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
           },
           "accentCustom": {
             "anyOf": [
@@ -6161,6 +6201,7 @@
           "motionColour",
           "panelsTranslucent",
           "motionPaused",
+          "panelOpacity",
           "accentCustom",
           "groundTint",
           "navColour",
@@ -6215,7 +6256,7 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain"]
+                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
               },
               "motionColour": {
                 "type": "string",
@@ -6226,6 +6267,11 @@
               },
               "motionPaused": {
                 "type": "boolean"
+              },
+              "panelOpacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
               },
               "accentCustom": {
                 "anyOf": [
@@ -6287,6 +6333,7 @@
               "motionColour",
               "panelsTranslucent",
               "motionPaused",
+              "panelOpacity",
               "accentCustom",
               "groundTint",
               "navColour",

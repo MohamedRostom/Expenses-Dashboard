@@ -17,8 +17,10 @@ const props = withDefaults(
     motion?: boolean;
     /** Free colour controls (appearance.accent, ADR-0008). */
     colours?: boolean;
+    /** Event horizon preset (appearance.event_horizon, spec 007). */
+    eventHorizon?: boolean;
   }>(),
-  { motion: true, colours: false },
+  { motion: true, colours: false, eventHorizon: false },
 );
 
 const session = useSessionStore();
@@ -29,6 +31,10 @@ const PRESETS: Record<MotionPresetId, { label: string; blurb: string }> = {
   grid: { label: 'Board grid', blurb: 'A fine grid that shimmers like a departures board.' },
   particles: { label: 'Particles', blurb: 'Small points floating upward. The default.' },
   grain: { label: 'Grain', blurb: 'A quiet film grain.' },
+  'event-horizon': {
+    label: 'Event horizon',
+    blurb: 'A black hole bending the light of its own disc',
+  },
 };
 const SWATCH_NAMES: Record<string, string> = {
   'signal-mint': 'Signal mint',
@@ -45,6 +51,7 @@ type Patch = {
   motionPreset?: MotionPresetId;
   motionColour?: string;
   panelsTranslucent?: boolean;
+  panelOpacity?: number;
   motionPaused?: boolean;
   accentCustom?: string | null;
   groundTint?: string | null;
@@ -69,16 +76,27 @@ const FONT_NAMES: Record<FontId, { label: string; blurb: string }> = {
 };
 const font = computed(() => session.user?.font ?? 'system');
 
-const preset = computed(() => session.user?.motionPreset ?? 'particles');
+// A saved event-horizon reads as None while its flag is off (App.vue's applyMotion does the same).
+const preset = computed(() => {
+  const p = session.user?.motionPreset ?? 'particles';
+  return p === 'event-horizon' && !props.eventHorizon ? 'none' : p;
+});
+const presetIds = computed(() =>
+  MOTION_PRESET_IDS.filter((id) => props.eventHorizon || id !== 'event-horizon'),
+);
 const colour = computed(() => (session.user?.motionColour ?? '#7fd1a8').toLowerCase());
 const translucent = computed(() => session.user?.panelsTranslucent !== false);
+const opacity = computed(() => session.user?.panelOpacity ?? 100);
 const paused = computed(() => session.user?.motionPaused === true);
 
 // The colour row belongs to light only; "system" follows the OS (the same split as applyTheme).
+// Event horizon always draws dark (spec 007, tokens.css), whatever the theme.
 const dark = computed(() =>
-  props.theme === 'system'
-    ? typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
-    : props.theme === 'dark',
+  preset.value === 'event-horizon'
+    ? true
+    : props.theme === 'system'
+      ? typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
+      : props.theme === 'dark',
 );
 
 // "Drawn a little darker" note: the accent the screen draws (safeAccent, as in applyFreeColours)
@@ -307,7 +325,7 @@ onBeforeUnmount(() => {
         >Saved to your account and shown on every screen.</span
       >
       <label
-        v-for="id in MOTION_PRESET_IDS"
+        v-for="id in presetIds"
         :key="id"
         class="desk-appearance-preset"
         :data-checked="preset === id"
@@ -394,6 +412,24 @@ onBeforeUnmount(() => {
         <span>Pause background motion</span>
       </button>
     </div>
+
+    <label v-if="motion && translucent" class="desk-appearance-slider">
+      <span>Panel opacity</span>
+      <input
+        type="range"
+        min="0"
+        max="100"
+        step="5"
+        aria-label="Panel opacity"
+        :aria-valuetext="`${opacity} %`"
+        :value="opacity"
+        @input="queue({ panelOpacity: Number(($event.target as HTMLInputElement).value) })"
+      />
+      <output aria-hidden="true">{{ opacity }} %</output>
+    </label>
+    <p v-if="motion && translucent && opacity < 100" class="desk-appearance-hint">
+      The background shows through the panels, so text over a busy background can be harder to read.
+    </p>
 
     <div v-if="error" class="desk-appearance-error">
       <p role="alert">{{ error }}</p>
@@ -621,6 +657,25 @@ onBeforeUnmount(() => {
 .desk-appearance-custom input::-moz-color-swatch {
   border: 1px solid var(--color-border);
   border-radius: 50%;
+}
+.desk-appearance-slider {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target-min);
+}
+.desk-appearance-slider input {
+  inline-size: 100%;
+  min-block-size: var(--target-min);
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+.desk-appearance-slider output {
+  min-inline-size: 5ch;
+  text-align: end;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .desk-appearance-switches {
   display: flex;

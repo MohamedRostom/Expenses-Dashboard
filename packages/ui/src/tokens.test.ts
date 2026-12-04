@@ -27,7 +27,10 @@ function rule(selector: string, from = rules): Tokens {
 }
 const light = rule("[data-theme='light'], :root");
 const systemDark = rule(":root:not([data-theme='light'])");
-const explicitDark = rule(":root[data-theme='dark'], [data-theme='dark']");
+// Spec 007: Event horizon draws on black, so it takes the dark palette whatever the theme.
+const explicitDark = rule(
+  ":root[data-theme='dark'], [data-theme='dark'], :root[data-motion='event-horizon']",
+);
 const reduced =
   rules.find((r) => r.selector === ':root' && r.tokens.has('--motion-fast'))?.tokens ?? new Map();
 
@@ -425,6 +428,7 @@ describe('accent presets (FR-019)', () => {
     ['light', `:root[data-accent='${id}']`, light],
     ['system dark', `:root:not([data-theme='light'])[data-accent='${id}']`, systemDark],
     ['explicit dark', `:root[data-theme='dark'][data-accent='${id}']`, explicitDark],
+    ['event horizon', `:root[data-motion='event-horizon'][data-accent='${id}']`, explicitDark],
   ];
   const overridden = (base: Tokens, over: Tokens): Tokens => new Map([...base, ...over]);
   const hue = (hex: string): number => {
@@ -549,8 +553,20 @@ describe('tokens.css color-scheme', () => {
   it.each([
     ["[data-theme='light'], :root", 'light'],
     [":root:not([data-theme='light'])", 'dark'],
-    [":root[data-theme='dark'], [data-theme='dark']", 'dark'],
+    [":root[data-theme='dark'], [data-theme='dark'], :root[data-motion='event-horizon']", 'dark'],
   ])('%s declares color-scheme: %s', (selector, scheme) => {
     expect(block(selector)).toMatch(new RegExp(`[{;]\\s*color-scheme:\\s*${scheme};`));
+  });
+});
+
+// Spec 007: Event horizon draws on pure black (the user's tint is not mixed in) with the dark palette,
+// in light and system themes too: dark ink on black would fail AA.
+describe('Event horizon ground', () => {
+  const eh = rules.filter((r) => r.selector === ":root[data-motion='event-horizon']");
+  it('is one rule, last in the file, that zeroes the tint over a black base', () => {
+    expect(eh).toHaveLength(1);
+    expect(rules.at(-1)!.selector).toBe(":root[data-motion='event-horizon']");
+    expect(eh[0]!.tokens.get('--ground-base')).toBe('#000000');
+    expect(eh[0]!.tokens.get('--ground-cap')).toBe('0');
   });
 });

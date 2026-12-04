@@ -24,6 +24,10 @@ jobs:
       - run: for f in currency weather sunrise spend_pace fixed_costs; do pnpm flags set "widgets.$f" --global on; done
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # Spec 007 T038: the Event horizon still frame and its Settings option are in the baselines.
+      - run: pnpm flags set "appearance.event_horizon" --global on
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       # The container gets its own node_modules (anonymous volumes over the host's) so Linux-musl/glibc
       # native packages never mix with the runner's; pnpm is installed inside, filtered to @desk/e2e.
       - name: Render snapshots

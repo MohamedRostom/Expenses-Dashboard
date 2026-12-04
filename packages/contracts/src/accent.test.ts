@@ -16,6 +16,7 @@ const user = {
   motionColour: '#7fd1a8',
   panelsTranslucent: true,
   motionPaused: false,
+  panelOpacity: 100,
   accentCustom: null,
   groundTint: null,
   navColour: null,
@@ -42,7 +43,13 @@ describe('motion appearance fields (spec 006 contracts/me-appearance.md)', () =>
 
   it('requires the four fields on the user', () => {
     expect(UserResponse.parse(full).motionPreset).toBe('particles');
-    for (const k of ['motionPreset', 'motionColour', 'panelsTranslucent', 'motionPaused']) {
+    for (const k of [
+      'motionPreset',
+      'motionColour',
+      'panelsTranslucent',
+      'motionPaused',
+      'panelOpacity',
+    ]) {
       const rest: Record<string, unknown> = { ...full };
       delete rest[k];
       expect(() => UserResponse.parse(rest)).toThrow();
@@ -64,6 +71,9 @@ describe('motion appearance fields (spec 006 contracts/me-appearance.md)', () =>
     expect(() => PatchMeRequest.parse({ motionColour: '#fff' })).toThrow();
     expect(() => PatchMeRequest.parse({ panelsTranslucent: 'yes' })).toThrow();
     expect(() => PatchMeRequest.parse({ motionPaused: 1 })).toThrow();
+    expect(PatchMeRequest.parse({ panelOpacity: 0 }).panelOpacity).toBe(0);
+    for (const bad of [-1, 101, 50.5, '50', null])
+      expect(() => PatchMeRequest.parse({ panelOpacity: bad }), String(bad)).toThrow();
   });
 });
 
