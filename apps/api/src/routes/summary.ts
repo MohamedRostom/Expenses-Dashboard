@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { and, eq, gte, lt } from 'drizzle-orm';
+import { and, eq, gte, lt, or } from 'drizzle-orm';
 import {
   monthSummary,
   yearSummary,
@@ -116,14 +116,23 @@ export function createSummaryRoutes(db: Db, clock: Clock) {
       throw new ApiError('not_found', 'Category not found', 404);
     }
 
+    const window = monthsBackFrom(clock.now(), monthCount);
     const [expenseRows, categoryRows] = await Promise.all([
-      db.select().from(expenses).where(eq(expenses.userId, user.id)),
+      db
+        .select()
+        .from(expenses)
+        .where(
+          and(
+            eq(expenses.userId, user.id),
+            inDates(monthRange(window[0]!)[0], monthRange(window.at(-1)!)[1]),
+          ),
+        ),
       db.select().from(categories).where(eq(categories.userId, user.id)),
     ]);
     const expenseRowsMapped = expenseRows.map(toExpenseRow);
     const categoryRowsMapped = categoryRows.map(toCategoryRow);
 
-    const months = monthsBackFrom(clock.now(), monthCount).map((month) => {
+    const months = window.map((month) => {
       const { categories: cats } = monthSummary(expenseRowsMapped, categoryRowsMapped, month);
       const own = cats.find((cs) => cs.id === categoryId);
       return { month, spent: own?.spent ?? 0, budget: own?.budget ?? categoryRow.budgetMinor };
@@ -141,7 +150,10 @@ export function createSummaryRoutes(db: Db, clock: Clock) {
     }
 
     const [expenseRows, categoryRows] = await Promise.all([
-      db.select().from(expenses).where(eq(expenses.userId, user.id)),
+      db
+        .select()
+        .from(expenses)
+        .where(and(eq(expenses.userId, user.id), inDates(...monthRange(month)))),
       db.select().from(categories).where(eq(categories.userId, user.id)),
     ]);
 
@@ -184,7 +196,15 @@ export function createSummaryRoutes(db: Db, clock: Clock) {
     }
 
     const [expenseRows, categoryRows] = await Promise.all([
-      db.select().from(expenses).where(eq(expenses.userId, user.id)),
+      db
+        .select()
+        .from(expenses)
+        .where(
+          and(
+            eq(expenses.userId, user.id),
+            or(inDates(...monthRange(a)), inDates(...monthRange(b))),
+          ),
+        ),
       db.select().from(categories).where(eq(categories.userId, user.id)),
     ]);
     const expenseRowsMapped = expenseRows.map(toExpenseRow);
@@ -235,6 +255,17 @@ export function toCategoryRow(row: typeof categories.$inferSelect): CategoryRow 
 
 function monthKey(date: Date): string {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** `YYYY-MM` → [its first day, the next month's first day), both `YYYY-MM-DD`. */
+function monthRange(month: string): [string, string] {
+  const [year, mon] = month.split('-').map(Number);
+  return [`${month}-01`, new Date(Date.UTC(year!, mon!, 1)).toISOString().slice(0, 10)];
+}
+
+/** Expenses dated from `from` (inclusive) to `to` (exclusive). */
+function inDates(from: string, to: string) {
+  return and(gte(expenses.expenseDate, from), lt(expenses.expenseDate, to));
 }
 
 /** `count` months ending at `from`'s month, oldest first. */

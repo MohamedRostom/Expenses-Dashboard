@@ -126,4 +126,40 @@ describe('insights routes (US8)', () => {
     expect(row).toBeDefined();
     expect(row?.delta).toBe(1_000);
   });
+
+  // The three routes read only their own months from the database (not the whole history), so
+  // pin the window edges: a month's last day counts, the next month's first day and older months don't.
+  it('forecast, compare and category count their months edge to edge and ignore every other month', async () => {
+    const user = await harness.asUser('insights-window@example.com');
+    const cat = await seedCategory(user.userId, { defaultKind: 'variable', budgetMinor: null });
+    const spend = (date: string, minor: number) =>
+      seedExpense(user.userId, cat.id, date, minor, 'variable');
+    await spend('2025-11-30', 1); // before every window
+    await spend('2025-12-31', 20); // compare a: last day of December
+    await spend('2026-01-01', 300); // compare b: first day of January, across the year
+    await spend('2026-07-31', 4_000); // just before the 2-month category window
+    await spend('2026-08-01', 50_000); // category window, first day
+    await spend('2026-08-31', 600_000); // forecast month's previous day
+    await spend('2026-09-30', 7_000_000); // forecast month's last day; category window
+    await spend('2026-10-01', 80_000_000); // after every window
+
+    const forecast = (await (await user.get('/summary/forecast?month=2026-09')).json()) as {
+      spentToDate: number;
+    };
+    expect(forecast.spentToDate).toBe(7_000_000);
+
+    const compare = (await (await user.get('/summary/compare?a=2025-12&b=2026-01')).json()) as {
+      byCategory: { categoryId: string; a: number; b: number }[];
+    };
+    const row = compare.byCategory.find((c) => c.categoryId === cat.id);
+    expect(row).toMatchObject({ a: 20, b: 300 });
+
+    const category = (await (await user.get(`/summary/category/${cat.id}?months=2`)).json()) as {
+      months: { month: string; spent: number }[];
+    };
+    expect(category.months).toEqual([
+      expect.objectContaining({ month: '2026-08', spent: 650_000 }),
+      expect.objectContaining({ month: '2026-09', spent: 7_000_000 }),
+    ]);
+  });
 });
