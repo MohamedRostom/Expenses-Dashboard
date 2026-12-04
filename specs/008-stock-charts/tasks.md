@@ -1,0 +1,131 @@
+# Tasks: Stock Charts Widget (spec 008)
+
+**Input**: [spec.md](./spec.md), [plan.md](./plan.md), [research.md](./research.md), [data-model.md](./data-model.md), [ADR-0012](../../docs/adr/ADR-0012-stock-data-source.md)
+
+> **Scale note**: 38 tasks across about 35 files in six areas (core, contracts, connectors, db, api with a job, ui and web). Watch two shared paths. `source-usage.ts` generalises the weather-only pause, so the existing weather tests must stay green unchanged. The web store must never send stocks to `POST /widgets/refresh`.
+
+Every task is test-first (Principle I): the implementer writes the named test, watches it fail, then writes the code. Tests run through the public surface: the API through the Hono test client, the UI through rendered components or Playwright.
+
+## Phase 1: Setup
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T001** [P] Add optional `STOCKS_API_KEY`, `STOCKS_API_BASE` (URL, default `https://eodhd.com/api`) and `STOCKS_DAILY_CALLS` (int, default 20) to `envObjectSchema`, `WorkersBindings` and `parseWorkersBindings`, with a test that the app boots with none of them set · `apps/api/src/env.ts`, `.env.example`, `apps/api/test/env.test.ts`
+- [ ] **T002** [P] Migration `0020_stocks.sql` (hand-written) and the Drizzle tables `stockListings`, `stockCloses` and `stockSearchCache` per data-model.md, with checks on exchange, unit and `close_units > 0`; a test applies migrations from scratch · `packages/db/migrations/0020_stocks.sql`, `packages/db/src/schema.ts`, `packages/db/test/migrations.test.ts`
+- [ ] **T003** [P] Seed the `widgets.stocks` flag row (follows `ENABLE_PANELS_FLAGS`, off in production) and the `widgets.stocks_paused_until` value row, and add the flag to `ALL_FLAGS` · `packages/db/src/seed.ts`, `apps/api/test/seed.test.ts`
+
+## Phase 2: Foundational (blocks every story)
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T004** [P] Pure price module: `toUnits`, `change`, `slicePeriod`, `periodStats`, `formatPrice`, `formatPercent`. Unit and fast-check tests: exact `toUnits` for every decimal with up to four places below 10^11, percentages rounded half away from zero, flat series, single close, short history, `GBX` as `123.45p`, `GBP` as `£1.23`, `USD` as `$1.23 USD`, four decimals below one unit (FR-008, FR-009, SC-002) · `packages/core/src/stocks/price.ts`, `packages/core/src/stocks/price.test.ts`, `packages/core/src/index.ts`
+- [ ] **T005** [P] Add the `stocks` kind to `WIDGET_KINDS`, `STOCKS_CAP = 4`, and settings validation: listings 0..4, unique, id pattern, period one of `1W|1M|6M|1Y` defaulting to `1M`, no other keys (FR-002, FR-005) · `packages/core/src/widgets/settings.ts`, `packages/core/src/widgets/settings.test.ts`
+- [ ] **T006** [P] Add `stocks` to the contracts `WidgetKind` and `Widget` union with `StocksFigures` (per-listing `status`, `asOf`, `fetchedAt`, `closes`, `attribution`), plus `ListingResult` and the search query and response schemas · `packages/contracts/src/widgets.ts`, `packages/contracts/src/stocks.ts`, `packages/contracts/src/index.ts`
+- [ ] **T007** [P] Connector: the `StockSource` interface, `ListingGone`, `EodhdClient` (`search`, `history`; 402 → `SourcePaused` until 00:00 UTC; 429 → `SourcePaused` per `Retry-After`; 404 → `ListingGone`; anything else → `SourceError`; 5 s timeout; the URL is never logged), `StocksFake` (substring name or ticker match, `calls`, `failAll`, `pauseSource`, `delist`), and fixtures. Record `AAPL.US` with the `demo` key; hand-write `VOD.LSE` (GBX), a GBP ETF, a sub-dollar share, a weekend, a 402, a 429 and a 404. `describe.each` contract test over the client (stubbed fetch) and the fake · `packages/connectors/src/stocks/*`, `packages/connectors/package.json`
+- [ ] **T008** [P] Generalise the source pause to one key per source (`pausedUntil(db, source)` and `pauseUntil(db, source, at)`, keeping the weather wrappers) and tag a summary cause per source. Existing weather tests pass unchanged, and a new test proves a stocks pause leaves weather `ok` and the reverse · `apps/api/src/services/source-usage.ts`, `apps/api/test/source-usage-stocks.test.ts`
+- [ ] **T009** [P] `PriceLine.vue`: min to max scale, a flat series across the middle, no line for a single close, accent stroke, `role="img"` with an `aria-label` prop, plus a story. Test: the path for known points, flat, single and empty cases, and that no status token is used (FR-007) · `packages/ui/src/charts/PriceLine.vue`, `packages/ui/src/charts/PriceLine.test.ts`, `packages/ui/src/charts/PriceLine.story.ts`, `packages/ui/src/index.ts`
+
+**⟶ Wait for Wave 1 to finish, then:**
+
+**Wave 2 — independent (different files):**
+
+- [ ] **T010** [P] Stocks service. `search` uses the shared 7-day cache and the budget. `ensureListings` fetches untracked ids before the insert and applies the capacity `floor(budget * 0.7)` → `409 limit_reached` with `stocks_capacity`. `refreshListing` upserts a year and marks gone or back. `withinBudget` reads today's `eodhd` usage. `dueListings(now)` computes the refresh instant (16:00 New York or 16:30 London, plus 3 h, via `Intl`). API tests on Testcontainers with the fake: budget never exceeded, the 21st call is refused, capacity is enforced but an already-tracked id is still allowed, a 402 pauses and writes `stocks.quota_pause` to the audit log, and due instants across BST, EDT and weekends (FR-010, FR-011, FR-014, FR-015, FR-016) · `apps/api/src/services/stocks.ts`, `apps/api/test/stocks-service.test.ts`
+- [ ] **T011** [P] `StockRow.vue`: name, ticker, exchange, latest close with its unit and date, change since the previous close with arrow, sign and word, a `PriceLine` for the period, the period's high and low, a "no longer available" or stale marker, and a native `<details>` table of the plotted closes with the caption "adjusted for splits and dividends". The aria-label text alternative names the period, first and last close, change and direction, high and low. Component tests (FR-004, FR-006, FR-007, FR-008) · `apps/web/src/components/widgets/StockRow.vue`, `apps/web/src/components/widgets/StockRow.test.ts`
+- [ ] **T012** [P] `PeriodPicker.vue`: a native radio group of `1W`, `1M`, `6M` and `1Y` styled as pills, with `v-model` and arrow-key movement. Component test (FR-005) · `apps/web/src/components/widgets/PeriodPicker.vue`, `apps/web/src/components/widgets/PeriodPicker.test.ts`
+- [ ] **T013** [P] Mock source at `/stocks` backed by `StocksFake`, with `/__control/stocks/{fail,pause,delist,reset}`; compose sets `STOCKS_API_BASE` and a dummy key. Mock test · `infra/mocks/src/stocks.ts`, `infra/mocks/src/stocks.test.ts`, `infra/mocks/src/server.ts`, `infra/docker-compose.yml`
+
+**⟶ Wait for Wave 2 to finish, then:**
+
+**Wave 3 — independent (different files):**
+
+- [ ] **T014** [P] Widgets service. `TYPE_INFO` gets a stocks entry. Add a credentials gate in `typesFor` and `create`: no `deps.stocks` means not enabled, absent from the add list, and refused on create (FR-017). Call `ensureListings` before the insert transaction on create and on a patch that adds ids. `patch()` writes a `widget.updated` audit row with the id and changed keys for every kind (FR-020). Export lists settings only. API tests including the ownership matrix (user B never sees or patches user A's stocks widget), duplicate copying listings and period, and the 8-cap (FR-001, FR-002, FR-015, FR-016, FR-017, FR-020) · `apps/api/src/services/widgets.ts`, `apps/api/test/widgets-stocks.test.ts`
+- [ ] **T015** [P] Stocks figures builder: it reads `stock_listings` and `stock_closes` only, gives each listing `ok`, `stale` (more than 30 h since `last_ok_at`) or `gone`, sets the widget `stale` if any listing is, takes its cause from the stocks pause or the `eodhd` streak (never the weather pause), and shows `unavailable` when the flag is off or no key is set. The test counts zero source calls across `GET /widgets` (FR-010, FR-013, FR-014) · `apps/api/src/services/widget-figures.ts`, `apps/api/test/widgets-stocks-figures.test.ts`
+- [ ] **T016** [P] `GET /stocks/search`: query 1..40 chars, a limit of 10 per 60 s per user (`stocks.search:<userId>`), `503 feature_unavailable` without a key, and errors mapped by code. API tests including an unauthenticated 401 (FR-003, FR-017) · `apps/api/src/routes/stocks.ts`, `apps/api/test/stocks-search.test.ts`
+
+**⟶ Wait for Wave 3 to finish, then:**
+
+- [ ] **T017** Wire `deps.stocks` (an `EodhdClient` only when `STOCKS_API_KEY` is set) into the Hono app on Node and Workers, mount `/stocks`, and regenerate `openapi.json`. `worker:build` passes · `apps/api/src/app.ts`, `apps/api/src/node.ts`, `apps/api/src/worker.ts`, `packages/contracts/openapi.json`
+
+**Checkpoint**: the API serves stocks widgets and search against the fake and the mock; every story can start.
+
+## Phase 3: User Story 1 — Follow the stocks I care about (P1, MVP)
+
+**Goal**: search US and London listings, add up to four, and see each one's latest close, change and chart.
+**Independent Test**: on the compose stack with the mock, add a Stocks widget with `AAPL.US` and confirm the close, date, change and a one-month chart match the fixture.
+
+Files: `apps/web/src/api/stocks.ts`, `apps/web/src/components/widgets/ListingPicker.vue`, `StocksWidget.vue`, `StocksSettings.vue`, `AddWidgetSheet.vue`, `WidgetSettingsSheet.vue`, `WidgetStrip.vue`, `WidgetFrame.vue`, `widget-summary.ts`; tests `ListingPicker.test.ts`, `StocksWidget.test.ts`, `StocksSettings.test.ts`, `tests/e2e/tests/widgets-stocks.spec.ts`
+
+### Tests
+
+- [ ] **T018** [P] [US1] e2e `ci`: Stocks appears in the add list; typing "app" (from one character) lists US and London results with name, ticker, exchange and currency; adding four shows four charts within 2 s of saving at 360 px and desktop; a fifth is refused with the limit shown; a duplicate is refused; axe reports zero serious or critical issues in light and dark (FR-001, FR-002, FR-003, FR-004, SC-001, SC-004) · `tests/e2e/tests/widgets-stocks.spec.ts`
+- [ ] **T019** [P] [US1] Component tests: `ListingPicker` debounces at 400 ms, drops stale responses, copy branches on `rate_limited`, `source_paused`, `source_unreachable` and `feature_unavailable`, and toggles up to four then adds; `StocksWidget` shows the empty state with zero listings, the attribution and the "end-of-day closes, for information only" line (FR-003, FR-018) · `apps/web/src/components/widgets/ListingPicker.test.ts`, `apps/web/src/components/widgets/StocksWidget.test.ts`
+- [ ] **T020** [P] [US1] Component test: `StocksSettings` reorders listings with buttons announced in a live region and removes down to zero without refusing the last (FR-002) · `apps/web/src/components/widgets/StocksSettings.test.ts`
+
+### Implementation
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T021** [P] [US1] Search client · `apps/web/src/api/stocks.ts`
+- [ ] **T022** [P] [US1] `ListingPicker.vue`: 1-char debounced search, multi-pick up to four, and an Add button disabled while the request is in flight · `apps/web/src/components/widgets/ListingPicker.vue`
+- [ ] **T023** [P] [US1] `StocksWidget.vue`: rows of `StockRow`, a `PeriodPicker` with the change applied locally at once and then patched, the empty state, the attribution and the information line · `apps/web/src/components/widgets/StocksWidget.vue`
+- [ ] **T024** [P] [US1] `StocksSettings.vue`: reorder and remove listings, and add more through `ListingPicker` · `apps/web/src/components/widgets/StocksSettings.vue`
+
+**⟶ Wait for Wave 1 to finish, then:**
+
+**Wave 2 — independent (different files):**
+
+- [ ] **T025** [P] [US1] `AddWidgetSheet`: stocks in `ORDER` and `PREVIEW`, and a configure step with `ListingPicker` · `apps/web/src/components/widgets/AddWidgetSheet.vue`
+- [ ] **T026** [P] [US1] `WidgetSettingsSheet`: a stocks branch mounting `StocksSettings` · `apps/web/src/components/widgets/WidgetSettingsSheet.vue`
+- [ ] **T027** [P] [US1] `WidgetStrip`: a stocks branch and attribution credit; `WidgetFrame`: the `TITLES` entry · `apps/web/src/components/widgets/WidgetStrip.vue`, `apps/web/src/components/widgets/WidgetFrame.vue`
+- [ ] **T028** [P] [US1] Phone summary for the first listing plus "+N more" · `apps/web/src/components/widgets/widget-summary.ts`, `apps/web/src/components/widgets/widget-summary.test.ts`
+
+**Checkpoint**: US1 works end to end on the compose stack and is the MVP.
+
+## Phase 4: User Story 2 — Change the period and read the numbers (P2)
+
+**Goal**: switch periods, read each period's change, high and low, and open the table.
+**Independent Test**: switch through the four periods on one listing and compare against the fixture's closes.
+
+Files: `tests/e2e/tests/widgets-stocks-periods.spec.ts`. The behaviour is built by T004, T011, T012 and T023; this phase proves it through the screen and owns no source file.
+
+### Tests
+
+- [ ] **T029** [US2] e2e `ci`: switch 1M → 6M and confirm every chart redraws; the choice survives a reload; each period's first and last close, change, high and low match the fixture to the cent; `<details>` lists exactly the plotted closes in date order; keyboard only: Tab to the period, arrows to change it, Enter to open the table; the text alternative names the period, change with direction in words, high and low (FR-005, FR-006, FR-007, SC-002, SC-006) · `tests/e2e/tests/widgets-stocks-periods.spec.ts`
+
+**Checkpoint**: US2 is proven through the screen.
+
+## Phase 5: User Story 3 — Trust what I see when markets are shut or data is late (P2)
+
+**Goal**: one refresh a day per listing, honest stale and gone states, and figures kept through outages.
+**Independent Test**: replay a weekend, an outage, a source limit and a delisting through the mock and confirm the state, date and cause.
+
+Files: `apps/api/src/jobs/widgets-stocks-refresh.ts`, `apps/api/src/jobs/widgets-weather-refresh.ts`, `apps/api/src/jobs/register.ts`, `apps/api/src/jobs/widgets-purge.ts`, `apps/web/src/stores/widgets.ts`; tests `apps/api/test/widgets-stocks-refresh.test.ts`, `apps/web/src/stores/widgets.test.ts`, `tests/e2e/tests/widgets-stocks-failures.spec.ts`
+
+### Tests
+
+- [ ] **T030** [P] [US3] API: with 50 users on three listings each opening the page 20 times, the source sees at most three history calls that day; a refresh runs once per listing per refresh instant, weekends included; a 404 marks gone and keeps the closes; purge drops listings unused for 30 days and closes older than 400 days; nothing registers without a key (FR-011, FR-012, FR-013, FR-015, SC-003) · `apps/api/test/widgets-stocks-refresh.test.ts`
+- [ ] **T031** [P] [US3] Store test: `refreshIfStale` never posts for a stocks widget, even when its `asOf` is days old (FR-010) · `apps/web/src/stores/widgets.test.ts`
+- [ ] **T032** [P] [US3] e2e `ci` with frozen clocks: Saturday shows Friday's close with no stale banner; 31 h with no refresh shows stale with its date; control `fail` keeps figures with "source unreachable"; control `pause` keeps figures with "source limit reached"; control `delist` marks one row "no longer available" and leaves the others untouched (FR-013, FR-014, FR-015, SC-005) · `tests/e2e/tests/widgets-stocks-failures.spec.ts`
+
+### Implementation
+
+**Wave 1 — independent (different files):**
+
+- [ ] **T033** [P] [US3] `widgets.stocks_refresh` job: re-enqueues itself hourly, refreshes `dueListings`, bumps `last_used_at` for referenced listings, and is added to `ensureWidgetJobs` · `apps/api/src/jobs/widgets-stocks-refresh.ts`, `apps/api/src/jobs/widgets-weather-refresh.ts`
+- [ ] **T034** [P] [US3] Purge unused listings and old closes · `apps/api/src/jobs/widgets-purge.ts`
+- [ ] **T035** [P] [US3] Skip stocks in `refreshIfStale` · `apps/web/src/stores/widgets.ts`
+
+**⟶ Wait for Wave 1 to finish, then:**
+
+- [ ] **T036** [US3] Register `widgets.stocks_refresh` only when `deps.stocks` is set, on both runtimes · `apps/api/src/jobs/register.ts`
+
+**Checkpoint**: US3 holds: one call per listing per day and honest states.
+
+## Phase 6: Polish
+
+- [ ] **T037** Docs: runbook (getting a free EODHD key, setting `STOCKS_API_KEY` on Fly, enabling `widgets.stocks` for one user, clearing `widgets.stocks_paused_until`, raising `STOCKS_DAILY_CALLS` after a plan change), a CHANGELOG `[Unreleased]` line, the CLAUDE.md ADR list and current state, and a DESIGN.md note on `PriceLine` and stock direction · `docs/runbooks/widgets-stocks.md`, `CHANGELOG.md`, `CLAUDE.md`, `DESIGN.md`
+- [ ] **T038** Validate against the Success Criteria: lint, typecheck, unit, contract and API suites (coverage at or above 85 % on core and api), `worker:build`, the OpenAPI staleness check, and e2e `ci` (`--workers=2`), including Lighthouse on Today with and without a four-listing widget (SC-004, a drop of at most 2 points). Run the design tools per CLAUDE.md (`impeccable detect` at 360 and 1280, and the finish reviewer) on the widget files · (no file)
+
+## Dependencies & Execution Order
+
+Setup (T001–T003) runs first, then Foundational. In Foundational, Wave 1 (T004–T009) runs before Wave 2 (T010–T013), Wave 2 before Wave 3 (T014–T016), and Wave 3 before T017. Then US1 (Phase 3): tests T018–T020 are written first, Wave 1 (T021–T024) runs before Wave 2 (T025–T028). US2 (T029) needs US1 done. US3 (Phase 5) needs only Foundational, so it can run beside US1: tests T030–T032 first, then Wave 1 (T033–T035), then T036. Polish (T037–T038) runs last.
