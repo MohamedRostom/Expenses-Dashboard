@@ -62,6 +62,9 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Fixed
 
+- `/summary/forecast`, `/summary/compare` and `/summary/category/:id` read only the months they report instead of the user's whole expense history, so they no longer slow down as the history grows. Same answers; a new API test pins the month edges.
+- The k6 smoke (`tests/load/smoke.js`, T110) loads the month view's API calls with a 1 s pause per user, instead of `/summary/month`, which the web app no longer calls; each call has its own p95 threshold.
+
 - The month view opens faster and its widgets are current (BUG-008): a signed-in request checks its session in one query instead of three, `/me`, `/flags` and the view's code load together, the widget data loads alongside the month's, opening the page refreshes any widget reading older than an hour (fetched before `POST /widgets/refresh` answers), and hashed assets are served compressed with a one-year cache.
 - Notion table (BUG-002): Connectors lists only the shared tables with the expense layout, says which columns Desk will add to a table that lacks some, and adds them when you link it. When none matches it explains why and creates a private "Expenses" table in your workspace and links it in one step. Rows made in Notion now sync: their Paid with and Kind labels map to Desk's values instead of failing the first sync.
 - Connect Google (BUG-003): Connections offers Google and Microsoft only when the server can connect them, and the connect step always lands back on Connections with a message instead of showing raw JSON. Staging and production deploys now pass the Google sign-in, Google calendar and Microsoft credentials.
