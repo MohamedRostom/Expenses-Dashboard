@@ -1284,3 +1284,164 @@ describe('Notion token renewal and revoke', () => {
     }
   });
 });
+
+// Spec 005 BUG-009: a row Notion holds is never lost to the cursor, a lost link is rebuilt from
+// the Expense ID, and a settled pair is not written again.
+describe('Notion sync cursor and relinking (BUG-009)', () => {
+  const MIN = 60_000;
+  const T0 = new Date('2026-09-18T10:00:00Z');
+  const at = (ms: number) => new Date(T0.getTime() + ms);
+
+  // Notion hands back plain_text for what it stores; the fake keeps what it was given, so pages
+  // here are written the way Notion would return them.
+  const page = (description: string, expenseId?: string) => ({
+    Expense: { title: [{ plain_text: description, text: { content: description } }] },
+    Amount: { number: 5 },
+    Currency: { select: { name: 'GBP' } },
+    Date: { date: { start: '2026-09-10' } },
+    'Paid with': { select: { name: 'Card' } },
+    Kind: { select: { name: 'Variable' } },
+    'Added via': { select: { name: 'Notion' } },
+    ...(expenseId
+      ? { 'Expense ID': { rich_text: [{ plain_text: expenseId, text: { content: expenseId } }] } }
+      : {}),
+  });
+
+  const connectBoth = async (email: string) => {
+    const user = await h.asUser(email);
+    await connectViaOAuth(user.sessionToken);
+    await user.put('/notion/connection', {
+      databaseId: `db-${email}`,
+      dataSourceId: `ds-${email}`,
+      direction: 'both',
+    });
+    return user;
+  };
+  const syncAt = async (user: Awaited<ReturnType<typeof connectBoth>>, when: Date) => {
+    h.clock.set(when);
+    const res = await user.post('/notion/sync');
+    expect(res.status).toBe(200);
+    return (await res.json()) as { applied: number };
+  };
+  const descriptions = async (user: Awaited<ReturnType<typeof connectBoth>>) => {
+    const body = (await (await user.get('/expenses?month=2026-09')).json()) as {
+      items?: Array<{ description: string }>;
+      expenses?: Array<{ description: string }>;
+    };
+    return (body.items ?? body.expenses ?? []).map((e) => e.description);
+  };
+
+  it('imports pages edited a minute before the last sync finished, one or ten (SC-009.1)', async () => {
+    const user = await connectBoth('notion-late-rows@test.com');
+    await syncAt(user, T0);
+    const ids: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const p = await h.notionFake.createPage('ds', page(`Late ${i}`));
+      h.notionFake.setEditTime(p.id, at(-MIN).toISOString());
+      ids.push(p.id);
+    }
+    await syncAt(user, at(MIN));
+    const seen = await descriptions(user);
+    for (let i = 0; i < 10; i++) expect(seen).toContain(`Late ${i}`);
+    for (const id of ids) await h.notionFake.archivePage(id);
+  });
+
+  it('stores the cursor as the pass start minus two minutes, and lastSyncAt as the finish time', async () => {
+    const user = await connectBoth('notion-cursor@test.com');
+    await syncAt(user, T0);
+    const row = await rowFor(user.userId);
+    expect(row!.cursor!.getTime()).toBe(T0.getTime() - 2 * MIN);
+    expect(row!.lastSyncAt!.getTime()).toBe(T0.getTime());
+  });
+
+  it('re-links an expense whose notion_page_id was cleared by its Expense ID, with no new page or expense', async () => {
+    const user = await connectBoth('notion-relink@test.com');
+    const expense = await addExpense(user.userId, 'Relink me');
+    await syncAt(user, T0);
+    const [linked] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, expense.id));
+    const pageId = linked!.notionPageId!;
+    expect(pageId).toBeTruthy();
+    await h.notionFake.updatePage(pageId, page('Relink me', expense.id));
+    await h.db
+      .update(expensesTable)
+      .set({ notionPageId: null })
+      .where(eq(expensesTable.id, expense.id));
+
+    const created = vi.spyOn(h.notionFake, 'createPage');
+    await syncAt(user, at(MIN));
+    expect(created).not.toHaveBeenCalled();
+    created.mockRestore();
+
+    const [after] = await h.db.select().from(expensesTable).where(eq(expensesTable.id, expense.id));
+    expect(after!.notionPageId).toBe(pageId);
+    const all = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.userId, user.userId));
+    // (pages other tests left in the shared fake may be imported; none may copy this one)
+    expect(all.filter((e) => e.description === 'Relink me')).toHaveLength(1);
+    await h.notionFake.archivePage(pageId);
+  });
+
+  it('two syncs in a row: the second writes 0 pages, 0 expense updates and 0 versions (SC-009.2)', async () => {
+    const user = await connectBoth('notion-settled@test.com');
+    const expense = await addExpense(user.userId, 'Settled');
+    const remote = await h.notionFake.createPage('ds', page('From Notion'));
+    await syncAt(user, T0);
+    const [linked] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, expense.id));
+    await h.notionFake.updatePage(linked!.notionPageId!, page('Settled', expense.id));
+    await syncAt(user, at(MIN)); // settles anything the first pass left
+    const snapshot = async () =>
+      (await h.db.select().from(expensesTable).where(eq(expensesTable.userId, user.userId)))
+        .map((e) => `${e.id}${e.updatedAt.toISOString()}`)
+        .sort();
+    const versions = async () =>
+      (await h.db.select().from(expenseVersions).where(eq(expenseVersions.userId, user.userId)))
+        .length;
+    const before = { rows: await snapshot(), versions: await versions() };
+
+    const writes = [
+      vi.spyOn(h.notionFake, 'createPage'),
+      vi.spyOn(h.notionFake, 'updatePage'),
+      vi.spyOn(h.notionFake, 'archivePage'),
+    ];
+    const second = await syncAt(user, at(2 * MIN));
+    expect(second.applied).toBe(0);
+    for (const w of writes) {
+      expect(w).not.toHaveBeenCalled();
+      w.mockRestore();
+    }
+    expect(await snapshot()).toEqual(before.rows);
+    expect(await versions()).toBe(before.versions);
+    await h.notionFake.archivePage(remote.id);
+    await h.notionFake.archivePage(linked!.notionPageId!);
+  });
+
+  it('applies an edit made in the minute the last sync finished to a row Desk has not changed since', async () => {
+    const user = await connectBoth('notion-edit-window@test.com');
+    const expense = await addExpense(user.userId, 'Before edit');
+    await syncAt(user, T0);
+    const [linked] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, expense.id));
+    const pageId = linked!.notionPageId!;
+    await h.db
+      .update(expensesTable)
+      .set({ updatedAt: at(-60 * MIN) })
+      .where(eq(expensesTable.id, expense.id));
+    await h.notionFake.updatePage(pageId, page('After edit', expense.id));
+    h.notionFake.setEditTime(pageId, at(-30_000).toISOString());
+
+    await syncAt(user, at(MIN));
+    const [after] = await h.db.select().from(expensesTable).where(eq(expensesTable.id, expense.id));
+    expect(after!.description).toBe('After edit');
+    await h.notionFake.archivePage(pageId);
+  });
+});

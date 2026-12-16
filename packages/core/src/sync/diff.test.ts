@@ -56,7 +56,13 @@ describe('diff', () => {
   it('edit both sides since cursor: matched pair, only local changed -> toNotion update only', () => {
     const cursor = { lastSyncAt: '2026-09-10T00:00:00.000Z' };
     const local = [localRow({ notionPageId: 'page-1', updatedAt: '2026-09-11T00:00:00.000Z' })];
-    const remote = [remoteRow({ pageId: 'page-1', lastEditedTime: '2026-09-05T00:00:00.000Z' })];
+    const remote = [
+      remoteRow({
+        pageId: 'page-1',
+        lastEditedTime: '2026-09-05T00:00:00.000Z',
+        description: 'Tea',
+      }),
+    ];
 
     const result = diff(local, remote, cursor, 'both');
 
@@ -68,7 +74,13 @@ describe('diff', () => {
   it('edit both sides since cursor: matched pair, both changed -> conflict, later edit wins', () => {
     const cursor = { lastSyncAt: '2026-09-10T00:00:00.000Z' };
     const local = [localRow({ notionPageId: 'page-1', updatedAt: '2026-09-11T00:00:00.000Z' })];
-    const remote = [remoteRow({ pageId: 'page-1', lastEditedTime: '2026-09-12T00:00:00.000Z' })];
+    const remote = [
+      remoteRow({
+        pageId: 'page-1',
+        lastEditedTime: '2026-09-12T00:00:00.000Z',
+        description: 'Tea',
+      }),
+    ];
 
     const result = diff(local, remote, cursor, 'both');
 
@@ -101,7 +113,13 @@ describe('diff', () => {
     const cursor = { lastSyncAt: '2026-09-10T00:00:00.000Z' };
     const local = [localRow({ notionPageId: 'page-1', updatedAt: '2026-09-11T00:00:00.000Z' })];
     // Remote's clock is far ahead (a skewed server) but still later in ISO terms -> remote wins.
-    const remote = [remoteRow({ pageId: 'page-1', lastEditedTime: '2099-01-01T00:00:00.000Z' })];
+    const remote = [
+      remoteRow({
+        pageId: 'page-1',
+        lastEditedTime: '2099-01-01T00:00:00.000Z',
+        description: 'Tea',
+      }),
+    ];
 
     const result = diff(local, remote, cursor, 'both');
 
@@ -112,7 +130,7 @@ describe('diff', () => {
     const cursor = { lastSyncAt: '2026-09-10T00:00:00.000Z' };
     const ts = '2026-09-11T00:00:00.000Z';
     const local = [localRow({ notionPageId: 'page-1', updatedAt: ts })];
-    const remote = [remoteRow({ pageId: 'page-1', lastEditedTime: ts })];
+    const remote = [remoteRow({ pageId: 'page-1', lastEditedTime: ts, description: 'Tea' })];
 
     const result = diff(local, remote, cursor, 'both');
 
@@ -203,5 +221,62 @@ describe('diff', () => {
     const result = diff(local, remote, null, 'both');
 
     expect(result.toLocal.some((e) => e.row.pageId === 'page-new' && e.op === 'create')).toBe(true);
+  });
+
+  describe('BUG-009', () => {
+    const cursor = { lastSyncAt: '2026-09-10T12:00:00.000Z' };
+
+    it('imports an unmatched remote row with lastEditedTime <= cursor for both and from_notion, never for to_notion', () => {
+      const old = remoteRow({ pageId: 'old', lastEditedTime: '2026-09-10T11:59:00.000Z' });
+      const atCursor = remoteRow({ pageId: 'at', lastEditedTime: cursor.lastSyncAt });
+      for (const d of ['both', 'from_notion'] as const) {
+        const r = diff([], [old, atCursor], cursor, d);
+        expect(r.toLocal).toEqual([
+          { row: old, op: 'create' },
+          { row: atCursor, op: 'create' },
+        ]);
+      }
+      expect(diff([], [old], cursor, 'to_notion').toLocal).toEqual([]);
+    });
+
+    it('links a remote row whose expenseId names a live local row with no notionPageId onto toLink, with no toLocal or toNotion create', () => {
+      const l = localRow({ id: 'exp-9' });
+      const r = remoteRow({
+        pageId: 'p9',
+        expenseId: 'exp-9',
+        lastEditedTime: '2026-09-10T11:00:00.000Z',
+      });
+      const result = diff([l], [r], cursor, 'both');
+      expect(result.toLink).toEqual([
+        { localId: 'exp-9', pageId: 'p9', lastEditedTime: '2026-09-10T11:00:00.000Z' },
+      ]);
+      expect(result.toLocal).toEqual([]);
+      expect(result.toNotion).toEqual([]);
+    });
+
+    it('does not link when the local row is deleted or already linked', () => {
+      const r = remoteRow({ pageId: 'p9', expenseId: 'exp-9' });
+      const deleted = diff(
+        [localRow({ id: 'exp-9', deletedAt: '2026-09-09T00:00:00.000Z' })],
+        [r],
+        cursor,
+        'both',
+      );
+      expect(deleted.toLink).toEqual([]);
+      expect(deleted.toLocal).toEqual([{ row: r, op: 'create' }]);
+
+      const linked = diff([localRow({ id: 'exp-9', notionPageId: 'other' })], [r], cursor, 'both');
+      expect(linked.toLink).toEqual([]);
+      expect(linked.toLocal.filter((e) => e.op === 'create')).toEqual([{ row: r, op: 'create' }]);
+    });
+
+    it('skips a matched pair with equal content when both sides changed since the cursor — no entry, no conflict', () => {
+      const l = localRow({ notionPageId: 'page-1', updatedAt: '2026-09-11T00:00:00.000Z' });
+      const r = remoteRow({ pageId: 'page-1', lastEditedTime: '2026-09-12T00:00:00.000Z' });
+      const result = diff([l], [r], cursor, 'both');
+      expect(result.toNotion).toEqual([]);
+      expect(result.toLocal).toEqual([]);
+      expect(result.conflicts).toEqual([]);
+    });
   });
 });

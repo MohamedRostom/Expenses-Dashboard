@@ -62,6 +62,8 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Fixed
 
+- Notion sync no longer loses rows (spec 005 BUG-009): every Notion row Desk has not seen is imported whatever its edit time (the old cursor skipped one edited just before a pass finished), the sync cursor trails the pass start by two minutes, an expense that lost its Notion link is re-linked by its Expense ID instead of getting a second page, and a pair whose content already matches is not written again.
+
 - `/summary/forecast`, `/summary/compare` and `/summary/category/:id` read only the months they report instead of the user's whole expense history, so they no longer slow down as the history grows. Same answers; a new API test pins the month edges.
 - The k6 smoke (`tests/load/smoke.js`, T110) loads the month view's API calls with a 1 s pause per user, instead of `/summary/month`, which the web app no longer calls; each call has its own p95 threshold.
 

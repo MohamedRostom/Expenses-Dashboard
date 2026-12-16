@@ -48,6 +48,14 @@ export interface Conflict {
   winner: 'local' | 'remote';
 }
 
+/** A remote row whose Expense ID names a live local row that has lost its link: store the page id
+ * on that row instead of creating a copy on either side. */
+export interface ToLink {
+  localId: string;
+  pageId: string;
+  lastEditedTime: string;
+}
+
 export interface Skipped {
   remote: unknown;
   reason: string;
@@ -58,6 +66,7 @@ export interface DiffResult {
   toLocal: ToLocalEntry[];
   conflicts: Conflict[];
   skipped: Skipped[];
+  toLink: ToLink[];
 }
 
 /** True when a matched local/remote pair have the same expense content — ignores id/pageId/
@@ -89,7 +98,13 @@ function includes(direction: Direction, side: 'to_notion' | 'from_notion'): bool
  * changes to include a side it didn't before ("full reconcile on switch to both" /
  * "direction change semantics") — both are the same signal to this function.
  *
- * Matching key: `local.notionPageId` <-> `remote.pageId`.
+ * Matching key: `local.notionPageId` <-> `remote.pageId`. An unmatched remote row whose
+ * `expenseId` names a live local row with no link is matched to it (`toLink`) before anything
+ * is created, so a lost link never makes a copy.
+ *
+ * Every unmatched remote row is imported when the direction includes `from_notion`, whatever its
+ * edit time: the cursor only decides which matched pairs changed. A matched pair whose content
+ * is already equal is skipped on every pass.
  */
 export function diff(
   local: LocalRow[],
@@ -101,6 +116,7 @@ export function diff(
   const toLocal: ToLocalEntry[] = [];
   const conflicts: Conflict[] = [];
   const skipped: Skipped[] = [];
+  const toLink: ToLink[] = [];
 
   const validRemote: RemoteRow[] = [];
   for (const r of remote) {
@@ -118,6 +134,19 @@ export function diff(
     }
   }
 
+  const linkedPageIds = new Set(local.map((l) => l.notionPageId).filter(Boolean));
+  const relinkable = new Map(
+    local.filter((l) => !l.notionPageId && !l.deletedAt).map((l) => [l.id, l]),
+  );
+  const linkedLocalIds = new Set<string>();
+  for (const r of validRemote) {
+    const l = r.expenseId ? relinkable.get(r.expenseId) : undefined;
+    if (!l || linkedPageIds.has(r.pageId) || linkedLocalIds.has(l.id)) continue;
+    linkedLocalIds.add(l.id);
+    toLink.push({ localId: l.id, pageId: r.pageId, lastEditedTime: r.lastEditedTime });
+  }
+  const linkedPages = new Set(toLink.map((t) => t.pageId));
+
   const remoteByPageId = new Map(validRemote.map((r) => [r.pageId, r]));
   const matchedPageIds = new Set<string>();
 
@@ -125,7 +154,8 @@ export function diff(
 
   for (const l of local) {
     if (!l.notionPageId) {
-      // No remote link yet: a create candidate for Notion.
+      // No remote link yet: a create candidate for Notion (unless it is about to be re-linked).
+      if (linkedLocalIds.has(l.id)) continue;
       if (includes(direction, 'to_notion') && !l.deletedAt) {
         toNotion.push({ row: l, op: 'create' });
       }
@@ -165,11 +195,10 @@ export function diff(
       continue;
     }
 
-    // A full reconcile (cursor === null) has no "since" timestamp, so changedSince() is true
-    // for every row by definition — without this check, every matched pair became a conflict
-    // on the very first sync, even when Notion and Desk already agree, writing two
-    // sync_conflict versions per expense for nothing.
-    if (cursor === null && contentEqual(l, r)) continue;
+    // A pair that already agrees has nothing to write, whichever side moved since the cursor.
+    // Without this, a full reconcile (no cursor) made a conflict of every pair, and the
+    // cursor's two-minute overlap would bounce each pass's own writes back and forth.
+    if (contentEqual(l, r)) continue;
 
     const localChanged = changedSince(l.updatedAt);
     const remoteChanged = changedSince(r.lastEditedTime);
@@ -195,15 +224,12 @@ export function diff(
 
   if (includes(direction, 'from_notion')) {
     for (const r of validRemote) {
-      if (matchedPageIds.has(r.pageId)) continue;
-      // Unmatched remote row: import candidate. On a full reconcile (cursor === null) every
-      // unmatched row is imported, not just ones edited since some cursor — that's what makes
-      // first sync (and a direction change onto from_notion) pull in pre-existing rows.
-      if (cursor === null || changedSince(r.lastEditedTime)) {
-        toLocal.push({ row: r, op: 'create' });
-      }
+      if (matchedPageIds.has(r.pageId) || linkedPages.has(r.pageId)) continue;
+      // Unmatched remote row: always an import. Its edit time says nothing about whether Desk
+      // has seen it (a row can be edited before the pass that would have found it).
+      toLocal.push({ row: r, op: 'create' });
     }
   }
 
-  return { toNotion, toLocal, conflicts, skipped };
+  return { toNotion, toLocal, conflicts, skipped, toLink };
 }

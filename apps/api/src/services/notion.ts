@@ -123,6 +123,8 @@ export function createNotionService(
   // "last requested at" column, since timers don't survive across isolates.
   const lastSyncRequestAt = new Map<string, number>();
   const DEBOUNCE_MS = 10_000;
+  /** The cursor trails the pass start by this much (BUG-009). */
+  const CURSOR_OVERLAP_MS = 2 * 60_000;
   const pendingWriteTriggers = new Map<string, ReturnType<typeof setTimeout>>();
 
   /** T080 R8: called from an expense-write route (fire-and-forget) to debounce-in a sync
@@ -645,6 +647,9 @@ export function createNotionService(
     {
       const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
       const defaultCurrency = user?.defaultCurrency ?? 'GBP';
+      // Read before the first query: the stored cursor is this minus two minutes, so a row
+      // Notion stamped while this pass was running is still seen by the next one.
+      const passStart = clock.now();
 
       const remotePages: NotionPageResult[] = [];
       let cursor: string | undefined;
@@ -668,6 +673,15 @@ export function createNotionService(
       );
 
       let applied = 0;
+
+      // Re-link first: a row that lost its page id gets it back from the page's Expense ID,
+      // scoped to the syncing user's own rows.
+      for (const link of result.toLink) {
+        await db
+          .update(expensesTable)
+          .set({ notionPageId: link.pageId, notionLastEditedAt: new Date(link.lastEditedTime) })
+          .where(and(eq(expensesTable.userId, userId), eq(expensesTable.id, link.localId)));
+      }
 
       for (const entry of result.toNotion) {
         const props = toNotionProperties({
@@ -800,7 +814,12 @@ export function createNotionService(
 
       await db
         .update(notionConnections)
-        .set({ status: 'connected', lastError: null, lastSyncAt: clock.now(), cursor: clock.now() })
+        .set({
+          status: 'connected',
+          lastError: null,
+          lastSyncAt: clock.now(),
+          cursor: new Date(passStart.getTime() - CURSOR_OVERLAP_MS),
+        })
         .where(eq(notionConnections.userId, userId));
 
       return {
