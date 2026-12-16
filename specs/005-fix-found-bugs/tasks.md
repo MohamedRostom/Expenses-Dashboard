@@ -453,6 +453,64 @@ Files: `apps/api/src/adapters/session-store.ts`, `apps/api/src/middleware/sessio
 
 ---
 
+## Phase 19: User Story 13, every row added in Notion reaches Desk (BUG-009, P1)
+
+Files: `packages/core/src/sync/diff.ts`, `packages/core/src/sync/diff.test.ts`, `apps/api/src/services/notion.ts`, `apps/api/test/notion.test.ts`, `infra/mocks/src/notion-fake-routes.ts`, `tests/e2e/tests/notion.spec.ts`
+
+- [ ] **T101** [P] [US13] Write failing `diff` tests. With a non-null cursor, an unmatched remote row whose `lastEditedTime` is at or before `cursor.lastSyncAt` comes back as a `toLocal` create for `both` and `from_notion`, never for `to_notion` (FR-009.1). A remote row whose `expenseId` names a live local row with no `notionPageId` comes back on a new `toLink` list, with no `toLocal` create and no `toNotion` create; one naming a deleted or already-linked local row does not link (FR-009.2). A matched pair whose content is equal, with both sides changed since the cursor, produces no entry and no conflict (FR-009.4) · `packages/core/src/sync/diff.test.ts`
+- [ ] **T102** [P] [US13] Write failing API tests with the mocked Notion and a fixed clock. After a sync, a page added with a `last_edited_time` a minute before that sync finished appears in `GET /expenses` after the next sync; ten such pages all appear (Story 13 scenario 1, SC-009.1). The stored cursor equals the pass start minus two minutes (FR-009.3). An expense whose `notion_page_id` was cleared is re-linked to the page carrying its Expense ID, with no new page and no new expense (scenario 3). Two syncs in a row with no change leave the second with 0 pages written, 0 expense updates and 0 `expense_versions` rows (scenario 4, SC-009.2). An edit made in the minute the last sync finished, to a row Desk hasn't changed since, is applied (scenario 2). Extend the fake so a test can set a page's `last_edited_time`, if it can't already · `apps/api/test/notion.test.ts`, `infra/mocks/src/notion-fake-routes.ts`
+
+**⟶ Wait, then:**
+
+- [ ] **T103** [US13] In `diff()`: import every unmatched valid remote row when the direction includes `from_notion` (drop the `changedSince` gate in the last loop); first match an unmatched remote row's `expenseId` to a live, unlinked local row and return the pair on `toLink: { localId, pageId, lastEditedTime }[]`, leaving both out of the create lists; skip every matched pair whose `contentEqual` holds, on every pass, not only on a full reconcile. Update the doc comment; make T101 pass · `packages/core/src/sync/diff.ts`
+- [ ] **T104** [US13] In `syncWith`: read `t0 = clock.now()` before the first `queryDataSource`; apply `toLink` first, setting `notion_page_id` and `notion_last_edited_at` on the syncing user's own row; store `cursor = t0 − 2 min` instead of the finish time. Make T102 pass and keep the existing Notion API tests green · `apps/api/src/services/notion.ts`
+
+**⟶ Wait, then:**
+
+- [ ] **T105** [US13] e2e `ci`: with the mocked Notion, sync, add a row to the fake with an edit time a minute before that sync finished, press Sync now and find it in the month view (FR-009.5) · `tests/e2e/tests/notion.spec.ts`
+
+**Checkpoint**: a row added in Notion reaches Desk on the next sync whatever its edit time, a lost Desk link is restored by Expense ID, and back-to-back syncs write nothing.
+
+---
+
+## Phase 20: User Story 14, entries read in date order and the user can change it (BUG-010, P2)
+
+Files: `apps/web/src/utils/sort-expenses.ts` (new), `apps/web/src/utils/sort-expenses.test.ts` (new), `packages/ui/src/components/DataTable.vue`, `packages/ui/src/components/DataTable.test.ts`, `apps/web/src/views/MonthView.vue`, `apps/web/src/views/MonthView.test.ts`, `tests/e2e/tests/month-sort.spec.ts` (new), month view visual baselines
+
+- [ ] **T106** [US14] Before building, run `Skill: redesign-existing-projects` on the month view's entries panel at 360 and 1280 wide; keep its findings for the commit's "Design tools" section · `apps/web/src/views/MonthView.vue`
+- [ ] **T107** [P] [US14] Write failing unit tests for a pure `sortExpenses(list, order)` and `parseOrder(stored)`. The default order is expense date newest first, with same-date ties by id newest first (FR-010.1). Date ascending reverses it. Amount descending and ascending compare `amountDefault` minor units, with ties by date and then id (FR-010.2). `parseOrder` returns the default for a missing or unreadable value (FR-010.4) · `apps/web/src/utils/sort-expenses.test.ts`
+- [ ] **T108** [P] [US14] Write failing `DataTable` tests for the column mode. A column marked `sortable` renders its header as a button. The sorted column carries `aria-sort` `descending` or `ascending`, and the other sortable column `none`. Activating a header emits the new order: descending for a column that isn't the current sort, flipped for the current one (FR-010.2). The category mode is unchanged · `packages/ui/src/components/DataTable.test.ts`
+- [ ] **T109** [P] [US14] Write failing month view tests. Entries added out of date order render newest date first; this one fails against today's code (FR-010.1). The order applies after the search and category filters and before the shown-rows limit (FR-010.5). A stored order is read on mount and written on change (FR-010.4). Below 480 px a native Sort select with Newest first, Oldest first, Largest first and Smallest first appears beside the Category filter and drives the same order (FR-010.3) · `apps/web/src/views/MonthView.test.ts`
+
+**⟶ Wait, then:**
+
+- [ ] **T110** [P] [US14] Add `sortExpenses` and `parseOrder`; make T107 pass · `apps/web/src/utils/sort-expenses.ts`
+- [ ] **T111** [P] [US14] Give `BoardColumn` an optional `sortable`, and `DataTable`'s column mode a `sort` model, reusing the category mode's header button, `aria-sort` and focus styles. Use `Skill: impeccable` and `Skill: design-taste-frontend` while building; make T108 pass · `packages/ui/src/components/DataTable.vue`
+
+**⟶ Wait, then:**
+
+- [ ] **T112** [US14] In the month view: sort `filteredExpenses` with `sortExpenses` before `shownExpenses` slices it; mark Date and Amount sortable; keep the order in `localStorage` under one key; below 480 px show the native Sort select beside the Category filter, bound to the same order. Make T109 pass · `apps/web/src/views/MonthView.vue`
+- [ ] **T113** [US14] e2e `ci`: seed a month out of date order and check it reads newest first; sort by Date and Amount from the keyboard and check the order and `aria-sort`; reload and check the order stays; at 360 px pick from the Sort select; axe passes (Story 14 scenarios 1–7, SC-010.1 to SC-010.3) · `tests/e2e/tests/month-sort.spec.ts`
+
+**⟶ Wait, then:**
+
+- [ ] **T114** [US14] After building, run `npx -y impeccable@4.1.0 detect` on the changed files and on `/` at 360 and 1280 (zero non-advisory findings, or each justified); refresh the month view's visual baselines through the CI visual workflow; run the `impeccable-finish-reviewer` agent and fix what it raises. The commit carries a "Design tools" section listing what ran and what changed · `apps/web/src/views/MonthView.vue`, `packages/ui/src/components/DataTable.vue`, month view visual baselines
+
+**Checkpoint**: the month's entries read newest date first, sort by date or amount either way at any width, and keep the chosen order across reloads and months.
+
+---
+
+## Phase 21: Polish (BUG-009, BUG-010)
+
+Files: `CHANGELOG.md`, `specs/005-fix-found-bugs/spec.md`
+
+- [ ] **T115** [P] Add the BUG-009 and BUG-010 `[Unreleased] → Fixed` lines · `CHANGELOG.md`
+- [ ] **T116** Run the definition-of-done checks locally: lint, typecheck, `pnpm test:unit`, the API suite (coverage not below 85 % on `core` and `api`), `worker:build`, and `pnpm test:e2e --project=ci` at `--workers=2` · repository root
+- [ ] **T117** After the release passes the staging smoke, set the BUG-009 and BUG-010 register rows to `Fixed in vX.Y.Z` · `specs/005-fix-found-bugs/spec.md`
+- [ ] **T118** `needs-rostom`: on production, after the first sync on the fixed release, check that Desk's total for every month equals the Notion table's, with no row edited by hand (SC-009.3) · production Desk, Notion "💷 Expenses-updated"
+
+---
+
 ## Dependencies & Execution Order (BUG-002 to BUG-006)
 
 - **Phase 9** (foundational, BUG-002): no dependency on BUG-001's open tasks. Wave 1 (T048, T049) blocks Wave 2 (T050, T051), which blocks Wave 3 (T052, T053), which blocks T054.
@@ -465,3 +523,7 @@ Files: `apps/api/src/adapters/session-store.ts`, `apps/api/src/middleware/sessio
 - **Phase 16** (US11, BUG-007): independent. T085 → T086, then T087.
 - **Phase 17** (PR #52 review fixes): T088 ∥ T089, then T090, then T091; T092 any time; T093 is Rostom's.
 - **Phase 8** (Stage 2 cut-over, T044) stays the last task of this spec, after Phases 9–18.
+
+## Dependencies & Execution Order (BUG-009, BUG-010)
+
+Phases 19 and 20 share no file, so they can run in parallel. In Phase 19, T101 and T102 come first and must fail; T103 comes next, then T104, which needs T103's `toLink`; T105 comes last. In Phase 20, T106 runs first; T107, T108 and T109 run together and must each fail; T110 and T111 run in parallel; T112 waits for both; T113 follows T112, and T114 comes before the commit. Phase 21 follows both phases: T115 can land any time, T116 runs before anything is pushed, T117 after the staging smoke and T118 after the production release. The smallest useful release is Phase 19 alone, since it is what stops expenses going missing.
