@@ -30,6 +30,7 @@ A bug belongs here when it was found on a deployed environment (preview, staging
 | BUG-006 | Staging health check fails when the machine wakes from auto-stop | 2026-11-29, staging Fly logs | Staging (production shares `infra/fly/fly.toml`) | Low — a failed check and a slow first request after idle; in-process jobs pause while stopped | Open |
 | BUG-007 | A failed Notion sync shows the raw database error, with its SQL and the user's id, under Connectors "Last error" | 2026-11-29, while testing the BUG-002 fix locally | Every environment with Notion configured | Medium — internal query text and ids reach the screen | Open |
 | BUG-008 | The app takes about 12 s to show the month after an idle spell, and about 3.6 s when warm; widget weather can be hours old when the page opens | 2026-11-29, measured on the PR #52 preview | Every Fly environment (staging, production, previews) | Medium — slow first paint on every visit, stale widgets | Open |
+| BUG-009 | Rows added in Notion after the first sync never reach Desk unless someone edits them later | 2026-12-16, on production | Every environment with Notion configured | High — expenses go missing from Desk's totals with no warning | Open (promoted urgent 2026-12-16) |
 
 ### BUG-001 diagnosis (recorded 2026-09-26)
 
@@ -67,6 +68,12 @@ Staging runs one machine with `auto_stop_machines = "stop"` and `min_machines_ru
 
 Measured on the PR #52 preview with Chrome's performance trace, `fly logs` and `fly ssh`. Waking a stopped machine takes 8.3 s: 0.7 s for the VM, about 4 s for Node to start and connect, about 3 s for migrations and 0.8 s for the first query. The database is Neon in us-east-2 and the app runs in Fly's lhr, so each query costs about 85 ms (`/healthz`, one `SELECT 1`, takes 88 ms), and requests that run 6 to 12 queries in series take 0.5 to 1.1 s. Every signed-in request spends three of them in the session middleware (read the session, update it, read the user). The web app loads in four rounds, each waiting for the last: `/me`, then `/flags`, then the month view's chunk and data, then the widget strip's chunk and data. Weather readings are refreshed by an hourly in-process job that stops with the machine, and the web app asks for a refresh only when a hidden tab returns, although spec 003 R7 says it should on open. Hashed assets are served with no `Cache-Control` and no compression.
 
+### BUG-009 diagnosis (recorded 2026-12-16)
+
+Rostom's production Desk is linked to the Notion table "💷 Expenses-updated". On 2026-12-16 at 21:07 UTC, 21 December rows worth £293.00 were copied into that table. After Sync now ("Synced (8 applied, 0 skipped)"), Desk's December showed 9 entries totalling £1,417.77. That is exactly what the table held before 21:07: 6 rows added in Notion on 6 Dec, the rent added in Desk on 15 Dec and 2 phone captures. None of the 21 came in, and none was counted as skipped. Changing a field on one of them ("Mosque") and syncing again brought it in.
+
+Three things combine. After the first sync, `diff()` in `packages/core/src/sync/diff.ts` imports an unlinked Notion row only when its `last_edited_time` is later than the connection's cursor. `syncWith` in `apps/api/src/services/notion.ts` sets that cursor to the time the pass finishes. And Notion rounds `created_time` and `last_edited_time` down to the minute ([changelog](https://developers.notion.com/changelog/last-edited-time-is-now-rounded-to-the-nearest-minute)). So a row added in the minute a sync finishes, or added after a pass has read the table but before it finishes, carries an edit time at or before the new cursor. Every later pass treats it as old and leaves it out until someone edits it. The same window drops a Notion edit to a row Desk already has. Ruled out: paging (the client passes `start_cursor`), the row layout (all 117 rows in the table are readable) and the sync direction (rows added in Notion before the table was linked were imported).
+
 ## Clarifications
 
 ### Session 2026-09-26
@@ -92,6 +99,16 @@ Answers chosen by the agent while planning BUG-002, open to Rostom's veto, check
 - Q: Where does a table Desk creates go? → A: At the top level of the user's Notion workspace, private to them, named "Expenses". The user can move or rename it in Notion afterwards without breaking sync.
 - Q: Does creating a table also link it? → A: Yes, in one action, with the sync direction the user chose.
 - Q: Will Desk ever rename, retype or remove a column in the user's table? → A: No. Fixing a table only adds the missing columns.
+
+### Session 2026-12-16 (BUG-009)
+
+Decided with Rostom while diagnosing BUG-009 on production, except where marked as the agent's call.
+
+- Q: Which fix: import every unlinked Notion row on each sync, move the sync marker back, or both? → A: Both (Rostom). The first brings in the rows already lost without anyone editing them; the second closes the same gap for edits.
+- Q: Does BUG-009 wait for specs 001–004? → A: No. Rostom promoted it as urgent, because expenses go missing without warning.
+- Q: How far back does the marker go? → A: Two minutes before the pass started (agent's call). Notion's minute rounding needs one; the second covers clock drift between Fly and Notion. A wider window costs only a re-comparison, because a pair whose content already matches is left alone (FR-009.4).
+- Q: Which Desk expense can a Notion row's Expense ID claim? → A: Only one that isn't deleted and has no Notion link (agent's call). Deleted expenses keep today's behaviour, and a row duplicated in Notion, which copies the Expense ID, is a new expense rather than a second link to the first.
+- Q: What about the rows copied into Notion twice on 16 Dec? → A: Rostom deletes the duplicates in Notion before the fix reaches production; otherwise the first sync imports them too. Desk does not look for duplicates by content.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -286,6 +303,24 @@ A signed-in user opens Desk. The month's figures appear without waiting on one r
 
 ---
 
+### User Story 13 - Every row added in Notion reaches Desk (BUG-009, Priority: P1)
+
+A user adds expenses in Notion, one at a time or many at once, while Desk syncs in the background. Every readable row appears in Desk after the next sync, whenever it was added, and edits made in Notion come through the same way.
+
+**Why this priority**: Missing rows make Desk's totals, budgets and forecast wrong, and nothing on screen says anything is missing.
+
+**Independent Test**: In the API suite with the mocked Notion, run a sync, add a page whose edit time is a minute before that sync finished, sync again and list the month's expenses.
+
+**Acceptance Scenarios**:
+
+1. **Given** a linked table and a finished sync, **When** a row appears in Notion with an edit time at or before that sync's finish, **Then** the next sync imports it.
+2. **Given** a finished sync and an expense Desk hasn't changed since, **When** its Notion row is edited in the minute that sync finished, **Then** the next sync applies the edit.
+3. **Given** an expense Desk created whose Notion link was never saved, **When** the next sync finds the Notion row carrying its Expense ID, **Then** Desk links the two and neither side gets a copy.
+4. **Given** two syncs in a row with no change on either side, **When** the second runs, **Then** it writes nothing to Notion or Desk and records no conflict.
+5. **Given** rows lost before the fix, **When** the first sync on the fixed release runs, **Then** they appear in Desk without anyone editing them.
+
+---
+
 ### Edge Cases
 
 - A connect attempt returns to the dashboard after the user signed out, or signed in as a different account, in between: nothing is stored and the user sees the expired-attempt message.
@@ -300,6 +335,8 @@ A signed-in user opens Desk. The month's figures appear without waiting on one r
 - Tables in Notion's trash are never offered.
 - Choosing Create twice: the action is disabled while it runs, so a second table is made only if the user asks again after the first finishes.
 - An account already connected through a provider whose credentials were later removed: the account stays listed, and its Reconnect answers with a readable "not available on this server" error instead of starting a flow that can't finish.
+- A row duplicated in Notion copies its Expense ID. The copy is imported as a new expense, and the original stays linked to its Desk expense (BUG-009).
+- A Notion edit made within a minute after a sync pulled an earlier edit of the same row can still lose the tie-break to Desk's copy, because Notion's rounded edit time sorts before Desk's. The overwritten version is kept as a sync conflict in the expense's history. The conflict rules come from spec 001 and are unchanged here (BUG-009).
 
 ## Requirements *(mandatory)*
 
@@ -344,6 +381,11 @@ A signed-in user opens Desk. The month's figures appear without waiting on one r
 - **FR-008.3**: Opening the month view MUST ask for a widget refresh when any reading is older than an hour, and `POST /widgets/refresh` MUST fetch the caller's due readings before it answers.
 - **FR-008.4**: Hashed assets MUST be served compressed with a one-year immutable cache; every other file MUST be `no-cache`.
 - **FR-008.5**: Putting the app and the database in one region, and suspending instead of stopping idle machines, are Rostom's decisions (region move, cost); see T099 and T100.
+- **FR-009.1**: When the sync direction includes Notion to Desk, every sync MUST import each readable Notion row that isn't linked to a Desk expense, whatever its edit time.
+- **FR-009.2**: A Notion row whose Expense ID names a Desk expense that isn't deleted and has no Notion link MUST be linked to that expense instead of imported, and that expense MUST NOT be created again in Notion.
+- **FR-009.3**: A successful pass MUST set the connection's sync marker to two minutes before the pass started, not to the time it finished.
+- **FR-009.4**: A linked pair whose expense content already matches MUST produce no write on either side and no conflict, whatever their timestamps.
+- **FR-009.5**: Each scenario in Story 13 MUST be covered by an automated test. FR-009.1 and FR-009.3 MUST each have a test that fails against today's code before the fix is written, and an e2e `ci` scenario MUST cover scenario 1 through the month view.
 
 ### Key Entities
 
@@ -375,6 +417,9 @@ A signed-in user opens Desk. The month's figures appear without waiting on one r
 - **SC-007.1**: After a sync fails on a database write, Connectors' Last error and the API's `lastError` contain no SQL text and no user id.
 - **SC-008.1**: On the preview with a warm machine, every request the month view needs has started within one round trip of `/me` returning (two rounds instead of four).
 - **SC-008.2**: A weather reading two hours old is replaced within a few seconds of opening the month view.
+- **SC-009.1**: In the API suite, 10 of 10 Notion rows given an edit time at or before the last sync's finish appear in Desk after the next sync.
+- **SC-009.2**: Of two syncs in a row with no change, the second writes 0 Notion pages, 0 expense updates and 0 versions.
+- **SC-009.3**: On production, after the 16 Dec duplicates are removed, the first sync on the fixed release brings Desk's total for every month level with the Notion table's, with no row edited by hand.
 
 ## Assumptions
 
@@ -386,3 +431,4 @@ A signed-in user opens Desk. The month's figures appear without waiting on one r
 - BUG-002 changes only how a table is found, fixed, created and linked. The expense layout, sync and conflict handling are unchanged. The Notion integration already has the insert-content capability that creating a table needs (`docs/runbooks/notion-integration.md`).
 - BUG-003 needs an owner step outside code: create the Google panels OAuth client (Calendar API enabled, `calendar.readonly` on the consent screen, redirect URIs `https://ros-desk-staging.fly.dev/connections/google/callback` and the production equivalent), and likewise the Microsoft app registration, then add `STAGING_`/`PRODUCTION_` repository secrets for each pair. Google keeps an unverified app in testing mode with up to 100 named test users until its verification is done; Gmail stays behind `panels.google_mail` and the CASA assessment (ADR-0004).
 - Work on this spec starts after specs 001–004 are finished, per Rostom's instruction of 2026-09-26.
+- BUG-009 changes only which rows a sync reads and where its marker goes. How a row maps to an expense, the conflict rules and when syncs run (every 5 minutes, and 10 seconds after a write) are unchanged. Notion rounds edit and creation times down to the minute, per its changelog as checked on 2026-12-16.
