@@ -1,8 +1,8 @@
 # ADR-0012: EODHD as the stock price source, owner-only until licensed
 
-**Status:** Proposed. The provider was chosen **by default**, not by the owner (see Decision).
+**Status:** Accepted 2026-12-05.
 **Date:** 2026-12-04
-**Deciders:** pending Rostom (owner). The default was taken by the agent after a 10-minute unanswered question.
+**Deciders:** Rostom (owner).
 **Relates to:** ADR-0002 (providers), ADR-0005 (weather source, same shape), ADR-0010 (in-process cache), `specs/008-stock-charts/spec.md`, `specs/008-stock-charts/research.md` R1–R2
 
 ## Context
@@ -17,11 +17,11 @@ Use EODHD (`https://eodhd.com/api`), with the key in the `api_token` query param
 
 Run it on the **free tier** (20 calls a day). Switch `widgets.stocks` on **for Rostom's account only** (`pnpm flags set widgets.stocks --user <email> on`), which is personal use under any reading of the terms. The budget (`STOCKS_DAILY_CALLS`, default 20) is counted before every call. Tracked listings are capped at 70 % of it, and a 402 or 429 pauses the source as the weather source is paused.
 
-This was option A of three put to Rostom on 2026-12-04. He did not answer within ten minutes, so it was applied by default under his standing instruction. It is not his decision until he accepts this ADR.
+This was option A of three put to Rostom on 2026-12-04. It was applied by default after ten unanswered minutes, and Rostom confirmed it on 2026-12-05 ("keep the free tier"), rejecting a paid EODHD plan (about $20 a month) and Twelve Data Grow (about $29 a month) for now.
 
 ## Before switching it on for everyone
 
-One of these must be true, and recorded here when this ADR is accepted:
+One of these must be true, and recorded here, before `widgets.stocks` is switched on for anyone but Rostom:
 
 1. EODHD confirms in writing that a free-tier key may serve a public multi-user app with server-side daily caching (support@eodhistoricaldata.com), or
 2. a paid EODHD plan is bought (about $20 a month per the research), and `STOCKS_DAILY_CALLS` is raised to its limit, or
