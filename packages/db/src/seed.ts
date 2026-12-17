@@ -34,6 +34,7 @@ const DEFAULT_FLAGS: { key: string; description: string }[] = [
     description: 'Background motion, motion colour, panel and pause controls',
   },
   { key: 'appearance.event_horizon', description: 'Event horizon background preset (spec 007)' },
+  { key: 'charts.year_lines', description: 'Year view line chart (spec 009)' },
   { key: 'widgets.currency', description: 'Currency dashboard widget' },
   { key: 'widgets.weather', description: 'Weather dashboard widget' },
   { key: 'widgets.sunrise', description: 'Sunrise and sunset dashboard widget' },
