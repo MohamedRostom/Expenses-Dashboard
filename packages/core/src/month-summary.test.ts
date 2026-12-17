@@ -127,6 +127,14 @@ describe('yearSummary categories', () => {
     expect(yearSummary(rows, cats, '2026').categories.map((c) => c.id)).toEqual(['misc', 'food']);
   });
 
+  it('keeps input order for equal totals, whichever month spends first', () => {
+    const rows = [
+      exp({ categoryId: 'misc', expenseDate: '2026-01-05', amountDefault: 500 }),
+      exp({ categoryId: 'food', expenseDate: '2026-02-05', amountDefault: 500 }),
+    ];
+    expect(yearSummary(rows, cats, '2026').categories.map((c) => c.id)).toEqual(['food', 'misc']);
+  });
+
   it("category months plus uncategorised spend equal each month's spent", () => {
     const row = fc.record({
       categoryId: fc.constantFrom<string | null>('food', 'misc', null),
