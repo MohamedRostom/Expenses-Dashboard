@@ -760,18 +760,14 @@ describe('Notion OAuth + connection', () => {
     const measure = async (n: number) => {
       const user = await connect(`notion-conflict-${n}@test.com`, 'to_notion');
       for (let i = 0; i < n; i++) {
-        const res = await user.post('/expenses', {
-          description: `Local ${n} ${i}`,
-          amount: { minor: 100, currency: 'GBP' },
-          date: '2026-09-10',
-          categoryId: null,
-          paidWith: 'card',
-          kind: 'variable',
-        });
-        const { expense } = (await res.json()) as { expense: { id: string } };
+        // Through the service, not POST /expenses: that route's 10 s debounced sync could run
+        // inside the other measurement's window and add its queries to the count.
+        const expense = await addExpense(user.userId, `Local ${n} ${i}`);
         // remote edited after the local row, content differs: a conflict the remote side wins,
         // which a to_notion-only connection records but does not apply.
         const page = await h.notionFake.createPage('ds', remoteProps(`Remote ${n} ${i}`, null));
+        // Pinned later: stamped in the same millisecond as the expense, a tie goes to Desk.
+        h.notionFake.setEditTime(page.id, '2099-01-01T00:00:00.000Z');
         await h.db
           .update(expensesTable)
           .set({ notionPageId: page.id })
@@ -823,9 +819,10 @@ describe('Notion OAuth + connection', () => {
     expect(rows.length).toBeGreaterThan(0);
   });
 
-  // Spec 005 BUG-007 (FR-007.1, SC-007.1): a sync that fails on a database write shows a fixed
-  // message, never Drizzle's "Failed query: … params: …" with the user's id in it.
-  it('a sync that fails on a database write stores a fixed message, not the query or the user id', async () => {
+  // Spec 005 BUG-007 (FR-007.1, SC-007.1): a row that fails on a database write shows nothing of
+  // Drizzle's "Failed query: … params: …" (with the user's id in it). Since BUG-009 that failure
+  // no longer stops the pass: the sync stays connected and counts the row as skipped.
+  it('a row that fails on a database write is skipped, with no query or user id in the response', async () => {
     const user = await connect('notion-sync-dberror@test.com', 'from_notion');
     // Amount 0 passes the mapping but breaks expenses_amount_original_nonzero on insert.
     const page = await h.notionFake.createPage('ds', {
@@ -834,16 +831,14 @@ describe('Notion OAuth + connection', () => {
     });
     const synced = (await (await user.post('/notion/sync')).json()) as {
       status: string;
+      skipped: number;
       lastError: string | null;
     };
     await h.notionFake.archivePage(page.id);
-    expect(synced.status).toBe('error');
-    expect(synced.lastError).toBe('An unexpected error stopped the sync.');
-    const { connection: conn } = (await (await user.get('/notion/connection')).json()) as {
-      connection: { lastError: string | null };
-    };
-    expect(conn.lastError).toBe('An unexpected error stopped the sync.');
-    expect(JSON.stringify([synced, conn])).not.toMatch(
+    expect(synced.status).toBe('connected');
+    expect(synced.skipped).toBeGreaterThanOrEqual(1);
+    expect(synced.lastError).toBeNull();
+    expect(JSON.stringify(synced)).not.toMatch(
       new RegExp(`${user.userId}|Failed query|insert into`, 'i'),
     );
   });
@@ -1110,7 +1105,7 @@ describe('Notion token renewal and revoke', () => {
   });
 
   // PR #52 D5: a failed sync write logs the error name and SQLSTATE, never the message.
-  it('a sync that fails on a database write logs one line with errorKind and no user id', async () => {
+  it('a row that fails on a database write logs one line with errorKind and no user id', async () => {
     const { svc, logged } = rig();
     const id = await connected(svc, 'notion-sync-errorkind@test.com');
     await h.db
@@ -1128,14 +1123,44 @@ describe('Notion token renewal and revoke', () => {
     });
     logged.length = 0;
     try {
-      expect((await svc.syncNow(id)).status).toBe('error');
+      expect((await svc.syncNow(id)).status).toBe('connected');
     } finally {
       await h.notionFake.archivePage(page.id);
     }
-    const lines = logged.filter((e) => e.event === 'notion.sync' && e.outcome === 'failed');
+    const lines = logged.filter((e) => e.event === 'notion.sync' && e.outcome === 'row_failed');
     expect(lines).toHaveLength(1);
     expect(lines[0]!.errorKind).toMatch(/^\w+:23514$/);
     expect(JSON.stringify(logged)).not.toContain(id);
+  });
+
+  // BUG-007 still holds for a failure outside the per-row loop: the pass stops with a fixed
+  // message, and neither the stored error nor the log carries the query or the user id.
+  it('a sync that fails outside a row stores a fixed message and logs no query or user id', async () => {
+    const { svc, logged } = rig();
+    const id = await connected(svc, 'notion-sync-pass-fails@test.com');
+    await h.db
+      .update(notionConnections)
+      .set({ direction: 'to_notion' })
+      .where(eq(notionConnections.userId, id));
+    await addExpense(id, 'Pushed');
+    // The version write after a page is created sits outside the per-row loop.
+    const insert = vi.spyOn(h.db, 'insert').mockImplementation(() => {
+      throw new Error(`Failed query: insert into "expense_versions" params: ${id}`);
+    });
+    logged.length = 0;
+    try {
+      expect((await svc.syncNow(id)).status).toBe('error');
+    } finally {
+      insert.mockRestore();
+    }
+    const [conn] = await h.db
+      .select()
+      .from(notionConnections)
+      .where(eq(notionConnections.userId, id));
+    expect(conn!.lastError).toBe('An unexpected error stopped the sync.');
+    const lines = logged.filter((e) => e.event === 'notion.sync' && e.outcome === 'failed');
+    expect(lines).toHaveLength(1);
+    expect(JSON.stringify([conn!.lastError, logged])).not.toMatch(new RegExp(`${id}|Failed query`));
   });
 
   // PR #49 review: a new workspace's database can't hold the old workspace's pages.
@@ -1383,7 +1408,80 @@ describe('Notion sync cursor and relinking (BUG-009)', () => {
       .where(eq(expensesTable.userId, user.userId));
     // (pages other tests left in the shared fake may be imported; none may copy this one)
     expect(all.filter((e) => e.description === 'Relink me')).toHaveLength(1);
+    const versions = await h.db
+      .select()
+      .from(expenseVersions)
+      .where(eq(expenseVersions.expenseId, expense.id));
+    expect(
+      versions.some(
+        (v) =>
+          v.source === 'notion' &&
+          (v.snapshot as { relinkedPageId?: string }).relinkedPageId === pageId,
+      ),
+    ).toBe(true);
     await h.notionFake.archivePage(pageId);
+  });
+
+  it('settles a relinked expense whose page differs: the newer side wins, no new page or expense', async () => {
+    const user = await connectBoth('notion-relink-differs@test.com');
+    const expense = await addExpense(user.userId, 'Differs');
+    await syncAt(user, T0);
+    const [linked] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, expense.id));
+    const pageId = linked!.notionPageId!;
+    // Notion holds 5.00 and was edited last; Desk still holds 9.00. Link and cursor both lost.
+    await h.notionFake.updatePage(pageId, page('Differs', expense.id));
+    h.notionFake.setEditTime(pageId, '2099-01-01T00:00:00.000Z');
+    await h.db
+      .update(expensesTable)
+      .set({ notionPageId: null })
+      .where(eq(expensesTable.id, expense.id));
+    await h.db
+      .update(notionConnections)
+      .set({ cursor: null })
+      .where(eq(notionConnections.userId, user.userId));
+
+    const created = vi.spyOn(h.notionFake, 'createPage');
+    await syncAt(user, at(MIN));
+    expect(created).not.toHaveBeenCalled();
+    created.mockRestore();
+
+    const [after] = await h.db.select().from(expensesTable).where(eq(expensesTable.id, expense.id));
+    expect(after!.notionPageId).toBe(pageId);
+    expect(after!.amountOriginal).toBe(500);
+    const all = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.userId, user.userId));
+    expect(all.filter((e) => e.description === 'Differs')).toHaveLength(1);
+    await h.notionFake.archivePage(pageId);
+  });
+
+  it('one row whose import throws does not stop the pass: the good row imports, status stays connected, the cursor advances', async () => {
+    const user = await connectBoth('notion-bad-row@test.com');
+    const bad = await h.notionFake.createPage('ds', {
+      ...page('Bad date'),
+      Date: { date: { start: '2026-13-45' } }, // maps fine, Postgres refuses it on insert
+    });
+    const good = await h.notionFake.createPage('ds', page('Good row'));
+    const res = await (async () => {
+      h.clock.set(T0);
+      const r = await user.post('/notion/sync');
+      expect(r.status).toBe(200);
+      return (await r.json()) as { status: string; skipped: number };
+    })();
+    expect(res.status).toBe('connected');
+    expect(res.skipped).toBeGreaterThanOrEqual(1); // other tests' pages may linger in the shared fake
+    const seen = await descriptions(user);
+    expect(seen).toContain('Good row');
+    expect(seen).not.toContain('Bad date');
+    const row = await rowFor(user.userId);
+    expect(row!.status).toBe('connected');
+    expect(row!.cursor!.getTime()).toBe(T0.getTime() - 2 * MIN);
+    await h.notionFake.archivePage(bad.id);
+    await h.notionFake.archivePage(good.id);
   });
 
   it('two syncs in a row: the second writes 0 pages, 0 expense updates and 0 versions (SC-009.2)', async () => {

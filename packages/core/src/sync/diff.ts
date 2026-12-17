@@ -104,7 +104,10 @@ function includes(direction: Direction, side: 'to_notion' | 'from_notion'): bool
  *
  * Every unmatched remote row is imported when the direction includes `from_notion`, whatever its
  * edit time: the cursor only decides which matched pairs changed. A matched pair whose content
- * is already equal is skipped on every pass.
+ * is already equal is skipped on every pass. A relinked pair is compared in the same pass as its
+ * link. When content differs and neither side moved since the cursor, the pair is settled now:
+ * newer side wins under `both`, the allowed side is written under a one-way direction (no conflict
+ * is recorded there, since the other side may never be written).
  */
 export function diff(
   local: LocalRow[],
@@ -139,23 +142,32 @@ export function diff(
     local.filter((l) => !l.notionPageId && !l.deletedAt).map((l) => [l.id, l]),
   );
   const linkedLocalIds = new Set<string>();
-  for (const r of validRemote) {
+  // Duplicate Expense IDs: the oldest page (then the smallest page id) is the one relinked, so
+  // the choice doesn't depend on Notion's return order. Imports keep that order.
+  const candidates = [...validRemote].sort(
+    (a, b) =>
+      (a.lastEditedTime < b.lastEditedTime ? -1 : a.lastEditedTime > b.lastEditedTime ? 1 : 0) ||
+      (a.pageId < b.pageId ? -1 : a.pageId > b.pageId ? 1 : 0),
+  );
+  for (const r of candidates) {
     const l = r.expenseId ? relinkable.get(r.expenseId) : undefined;
     if (!l || linkedPageIds.has(r.pageId) || linkedLocalIds.has(l.id)) continue;
     linkedLocalIds.add(l.id);
     toLink.push({ localId: l.id, pageId: r.pageId, lastEditedTime: r.lastEditedTime });
   }
-  const linkedPages = new Set(toLink.map((t) => t.pageId));
+  const relinkPage = new Map(toLink.map((t) => [t.localId, t.pageId]));
 
   const remoteByPageId = new Map(validRemote.map((r) => [r.pageId, r]));
   const matchedPageIds = new Set<string>();
 
   const changedSince = (iso: string) => cursor === null || iso > cursor.lastSyncAt;
 
-  for (const l of local) {
+  for (const l0 of local) {
+    // A row being relinked this pass is compared against its page like any matched pair.
+    const pageId = l0.notionPageId ?? relinkPage.get(l0.id) ?? null;
+    const l = pageId && !l0.notionPageId ? { ...l0, notionPageId: pageId } : l0;
     if (!l.notionPageId) {
-      // No remote link yet: a create candidate for Notion (unless it is about to be re-linked).
-      if (linkedLocalIds.has(l.id)) continue;
+      // No remote link yet: a create candidate for Notion.
       if (includes(direction, 'to_notion') && !l.deletedAt) {
         toNotion.push({ row: l, op: 'create' });
       }
@@ -202,29 +214,32 @@ export function diff(
 
     const localChanged = changedSince(l.updatedAt);
     const remoteChanged = changedSince(r.lastEditedTime);
+    // Neither side moved since the cursor yet the content differs: a pair never compared since
+    // its link was made, or a write that failed. Settle it now or it would differ for good.
+    const stale = !localChanged && !remoteChanged;
 
-    if (localChanged && remoteChanged) {
+    if ((localChanged && remoteChanged) || (stale && direction === 'both')) {
       // Both sides moved since the cursor (or this is a full reconcile pass): compare
       // timestamps directly. Tie goes to Desk (local). Comparison is on ISO strings, which
       // sort lexicographically the same as chronologically — correct regardless of which
       // machine's clock is skewed.
       const winner: 'local' | 'remote' = l.updatedAt >= r.lastEditedTime ? 'local' : 'remote';
-      conflicts.push({ local: l, remote: r, winner });
+      conflicts.push({ local: l0, remote: r, winner });
       if (winner === 'local' && includes(direction, 'to_notion')) {
         toNotion.push({ row: l, op: 'update' });
       } else if (winner === 'remote' && includes(direction, 'from_notion')) {
         toLocal.push({ row: r, op: 'update' });
       }
-    } else if (localChanged && includes(direction, 'to_notion')) {
+    } else if ((localChanged || stale) && includes(direction, 'to_notion')) {
       toNotion.push({ row: l, op: 'update' });
-    } else if (remoteChanged && includes(direction, 'from_notion')) {
+    } else if ((remoteChanged || stale) && includes(direction, 'from_notion')) {
       toLocal.push({ row: r, op: 'update' });
     }
   }
 
   if (includes(direction, 'from_notion')) {
     for (const r of validRemote) {
-      if (matchedPageIds.has(r.pageId) || linkedPages.has(r.pageId)) continue;
+      if (matchedPageIds.has(r.pageId)) continue;
       // Unmatched remote row: always an import. Its edit time says nothing about whether Desk
       // has seen it (a row can be edited before the pass that would have found it).
       toLocal.push({ row: r, op: 'create' });

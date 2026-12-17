@@ -289,5 +289,104 @@ describe('diff', () => {
       const result = diff([l], [r], cursor, 'both');
       expect(result.toNotion).toEqual([{ row: l, op: 'archive' }]);
     });
+
+    describe('relinked and stale pairs', () => {
+      const old = '2026-09-01T00:00:00.000Z';
+
+      it('compares a relinked pair in the same pass: remote newer -> conflict and a local update, no creates', () => {
+        const l = localRow({ id: 'exp-9', updatedAt: '2026-09-02T00:00:00.000Z' });
+        const r = remoteRow({
+          pageId: 'p9',
+          expenseId: 'exp-9',
+          lastEditedTime: '2026-09-03T00:00:00.000Z',
+          amountOriginal: 999,
+        });
+        const result = diff([l], [r], null, 'both');
+        expect(result.toLink).toHaveLength(1);
+        expect(result.conflicts).toEqual([{ local: l, remote: r, winner: 'remote' }]);
+        expect(result.toLocal).toEqual([{ row: r, op: 'update' }]);
+        expect(result.toNotion).toEqual([]);
+      });
+
+      it('a relinked pair Desk wins carries the page id on the toNotion update row', () => {
+        const l = localRow({ id: 'exp-9', updatedAt: '2026-09-03T00:00:00.000Z' });
+        const r = remoteRow({
+          pageId: 'p9',
+          expenseId: 'exp-9',
+          lastEditedTime: '2026-09-02T00:00:00.000Z',
+          amountOriginal: 999,
+        });
+        const result = diff([l], [r], null, 'both');
+        expect(result.conflicts).toHaveLength(1);
+        expect(result.toNotion).toEqual([{ row: { ...l, notionPageId: 'p9' }, op: 'update' }]);
+        expect(result.toLocal).toEqual([]);
+      });
+
+      it('a stale pair (both sides before the cursor, content differs) is settled', () => {
+        const l = localRow({ notionPageId: 'page-1', updatedAt: old, amountOriginal: 1 });
+        const r = remoteRow({ pageId: 'page-1', lastEditedTime: '2026-09-02T00:00:00.000Z' });
+        const both = diff([l], [r], cursor, 'both');
+        expect(both.conflicts).toEqual([{ local: l, remote: r, winner: 'remote' }]);
+        expect(both.toLocal).toEqual([{ row: r, op: 'update' }]);
+
+        const toNotion = diff([l], [r], cursor, 'to_notion');
+        expect(toNotion.toNotion).toEqual([{ row: l, op: 'update' }]);
+        expect(toNotion.conflicts).toEqual([]);
+        expect(toNotion.toLocal).toEqual([]);
+
+        const fromNotion = diff([l], [r], cursor, 'from_notion');
+        expect(fromNotion.toLocal).toEqual([{ row: r, op: 'update' }]);
+        expect(fromNotion.conflicts).toEqual([]);
+        expect(fromNotion.toNotion).toEqual([]);
+      });
+
+      it('converges: once the loser holds the winner content, the next diff has no writes or conflicts', () => {
+        for (const direction of ['both', 'to_notion', 'from_notion'] as const) {
+          const l = localRow({ notionPageId: 'page-1', updatedAt: old, amountOriginal: 1 });
+          const r = remoteRow({ pageId: 'page-1', lastEditedTime: '2026-09-02T00:00:00.000Z' });
+          const first = diff([l], [r], cursor, direction);
+          const writesLocal = first.toLocal.length > 0;
+          const l2 = writesLocal ? { ...l, amountOriginal: r.amountOriginal } : l;
+          const r2 = writesLocal ? r : { ...r, amountOriginal: l.amountOriginal };
+          const second = diff([l2], [r2], cursor, direction);
+          expect(second.toNotion).toEqual([]);
+          expect(second.toLocal).toEqual([]);
+          expect(second.conflicts).toEqual([]);
+        }
+      });
+
+      it('duplicate Expense IDs: the older page (then the smaller page id) is relinked, whatever the input order', () => {
+        const l = localRow({ id: 'exp-9' });
+        const a = remoteRow({
+          pageId: 'pa',
+          expenseId: 'exp-9',
+          lastEditedTime: '2026-09-03T00:00:00.000Z',
+        });
+        const b = remoteRow({
+          pageId: 'pb',
+          expenseId: 'exp-9',
+          lastEditedTime: '2026-09-02T00:00:00.000Z',
+        });
+        const c = remoteRow({
+          pageId: 'pc',
+          expenseId: 'exp-9',
+          lastEditedTime: '2026-09-02T00:00:00.000Z',
+        });
+        const forward = diff([l], [a, b, c], cursor, 'both');
+        const backward = diff([l], [c, b, a], cursor, 'both');
+        expect(forward.toLink).toEqual([
+          { localId: 'exp-9', pageId: 'pb', lastEditedTime: '2026-09-02T00:00:00.000Z' },
+        ]);
+        expect(backward.toLink).toEqual(forward.toLink);
+        expect(forward.toLocal.filter((e) => e.op === 'create').map((e) => e.row.pageId)).toEqual([
+          'pa',
+          'pc',
+        ]);
+        expect(backward.toLocal.filter((e) => e.op === 'create').map((e) => e.row.pageId)).toEqual([
+          'pc',
+          'pa',
+        ]);
+      });
+    });
   });
 });
