@@ -151,4 +151,17 @@ describe('YearLines', () => {
       'Transport',
     ]);
   });
+
+  it('keeps the svg, tick labels and markers in one plot box with matching coordinates', async () => {
+    const { el } = await mount();
+    const plot = el.querySelector('.desk-year-lines-plot')!;
+    expect(plot.querySelector('svg')).not.toBeNull();
+    expect(plot.querySelectorAll('.desk-year-lines-tick').length).toBe(3);
+    expect(plot.querySelectorAll('[data-point]').length).toBe(
+      el.querySelectorAll('[data-point]').length,
+    );
+    const dot = plot.querySelector('[data-point][data-series="g"]') as HTMLElement;
+    expect(parseFloat(dot.style.top)).toBeCloseTo(pts(el, 'g')[0]![1], 5);
+    expect(parseFloat(dot.style.left)).toBeCloseTo((pts(el, 'g')[0]![0] / 120) * 100, 5);
+  });
 });

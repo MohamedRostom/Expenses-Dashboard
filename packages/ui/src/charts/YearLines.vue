@@ -151,57 +151,61 @@ function toggle(id: string) {
       role="group"
       :aria-label="`Monthly spend lines for the year, in ${currency}`"
     >
-      <svg
-        class="desk-year-lines-svg"
-        viewBox="0 0 120 100"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <line
+      <div class="desk-year-lines-plot">
+        <svg
+          class="desk-year-lines-svg"
+          viewBox="0 0 120 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <line
+            v-for="g in [0, 0.5, 1]"
+            :key="g"
+            class="desk-year-lines-grid"
+            x1="0"
+            x2="120"
+            :y1="y(top * g)"
+            :y2="y(top * g)"
+            vector-effect="non-scaling-stroke"
+          />
+          <polyline
+            v-for="l in lines"
+            :key="l.id"
+            :data-series="l.id"
+            :class="
+              l.id === 'total'
+                ? 'desk-year-lines-line desk-year-lines-total'
+                : 'desk-year-lines-line'
+            "
+            :points="l.points"
+            :stroke="l.colour"
+            fill="none"
+            vector-effect="non-scaling-stroke"
+          />
+        </svg>
+        <span
           v-for="g in [0, 0.5, 1]"
           :key="g"
-          class="desk-year-lines-grid"
-          x1="0"
-          x2="120"
-          :y1="y(top * g)"
-          :y2="y(top * g)"
-          vector-effect="non-scaling-stroke"
+          class="desk-year-lines-tick"
+          :style="{ top: `${y(top * g)}%` }"
+          aria-hidden="true"
+          >{{ compact(top * g) }}</span
+        >
+        <span
+          v-for="d in dots"
+          :key="d.key"
+          data-point
+          :data-series="d.id"
+          :data-over-budget="d.over ? '' : undefined"
+          :class="d.over ? 'desk-year-lines-dot desk-year-lines-diamond' : 'desk-year-lines-dot'"
+          :style="{
+            left: `${d.left}%`,
+            top: `${d.top}%`,
+            ...(d.over ? {} : { background: d.colour }),
+          }"
+          aria-hidden="true"
         />
-        <polyline
-          v-for="l in lines"
-          :key="l.id"
-          :data-series="l.id"
-          :class="
-            l.id === 'total' ? 'desk-year-lines-line desk-year-lines-total' : 'desk-year-lines-line'
-          "
-          :points="l.points"
-          :stroke="l.colour"
-          fill="none"
-          vector-effect="non-scaling-stroke"
-        />
-      </svg>
-      <span
-        v-for="g in [0, 0.5, 1]"
-        :key="g"
-        class="desk-year-lines-tick"
-        :style="{ top: `${y(top * g)}%` }"
-        aria-hidden="true"
-        >{{ compact(top * g) }}</span
-      >
-      <span
-        v-for="d in dots"
-        :key="d.key"
-        data-point
-        :data-series="d.id"
-        :data-over-budget="d.over ? '' : undefined"
-        :class="d.over ? 'desk-year-lines-dot desk-year-lines-diamond' : 'desk-year-lines-dot'"
-        :style="{
-          left: `${d.left}%`,
-          top: `${d.top}%`,
-          ...(d.over ? {} : { background: d.colour }),
-        }"
-        aria-hidden="true"
-      />
+      </div>
       <div class="desk-year-lines-cols">
         <button
           v-for="(m, i) in total"
@@ -295,15 +299,21 @@ function toggle(id: string) {
   border-radius: var(--radius-pill);
 }
 .desk-year-lines-chart {
+  --gutter: 3rem;
   position: relative;
   block-size: 10rem;
-  padding-block-end: 1.25rem;
+}
+/* One box for the svg, tick labels and markers, so every percentage resolves against the same
+   height. Excludes the 1.25rem month-label strip, the left tick gutter and a little headroom. */
+.desk-year-lines-plot {
+  position: absolute;
+  inset: 0.5rem 0 1.25rem var(--gutter);
 }
 .desk-year-lines-svg {
   position: absolute;
-  inset: 0 0 1.25rem 0;
+  inset: 0;
   inline-size: 100%;
-  block-size: calc(100% - 1.25rem);
+  block-size: 100%;
 }
 .desk-year-lines-grid {
   stroke: var(--color-fg);
@@ -320,16 +330,16 @@ function toggle(id: string) {
 }
 .desk-year-lines-tick {
   position: absolute;
-  inset-inline-start: 0;
-  transform: translateY(-100%);
+  inset-inline-end: 100%;
+  padding-inline-end: 0.4rem;
+  transform: translateY(-50%);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
   opacity: 0.6;
   pointer-events: none;
 }
-/* Markers sit over the SVG as HTML so the stretched viewBox cannot squash them. The plot area is the
-   chart minus its 1.25rem label strip. */
+/* Markers sit over the SVG as HTML so the stretched viewBox cannot squash them. */
 .desk-year-lines-dot {
   position: absolute;
   inline-size: 0.5rem;
@@ -348,7 +358,7 @@ function toggle(id: string) {
 }
 .desk-year-lines-cols {
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 var(--gutter);
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
 }
