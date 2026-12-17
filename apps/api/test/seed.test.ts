@@ -63,6 +63,7 @@ describe('db seed', () => {
       'widgets.sunrise',
       'widgets.spend_pace',
       'widgets.fixed_costs',
+      'widgets.stocks',
     ];
 
     it('seeds the widgets.* flags off, once, plus the paused_until value row', async () => {
@@ -73,15 +74,17 @@ describe('db seed', () => {
       try {
         const rows = await db.select().from(flags).where(like(flags.key, 'widgets.%'));
         expect(rows.map((r) => r.key).sort()).toEqual(
-          [...WIDGET_FLAGS, 'widgets.weather_paused_until'].sort(),
+          [...WIDGET_FLAGS, 'widgets.weather_paused_until', 'widgets.stocks_paused_until'].sort(),
         );
         expect(rows.every((r) => !r.defaultOn)).toBe(true);
         expect(rows.find((r) => r.key === 'widgets.weather_paused_until')?.value).toBeNull();
+        expect(rows.find((r) => r.key === 'widgets.stocks_paused_until')?.value).toBeNull();
 
         const [user] = await db.select().from(users).where(eq(users.email, 'e2e@desk.test'));
         const resolved = await resolveAllFlags(db, user!.id);
         expect(Object.keys(resolved)).toEqual(expect.arrayContaining(WIDGET_FLAGS));
         expect(resolved).not.toHaveProperty('widgets.weather_paused_until');
+        expect(resolved).not.toHaveProperty('widgets.stocks_paused_until');
       } finally {
         await close();
       }
@@ -104,7 +107,7 @@ describe('db seed', () => {
       }
     });
 
-    it('flagsOn switches the five widgets.* flags on but not paused_until', async () => {
+    it('flagsOn switches the six widgets.* flags on but not paused_until', async () => {
       const url = container.getConnectionUri();
       const { db, close } = createDb(url);
       try {

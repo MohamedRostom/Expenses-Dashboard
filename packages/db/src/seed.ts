@@ -39,6 +39,7 @@ const DEFAULT_FLAGS: { key: string; description: string }[] = [
   { key: 'widgets.sunrise', description: 'Sunrise and sunset dashboard widget' },
   { key: 'widgets.spend_pace', description: 'Spend pace dashboard widget' },
   { key: 'widgets.fixed_costs', description: 'Fixed costs remaining dashboard widget' },
+  { key: 'widgets.stocks', description: 'Stock charts dashboard widget' },
 ];
 
 const E2E_USER_ID = '00000000-0000-0000-0000-000000000001';
@@ -69,6 +70,14 @@ export async function seed(databaseUrl: string, opts: { load?: boolean; flagsOn?
       .values({
         key: 'widgets.weather_paused_until',
         description: 'Weather source paused until this time after a 429 (value row, not a flag)',
+        defaultOn: false,
+      })
+      .onConflictDoNothing();
+    await db
+      .insert(flags)
+      .values({
+        key: 'widgets.stocks_paused_until',
+        description: 'Stocks source paused until this time (value row, not a flag)',
         defaultOn: false,
       })
       .onConflictDoNothing();

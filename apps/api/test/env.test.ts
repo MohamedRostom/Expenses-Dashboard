@@ -27,6 +27,25 @@ describe('parseEnv', () => {
       GOOGLE_API_BASE: 'https://www.googleapis.com',
       GRAPH_API_BASE: 'https://graph.microsoft.com',
       STANDARDS_ALLOW_PRIVATE_HOSTS: false,
+      STOCKS_API_BASE: 'https://eodhd.com/api',
+      STOCKS_DAILY_CALLS: 20,
+    });
+  });
+
+  it('STOCKS_*: key optional, base and daily budget default, bad values refused', () => {
+    const env = parseEnv(required);
+    expect(env.STOCKS_API_KEY).toBeUndefined();
+    expect(env.STOCKS_API_BASE).toBe('https://eodhd.com/api');
+    expect(env.STOCKS_DAILY_CALLS).toBe(20);
+    expect(() => parseEnv({ ...required, STOCKS_API_BASE: 'not a url' })).toThrow(
+      /STOCKS_API_BASE/,
+    );
+    expect(() => parseEnv({ ...required, STOCKS_DAILY_CALLS: 'abc' })).toThrow(
+      /STOCKS_DAILY_CALLS/,
+    );
+    expect(parseEnv({ ...required, STOCKS_DAILY_CALLS: '20', STOCKS_API_KEY: 'k' })).toMatchObject({
+      STOCKS_DAILY_CALLS: 20,
+      STOCKS_API_KEY: 'k',
     });
   });
 
