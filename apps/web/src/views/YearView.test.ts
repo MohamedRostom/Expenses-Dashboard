@@ -168,6 +168,18 @@ describe('YearView Bars | Line switch (spec 009)', () => {
     expect(el.querySelector('.desk-year-lines')).toBeNull();
   });
 
+  it('keeps the active chart inside the panel the selected tab controls', async () => {
+    const el = await mountWith(true);
+    const panelOf = () =>
+      el.querySelector(
+        `#${CSS.escape(el.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('aria-controls')!)}`,
+      )!;
+    expect(panelOf().getAttribute('role')).toBe('tabpanel');
+    expect(panelOf().querySelector('.desk-year-bars')).not.toBeNull();
+    lineTab(el).click();
+    await vi.waitFor(() => expect(panelOf().querySelector('.desk-year-lines')).not.toBeNull());
+  });
+
   it('choosing Line draws the top five categories with the default lines and remembers it', async () => {
     const el = await mountWith(true);
     lineTab(el).click();

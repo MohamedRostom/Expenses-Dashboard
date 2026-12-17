@@ -173,19 +173,28 @@ function onSelectMonth(month: string) {
             ]"
             :model-value="chart"
             @update:model-value="setChart"
-          />
-          <YearLines
-            v-if="showLine"
-            :total="bars"
-            :categories="topCategories"
-            :visible="visibleLines"
-            :currency="summary.currency"
-            :current-month="currentMonth"
-            :format-money="(m) => formatMoney(m, summary!.currency)"
-            :format-month="(m) => formatMonth(m)"
-            @select="onSelectMonth"
-            @update:visible="setLines"
-          />
+          >
+            <YearLines
+              v-if="showLine"
+              :total="bars"
+              :categories="topCategories"
+              :visible="visibleLines"
+              :currency="summary.currency"
+              :current-month="currentMonth"
+              :format-money="(m) => formatMoney(m, summary!.currency)"
+              :format-month="(m) => formatMonth(m)"
+              @select="onSelectMonth"
+              @update:visible="setLines"
+            />
+            <YearBars
+              v-else
+              :months="bars"
+              :currency="summary.currency"
+              :format-money="(m) => formatMoney(m, summary!.currency)"
+              :format-month="(m) => formatMonth(m)"
+              @select="onSelectMonth"
+            />
+          </Tabs>
           <YearBars
             v-else
             :months="bars"
