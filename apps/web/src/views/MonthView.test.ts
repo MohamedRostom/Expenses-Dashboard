@@ -565,6 +565,22 @@ describe('MonthView category rows (T032)', () => {
       el = await mount();
       expect(el.textContent).not.toContain('Newest first');
     });
+
+    it('the Sort select follows the 480 px query alone, whatever the 768 px one says', async () => {
+      const only = (matching: number[]) =>
+        vi.stubGlobal('matchMedia', (q: string) => ({
+          matches: matching.includes(Number(/min-width: (\d+)px/.exec(q)?.[1])),
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }));
+      only([768]); // 480 does not match: date column hidden, so the select shows
+      let el = await mount();
+      expect(el.textContent).toContain('Newest first');
+      app?.unmount();
+      only([480]); // 480 matches, 768 does not: date column shown, no select
+      el = await mount();
+      expect(el.textContent).not.toContain('Newest first');
+    });
   });
 
   describe('spec 005 month view', () => {

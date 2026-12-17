@@ -142,13 +142,17 @@ async function loadTrend() {
 // colspan wider than what shows would add phantom columns, so the rate row counts what is visible.
 const visibleCols = ref(5); // all five columns until the queries are read
 const colQueries: MediaQueryList[] = [];
+// Must match the date column's breakpoint in packages/ui DataTable.vue's CSS.
+const DATE_MIN_WIDTH = 480;
+const dateShown = ref(true);
 function syncCols() {
   visibleCols.value = 3 + colQueries.filter((q) => q.matches).length;
+  dateShown.value = colQueries[0]?.matches ?? true;
 }
 
 onMounted(() => {
   if (typeof matchMedia === 'function')
-    for (const w of [480, 768]) {
+    for (const w of [DATE_MIN_WIDTH, 768]) {
       const q = matchMedia(`(min-width: ${w}px)`);
       q.addEventListener('change', syncCols);
       colQueries.push(q);
@@ -410,7 +414,7 @@ function onSort(s: { key: string; dir: 'asc' | 'desc' }) {
   order.value = `${s.key}-${s.dir}` as ExpenseOrder;
 }
 // Below 480 the date head is hidden (and with it its sort button), so a native select takes over.
-const narrow = computed(() => visibleCols.value === 3);
+const narrow = computed(() => !dateShown.value);
 const orderOptions = [
   { value: 'date-desc', label: 'Newest first' },
   { value: 'date-asc', label: 'Oldest first' },
