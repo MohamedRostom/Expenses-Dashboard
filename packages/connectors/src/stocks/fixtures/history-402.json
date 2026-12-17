@@ -1,0 +1,11 @@
+{
+  "request": {
+    "path": "/eod/AAPL.US"
+  },
+  "response": {
+    "status": 402,
+    "body": {
+      "message": "Payment Required. Daily API limit exceeded."
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "request": {
+    "path": "/search/vod",
+    "query": {
+      "type": "stock",
+      "limit": "15"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "Code": "VOD",
+        "Exchange": "LSE",
+        "Name": "Vodafone Group PLC",
+        "Type": "Common Stock",
+        "Country": "UK",
+        "Currency": "GBX",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "VOD",
+        "Exchange": "US",
+        "Name": "Vodafone Group Plc ADR",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "VWRL",
+        "Exchange": "LSE",
+        "Name": "Vanguard FTSE All-World UCITS ETF",
+        "Type": "ETF",
+        "Country": "UK",
+        "Currency": "GBP",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "VOD",
+        "Exchange": "F",
+        "Name": "Vodafone Group",
+        "Type": "Common Stock",
+        "Country": "Germany",
+        "Currency": "EUR",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      }
+    ]
+  }
+}

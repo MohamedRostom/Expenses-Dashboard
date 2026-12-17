@@ -1,0 +1,14 @@
+{
+  "request": {
+    "path": "/eod/AAPL.US"
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "message": "Too Many Requests"
+    },
+    "headers": {
+      "retry-after": "120"
+    }
+  }
+}

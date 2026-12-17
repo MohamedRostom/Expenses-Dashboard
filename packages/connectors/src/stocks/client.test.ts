@@ -1,0 +1,193 @@
+import { describe, expect, it, vi } from 'vitest';
+import searchApple from './fixtures/search-apple.json' with { type: 'json' };
+import searchMany from './fixtures/search-many.json' with { type: 'json' };
+import historyAapl from './fixtures/history-aapl.json' with { type: 'json' };
+import historyVod from './fixtures/history-vod-lse.json' with { type: 'json' };
+import history402 from './fixtures/history-402.json' with { type: 'json' };
+import history429 from './fixtures/history-429.json' with { type: 'json' };
+import history404 from './fixtures/history-404.json' with { type: 'json' };
+import { EodhdClient } from './client.js';
+import { StocksFake } from './fake.js';
+import { ListingGone, SourceError, SourcePaused, type StockSource } from './index.js';
+
+type Fixture = { response: { status: number; headers?: Record<string, string>; body: unknown } };
+
+function stub(fixture: Fixture) {
+  return vi.fn(
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- typed params so mock.calls carries url/init
+    async (_url: string | URL | Request, _init?: RequestInit) =>
+      new Response(JSON.stringify(fixture.response.body), {
+        status: fixture.response.status,
+        ...(fixture.response.headers ? { headers: fixture.response.headers } : {}),
+      }),
+  );
+}
+const asFetch = (f: ReturnType<typeof stub>) => f as unknown as typeof fetch;
+const client = (f: Fixture) => new EodhdClient({ apiKey: 'sekret', fetchImpl: asFetch(stub(f)) });
+
+describe.each<[string, (fixture: Fixture) => StockSource]>([
+  ['EodhdClient', client],
+  ['StocksFake', () => new StocksFake()],
+])('%s', (_name, make) => {
+  it('search keeps only US/LSE stocks and ETFs priced in USD/GBP/GBX', async () => {
+    const r = await make(searchApple).search('apple');
+    expect(r.map((x) => x.id)).toEqual(['AAPL.US', 'APLE.US', '0R2V.LSE']);
+    expect(r[0]).toEqual({
+      id: 'AAPL.US',
+      ticker: 'AAPL',
+      exchange: 'US',
+      name: 'Apple Inc',
+      unit: 'USD',
+    });
+  });
+
+  it('history returns [date, units] oldest first from adjusted_close', async () => {
+    const h = await make(historyAapl).history('AAPL.US', '2025-01-01', '2027-01-01');
+    expect(h).toHaveLength(40);
+    expect(h[0]![0] < h[39]![0]).toBe(true);
+    expect(h[0]![1]).toBe(Math.round(historyAapl.response.body[0]!.adjusted_close * 10000));
+  });
+});
+
+describe('EodhdClient', () => {
+  it('search caps at 15', async () => {
+    expect(await client(searchMany).search('a')).toHaveLength(15);
+  });
+
+  it('maps GBX history to units, weekend gap kept as is', async () => {
+    const h = await client(historyVod).history('VOD.LSE', '2026-11-26', '2026-12-01');
+    expect(h).toEqual([
+      ['2026-11-26', 724600],
+      ['2026-11-27', 728000],
+      ['2026-11-30', 731200],
+      ['2026-12-01', 729000],
+    ]);
+  });
+
+  it('sends the token in the query string only, with fmt=json and the documented paths', async () => {
+    const f = stub(historyVod);
+    await new EodhdClient({ apiKey: 'sekret', fetchImpl: asFetch(f) }).history(
+      'VOD.LSE',
+      '2026-01-01',
+      '2026-02-01',
+    );
+    const [url, init] = f.mock.calls[0]!;
+    expect(String(url)).toBe(
+      'https://eodhd.com/api/eod/VOD.LSE?from=2026-01-01&to=2026-02-01&period=d&api_token=sekret&fmt=json',
+    );
+    expect(JSON.stringify(init?.headers)).not.toContain('sekret');
+    await new EodhdClient({ apiKey: 'sekret', fetchImpl: asFetch(f) }).search('a b');
+    expect(String(f.mock.calls[1]![0])).toContain('/search/a%20b?type=stock&limit=15&');
+  });
+
+  it('402 pauses until the next 00:00 UTC', async () => {
+    const c = new EodhdClient({
+      apiKey: 'k',
+      fetchImpl: asFetch(stub(history402)),
+      now: () => new Date('2026-12-04T22:00:00Z'),
+    });
+    await expect(c.history('AAPL.US', 'a', 'b')).rejects.toMatchObject({
+      name: 'SourcePaused',
+      retryAfterMs: 2 * 3600 * 1000,
+    });
+  });
+
+  it('429 pauses per Retry-After', async () => {
+    await expect(client(history429).history('AAPL.US', 'a', 'b')).rejects.toMatchObject({
+      retryAfterMs: 120_000,
+    });
+    await expect(client(history429).history('AAPL.US', 'a', 'b')).rejects.toBeInstanceOf(
+      SourcePaused,
+    );
+  });
+
+  it('history skips rows without a numeric close or an ISO date, so one bad day never fails the listing', async () => {
+    const body = [
+      { date: '2026-12-01', adjusted_close: 7.29 },
+      { date: '2026-12-02', adjusted_close: null },
+      { date: '2026-12-03' },
+      { date: '2026-12-04', adjusted_close: '7.31' },
+      { date: '04/12/2026', adjusted_close: 7.3 },
+      { date: '2026-12-05', adjusted_close: 7.32 },
+    ];
+    const h = await client({ response: { status: 200, body } }).history('VOD.LSE', 'a', 'b');
+    expect(h).toEqual([
+      ['2026-12-01', 72900],
+      ['2026-12-05', 73200],
+    ]);
+  });
+
+  it('429 with Retry-After 0 still pauses for at least a second', async () => {
+    const r = { response: { status: 429, headers: { 'retry-after': '0' }, body: {} } };
+    await expect(client(r).history('AAPL.US', 'a', 'b')).rejects.toMatchObject({
+      retryAfterMs: 1000,
+    });
+  });
+
+  it('404 on history is ListingGone', async () => {
+    await expect(client(history404).history('GONE.US', 'a', 'b')).rejects.toBeInstanceOf(
+      ListingGone,
+    );
+  });
+
+  it('401, 5xx and network failures are SourceError', async () => {
+    for (const status of [401, 500, 503]) {
+      await expect(client({ response: { status, body: {} } }).search('x')).rejects.toBeInstanceOf(
+        SourceError,
+      );
+    }
+    const boom = new EodhdClient({
+      apiKey: 'sekret',
+      fetchImpl: (async () => {
+        throw new TypeError('fetch failed https://eodhd.com/api/search/x?api_token=sekret');
+      }) as unknown as typeof fetch,
+    });
+    await expect(boom.search('x')).rejects.toBeInstanceOf(SourceError);
+  });
+
+  it('no thrown error message or cause contains the token', async () => {
+    const boom = new EodhdClient({
+      apiKey: 'sekret',
+      fetchImpl: (async () => {
+        throw new TypeError('fetch failed https://eodhd.com/api/search/x?api_token=sekret');
+      }) as unknown as typeof fetch,
+    });
+    const cases = [
+      boom.search('x'),
+      client({ response: { status: 500, body: {} } }).search('x'),
+      client(history402).history('A.US', 'a', 'b'),
+      client(history404).history('A.US', 'a', 'b'),
+    ];
+    for (const p of cases) {
+      const e = (await p.then(
+        () => undefined,
+        (err: Error) => err,
+      )) as Error;
+      expect(e.message).not.toContain('api_token');
+      expect(e.message).not.toContain('sekret');
+      expect(String(e.cause ?? '')).not.toContain('api_token');
+    }
+  });
+});
+
+describe('StocksFake', () => {
+  it('counts calls and matches name or ticker case-insensitively', async () => {
+    const f = new StocksFake();
+    expect((await f.search('VODA')).map((x) => x.id)).toContain('VOD.LSE');
+    expect((await f.search('aapl')).map((x) => x.id)).toContain('AAPL.US');
+    await f.history('VOD.LSE', '2026-01-01', '2027-01-01');
+    expect(f.calls).toEqual({ search: 2, history: 1 });
+  });
+
+  it('failAll, pauseSource and delist throw the matching errors', async () => {
+    const f = new StocksFake();
+    f.failAll(true);
+    await expect(f.search('a')).rejects.toBeInstanceOf(SourceError);
+    f.failAll(false);
+    f.pauseSource(60_000);
+    await expect(f.history('VOD.LSE', 'a', 'z')).rejects.toBeInstanceOf(SourcePaused);
+    f.pauseSource(0);
+    f.delist('VOD.LSE');
+    await expect(f.history('VOD.LSE', 'a', 'z')).rejects.toBeInstanceOf(ListingGone);
+  });
+});

@@ -11,6 +11,9 @@
     "./open-meteo/fake": "./src/open-meteo/fake.ts",
     "./open-meteo/client": "./src/open-meteo/client.ts",
     "./open-meteo/wmo": "./src/open-meteo/wmo.ts",
+    "./stocks": "./src/stocks/index.ts",
+    "./stocks/client": "./src/stocks/client.ts",
+    "./stocks/fake": "./src/stocks/fake.ts",
     "./panels": "./src/panels/index.ts",
     "./panels/presets": "./src/panels/presets.ts",
     "./imap/socket": "./src/imap/socket.ts",
@@ -32,6 +35,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@desk/core": "workspace:*",
     "ical.js": "^2.2.1"
   },
   "devDependencies": {

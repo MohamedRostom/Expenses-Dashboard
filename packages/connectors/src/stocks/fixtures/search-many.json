@@ -1,0 +1,234 @@
+{
+  "request": {
+    "path": "/search/a",
+    "query": {
+      "type": "stock",
+      "limit": "15"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "Code": "A00",
+        "Exchange": "US",
+        "Name": "Alpha 0",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A01",
+        "Exchange": "US",
+        "Name": "Alpha 1",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A02",
+        "Exchange": "US",
+        "Name": "Alpha 2",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A03",
+        "Exchange": "US",
+        "Name": "Alpha 3",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A04",
+        "Exchange": "US",
+        "Name": "Alpha 4",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A05",
+        "Exchange": "US",
+        "Name": "Alpha 5",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A06",
+        "Exchange": "US",
+        "Name": "Alpha 6",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A07",
+        "Exchange": "US",
+        "Name": "Alpha 7",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A08",
+        "Exchange": "US",
+        "Name": "Alpha 8",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A09",
+        "Exchange": "US",
+        "Name": "Alpha 9",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A10",
+        "Exchange": "US",
+        "Name": "Alpha 10",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A11",
+        "Exchange": "US",
+        "Name": "Alpha 11",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A12",
+        "Exchange": "US",
+        "Name": "Alpha 12",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A13",
+        "Exchange": "US",
+        "Name": "Alpha 13",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A14",
+        "Exchange": "US",
+        "Name": "Alpha 14",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A15",
+        "Exchange": "US",
+        "Name": "Alpha 15",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A16",
+        "Exchange": "US",
+        "Name": "Alpha 16",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A17",
+        "Exchange": "US",
+        "Name": "Alpha 17",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A18",
+        "Exchange": "US",
+        "Name": "Alpha 18",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "A19",
+        "Exchange": "US",
+        "Name": "Alpha 19",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      }
+    ]
+  }
+}

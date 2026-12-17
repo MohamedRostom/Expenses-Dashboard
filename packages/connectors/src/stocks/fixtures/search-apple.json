@@ -1,0 +1,91 @@
+{
+  "request": {
+    "path": "/search/apple",
+    "query": {
+      "type": "stock",
+      "limit": "15"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "Code": "AAPL",
+        "Exchange": "US",
+        "Name": "Apple Inc",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "APLE",
+        "Exchange": "US",
+        "Name": "Apple Hospitality REIT Inc",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "AAPL",
+        "Exchange": "MX",
+        "Name": "Apple Inc",
+        "Type": "Common Stock",
+        "Country": "Mexico",
+        "Currency": "MXN",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "APC",
+        "Exchange": "XETRA",
+        "Name": "Apple Inc",
+        "Type": "Common Stock",
+        "Country": "Germany",
+        "Currency": "EUR",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "0R2V",
+        "Exchange": "LSE",
+        "Name": "Apple Inc",
+        "Type": "Common Stock",
+        "Country": "UK",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "APPLX",
+        "Exchange": "US",
+        "Name": "Apple Fund",
+        "Type": "FUND",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "APLY",
+        "Exchange": "NASDAQ",
+        "Name": "Apple Warrant",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1.0,
+        "previousCloseDate": "2026-12-03"
+      }
+    ]
+  }
+}

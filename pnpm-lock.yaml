@@ -383,6 +383,9 @@ importers:
 
   packages/connectors:
     dependencies:
+      '@desk/core':
+        specifier: workspace:*
+        version: link:../core
       ical.js:
         specifier: ^2.2.1
         version: 2.2.1

@@ -1,0 +1,9 @@
+{
+  "request": {
+    "path": "/search/zzzz"
+  },
+  "response": {
+    "status": 200,
+    "body": []
+  }
+}

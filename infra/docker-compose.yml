@@ -34,6 +34,10 @@ services:
       GOOGLE_OAUTH_BASE: http://mocks:4000/google
       GRAPH_API_BASE: http://mocks:4000/graph
       OPEN_METEO_API_BASE: http://mocks:4000/open-meteo
+      STOCKS_API_BASE: http://mocks:4000/stocks
+      STOCKS_API_KEY: mock-key
+      # e2e runs many adds and searches a day; the default 20 would hit the budget and the 14-listing cap and read as flakes.
+      STOCKS_DAILY_CALLS: 1000
       MICROSOFT_LOGIN_BASE: http://mocks:4000/graph
       # T029 fix: the OAuth authorize URL is sent to the browser as a 302 redirect, so unlike the
       # bases above (server-to-server, resolved by the api container's own DNS) it needs a
