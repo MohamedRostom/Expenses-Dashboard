@@ -275,7 +275,8 @@ export async function waitForRefreshJobsIdle(email: string): Promise<void> {
       `select count(*) from jobs where name = 'panels.refresh' and status in ('queued','running') and user_id = (select id from users where email = '${email}')`,
     ).trim();
     expect(open).toBe('0');
-  }).toPass({ timeout: 40_000, intervals: [500, 1000, 2000] });
+    // One missed 30 s job tick (JOB_TICK_MS in apps/api/src/node.ts) plus the run itself.
+  }).toPass({ timeout: 75_000, intervals: [500, 1000, 2000] });
 }
 
 /** The CSRF header page.request needs on a mutating call (apiFetch adds it for browser fetches). */
