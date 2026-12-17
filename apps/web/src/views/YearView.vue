@@ -8,12 +8,21 @@ import {
   ErrorState,
   PanelFrame,
   Skeleton,
+  Tabs,
   Tile,
   YearBars,
+  YearLines,
   type YearBarData,
 } from '@desk/ui';
 import { apiFetch, ApiError } from '../api/client.js';
 import { formatMoney, formatMonth } from '../utils/format.js';
+import { useFlagsStore } from '../stores/flags.js';
+import {
+  parseYearChart,
+  resolveVisibleLines,
+  YEAR_CHART_KEY,
+  YEAR_LINES_KEY,
+} from '../utils/year-chart.js';
 import MonthCompare from '../components/MonthCompare.vue';
 
 const router = useRouter();
@@ -22,6 +31,45 @@ const loading = ref(false);
 const error = ref<string | null>(null);
 const year = ref(String(new Date().getFullYear()));
 let loadSeq = 0;
+
+const flags = useFlagsStore();
+const linesOn = computed(() => flags.isOn('charts.year_lines'));
+const read = (key: string) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const write = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private mode or full storage: the choice just is not remembered.
+  }
+};
+const chart = ref<'bars' | 'line'>(parseYearChart(read(YEAR_CHART_KEY)));
+const storedLines = ref<string | null>(read(YEAR_LINES_KEY));
+const showLine = computed(() => linesOn.value && chart.value === 'line');
+const topCategories = computed(() => summary.value?.categories.slice(0, 5) ?? []);
+const visibleLines = computed(() =>
+  resolveVisibleLines(
+    storedLines.value,
+    topCategories.value.map((c) => c.id),
+  ),
+);
+function setChart(id: string) {
+  chart.value = parseYearChart(id);
+  write(YEAR_CHART_KEY, chart.value);
+}
+function setLines(ids: string[]) {
+  storedLines.value = JSON.stringify(ids);
+  write(YEAR_LINES_KEY, storedLines.value);
+}
+const currentMonth = computed(() => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+});
 
 async function load() {
   // Same stale-response race as MonthView's month switching: rapid prev/next year clicks fire
@@ -116,7 +164,30 @@ function onSelectMonth(month: string) {
           />
         </div>
         <PanelFrame heading="Month by month">
+          <Tabs
+            v-if="linesOn"
+            label="Chart type"
+            :tabs="[
+              { id: 'bars', label: 'Bars' },
+              { id: 'line', label: 'Line' },
+            ]"
+            :model-value="chart"
+            @update:model-value="setChart"
+          />
+          <YearLines
+            v-if="showLine"
+            :total="bars"
+            :categories="topCategories"
+            :visible="visibleLines"
+            :currency="summary.currency"
+            :current-month="currentMonth"
+            :format-money="(m) => formatMoney(m, summary!.currency)"
+            :format-month="(m) => formatMonth(m)"
+            @select="onSelectMonth"
+            @update:visible="setLines"
+          />
           <YearBars
+            v-else
             :months="bars"
             :currency="summary.currency"
             :format-money="(m) => formatMoney(m, summary!.currency)"
