@@ -90,7 +90,7 @@ Files: `tests/e2e/tests/widgets-stocks-periods.spec.ts`. The behaviour is built 
 
 ### Tests
 
-- [ ] **T029** [US2] e2e `ci`: switch 1M → 6M and confirm every chart redraws; the choice survives a reload; each period's first and last close, change, high and low match the fixture to the cent; `<details>` lists exactly the plotted closes in date order; keyboard only: Tab to the period, arrows to change it, Enter to open the table; the text alternative names the period, change with direction in words, high and low (FR-005, FR-006, FR-007, SC-002, SC-006) · `tests/e2e/tests/widgets-stocks-periods.spec.ts`
+- [x] **T029** [US2] e2e `ci`: switch 1M → 6M and confirm every chart redraws; the choice survives a reload; each period's first and last close, change, high and low match the fixture to the cent; `<details>` lists exactly the plotted closes in date order; keyboard only: Tab to the period, arrows to change it, Enter to open the table; the text alternative names the period, change with direction in words, high and low (FR-005, FR-006, FR-007, SC-002, SC-006) · `tests/e2e/tests/widgets-stocks-periods.spec.ts`
 
 **Checkpoint**: US2 is proven through the screen.
 
