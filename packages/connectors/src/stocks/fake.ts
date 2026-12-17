@@ -1,6 +1,7 @@
 import historyAapl from './fixtures/history-aapl.json' with { type: 'json' };
 import historyVod from './fixtures/history-vod-lse.json' with { type: 'json' };
 import historyPenny from './fixtures/history-penny-us.json' with { type: 'json' };
+import historyVwrl from './fixtures/history-vwrl-lse.json' with { type: 'json' };
 import searchApple from './fixtures/search-apple.json' with { type: 'json' };
 import searchVod from './fixtures/search-vod.json' with { type: 'json' };
 import type { Close } from '@desk/core';
@@ -24,6 +25,7 @@ export class StocksFake implements StockSource {
     ['AAPL.US', mapHistory(historyAapl.response.body)],
     ['VOD.LSE', mapHistory(historyVod.response.body)],
     ['SNDL.US', mapHistory(historyPenny.response.body)],
+    ['VWRL.LSE', mapHistory(historyVwrl.response.body)],
   ]);
   private readonly gone = new Set<string>();
   private pausedUntil = 0;

@@ -6,7 +6,9 @@ import historyVod from './fixtures/history-vod-lse.json' with { type: 'json' };
 import history402 from './fixtures/history-402.json' with { type: 'json' };
 import history429 from './fixtures/history-429.json' with { type: 'json' };
 import history404 from './fixtures/history-404.json' with { type: 'json' };
-import { EodhdClient } from './client.js';
+import historyVwrl from './fixtures/history-vwrl-lse.json' with { type: 'json' };
+import { change, formatPercent, formatPrice, periodStats, slicePeriod } from '@desk/core';
+import { EodhdClient, mapHistory } from './client.js';
 import { StocksFake } from './fake.js';
 import { ListingGone, SourceError, SourcePaused, type StockSource } from './index.js';
 
@@ -189,5 +191,76 @@ describe('StocksFake', () => {
     f.pauseSource(0);
     f.delist('VOD.LSE');
     await expect(f.history('VOD.LSE', 'a', 'z')).rejects.toBeInstanceOf(ListingGone);
+  });
+});
+
+// Every expected value below was worked out by hand from the fixture's adjusted closes.
+describe('SC-002: fixture figures match values worked out by hand', () => {
+  const vwrl = mapHistory(historyVwrl.response.body);
+  const gbp = (u: number) => formatPrice(u, 'GBP');
+
+  it('a pound-quoted London ETF: latest close and change since the previous close', () => {
+    const [prev, last] = vwrl.slice(-2);
+    expect(gbp(last![1])).toBe('£114.48');
+    const c = change(prev![1], last![1]);
+    expect([c.direction, gbp(Math.abs(c.units)), formatPercent(c.bp)]).toEqual([
+      'down',
+      '£0.27',
+      '-0.24 %',
+    ]);
+  });
+
+  it('the UK summer bank holiday (Mon 2026-08-31) is a gap: Tuesday changes against Friday', () => {
+    const dates = vwrl.map(([d]) => d);
+    expect(dates).not.toContain('2026-08-31');
+    const i = dates.indexOf('2026-09-01');
+    expect(dates[i - 1]).toBe('2026-08-28');
+    const c = change(vwrl[i - 1]![1], vwrl[i]![1]);
+    expect([c.direction, gbp(Math.abs(c.units)), formatPercent(c.bp)]).toEqual([
+      'down',
+      '£0.64',
+      '-0.56 %',
+    ]);
+  });
+
+  // 6M and 1Y reach back past the fixture's first close, so they equal 1M.
+  it.each([
+    ['1W', 5, '£114.20', '£0.28', '+0.25 %', '£113.56'],
+    ['1M', 10, '£112.34', '£2.14', '+1.90 %', '£112.34'],
+    ['6M', 10, '£112.34', '£2.14', '+1.90 %', '£112.34'],
+    ['1Y', 10, '£112.34', '£2.14', '+1.90 %', '£112.34'],
+  ] as const)('%s: first, last, change, high and low', (period, n, first, amount, pct, low) => {
+    const slice = slicePeriod(vwrl, period, vwrl.at(-1)![0]);
+    expect(slice).toHaveLength(n);
+    const s = periodStats(slice)!;
+    expect([
+      gbp(s.first),
+      gbp(s.last),
+      s.change!.direction,
+      gbp(Math.abs(s.change!.units)),
+      formatPercent(s.change!.bp),
+      gbp(s.high),
+      gbp(s.low),
+    ]).toEqual([first, '£114.48', 'up', amount, pct, '£114.75', low]);
+  });
+
+  it('US Thanksgiving (Thu 2026-11-26) is a gap in AAPL: Friday changes against Wednesday', () => {
+    const aapl = mapHistory(historyAapl.response.body);
+    const dates = aapl.map(([d]) => d);
+    expect(dates).not.toContain('2026-11-26');
+    const i = dates.indexOf('2026-11-27');
+    expect(dates[i - 1]).toBe('2026-11-25');
+    const c = change(aapl[i - 1]![1], aapl[i]![1]);
+    expect([c.direction, formatPrice(c.units, 'USD'), formatPercent(c.bp)]).toEqual([
+      'up',
+      '$2.96 USD',
+      '+0.83 %',
+    ]);
+  });
+
+  it('the fake and the mock serve the GBP ETF', async () => {
+    const f = new StocksFake();
+    expect(await f.history('VWRL.LSE', '0000-01-01', '9999-12-31')).toEqual(vwrl);
+    expect((await f.search('vwrl'))[0]).toMatchObject({ id: 'VWRL.LSE', unit: 'GBP' });
   });
 });

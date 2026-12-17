@@ -104,7 +104,7 @@ Files: `apps/api/src/jobs/widgets-stocks-refresh.ts`, `apps/api/src/jobs/widgets
 ### Tests
 
 - [ ] **T030** [P] [US3] API: with 50 users on three listings each opening the page 20 times, the source sees at most three history calls that day; a refresh runs once per listing per refresh instant, weekends included; a 404 marks gone and keeps the closes; purge drops listings unused for 30 days and closes older than 400 days; nothing registers without a key (FR-011, FR-012, FR-013, FR-015, SC-003) · `apps/api/test/widgets-stocks-refresh.test.ts`
-- [ ] **T031** [P] [US3] Store test: `refreshIfStale` never posts for a stocks widget, even when its `asOf` is days old (FR-010) · `apps/web/src/stores/widgets.test.ts`
+- [x] **T031** [P] [US3] Store test: `refreshIfStale` never posts for a stocks widget, even when its `asOf` is days old (FR-010) · `apps/web/src/stores/widgets.test.ts`
 - [ ] **T032** [P] [US3] e2e `ci` with frozen clocks: Saturday shows Friday's close with no stale banner; 31 h with no refresh shows stale with its date; control `fail` keeps figures with "source unreachable"; control `pause` keeps figures with "source limit reached"; control `delist` marks one row "no longer available" and leaves the others untouched (FR-013, FR-014, FR-015, SC-005) · `tests/e2e/tests/widgets-stocks-failures.spec.ts`
 
 ### Implementation
@@ -113,7 +113,7 @@ Files: `apps/api/src/jobs/widgets-stocks-refresh.ts`, `apps/api/src/jobs/widgets
 
 - [ ] **T033** [P] [US3] `widgets.stocks_refresh` job: re-enqueues itself hourly, refreshes `dueListings`, bumps `last_used_at` for referenced listings, and is added to `ensureWidgetJobs` · `apps/api/src/jobs/widgets-stocks-refresh.ts`, `apps/api/src/jobs/widgets-weather-refresh.ts`
 - [ ] **T034** [P] [US3] Purge unused listings and old closes · `apps/api/src/jobs/widgets-purge.ts`
-- [ ] **T035** [P] [US3] Skip stocks in `refreshIfStale` · `apps/web/src/stores/widgets.ts`
+- [x] **T035** [P] [US3] Skip stocks in `refreshIfStale` · `apps/web/src/stores/widgets.ts`
 
 **⟶ Wait for Wave 1 to finish, then:**
 
@@ -132,5 +132,5 @@ Setup (T001–T003) runs first, then Foundational. In Foundational, Wave 1 (T004
 
 ## Phase 7: Convergence
 
-- [ ] T039 Add a hand-written pound-quoted (`GBP`) London history fixture (an ETF, spanning a UK bank holiday), serve it from `StocksFake` and the mock, and prove its latest close, change since the previous close and each period's change against hand-worked values; name the holiday gap (already present as US Thanksgiving 2026-11-26 in `history-aapl.json`) in a test · `packages/connectors/src/stocks/fixtures/`, `packages/connectors/src/stocks/fake.ts`, `packages/core/src/stocks/price.test.ts` per SC-002 (partial)
+- [x] T039 Add a hand-written pound-quoted (`GBP`) London history fixture (an ETF, spanning a UK bank holiday), serve it from `StocksFake` and the mock, and prove its latest close, change since the previous close and each period's change against hand-worked values; name the holiday gap (already present as US Thanksgiving 2026-11-26 in `history-aapl.json`) in a test · `packages/connectors/src/stocks/fixtures/`, `packages/connectors/src/stocks/fake.ts`, `packages/core/src/stocks/price.test.ts` per SC-002 (partial)
 - [x] T040 When a listing's history starts after the selected period's start, label the period with its real start date in `StockRow` (visible text and the text alternative), with a component test · `apps/web/src/components/widgets/StockRow.vue`, `apps/web/src/components/widgets/StockRow.test.ts` per Edge Cases: short history (missing)
