@@ -504,6 +504,7 @@ const mockYear = async (page: Page) => {
           spent: v,
           budgeted: i < 6 ? 80_000 : 0,
         })),
+        categories: [],
       }),
     ),
   );

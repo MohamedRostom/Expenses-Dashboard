@@ -20,7 +20,7 @@ const months = (spent: Record<number, number>) =>
 function serve(spent: Record<number, number>) {
   vi.mocked(apiFetch).mockImplementation((async (url: string) => {
     if (url.startsWith('/summary/year'))
-      return { year: '2026', currency: 'GBP', months: months(spent) };
+      return { year: '2026', currency: 'GBP', months: months(spent), categories: [] };
     return { categories: [], byCategory: [] };
   }) as never);
 }
