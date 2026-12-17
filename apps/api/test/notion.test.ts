@@ -1444,4 +1444,30 @@ describe('Notion sync cursor and relinking (BUG-009)', () => {
     expect(after!.description).toBe('After edit');
     await h.notionFake.archivePage(pageId);
   });
+
+  it("ownership: a page naming user B's expense id in user A's table imports as a new row for A and leaves B's expense alone", async () => {
+    const a = await connectBoth('notion-own-a@test.com');
+    const b = await h.asUser('notion-own-b@test.com');
+    const bExpense = await addExpense(b.userId, 'B private');
+    const [bBefore] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, bExpense.id));
+    expect(bBefore!.notionPageId).toBeNull();
+
+    const p = await h.notionFake.createPage('ds', page('Foreign id', bExpense.id));
+    await syncAt(a, T0);
+
+    const aRows = await h.db.select().from(expensesTable).where(eq(expensesTable.userId, a.userId));
+    expect(aRows.filter((e) => e.description === 'Foreign id')).toHaveLength(1);
+    expect(aRows.some((e) => e.id === bExpense.id)).toBe(false);
+    const [bAfter] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, bExpense.id));
+    expect(bAfter!.notionPageId).toBeNull();
+    expect(bAfter!.updatedAt.toISOString()).toBe(bBefore!.updatedAt.toISOString());
+    expect(bAfter!.description).toBe('B private');
+    await h.notionFake.archivePage(p.id);
+  });
 });

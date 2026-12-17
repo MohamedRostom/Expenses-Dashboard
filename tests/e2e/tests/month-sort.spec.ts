@@ -5,7 +5,8 @@ import { axeCheck, csrfHeaders, signUpAndVerify } from '../fixtures/index.js';
 const PASSWORD = 'xk-e2e-Tr0ub4-fixture-2026';
 
 // BUG-010: the month's entries read newest date first, and can be sorted by date or amount.
-// Days 01-03 of the current month are never in the future, so no clock freeze is needed.
+// Days 01-03 of the current month are valid dates whatever today is (the API accepts dates up to
+// a year ahead), so no clock freeze is needed.
 const month = new Date().toISOString().slice(0, 7);
 
 async function seed(page: Page) {

@@ -278,5 +278,16 @@ describe('diff', () => {
       expect(result.toLocal).toEqual([]);
       expect(result.conflicts).toEqual([]);
     });
+
+    it('a deleted local row whose linked remote page has equal content still produces an archive', () => {
+      const l = localRow({
+        notionPageId: 'page-1',
+        deletedAt: '2026-09-11T00:00:00.000Z',
+        updatedAt: '2026-09-11T00:00:00.000Z',
+      });
+      const r = remoteRow({ pageId: 'page-1', lastEditedTime: '2026-09-12T00:00:00.000Z' });
+      const result = diff([l], [r], cursor, 'both');
+      expect(result.toNotion).toEqual([{ row: l, op: 'archive' }]);
+    });
   });
 });

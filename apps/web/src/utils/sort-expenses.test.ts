@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ORDER, ENTRIES_ORDER_KEY, parseOrder, sortExpenses } from './sort-expenses';
 
-const e = (id: string, date: string, amountDefault: number | null) => ({ id, date, amountDefault });
+// createdAt follows the id here, so id and createdAt agree unless a test says otherwise.
+const e = (
+  id: string,
+  date: string,
+  amountDefault: number | null,
+  createdAt = `2026-12-30T10:00:0${id}Z`,
+) => ({
+  id,
+  date,
+  amountDefault,
+  createdAt,
+});
 const list = [
   e('1', '2026-12-15', 500),
   e('3', '2026-12-28', 100),
@@ -15,6 +26,13 @@ describe('sortExpenses', () => {
   it('defaults to date desc, same-date ties by id desc', () => {
     expect(DEFAULT_ORDER).toBe('date-desc');
     expect(ids('date-desc')).toEqual(['3', '2', '1', '5', '4']);
+  });
+  it('same-date ties go by createdAt desc (added last first), not by id', () => {
+    const rows = [
+      e('z', '2026-12-28', 1, '2026-12-28T09:00:00Z'),
+      e('a', '2026-12-28', 1, '2026-12-28T11:00:00Z'),
+    ];
+    expect(sortExpenses(rows, 'date-desc').map((x) => x.id)).toEqual(['a', 'z']);
   });
   it('date-asc is the exact reverse', () => {
     expect(ids('date-asc')).toEqual(['3', '2', '1', '5', '4'].reverse());

@@ -9,12 +9,16 @@ export const parseOrder = (stored: string | null | undefined): ExpenseOrder =>
 interface Sortable {
   id: string;
   date: string;
+  createdAt: string;
   amountDefault: number | null;
 }
 
-// Newest first: date desc, then id desc (ids are compared as strings, in insertion order).
+const desc = (x: string, y: string) => (x < y ? 1 : x > y ? -1 : 0);
+
+// Newest first: date desc, then createdAt desc (added last first); ids are random UUIDs,
+// so id is only a last, stable tie-break.
 const byNewest = (a: Sortable, b: Sortable) =>
-  a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+  desc(a.date, b.date) || desc(a.createdAt, b.createdAt) || desc(a.id, b.id);
 
 /** Ties in both amount orders fall back to newest first. A null amountDefault (rate pending)
  * sorts last in both directions. */
