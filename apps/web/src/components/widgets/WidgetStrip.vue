@@ -9,6 +9,7 @@ import WeatherWidget from './WeatherWidget.vue';
 import SunriseWidget from './SunriseWidget.vue';
 import SpendPaceWidget from './SpendPaceWidget.vue';
 import FixedCostsWidget from './FixedCostsWidget.vue';
+import StocksWidget from './StocksWidget.vue';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
 import { WEATHER_ATTRIBUTION } from '@desk/contracts';
 import { useSessionStore } from '../../stores/session.js';
@@ -40,11 +41,16 @@ const zoneOf = (w: unknown) =>
   (w as Placed).figures?.placeTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 const wall = (w: unknown) => clockIn(zoneOf(w), now.value);
 // The Open-Meteo credit (CC-BY) is said once for the strip, not inside every widget.
-const credit = computed(() =>
-  store.widgets.some((w) => (w.kind === 'weather' || w.kind === 'sunrise') && w.figures)
-    ? WEATHER_ATTRIBUTION
-    : null,
-);
+// Likewise "Data by EODHD" once, when a stocks widget has figures.
+const credit = computed(() => {
+  const parts = [
+    store.widgets.some((w) => (w.kind === 'weather' || w.kind === 'sunrise') && w.figures)
+      ? WEATHER_ATTRIBUTION
+      : null,
+    store.widgets.some((w) => w.kind === 'stocks' && w.figures) ? 'Data by EODHD' : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+});
 
 const dragOrder = ref<string[] | null>(null);
 const announcement = ref('');
@@ -268,6 +274,11 @@ async function onDragEnd() {
         />
         <SpendPaceWidget v-else-if="w.kind === 'spend_pace' && w.figures" :figures="w.figures" />
         <FixedCostsWidget v-else-if="w.kind === 'fixed_costs' && w.figures" :figures="w.figures" />
+        <StocksWidget
+          v-else-if="w.kind === 'stocks' && w.figures"
+          :figures="w.figures"
+          :patch="(b) => store.patch(w.id, b)"
+        />
       </WidgetFrame>
     </div>
 

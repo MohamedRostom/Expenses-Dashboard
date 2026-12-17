@@ -109,6 +109,42 @@ describe('summary: one line per widget for the compact phone strip', () => {
       ),
     ).toBe('1 still to record');
   });
+  it('stocks: first listing price and change, plus how many more', () => {
+    const l = (ticker: string, closes: [string, number][]) => ({
+      id: `${ticker}.US`,
+      ticker,
+      exchange: 'US' as const,
+      name: ticker,
+      unit: 'USD' as const,
+      status: 'ok' as const,
+      asOf: '2026-12-04',
+      fetchedAt: '2026-12-04T21:00:00Z',
+      closes,
+    });
+    const rise: [string, number][] = [
+      ['2026-12-03', 1_000_000],
+      ['2026-12-04', 1_100_000],
+    ];
+    const fig = (listings: ReturnType<typeof l>[]) => ({
+      period: '1M' as const,
+      attribution: 'EODHD' as const,
+      listings,
+    });
+    expect(summary({ kind: 'stocks', figures: fig([l('AAPL', rise)]) }, 'C', now)).toBe(
+      'AAPL $110.00 USD up +10.00 %',
+    );
+    expect(
+      summary({ kind: 'stocks', figures: fig([l('AAPL', rise), l('MSFT', rise)]) }, 'C', now),
+    ).toBe('AAPL $110.00 USD up +10.00 % · +1');
+    expect(
+      summary({ kind: 'stocks', figures: fig([l('AAPL', [['2026-12-04', 1_100_000]])]) }, 'C', now),
+    ).toBe('AAPL $110.00 USD'); // one close: no previous close to compare
+    expect(summary({ kind: 'stocks', figures: fig([]) }, 'C', now)).toBe('No stocks yet');
+    expect(summary({ kind: 'stocks', figures: fig([l('AAPL', [])]) }, 'C', now)).toBe(
+      'AAPL no prices yet',
+    );
+    expect(summary({ kind: 'stocks' }, 'C', now)).toBeNull();
+  });
   it('no figures yet: no summary', () => {
     expect(summary({ kind: 'weather' }, 'C', now)).toBeNull();
   });

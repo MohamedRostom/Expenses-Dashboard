@@ -44,7 +44,7 @@ const name = `period-${useId()}`;
 .desk-period-pill span {
   display: inline-flex;
   align-items: center;
-  min-block-size: var(--space-8);
+  min-block-size: var(--target-min);
   padding-inline: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);

@@ -7,6 +7,7 @@ import { useWidgetsStore } from '../../stores/widgets.js';
 import CurrencyPicker from './CurrencyPicker.vue';
 import WeatherSettings from './WeatherSettings.vue';
 import SunriseSettings from './SunriseSettings.vue';
+import StocksSettings from './StocksSettings.vue';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
 
 const props = defineProps<{ open: boolean; widget: WidgetT | null }>();
@@ -58,6 +59,7 @@ async function addSecond() {
       </div>
       <WeatherSettings v-else-if="widget.kind === 'weather'" :widget="widget" :patch="patch" />
       <SunriseSettings v-else-if="widget.kind === 'sunrise'" :widget="widget" :patch="patch" />
+      <StocksSettings v-else-if="widget.kind === 'stocks'" :widget="widget" :patch="patch" />
       <p v-else>This widget has no options.</p>
     </template>
   </Dialog>

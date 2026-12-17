@@ -57,27 +57,27 @@ Files: `apps/web/src/api/stocks.ts`, `apps/web/src/components/widgets/ListingPic
 
 ### Tests
 
-- [ ] **T018** [P] [US1] e2e `ci`: Stocks appears in the add list; typing "app" (from one character) lists US and London results with name, ticker, exchange and currency; adding four shows four charts within 2 s of saving at 360 px and desktop; a fifth is refused with the limit shown; a duplicate is refused; axe reports zero serious or critical issues in light and dark (FR-001, FR-002, FR-003, FR-004, SC-001, SC-004) · `tests/e2e/tests/widgets-stocks.spec.ts`
-- [ ] **T019** [P] [US1] Component tests: `ListingPicker` debounces at 400 ms, drops stale responses, copy branches on `rate_limited`, `source_paused`, `source_unreachable` and `feature_unavailable`, and toggles up to four then adds; `StocksWidget` shows the empty state with zero listings, the attribution and the "end-of-day closes, for information only" line (FR-003, FR-018) · `apps/web/src/components/widgets/ListingPicker.test.ts`, `apps/web/src/components/widgets/StocksWidget.test.ts`
-- [ ] **T020** [P] [US1] Component test: `StocksSettings` reorders listings with buttons announced in a live region and removes down to zero without refusing the last (FR-002) · `apps/web/src/components/widgets/StocksSettings.test.ts`
+- [x] **T018** [P] [US1] e2e `ci`: Stocks appears in the add list; typing "app" (from one character) lists US and London results with name, ticker, exchange and currency; adding four shows four charts within 2 s of saving at 360 px and desktop; a fifth is refused with the limit shown; a duplicate is refused; axe reports zero serious or critical issues in light and dark (FR-001, FR-002, FR-003, FR-004, SC-001, SC-004) · `tests/e2e/tests/widgets-stocks.spec.ts`
+- [x] **T019** [P] [US1] Component tests: `ListingPicker` debounces at 400 ms, drops stale responses, copy branches on `rate_limited`, `source_paused`, `source_unreachable` and `feature_unavailable`, and toggles up to four then adds; `StocksWidget` shows the empty state with zero listings, the attribution and the "end-of-day closes, for information only" line (FR-003, FR-018) · `apps/web/src/components/widgets/ListingPicker.test.ts`, `apps/web/src/components/widgets/StocksWidget.test.ts`
+- [x] **T020** [P] [US1] Component test: `StocksSettings` reorders listings with buttons announced in a live region and removes down to zero without refusing the last (FR-002) · `apps/web/src/components/widgets/StocksSettings.test.ts`
 
 ### Implementation
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T021** [P] [US1] Search client · `apps/web/src/api/stocks.ts`
-- [ ] **T022** [P] [US1] `ListingPicker.vue`: 1-char debounced search, multi-pick up to four, and an Add button disabled while the request is in flight · `apps/web/src/components/widgets/ListingPicker.vue`
-- [ ] **T023** [P] [US1] `StocksWidget.vue`: rows of `StockRow`, a `PeriodPicker` with the change applied locally at once and then patched, the empty state, the attribution and the information line · `apps/web/src/components/widgets/StocksWidget.vue`
-- [ ] **T024** [P] [US1] `StocksSettings.vue`: reorder and remove listings, and add more through `ListingPicker` · `apps/web/src/components/widgets/StocksSettings.vue`
+- [x] **T021** [P] [US1] Search client · `apps/web/src/api/stocks.ts`
+- [x] **T022** [P] [US1] `ListingPicker.vue`: 1-char debounced search, multi-pick up to four, and an Add button disabled while the request is in flight · `apps/web/src/components/widgets/ListingPicker.vue`
+- [x] **T023** [P] [US1] `StocksWidget.vue`: rows of `StockRow`, a `PeriodPicker` with the change applied locally at once and then patched, the empty state, the attribution and the information line · `apps/web/src/components/widgets/StocksWidget.vue`
+- [x] **T024** [P] [US1] `StocksSettings.vue`: reorder and remove listings, and add more through `ListingPicker` · `apps/web/src/components/widgets/StocksSettings.vue`
 
 **⟶ Wait for Wave 1 to finish, then:**
 
 **Wave 2 — independent (different files):**
 
-- [ ] **T025** [P] [US1] `AddWidgetSheet`: stocks in `ORDER` and `PREVIEW`, and a configure step with `ListingPicker` · `apps/web/src/components/widgets/AddWidgetSheet.vue`
-- [ ] **T026** [P] [US1] `WidgetSettingsSheet`: a stocks branch mounting `StocksSettings` · `apps/web/src/components/widgets/WidgetSettingsSheet.vue`
-- [ ] **T027** [P] [US1] `WidgetStrip`: a stocks branch and attribution credit; `WidgetFrame`: the `TITLES` entry · `apps/web/src/components/widgets/WidgetStrip.vue`, `apps/web/src/components/widgets/WidgetFrame.vue`
-- [ ] **T028** [P] [US1] Phone summary for the first listing plus "+N more" · `apps/web/src/components/widgets/widget-summary.ts`, `apps/web/src/components/widgets/widget-summary.test.ts`
+- [x] **T025** [P] [US1] `AddWidgetSheet`: stocks in `ORDER` and `PREVIEW`, and a configure step with `ListingPicker` · `apps/web/src/components/widgets/AddWidgetSheet.vue`
+- [x] **T026** [P] [US1] `WidgetSettingsSheet`: a stocks branch mounting `StocksSettings` · `apps/web/src/components/widgets/WidgetSettingsSheet.vue`
+- [x] **T027** [P] [US1] `WidgetStrip`: a stocks branch and attribution credit; `WidgetFrame`: the `TITLES` entry · `apps/web/src/components/widgets/WidgetStrip.vue`, `apps/web/src/components/widgets/WidgetFrame.vue`
+- [x] **T028** [P] [US1] Phone summary for the first listing plus "+N more" · `apps/web/src/components/widgets/widget-summary.ts`, `apps/web/src/components/widgets/widget-summary.test.ts`
 
 **Checkpoint**: US1 works end to end on the compose stack and is the MVP.
 
@@ -129,3 +129,8 @@ Files: `apps/api/src/jobs/widgets-stocks-refresh.ts`, `apps/api/src/jobs/widgets
 ## Dependencies & Execution Order
 
 Setup (T001–T003) runs first, then Foundational. In Foundational, Wave 1 (T004–T009) runs before Wave 2 (T010–T013), Wave 2 before Wave 3 (T014–T016), and Wave 3 before T017. Then US1 (Phase 3): tests T018–T020 are written first, Wave 1 (T021–T024) runs before Wave 2 (T025–T028). US2 (T029) needs US1 done. US3 (Phase 5) needs only Foundational, so it can run beside US1: tests T030–T032 first, then Wave 1 (T033–T035), then T036. Polish (T037–T038) runs last.
+
+## Phase 7: Convergence
+
+- [ ] T039 Add a hand-written pound-quoted (`GBP`) London history fixture (an ETF, spanning a UK bank holiday), serve it from `StocksFake` and the mock, and prove its latest close, change since the previous close and each period's change against hand-worked values; name the holiday gap (already present as US Thanksgiving 2026-11-26 in `history-aapl.json`) in a test · `packages/connectors/src/stocks/fixtures/`, `packages/connectors/src/stocks/fake.ts`, `packages/core/src/stocks/price.test.ts` per SC-002 (partial)
+- [ ] T040 When a listing's history starts after the selected period's start, label the period with its real start date in `StockRow` (visible text and the text alternative), with a component test · `apps/web/src/components/widgets/StockRow.vue`, `apps/web/src/components/widgets/StockRow.test.ts` per Edge Cases: short history (missing)

@@ -56,6 +56,27 @@ const btn = (el: HTMLElement, label: string) =>
     (b) => b.textContent?.trim() === label,
   );
 
+describe('WidgetFrame as-of chip (FR-013)', () => {
+  afterEach(() => (document.body.innerHTML = ''));
+  const chip = (el: HTMLElement) => el.querySelector('.desk-widget-asof')?.textContent ?? null;
+
+  it('a date-only asOf reads as a day, not a clock time', async () => {
+    const { el } = await mount({ widget: widget({ asOf: '2026-12-05' }) });
+    expect(chip(el)).toContain('5');
+    expect(chip(el)).not.toContain(':');
+  });
+
+  it('a full timestamp still reads as a time', async () => {
+    const { el } = await mount({ widget: widget() });
+    expect(chip(el)).toMatch(/\d:\d\d/);
+  });
+
+  it('no asOf means no chip', async () => {
+    const { el } = await mount({ widget: widget({ asOf: undefined }) });
+    expect(chip(el)).toBeNull();
+  });
+});
+
 describe('WidgetFrame menu (T052)', () => {
   afterEach(() => (document.body.innerHTML = ''));
 
@@ -361,5 +382,26 @@ describe('WidgetFrame compact header stays one line', () => {
   it('the as-of chip never wraps', () => {
     const start = source.indexOf('\n.desk-widget-asof {');
     expect(source.slice(start, source.indexOf('}', start))).toContain('white-space: nowrap');
+  });
+});
+
+describe('WidgetFrame stocks height hook', () => {
+  afterEach(() => (document.body.innerHTML = ''));
+  const rows = async (over: Partial<WidgetT>) =>
+    (await mount({ widget: widget(over) })).el
+      .querySelector<HTMLElement>('[data-testid="widget-frame"]')!
+      .style.getPropertyValue('--stocks-rows');
+  it('a stocks widget is sized from its settings listings, before figures arrive', async () => {
+    expect(
+      await rows({
+        kind: 'stocks',
+        settings: { listings: ['AAPL.US', 'VOD.LSE'] },
+        figures: undefined,
+      }),
+    ).toBe('2');
+  });
+  it('zero listings and other kinds keep the base height', async () => {
+    expect(await rows({ kind: 'stocks', settings: { listings: [] } })).toBe('');
+    expect(await rows({ kind: 'currency', settings: { listings: ['x'] } })).toBe('');
   });
 });

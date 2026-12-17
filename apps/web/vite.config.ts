@@ -22,6 +22,7 @@ const apiProxy = Object.fromEntries(
     '/imports',
     '/jobs',
     '/places',
+    '/stocks',
     '/me',
     '/notion',
     '/panels',
@@ -69,6 +70,7 @@ export default defineConfig(({ command }) => ({
           /^\/summary/,
           /^\/widgets/,
           /^\/places/,
+          /^\/stocks/,
         ],
         runtimeCaching: [
           // Spec edge case: an installed PWA opened offline shows the last widget figures.

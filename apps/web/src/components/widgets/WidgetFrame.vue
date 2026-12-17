@@ -7,7 +7,7 @@ import { PanelFrame } from '@desk/ui';
 import type { WidgetT } from '@desk/contracts';
 
 const props = defineProps<{
-  widget: Pick<WidgetT, 'id' | 'kind' | 'state' | 'cause' | 'asOf' | 'figures'>;
+  widget: Pick<WidgetT, 'id' | 'kind' | 'state' | 'cause' | 'asOf' | 'figures' | 'settings'>;
   index?: number;
   count?: number;
   atLimit?: boolean;
@@ -106,11 +106,26 @@ const CAUSE_COPY: Record<Cause, string> = {
   place_not_found: "This widget's place can't be found. Choose it again in settings.",
 };
 
+// Stocks frames are sized from the settings, known before figures arrive, so they never jump.
+const stocksRows = computed(() => {
+  const l = w.value.kind === 'stocks' ? w.value.settings['listings'] : undefined;
+  return Array.isArray(l) && l.length > 0 ? l.length : null;
+});
 const frameTitle = computed(() => TITLES[w.value.kind]);
 // asOf is server time; formatting it never consults the device clock.
-const asOf = computed(() =>
-  new Date(w.value.asOf).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-);
+// Stocks send a trading date (YYYY-MM-DD), shown as a day; every other widget sends a timestamp.
+const asOf = computed(() => {
+  const v = w.value.asOf;
+  if (!v) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+    return new Date(`${v}T00:00:00Z`).toLocaleDateString([], {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    });
+  }
+  return new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+});
 const hasFigures = computed(() => w.value.figures !== undefined);
 // Sunrise and sunset times do not go out of date, so that widget has no as-of chip or stale note.
 const timeless = computed(() => w.value.kind === 'sunrise');
@@ -142,7 +157,8 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
 <template>
   <article
     class="desk-widget-frame surface"
-    :class="{ 'desk-widget-frame--compact': compact }"
+    :class="{ 'desk-widget-frame--compact': compact, 'desk-widget-frame--stocks': stocksRows }"
+    :style="stocksRows ? { '--stocks-rows': stocksRows } : undefined"
     data-testid="widget-frame"
     :data-state="w.state"
     :data-widget-id="w.id"
@@ -171,7 +187,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
         </template>
       </h3>
       <span
-        v-if="!timeless && (!compact || expanded || staleChip)"
+        v-if="asOf && !timeless && (!compact || expanded || staleChip)"
         class="desk-widget-asof"
         :data-stale="staleChip || undefined"
         ><span v-if="staleChip" class="desk-widget-lamp" aria-hidden="true"></span
@@ -276,6 +292,14 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   font-weight: 400;
   letter-spacing: normal;
   text-transform: none;
+}
+/* Stocks: every listing row in full, no inner scroll. Sized from the listing count in the settings
+ * (--stocks-rows), measured at 1280 with the details closed: header + period pills + info line (7.6rem),
+ * plus one StockRow each (11.7rem, plus room for a status note line). Zero listings keep the base height. */
+.desk-widget-frame--stocks {
+  --stocks-chrome: 7.75rem;
+  --stocks-row: 12.75rem;
+  height: calc(var(--stocks-chrome) + var(--stocks-rows) * var(--stocks-row));
 }
 /* Phones: the frame grows to its content; the page scrolls, never the widget. */
 .desk-widget-frame--compact {

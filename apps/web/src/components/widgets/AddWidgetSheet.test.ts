@@ -14,6 +14,11 @@ vi.mock('../../api/client.js', async (orig: () => Promise<Record<string, unknown
     ],
   })),
 }));
+vi.mock('../../api/stocks.js', () => ({
+  searchStocks: vi.fn(async () => ({
+    results: [{ id: 'AAPL.US', ticker: 'AAPL', exchange: 'US', name: 'Apple Inc', unit: 'USD' }],
+  })),
+}));
 vi.mock('../../api/places.js', () => ({
   searchPlaces: vi.fn(async () => ({
     candidates: [
@@ -38,7 +43,9 @@ const type = (kind: WidgetTypeT['kind']): WidgetTypeT => ({
   needsPlace: false,
   settingsSchema: {},
 });
-const TYPES = (['currency', 'weather', 'sunrise', 'spend_pace', 'fixed_costs'] as const).map(type);
+const TYPES = (
+  ['currency', 'weather', 'sunrise', 'spend_pace', 'fixed_costs', 'stocks'] as const
+).map(type);
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) await nextTick();
@@ -94,7 +101,14 @@ describe('AddWidgetSheet', () => {
     const kinds = [...body().querySelectorAll('.desk-add-widget-item')].map((li) =>
       li.getAttribute('data-kind'),
     );
-    expect(kinds).toEqual(['spend_pace', 'fixed_costs', 'currency', 'weather', 'sunrise']);
+    expect(kinds).toEqual([
+      'spend_pace',
+      'fixed_costs',
+      'currency',
+      'weather',
+      'sunrise',
+      'stocks',
+    ]);
   });
   it('says so when no widget type is enabled, instead of an empty sheet', async () => {
     await mount(
@@ -179,5 +193,51 @@ describe('AddWidgetSheet', () => {
     expect(body().querySelector('[role="alert"]')?.textContent).toContain(
       'You can have 8 widgets.',
     );
+  });
+
+  it('stocks opens the listing picker and adds the chosen ids with the 1M default', async () => {
+    const add = vi.fn(async () => {});
+    await mount(add);
+    addFor('stocks').click();
+    await flush();
+    expect(add).not.toHaveBeenCalled();
+    const input = body().querySelector<HTMLInputElement>('input')!;
+    input.value = 'a';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(body().querySelector('[data-testid="listing-option"]')).toBeTruthy(),
+    );
+    body().querySelector<HTMLButtonElement>('[data-testid="listing-option"]')!.click();
+    await flush();
+    body().querySelector<HTMLButtonElement>('[data-testid="listing-add"]')!.click();
+    await flush();
+    expect(add).toHaveBeenCalledWith({
+      kind: 'stocks',
+      settings: { listings: ['AAPL.US'], period: '1M' },
+    });
+  });
+
+  it('a failed stocks add stays on the picker with the copy by code, Back still there', async () => {
+    const { ApiError } = await import('../../api/client.js');
+    const add = vi.fn(async () => {
+      throw new ApiError('not_found', 'Vodafone is no longer available', 404);
+    });
+    await mount(add);
+    addFor('stocks').click();
+    await flush();
+    const input = body().querySelector<HTMLInputElement>('input')!;
+    input.value = 'a';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(body().querySelector('[data-testid="listing-option"]')).toBeTruthy(),
+    );
+    body().querySelector<HTMLButtonElement>('[data-testid="listing-option"]')!.click();
+    await flush();
+    body().querySelector<HTMLButtonElement>('[data-testid="listing-add"]')!.click();
+    await flush();
+    expect(body().querySelector('[role="alert"]')?.textContent).toContain(
+      'Vodafone is no longer available',
+    );
+    expect(button('Back')).toBeTruthy();
   });
 });

@@ -143,6 +143,21 @@ describe('WidgetStrip', () => {
     app.unmount();
   });
 
+  it('a stocks widget with no listings shows "No stocks yet", not the skeleton (FR-001)', async () => {
+    const { el, app } = await mount(
+      [
+        widget('s1', {
+          kind: 'stocks',
+          state: 'empty',
+          figures: { period: '1M', attribution: 'EODHD', listings: [] },
+        } as Partial<WidgetT>),
+      ],
+      [type('stocks', 'Stocks')],
+    );
+    expect(el.textContent).toContain('No stocks yet');
+    app.unmount();
+  });
+
   it('renders frames in the order given', async () => {
     const { el, app } = await mount([
       widget('a', { kind: 'fixed_costs' }),

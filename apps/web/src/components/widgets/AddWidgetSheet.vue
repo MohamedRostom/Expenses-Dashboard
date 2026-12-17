@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { Dialog, Button, EmptyState, PanelFrame } from '@desk/ui';
-import type { WidgetCreateT, WidgetKindT, WidgetTypeT } from '@desk/contracts';
+import type { ListingResultT, WidgetCreateT, WidgetKindT, WidgetTypeT } from '@desk/contracts';
 import { ApiError } from '../../api/client.js';
 import { CURRENCY_CAP } from '@desk/core';
 import CurrencyPicker from './CurrencyPicker.vue';
 import PlacePicker from './PlacePicker.vue';
+import ListingPicker, { stocksWriteError } from './ListingPicker.vue';
 import type { PanelErrorKind } from '../../utils/errors.js';
 
 const props = defineProps<{
@@ -38,13 +39,30 @@ async function submit(body: WidgetCreateT) {
   try {
     await props.add(body);
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Failed to add widget.';
+    error.value =
+      body.kind === 'stocks'
+        ? stocksWriteError(err)
+        : err instanceof ApiError
+          ? err.message
+          : 'Failed to add widget.';
   }
+}
+
+const saving = ref(false);
+async function addStocks(listings: ListingResultT[]) {
+  saving.value = true;
+  await submit({ kind: 'stocks', settings: { listings: listings.map((l) => l.id), period: '1M' } });
+  saving.value = false;
 }
 
 function choose(kind: WidgetKindT) {
   error.value = '';
-  if (kind === 'currency' || kind === 'weather' || (kind === 'sunrise' && !props.hasWeather)) {
+  if (
+    kind === 'currency' ||
+    kind === 'weather' ||
+    kind === 'stocks' ||
+    (kind === 'sunrise' && !props.hasWeather)
+  ) {
     configuring.value = kind;
   } else {
     void submit({ kind });
@@ -70,7 +88,7 @@ const PREVIEW: Record<WidgetKindT, string> = {
 };
 
 // Money first: the widgets about the user's own spending lead, then the outside-world ones.
-const ORDER = ['spend_pace', 'fixed_costs', 'currency', 'weather', 'sunrise'];
+const ORDER = ['spend_pace', 'fixed_costs', 'currency', 'weather', 'sunrise', 'stocks'];
 const offered = computed(() =>
   props.types
     .filter((x) => x.enabled)
@@ -82,6 +100,7 @@ const offered = computed(() =>
   <Dialog :open="open" title="Add widget" @close="$emit('close')">
     <div v-if="configuring">
       <CurrencyPicker v-if="configuring === 'currency'" :chosen="codes" @toggle="toggle" />
+      <ListingPicker v-else-if="configuring === 'stocks'" :busy="saving" @add="addStocks" />
       <PlacePicker v-else @select="(place) => submit({ kind: configuring!, place })" />
       <div class="desk-add-widget-actions">
         <Button variant="secondary" @click="configuring = null">Back</Button>

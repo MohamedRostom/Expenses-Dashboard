@@ -306,7 +306,9 @@ const stocks: Builder = async (db, _user, widget, ctx) => {
     listings?: string[];
     period?: StocksFiguresT['period'];
   };
-  if (ids.length === 0) return { state: 'empty' };
+  if (ids.length === 0) {
+    return { state: 'empty', figures: { period, attribution: 'EODHD', listings: [] } };
+  }
   const [rows, closeRows] = await Promise.all([
     db.select().from(stockListings).where(inArray(stockListings.id, ids)),
     db

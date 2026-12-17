@@ -3,10 +3,9 @@ import { computed } from 'vue';
 import type { StocksListingFiguresT, StocksPeriodT } from '@desk/contracts';
 import { change, formatPercent, formatPrice, periodStats, slicePeriod } from '@desk/core';
 import { PriceLine } from '@desk/ui';
+import DirectionIcon from './DirectionIcon.vue';
 
 const props = defineProps<{ listing: StocksListingFiguresT; period: StocksPeriodT }>();
-
-const GLYPH = { up: '▲', down: '▼', unchanged: '▬' } as const;
 
 const price = (u: number) => formatPrice(u, props.listing.unit);
 // Anchored on the latest trade date, so a stale listing still shows its last window.
@@ -47,7 +46,7 @@ const label = computed(() => {
         <span class="desk-stock-close">{{ price(latest[1]) }}</span>
         <span class="desk-stock-date">{{ listing.asOf }}</span>
         <span v-if="day" class="desk-stock-change" :data-direction="day.direction">
-          <span aria-hidden="true">{{ GLYPH[day.direction] }}</span>
+          <DirectionIcon :direction="day.direction" />
           {{ day.direction }} {{ signed(day) }}
         </span>
       </div>
@@ -60,7 +59,7 @@ const label = computed(() => {
         <template v-if="stats.change">
           <dt>{{ period }}</dt>
           <dd class="desk-stock-period" :data-direction="stats.change.direction">
-            <span aria-hidden="true">{{ GLYPH[stats.change.direction] }}</span>
+            <DirectionIcon :direction="stats.change.direction" />
             {{ stats.change.direction }} {{ signed(stats.change) }}
           </dd>
         </template>
@@ -130,6 +129,11 @@ const label = computed(() => {
 .desk-stock-date,
 .desk-stock-change {
   font-size: var(--text-xs);
+}
+.desk-stock-change {
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
 }
 .desk-stock-date {
   color: var(--color-fg-muted);

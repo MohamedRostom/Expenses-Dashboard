@@ -45,7 +45,8 @@ describe('StockRow', () => {
     const c = el.querySelector<HTMLElement>('.desk-stock-change')!;
     // Latest 115.00 against the previous close 120.00: a fall of 5.00, 4.17 %.
     expect(c.dataset.direction).toBe('down');
-    expect(c.textContent).toContain('▼');
+    expect(c.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(c.textContent).not.toMatch(/[▲▼▬]/);
     expect(c.textContent).toContain('down');
     expect(c.textContent).toContain('-4.17 %');
     expect(c.textContent).toContain('-$5.00 USD');
@@ -62,7 +63,8 @@ describe('StockRow', () => {
       }),
     );
     const c = el.querySelector<HTMLElement>('.desk-stock-change')!;
-    expect(c.textContent).toContain('▲');
+    expect(c.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(c.textContent).not.toMatch(/[▲▼▬]/);
     expect(c.textContent).toContain('up');
     expect(c.textContent).toContain('+10.00 %');
     app.unmount();
@@ -70,7 +72,7 @@ describe('StockRow', () => {
 
   it('the line is a labelled image naming period, first and last close, change and high and low (FR-006)', async () => {
     const { el, app } = await mount(listing());
-    const label = el.querySelector('svg')!.getAttribute('aria-label')!;
+    const label = el.querySelector('svg[role="img"]')!.getAttribute('aria-label')!;
     expect(label).toContain('1M');
     expect(label).toContain('$100.00 USD');
     expect(label).toContain('$115.00 USD');
@@ -106,7 +108,8 @@ describe('StockRow', () => {
     const w = await mount(longer(), '1W');
     const wk = w.el.querySelector<HTMLElement>('.desk-stock-period')!;
     expect(wk.previousElementSibling?.textContent).toBe('1W');
-    expect(wk.textContent).toContain('▲');
+    expect(wk.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(wk.textContent).not.toMatch(/[▲▼▬]/);
     expect(wk.textContent).toContain('up');
     expect(wk.textContent).toContain('+$15.00 USD (+15.00 %)');
     w.app.unmount();
@@ -117,7 +120,7 @@ describe('StockRow', () => {
     m.app.unmount();
   });
 
-  it('an unchanged day reads ▬ and "unchanged"', async () => {
+  it('an unchanged day reads an icon and "unchanged"', async () => {
     const { el, app } = await mount(
       listing({
         closes: [
@@ -128,7 +131,8 @@ describe('StockRow', () => {
     );
     const c = el.querySelector<HTMLElement>('.desk-stock-change')!;
     expect(c.dataset.direction).toBe('unchanged');
-    expect(c.textContent).toContain('▬');
+    expect(c.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(c.textContent).not.toMatch(/[▲▼▬]/);
     expect(c.textContent).toContain('unchanged');
     app.unmount();
   });

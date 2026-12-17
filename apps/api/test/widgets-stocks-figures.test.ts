@@ -110,6 +110,7 @@ describe('stocks figures', () => {
   it('is empty with no listings', async () => {
     const w = await stocksOf(await withWidget('sf-empty@example.com', []));
     expect(w.state).toBe('empty');
+    expect(w.figures.listings).toEqual([]);
   });
 
   it('a listing is stale after 30 hours without a successful refresh, and so is the widget', async () => {
