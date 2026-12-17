@@ -139,6 +139,8 @@ const routes: [string, string, string, string | null, string | null][] = [
   ['POST', '/widgets/refresh', 'Mark places due for refresh', null, 'WidgetsRefreshResponse'],
   ['GET', '/places/search', 'Search places', 'SearchQuery', 'CandidatesResponse'],
   ['POST', '/places/resolve', 'Resolve device coordinates', 'ResolveBody', 'CandidatesResponse'],
+  // spec 008 (specs/008-stock-charts/data-model.md)
+  ['GET', '/stocks/search', 'Search stock listings', 'StocksSearchQuery', 'StocksSearchResponse'],
   ['GET', '/healthz/widgets', 'Widget source health probe', null, 'HealthWidgetsResponse'],
 ];
 

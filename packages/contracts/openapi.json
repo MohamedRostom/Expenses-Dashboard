@@ -1120,6 +1120,32 @@
         }
       }
     },
+    "/stocks/search": {
+      "get": {
+        "summary": "Search stock listings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StocksSearchQuery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Search stock listings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StocksSearchResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz/widgets": {
       "get": {
         "summary": "Widget source health probe",
@@ -3989,6 +4015,31 @@
         "required": ["databases", "truncated"],
         "additionalProperties": false
       },
+      "ListingResult": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ticker": {
+            "type": "string"
+          },
+          "exchange": {
+            "type": "string",
+            "enum": ["US", "LSE"]
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["USD", "GBP", "GBX"]
+          }
+        },
+        "required": ["id", "ticker", "exchange", "name", "unit"],
+        "additionalProperties": false
+      },
       "LoginRequest": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5465,6 +5516,212 @@
         },
         "required": ["account"],
         "additionalProperties": false
+      },
+      "StocksExchange": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string",
+        "enum": ["US", "LSE"]
+      },
+      "StocksFigures": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": ["1W", "1M", "6M", "1Y"]
+          },
+          "attribution": {
+            "type": "string",
+            "const": "EODHD"
+          },
+          "listings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "ticker": {
+                  "type": "string"
+                },
+                "exchange": {
+                  "type": "string",
+                  "enum": ["US", "LSE"]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": ["USD", "GBP", "GBX"]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["ok", "stale", "gone"]
+                },
+                "asOf": {
+                  "type": ["string", "null"]
+                },
+                "fetchedAt": {
+                  "type": ["string", "null"]
+                },
+                "closes": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "ticker",
+                "exchange",
+                "name",
+                "unit",
+                "status",
+                "asOf",
+                "fetchedAt",
+                "closes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["period", "attribution", "listings"],
+        "additionalProperties": false
+      },
+      "StocksListingFigures": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ticker": {
+            "type": "string"
+          },
+          "exchange": {
+            "type": "string",
+            "enum": ["US", "LSE"]
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["USD", "GBP", "GBX"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "stale", "gone"]
+          },
+          "asOf": {
+            "type": ["string", "null"]
+          },
+          "fetchedAt": {
+            "type": ["string", "null"]
+          },
+          "closes": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "required": [
+          "id",
+          "ticker",
+          "exchange",
+          "name",
+          "unit",
+          "status",
+          "asOf",
+          "fetchedAt",
+          "closes"
+        ],
+        "additionalProperties": false
+      },
+      "StocksPeriod": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string",
+        "enum": ["1W", "1M", "6M", "1Y"]
+      },
+      "StocksSearchQuery": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": ["q"],
+        "additionalProperties": false
+      },
+      "StocksSearchResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "results": {
+            "maxItems": 15,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "ticker": {
+                  "type": "string"
+                },
+                "exchange": {
+                  "type": "string",
+                  "enum": ["US", "LSE"]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": ["USD", "GBP", "GBX"]
+                }
+              },
+              "required": ["id", "ticker", "exchange", "name", "unit"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["results"],
+        "additionalProperties": false
+      },
+      "StocksUnit": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string",
+        "enum": ["USD", "GBP", "GBX"]
       },
       "SunriseFigures": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7160,6 +7417,169 @@
             },
             "required": ["id", "position", "settings", "state", "asOf", "kind"],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "settings": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "place": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "admin1": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "country": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lon": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                "additionalProperties": false
+              },
+              "state": {
+                "type": "string",
+                "enum": ["ready", "empty", "stale", "error", "unavailable"]
+              },
+              "asOf": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": [
+                  "rate_unavailable",
+                  "source_unreachable",
+                  "source_limit_reached",
+                  "place_not_found"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "stocks"
+              },
+              "figures": {
+                "type": "object",
+                "properties": {
+                  "period": {
+                    "type": "string",
+                    "enum": ["1W", "1M", "6M", "1Y"]
+                  },
+                  "attribution": {
+                    "type": "string",
+                    "const": "EODHD"
+                  },
+                  "listings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "ticker": {
+                          "type": "string"
+                        },
+                        "exchange": {
+                          "type": "string",
+                          "enum": ["US", "LSE"]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "enum": ["USD", "GBP", "GBX"]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["ok", "stale", "gone"]
+                        },
+                        "asOf": {
+                          "type": ["string", "null"]
+                        },
+                        "fetchedAt": {
+                          "type": ["string", "null"]
+                        },
+                        "closes": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "ticker",
+                        "exchange",
+                        "name",
+                        "unit",
+                        "status",
+                        "asOf",
+                        "fetchedAt",
+                        "closes"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["period", "attribution", "listings"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["id", "position", "settings", "state", "asOf", "kind"],
+            "additionalProperties": false
           }
         ]
       },
@@ -7179,7 +7599,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs"]
+            "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs", "stocks"]
           },
           "settings": {
             "type": "object",
@@ -7243,7 +7663,7 @@
       "WidgetKind": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string",
-        "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs"]
+        "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs", "stocks"]
       },
       "WidgetPatch": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8047,6 +8467,169 @@
                 },
                 "required": ["id", "position", "settings", "state", "asOf", "kind"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "settings": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "admin1": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "country": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lon": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                    "additionalProperties": false
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                  },
+                  "asOf": {
+                    "type": "string"
+                  },
+                  "cause": {
+                    "type": "string",
+                    "enum": [
+                      "rate_unavailable",
+                      "source_unreachable",
+                      "source_limit_reached",
+                      "place_not_found"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "stocks"
+                  },
+                  "figures": {
+                    "type": "object",
+                    "properties": {
+                      "period": {
+                        "type": "string",
+                        "enum": ["1W", "1M", "6M", "1Y"]
+                      },
+                      "attribution": {
+                        "type": "string",
+                        "const": "EODHD"
+                      },
+                      "listings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "ticker": {
+                              "type": "string"
+                            },
+                            "exchange": {
+                              "type": "string",
+                              "enum": ["US", "LSE"]
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "unit": {
+                              "type": "string",
+                              "enum": ["USD", "GBP", "GBX"]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": ["ok", "stale", "gone"]
+                            },
+                            "asOf": {
+                              "type": ["string", "null"]
+                            },
+                            "fetchedAt": {
+                              "type": ["string", "null"]
+                            },
+                            "closes": {
+                              "type": "array",
+                              "items": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ],
+                                "items": false,
+                                "minItems": 2,
+                                "maxItems": 2
+                              }
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "ticker",
+                            "exchange",
+                            "name",
+                            "unit",
+                            "status",
+                            "asOf",
+                            "fetchedAt",
+                            "closes"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": ["period", "attribution", "listings"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "position", "settings", "state", "asOf", "kind"],
+                "additionalProperties": false
               }
             ]
           }
@@ -8065,7 +8648,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs"]
+            "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs", "stocks"]
           },
           "name": {
             "type": "string"
@@ -8101,7 +8684,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs"]
+                  "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs", "stocks"]
                 },
                 "name": {
                   "type": "string"
@@ -8897,6 +9480,169 @@
                         }
                       },
                       "required": ["remaining", "totalExpectedMinor", "allRecorded"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["id", "position", "settings", "state", "asOf", "kind"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "settings": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "place": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "admin1": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "country": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "lon": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "timeZone": {
+                          "type": "string",
+                          "maxLength": 64
+                        }
+                      },
+                      "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                      "additionalProperties": false
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                    },
+                    "asOf": {
+                      "type": "string"
+                    },
+                    "cause": {
+                      "type": "string",
+                      "enum": [
+                        "rate_unavailable",
+                        "source_unreachable",
+                        "source_limit_reached",
+                        "place_not_found"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "stocks"
+                    },
+                    "figures": {
+                      "type": "object",
+                      "properties": {
+                        "period": {
+                          "type": "string",
+                          "enum": ["1W", "1M", "6M", "1Y"]
+                        },
+                        "attribution": {
+                          "type": "string",
+                          "const": "EODHD"
+                        },
+                        "listings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "ticker": {
+                                "type": "string"
+                              },
+                              "exchange": {
+                                "type": "string",
+                                "enum": ["US", "LSE"]
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string",
+                                "enum": ["USD", "GBP", "GBX"]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": ["ok", "stale", "gone"]
+                              },
+                              "asOf": {
+                                "type": ["string", "null"]
+                              },
+                              "fetchedAt": {
+                                "type": ["string", "null"]
+                              },
+                              "closes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "number"
+                                    }
+                                  ],
+                                  "items": false,
+                                  "minItems": 2,
+                                  "maxItems": 2
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "ticker",
+                              "exchange",
+                              "name",
+                              "unit",
+                              "status",
+                              "asOf",
+                              "fetchedAt",
+                              "closes"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": ["period", "attribution", "listings"],
                       "additionalProperties": false
                     }
                   },

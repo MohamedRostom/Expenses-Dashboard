@@ -66,6 +66,7 @@ const PREVIEW: Record<WidgetKindT, string> = {
   sunrise: 'Sunrise 06:58  Sunset 18:21',
   spend_pace: '62% of budget, 9 days left',
   fixed_costs: '3 fixed costs still to pay',
+  stocks: 'AAPL $187.40 USD  ▲ +0.8%',
 };
 
 // Money first: the widgets about the user's own spending lead, then the outside-world ones.

@@ -190,6 +190,21 @@ const routes: Row[] = [
       return (await createWidget(userB, { kind: 'spend_pace' })).id;
     },
   },
+  {
+    method: 'PATCH',
+    path: '/widgets/:id',
+    body: { settings: { listings: [] } },
+    async createForeignId(userB) {
+      return await createStocksWidget(userB);
+    },
+  },
+  {
+    method: 'DELETE',
+    path: '/widgets/:id',
+    async createForeignId(userB) {
+      return await createStocksWidget(userB);
+    },
+  },
 ];
 
 const CSV_MAPPING = {
@@ -246,6 +261,16 @@ async function createWidget(
   return widget;
 }
 
+/** A stocks widget for user B tracking AAPL.US; the listing is inserted directly so no source call is needed. */
+async function createStocksWidget(userB: ApiClient): Promise<string> {
+  await db.execute(sql`INSERT INTO stock_listings (id, ticker, exchange, name, unit, last_ok_at)
+    VALUES ('AAPL.US', 'AAPL', 'US', 'Apple', 'USD', now()) ON CONFLICT (id) DO NOTHING`);
+  // Keep user B well under the 8-widget cap for the suites below.
+  const { userId } = userB as ApiClient & { userId: string };
+  await db.execute(sql`DELETE FROM widgets WHERE user_id = ${userId} AND kind = 'stocks'`);
+  return (await createWidget(userB, { kind: 'stocks', settings: { listings: ['AAPL.US'] } })).id;
+}
+
 /** Set in beforeAll; panels fixtures insert rows directly because connecting an account needs a
  * provider round-trip the ownership test has no reason to exercise. */
 let db: Harness['db'];
@@ -277,7 +302,7 @@ describe('ownership matrix', () => {
     await setGlobalFlag(db, 'panels.today', true);
     await setGlobalFlag(db, 'panels.google_calendar', true);
     await setGlobalFlag(db, 'panels.standards', true);
-    for (const k of ['currency', 'weather', 'sunrise', 'spend_pace', 'fixed_costs']) {
+    for (const k of ['currency', 'weather', 'sunrise', 'spend_pace', 'fixed_costs', 'stocks']) {
       await setGlobalFlag(db, `widgets.${k}`, true);
     }
     userA = await harness.asUser('ownership-a@example.com');
@@ -286,6 +311,11 @@ describe('ownership matrix', () => {
 
   afterAll(async () => {
     await harness?.close();
+  });
+
+  // Stocks fixtures must not eat into user B's 8-widget cap for the suites below.
+  afterEach(async () => {
+    await db.execute(sql`DELETE FROM widgets WHERE kind = 'stocks'`);
   });
 
   it.each(routes)("$method $path as user A against user B's resource is isolated", async (row) => {
@@ -304,6 +334,30 @@ describe('ownership matrix', () => {
     expect(res.status).toBe(404);
     const json = (await res.json()) as { error?: { code?: string } };
     expect(json.error?.code).toBe('not_found');
+  });
+
+  // Spec 008: POST /widgets carries the foreign id in the body, which the path-substitution
+  // matrix above cannot express.
+  it("POST /widgets duplicateOf user B's stocks widget as user A is 404 not_found", async () => {
+    const foreignId = await createStocksWidget(userB);
+    const res = await userA.post('/widgets', { kind: 'stocks', duplicateOf: foreignId });
+    expect(res.status).toBe(404);
+    expect(((await res.json()) as { error?: { code?: string } }).error?.code).toBe('not_found');
+  });
+
+  // GET /stocks/search takes no id and returns shared, user-agnostic catalogue data: both users
+  // (flag on) get the same body, and neither body names the other user.
+  it('GET /stocks/search answers both users identically with no user data', async () => {
+    const [ra, rb] = [
+      await userA.get('/stocks/search?q=apple'),
+      await userB.get('/stocks/search?q=apple'),
+    ];
+    expect(ra.status).toBe(200);
+    expect(rb.status).toBe(200);
+    const [ta, tb] = [await ra.text(), await rb.text()];
+    expect(JSON.parse(ta)).toEqual(JSON.parse(tb));
+    expect(ta).not.toContain(userA.userId);
+    expect(ta).not.toContain(userB.userId);
   });
 
   // T013 / BUG-001: with Notion unconfigured every /notion/* route answers the same 503 to both

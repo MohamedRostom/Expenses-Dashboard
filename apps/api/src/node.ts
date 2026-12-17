@@ -16,6 +16,7 @@ import { HibpBreachChecker } from './adapters/breach-checker.js';
 import type { Db as QueryDb } from './adapters/rate-limiter.js';
 import { FrankfurterRates, FakeRates } from '@desk/connectors/rates';
 import { OpenMeteoClient } from '@desk/connectors/open-meteo/client';
+import { EodhdClient } from '@desk/connectors/stocks/client';
 import { createNodeLogger } from './adapters/logger-node.js';
 import { JobRunner } from './jobs/runner.js';
 import { socketNodeConnect } from './adapters/socket-node.js';
@@ -104,6 +105,13 @@ const app = createApp({
   breachChecker: new HibpBreachChecker(),
   rates: ratesProvider,
   weather,
+  // Spec 008 FR-017: no key, no stocks.
+  stocks: env.STOCKS_API_KEY
+    ? {
+        source: new EodhdClient({ apiKey: env.STOCKS_API_KEY, baseUrl: env.STOCKS_API_BASE }),
+        dailyCalls: env.STOCKS_DAILY_CALLS,
+      }
+    : undefined,
   jobs: jobRunner,
   runJobsNow: () => jobRunner.runDueJobs(),
   socketConnect: socketNodeConnect,

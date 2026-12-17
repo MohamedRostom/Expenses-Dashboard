@@ -85,5 +85,7 @@ export function summary(w: Summarisable, unit: TemperatureUnitT, now: string): s
       const f = w.figures as FiguresOf<'fixed_costs'>;
       return f.allRecorded ? 'All recorded' : `${f.remaining.length} still to record`;
     }
+    case 'stocks':
+      return null; // T028 replaces this with the first listing plus "+N more"
   }
 }

@@ -96,6 +96,7 @@ const TITLES: Record<WidgetT['kind'], string> = {
   sunrise: 'Sunrise and sunset',
   spend_pace: 'Spend pace',
   fixed_costs: 'Fixed costs',
+  stocks: 'Stocks',
 };
 
 const CAUSE_COPY: Record<Cause, string> = {
