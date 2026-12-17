@@ -1,6 +1,6 @@
 # Year view line chart: design
 
-Date: 2026-12-17. Owner: Rostom. Status: awaiting the owner's approval.
+Date: 2026-12-17. Owner: Rostom. Status: approved by Rostom 2026-12-17.
 
 ## Intent
 
