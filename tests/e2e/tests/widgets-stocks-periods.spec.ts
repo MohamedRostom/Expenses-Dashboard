@@ -56,7 +56,10 @@ function expected(l: Listing, period: Period) {
   const bp = Math.round((Math.abs(diff) * 10_000) / v[0]!);
   const sign = (n: number) => (n > 0 ? '+' : n < 0 ? '-' : '');
   const direction = diff > 0 ? 'up' : diff < 0 ? 'down' : 'unchanged';
+  // Less history than the period: the period is labelled with the first close's date (spec edge case).
+  const first = all[0]![0];
   return {
+    label: first >= start ? `${period} from ${first}` : period,
     table: slice.map(([d, u]) => [d, price(u)]),
     first: price(v[0]!),
     last: price(v.at(-1)!),
@@ -92,7 +95,7 @@ async function expectPeriod(page: Page, period: Period) {
     const r = row(page, l);
     // The text alternative names the period, first and last close, change in words, high and low.
     const label = chart(r);
-    await expect(label).toHaveAttribute('aria-label', new RegExp(`^${l.ticker} ${period}: `));
+    await expect(label).toHaveAttribute('aria-label', new RegExp(`^${l.ticker} ${e.label}: `));
     for (const part of [
       `first close ${e.first}`,
       `last close ${e.last}`,
@@ -102,6 +105,7 @@ async function expectPeriod(page: Page, period: Period) {
     ]) {
       expect(await label.getAttribute('aria-label')).toContain(part);
     }
+    await expect(r.locator('.desk-stock-range dt').nth(2)).toHaveText(e.label);
     const dd = r.locator('.desk-stock-range dd');
     await expect(dd.nth(0)).toHaveText(e.high);
     await expect(dd.nth(1)).toHaveText(e.low);
@@ -139,7 +143,10 @@ test('1M → 6M redraws every chart and the choice survives a reload', async ({ 
   expect((await saved).ok()).toBe(true);
   for (const [i, l] of LISTINGS.entries()) {
     const label = chart(row(page, l));
-    await expect(label).toHaveAttribute('aria-label', new RegExp(`^${l.ticker} 6M: `));
+    await expect(label).toHaveAttribute(
+      'aria-label',
+      new RegExp(`^${l.ticker} ${expected(l, '6M').label}: `),
+    );
     expect(await label.getAttribute('aria-label')).not.toBe(before[i]);
   }
   // AAPL's 1M and 6M windows hold different closes, so its line itself is redrawn.

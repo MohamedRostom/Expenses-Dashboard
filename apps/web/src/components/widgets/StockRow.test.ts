@@ -120,6 +120,26 @@ describe('StockRow', () => {
     m.app.unmount();
   });
 
+  it('less history than the period labels the period with its real start date, visible and in the text alternative (edge case: short history)', async () => {
+    // 1M from 2026-12-04 starts 2026-11-04; the listing's first close is 2026-11-27.
+    const { el, app } = await mount(listing(), '1M');
+    const dt = el.querySelector<HTMLElement>('.desk-stock-period')!.previousElementSibling!;
+    expect(dt.textContent).toBe('1M from 2026-11-27');
+    const label = el.querySelector('svg[role="img"]')!.getAttribute('aria-label')!;
+    expect(label.startsWith('AAPL 1M from 2026-11-27: ')).toBe(true);
+    expect(el.querySelectorAll('tbody tr')).toHaveLength(5);
+    app.unmount();
+  });
+
+  it('a period the history covers carries no start date', async () => {
+    const { el, app } = await mount(longer(), '1M');
+    const dt = el.querySelector<HTMLElement>('.desk-stock-period')!.previousElementSibling!;
+    expect(dt.textContent).toBe('1M');
+    const label = el.querySelector('svg[role="img"]')!.getAttribute('aria-label')!;
+    expect(label.startsWith('AAPL 1M: ')).toBe(true);
+    app.unmount();
+  });
+
   it('an unchanged day reads an icon and "unchanged"', async () => {
     const { el, app } = await mount(
       listing({

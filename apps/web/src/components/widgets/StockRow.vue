@@ -13,6 +13,11 @@ const slice = computed(() =>
   props.listing.asOf ? slicePeriod(props.listing.closes, props.period, props.listing.asOf) : [],
 );
 const stats = computed(() => periodStats(slice.value));
+// Short history: when every held close is inside the period, name the date it really starts from.
+const periodLabel = computed(() => {
+  const first = props.listing.closes[0];
+  return first && slice.value[0] === first ? `${props.period} from ${first[0]}` : props.period;
+});
 const latest = computed(() => props.listing.closes.at(-1) ?? null);
 // Since the previous close, over the whole history rather than the plotted period.
 const day = computed(() => {
@@ -26,7 +31,7 @@ const label = computed(() => {
   const s = stats.value;
   if (!s) return `${props.listing.ticker}: no prices`;
   const d = s.change ? `${s.change.direction} ${signed(s.change)}` : 'no change';
-  return `${props.listing.ticker} ${props.period}: first close ${price(s.first)}, last close ${price(s.last)}, ${d}, high ${price(s.high)}, low ${price(s.low)}`;
+  return `${props.listing.ticker} ${periodLabel.value}: first close ${price(s.first)}, last close ${price(s.last)}, ${d}, high ${price(s.high)}, low ${price(s.low)}`;
 });
 </script>
 
@@ -57,7 +62,7 @@ const label = computed(() => {
         <dt>Low</dt>
         <dd>{{ price(stats.low) }}</dd>
         <template v-if="stats.change">
-          <dt>{{ period }}</dt>
+          <dt>{{ periodLabel }}</dt>
           <dd class="desk-stock-period" :data-direction="stats.change.direction">
             <DirectionIcon :direction="stats.change.direction" />
             {{ stats.change.direction }} {{ signed(stats.change) }}
