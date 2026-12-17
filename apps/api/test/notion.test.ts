@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { expenses as expensesTable, expenseVersions, notionConnections } from '@desk/db';
+import {
+  categories as categoriesTable,
+  expenses as expensesTable,
+  expenseVersions,
+  notionConnections,
+} from '@desk/db';
 import { Hono } from 'hono';
 import { startHarness, TEST_SECRET_BOX_KEY, type Harness } from './harness.js';
 import { createSecretBox } from '../src/adapters/secret-box.js';
@@ -1482,6 +1487,58 @@ describe('Notion sync cursor and relinking (BUG-009)', () => {
     expect(row!.cursor!.getTime()).toBe(T0.getTime() - 2 * MIN);
     await h.notionFake.archivePage(bad.id);
     await h.notionFake.archivePage(good.id);
+  });
+
+  it('a Notion category Desk does not have is written to neither side, pass after pass (SC-009.2)', async () => {
+    for (const direction of ['from_notion', 'both'] as const) {
+      const user = await connectBoth(`notion-unknown-cat-${direction}@test.com`);
+      await h.db
+        .update(notionConnections)
+        .set({ direction })
+        .where(eq(notionConnections.userId, user.userId));
+      const p = await h.notionFake.createPage('ds', {
+        ...page(`Unknown category ${direction}`),
+        Category: { select: { name: 'Not a Desk category' } },
+      });
+      h.notionFake.setEditTime(p.id, at(-60 * MIN).toISOString());
+      await syncAt(user, T0);
+      const [imported] = await h.db
+        .select()
+        .from(expensesTable)
+        .where(eq(expensesTable.notionPageId, p.id));
+      // Desk files it under one of its own categories; Notion keeps its name.
+      const [groceries] = await h.db
+        .insert(categoriesTable)
+        .values({ userId: user.userId, name: 'Groceries', colour: '#2c7452' })
+        .returning();
+      await h.db
+        .update(expensesTable)
+        // updatedAt as at the import (create stamps the database's real clock, not the test's).
+        .set({ categoryId: groceries!.id, updatedAt: T0 })
+        .where(eq(expensesTable.id, imported!.id));
+      const versionsOf = async () =>
+        (
+          await h.db
+            .select()
+            .from(expenseVersions)
+            .where(eq(expenseVersions.expenseId, imported!.id))
+        ).length;
+      const before = await versionsOf();
+      const updated = vi.spyOn(h.notionFake, 'updatePage');
+      for (const m of [10, 20, 30, 40]) await syncAt(user, at(m * MIN));
+      expect(
+        updated.mock.calls.filter(([id]) => id === p.id),
+        direction,
+      ).toHaveLength(0);
+      updated.mockRestore();
+      expect(await versionsOf(), direction).toBe(before);
+      const [row] = await h.db
+        .select()
+        .from(expensesTable)
+        .where(eq(expensesTable.id, imported!.id));
+      expect(row!.categoryId, direction).toBe(groceries!.id);
+      await h.notionFake.archivePage(p.id);
+    }
   });
 
   it('two syncs in a row: the second writes 0 pages, 0 expense updates and 0 versions (SC-009.2)', async () => {

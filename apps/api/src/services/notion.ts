@@ -665,9 +665,27 @@ export function createNotionService(
         .map((r) => (r.ok ? r.row : { invalid: true as const, reason: r.reason, raw: r }));
 
       const localRows = await loadLocalRows(userId);
+      // One category load for the whole pass (not a select per row).
+      const categoryIdByName = new Map<string, string>();
+      const cats = await db
+        .select({ id: categoriesTable.id, name: categoriesTable.name })
+        .from(categoriesTable)
+        .where(eq(categoriesTable.userId, userId));
+      for (const c of cats) categoryIdByName.set(c.name, c.id);
+      // A Notion category Desk doesn't have can't be stored on the Desk side, so the pair would
+      // never compare equal and diff() would write it on every other pass. It is compared as the
+      // Desk row's own category instead: Desk keeps its category, Notion keeps its name.
+      const localByPage = new Map(localRows.map((l) => [l.notionPageId, l]));
+      const unlinkedById = new Map(localRows.filter((l) => !l.notionPageId).map((l) => [l.id, l]));
+      const comparable = remoteRows.map((r) => {
+        if ('invalid' in r || !r.categoryName || categoryIdByName.has(r.categoryName)) return r;
+        const l =
+          localByPage.get(r.pageId) ?? (r.expenseId ? unlinkedById.get(r.expenseId) : undefined);
+        return l ? { ...r, categoryName: l.categoryName } : r;
+      });
       const result = diff(
         localRows,
-        remoteRows,
+        comparable,
         conn.cursor ? { lastSyncAt: conn.cursor.toISOString() } : null,
         conn.direction as 'to_notion' | 'from_notion' | 'both',
       );
@@ -714,16 +732,6 @@ export function createNotionService(
           await notion.archivePage(entry.row.notionPageId);
         }
         applied += 1;
-      }
-
-      // One category load for the whole pass (not a select per row), only if a row names one.
-      const categoryIdByName = new Map<string, string>();
-      if (result.toLocal.some((e) => e.row.categoryName)) {
-        const cats = await db
-          .select({ id: categoriesTable.id, name: categoriesTable.name })
-          .from(categoriesTable)
-          .where(eq(categoriesTable.userId, userId));
-        for (const c of cats) categoryIdByName.set(c.name, c.id);
       }
 
       // One bad row must not stop the pass (it would block every later row on every pass). Safe
