@@ -82,3 +82,16 @@ export {
   type FixedCostRow,
   type FixedCosts,
 } from './widgets/index.js';
+export {
+  toUnits,
+  change,
+  slicePeriod,
+  periodStats,
+  formatPrice,
+  formatPercent,
+  type Unit,
+  type Period,
+  type Close,
+  type Change,
+  type PeriodStats,
+} from './stocks/price.js';

@@ -290,3 +290,19 @@ export {
   CandidatesResponse,
   type CandidatesResponseT,
 } from './places.js';
+export {
+  StocksExchange,
+  StocksUnit,
+  StocksPeriod,
+  type StocksPeriodT,
+  ListingResult,
+  type ListingResultT,
+  StocksSearchQuery,
+  type StocksSearchQueryT,
+  StocksSearchResponse,
+  type StocksSearchResponseT,
+  StocksListingFigures,
+  type StocksListingFiguresT,
+  StocksFigures,
+  type StocksFiguresT,
+} from './stocks.js';

@@ -2,6 +2,7 @@ export {
   WIDGET_KINDS,
   WIDGET_LIMIT,
   CURRENCY_CAP,
+  STOCKS_CAP,
   settingsDescriptor,
   validateSettings,
   type WidgetKind,
