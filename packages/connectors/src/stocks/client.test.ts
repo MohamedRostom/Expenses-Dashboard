@@ -181,6 +181,18 @@ describe('StocksFake', () => {
     expect(f.calls).toEqual({ search: 2, history: 1 });
   });
 
+  it('"a" finds at least 5 listings, and MSFT.US and BARC.LSE have a year of closes ending 2026-12-03', async () => {
+    const f = new StocksFake();
+    expect((await f.search('a')).length).toBeGreaterThanOrEqual(5);
+    expect((await f.search('microsoft'))[0]).toMatchObject({ id: 'MSFT.US', unit: 'USD' });
+    expect((await f.search('barclays'))[0]).toMatchObject({ id: 'BARC.LSE', unit: 'GBX' });
+    for (const id of ['MSFT.US', 'BARC.LSE']) {
+      const h = await f.history(id, '0000-01-01', '9999-12-31');
+      expect(h.length).toBeGreaterThan(250);
+      expect(h.at(-1)![0]).toBe('2026-12-03');
+    }
+  });
+
   it('failAll, pauseSource and delist throw the matching errors', async () => {
     const f = new StocksFake();
     f.failAll(true);

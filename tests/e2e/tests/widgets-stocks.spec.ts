@@ -12,8 +12,8 @@ const PASSWORD = 'xk-e2e-Tr0ub4-fixture-2026';
 
 /**
  * Spec 008 US1 (T018, ci): the stocks widget through the real stack with the EODHD mock. The mock's
- * fixtures hold two listings with history (AAPL.US, VOD.LSE), so "four charts" is exercised as far
- * as the data allows; the cap itself is checked in the picker. Search is limited to 10 per 60 s per
+ * fixtures hold AAPL.US, VOD.LSE, MSFT.US and BARC.LSE with history (plus VWRL.LSE, owned by the
+ * failures spec), so SC-001's four listings found by company name are exercised in full. Search is limited to 10 per 60 s per
  * user, so each test signs up its own user and searches little.
  */
 // The source pause is stored by the API, not the mock: the paused-picker test lives in
@@ -79,35 +79,46 @@ for (const size of [
   { width: 360, height: 740 },
   { width: 1280, height: 800 },
 ]) {
-  test(`two listings show two labelled charts within 2 s of saving at ${size.width} px, axe clean in both themes`, async ({
+  test(`four listings found by name show four labelled charts within 2 s of saving at ${size.width} px, axe clean in both themes`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
     await signedIn(page, `stk-add-${size.width}`);
     const dialog = await openStocksPicker(page);
-    await searchFor(dialog, 'a');
-    await dialog.getByTestId('listing-option').filter({ hasText: 'AAPL' }).first().click();
-    await dialog
-      .getByTestId('listing-option')
-      .filter({ hasText: 'Vodafone' })
-      .filter({ hasText: 'LSE' })
-      .first()
-      .click();
+    for (const [q, pick] of [
+      ['Apple', 'AAPL'],
+      ['Vodafone', 'LSE'],
+      ['Microsoft', 'MSFT'],
+      ['Barclays', 'BARC'],
+    ] as const) {
+      await searchFor(dialog, q);
+      // Match the name too: the previous query's results are still on screen until the new ones land.
+      await dialog
+        .getByTestId('listing-option')
+        .filter({ hasText: q })
+        .filter({ hasText: pick })
+        .first()
+        .click();
+    }
     await dialog.getByTestId('listing-add').click();
     if (size.width < 768) {
       // Phones show each widget as one tappable summary line (spec 003); its charts open on tap.
       await page.getByRole('button', { name: /^Stocks AAPL/ }).click({ timeout: 2000 });
     }
     const charts = page.locator('[data-widget-id] [role="img"][aria-label]');
-    await expect(charts).toHaveCount(2, { timeout: 2000 });
+    // SC-001: four charts within 2 s of saving (on a phone, of opening the summary line).
+    await expect(charts).toHaveCount(4, { timeout: 2000 });
     await expect(page.getByText('Data by EODHD')).toHaveCount(1);
     await expect(page.getByText('End-of-day closes, for information only.')).toBeVisible();
     if (size.width >= 768) {
       // The frame is sized from its listings: every row shows in full, nothing sits in an inner scroll.
-      await expect(page.locator('.desk-stock-row').nth(1)).toBeInViewport({ ratio: 1 });
-      await expect(page.getByText('End-of-day closes, for information only.')).toBeInViewport({
-        ratio: 1,
-      });
+      // Four rows outgrow an 800 px window, so each is scrolled to with the page, then seen whole.
+      const last = page.locator('.desk-stock-row').nth(3);
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 1 });
+      const info = page.getByText('End-of-day closes, for information only.');
+      await info.scrollIntoViewIfNeeded();
+      await expect(info).toBeInViewport({ ratio: 1 });
       const clipped = await page
         .locator('.desk-widget-body')
         .first()
@@ -126,8 +137,7 @@ test('a fifth listing is refused in the picker with the limit visible', async ({
   const dialog = await openStocksPicker(page);
   await searchFor(dialog, 'a');
   const rows = dialog.getByTestId('listing-option');
-  const n = await rows.count();
-  test.skip(n < 5, `only ${n} results for "a" in the mock catalogue, need 5 to reach the cap`);
+  await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(5);
   for (let i = 0; i < 4; i++) await rows.nth(i).click();
   await expect(dialog.getByText('A stocks widget holds up to 4 listings.')).toBeVisible();
   await expect(rows.nth(4)).toBeDisabled();

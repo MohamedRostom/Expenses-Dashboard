@@ -6,7 +6,10 @@ import type { StocksService } from '../services/stocks.js';
 import type { Enqueue } from './widgets-weather-refresh.js';
 import type { JobHandler } from './index.js';
 
+import { FAILING_AFTER } from '../services/source-usage.js';
+
 const INTERVAL_MS = 3600_000;
+const BACKOFF_MS = 6 * 3600_000;
 
 /**
  * Hourly: marks listings a widget still references as used, then refreshes those whose exchange's
@@ -41,18 +44,30 @@ export function widgetsStocksRefreshJob(deps: {
         UPDATE stock_listings l SET last_used_at = ${now.toISOString()}::timestamptz
         WHERE EXISTS (
           SELECT 1 FROM widgets w WHERE w.kind = 'stocks' AND w.settings->'listings' ? l.id)`);
-      for (const id of await deps.stocks.dueListings(now)) {
+      // An outage backs off: while the streak is failing, one probe per 6 hours instead of every listing hourly.
+      const [state] = (await deps.db.execute(sql`
+        SELECT consecutive_failures AS n, last_failure_at AS at FROM widget_source_state
+        WHERE source = 'eodhd'`)) as unknown as { n: number; at: Date | null }[];
+      const failing = (state?.n ?? 0) >= FAILING_AFTER;
+      const backingOff =
+        failing && state?.at && now.getTime() - new Date(state.at).getTime() < BACKOFF_MS;
+      if (backingOff) log(undefined, 'backing_off');
+      let probing = failing;
+      for (const id of backingOff ? [] : await deps.stocks.dueListings(now)) {
         let outcome: string;
         try {
           outcome = await deps.stocks.refreshListing(id);
         } catch (e) {
           outcome = 'error';
           log(id, outcome, e instanceof Error ? e.message : String(e));
+          if (probing) break;
           continue;
         }
         if (outcome !== 'ok') log(id, outcome);
         // A paused source or spent budget would refuse every remaining listing too.
         if (outcome === 'paused') break;
+        if (probing && outcome === 'failed') break; // the probe failed: the source is still down
+        probing = false; // the probe got an answer: the rest of the pass goes ahead
       }
     } catch (e) {
       log(undefined, 'pass_failed', e instanceof Error ? e.message : String(e));

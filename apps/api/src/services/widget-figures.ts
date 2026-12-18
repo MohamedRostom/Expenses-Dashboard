@@ -392,13 +392,13 @@ export async function figuresFor(
     }),
     pausedUntil: once(() => weatherPausedUntil(db, now)),
     stocksCause: once(async () => {
-      if ((await pausedUntil(db, 'stocks', now)) || (stocks && !(await stocks.withinBudget()))) {
-        return 'source_limit_reached';
-      }
+      // A stored pause is the source saying "limit"; an outage outranks a budget it may have eaten.
+      if (await pausedUntil(db, 'stocks', now)) return 'source_limit_reached';
       const rows = (await db.execute(
         sql`SELECT consecutive_failures AS n FROM widget_source_state WHERE source = 'eodhd'`,
       )) as unknown as { n: number }[];
-      return (rows[0]?.n ?? 0) >= FAILING_AFTER ? 'source_unreachable' : undefined;
+      if ((rows[0]?.n ?? 0) >= FAILING_AFTER) return 'source_unreachable';
+      return stocks && !(await stocks.withinBudget()) ? 'source_limit_reached' : undefined;
     }),
     rollups: once(() => monthRollups(db, user, month)),
     readings: once(async () => {

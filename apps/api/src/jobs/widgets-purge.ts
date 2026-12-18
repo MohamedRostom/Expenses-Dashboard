@@ -37,6 +37,10 @@ export function widgetsPurgeJob(deps: {
       await deps.db.execute(
         sql`DELETE FROM stock_closes WHERE trade_date < ${ago(400).slice(0, 10)}::date`,
       );
+      // 30 days, not the 7-day TTL: `fromCache` reads expired rows on purpose.
+      await deps.db.execute(
+        sql`DELETE FROM stock_search_cache WHERE fetched_at < ${ago(30)}::timestamptz`,
+      );
       await emitSourceSummary(deps.db, deps.logger ?? defaultLogger, now);
     } catch (e) {
       // never rethrow: the runner would retry this row next to the successor queued below

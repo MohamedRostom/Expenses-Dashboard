@@ -1,0 +1,36 @@
+{
+  "request": {
+    "path": "/search/more",
+    "query": {
+      "type": "stock",
+      "limit": "15"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "Code": "MSFT",
+        "Exchange": "US",
+        "Name": "Microsoft Corporation",
+        "Type": "Common Stock",
+        "Country": "USA",
+        "Currency": "USD",
+        "ISIN": null,
+        "previousClose": 1,
+        "previousCloseDate": "2026-12-03"
+      },
+      {
+        "Code": "BARC",
+        "Exchange": "LSE",
+        "Name": "Barclays PLC",
+        "Type": "Common Stock",
+        "Country": "UK",
+        "Currency": "GBX",
+        "ISIN": null,
+        "previousClose": 1,
+        "previousCloseDate": "2026-12-03"
+      }
+    ]
+  }
+}

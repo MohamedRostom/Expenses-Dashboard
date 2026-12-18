@@ -20,6 +20,8 @@ const EXCHANGES = {
 } as const;
 type Exchange = keyof typeof EXCHANGES;
 const REFRESH_DELAY_MS = 3 * 3600_000;
+/** A listing whose refresh was tried since its instant but not stored is retried after this long. */
+const RETRY_AFTER_MS = 6 * 3600_000;
 // A listing still being added after this long is abandoned; waiters poll for ~10 s.
 const ABANDONED_MS = 2 * 60_000;
 const WAIT_MS = 250;
@@ -258,7 +260,8 @@ export function createStocksService(deps: {
 
   async function refreshListing(id: string): Promise<RefreshOutcome> {
     const now = clock.now().toISOString();
-    // Only a settled outcome spends the day; a failure or pause leaves the listing due for the next pass.
+    // Any call that was made stamps the attempt (a failure is retried after 6 h, see dueListings);
+    // a pause made no call, so it leaves the listing due.
     const settle = () =>
       db.execute(sql`UPDATE stock_listings SET last_attempt_at = ${now} WHERE id = ${id}`);
     try {
@@ -272,28 +275,43 @@ export function createStocksService(deps: {
         );
         return 'gone';
       }
-      if (e instanceof ApiError) return e.code === 'source_paused' ? 'paused' : 'failed';
+      if (e instanceof ApiError) {
+        if (e.code === 'source_paused') return 'paused';
+        await settle();
+        return 'failed';
+      }
       throw e;
     }
   }
 
-  /** Ids referenced by a stocks widget whose exchange's refresh instant has passed with no attempt since. */
+  /**
+   * Ids referenced by a stocks widget with no stored close since the exchange's latest refresh
+   * instant and no attempt since it either, or whose last attempt failed 6 h or more ago.
+   * Least recently attempted first, so one listing that always fails cannot starve the rest.
+   */
   async function dueListings(now: Date): Promise<string[]> {
     const rows = (await db.execute(sql`
-      SELECT l.id, l.exchange, l.last_attempt_at AS "lastAttemptAt" FROM stock_listings l
+      SELECT l.id, l.exchange, l.last_ok_at AS "lastOkAt", l.last_attempt_at AS "lastAttemptAt"
+      FROM stock_listings l
       WHERE l.gone_at IS NULL AND EXISTS (
         SELECT 1 FROM widgets w WHERE w.kind = 'stocks' AND w.settings->'listings' ? l.id)
-      ORDER BY l.id`)) as unknown as {
+      ORDER BY l.last_attempt_at ASC NULLS FIRST, l.id`)) as unknown as {
       id: string;
       exchange: Exchange;
+      lastOkAt: Date | null;
       lastAttemptAt: Date | null;
     }[];
+    const retryBefore = now.getTime() - RETRY_AFTER_MS;
     return rows
       .filter((r) => {
         // The latest instant not after `now`: today's if it has passed, else yesterday's.
         let at = refreshInstant(r.exchange, now);
         if (at > now) at = refreshInstant(r.exchange, new Date(now.getTime() - 86_400_000));
-        return !r.lastAttemptAt || new Date(r.lastAttemptAt) < at;
+        const tried = r.lastAttemptAt && new Date(r.lastAttemptAt);
+        return (
+          (!r.lastOkAt || new Date(r.lastOkAt) < at) &&
+          (!tried || tried < at || tried.getTime() <= retryBefore)
+        );
       })
       .map((r) => r.id);
   }
