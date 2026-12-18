@@ -124,7 +124,7 @@ Files: `apps/api/src/jobs/widgets-stocks-refresh.ts`, `apps/api/src/jobs/widgets
 ## Phase 6: Polish
 
 - [x] **T037** Docs: runbook (getting a free EODHD key, setting `STOCKS_API_KEY` on Fly, enabling `widgets.stocks` for one user, clearing `widgets.stocks_paused_until`, raising `STOCKS_DAILY_CALLS` after a plan change), a CHANGELOG `[Unreleased]` line, the CLAUDE.md ADR list and current state, and a DESIGN.md note on `PriceLine` and stock direction · `docs/runbooks/widgets-stocks.md`, `CHANGELOG.md`, `CLAUDE.md`, `DESIGN.md`
-- [ ] **T038** Validate against the Success Criteria: lint, typecheck, unit, contract and API suites (coverage at or above 85 % on core and api), `worker:build`, the OpenAPI staleness check, and e2e `ci` (`--workers=2`), including Lighthouse on Today with and without a four-listing widget (SC-004, a drop of at most 2 points). Run the design tools per CLAUDE.md (`impeccable detect` at 360 and 1280, and the finish reviewer) on the widget files · (no file)
+- [x] **T038** Validate against the Success Criteria: lint, typecheck, unit, contract and API suites (coverage at or above 85 % on core and api), `worker:build`, the OpenAPI staleness check, and e2e `ci` (`--workers=2`), including Lighthouse on Today with and without a four-listing widget (SC-004, a drop of at most 2 points). Run the design tools per CLAUDE.md (`impeccable detect` at 360 and 1280, and the finish reviewer) on the widget files · (no file)
 
 ## Dependencies & Execution Order
 
