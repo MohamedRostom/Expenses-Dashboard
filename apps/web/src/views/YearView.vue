@@ -16,6 +16,7 @@ import {
 } from '@desk/ui';
 import { apiFetch, ApiError } from '../api/client.js';
 import { formatMoney, formatMonth } from '../utils/format.js';
+import { currentMonth } from '../stores/expenses.js';
 import { useFlagsStore } from '../stores/flags.js';
 import {
   parseYearChart,
@@ -66,10 +67,7 @@ function setLines(ids: string[]) {
   storedLines.value = JSON.stringify(ids);
   write(YEAR_LINES_KEY, storedLines.value);
 }
-const currentMonth = computed(() => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-});
+const thisMonth = currentMonth();
 
 async function load() {
   // Same stale-response race as MonthView's month switching: rapid prev/next year clicks fire
@@ -180,7 +178,7 @@ function onSelectMonth(month: string) {
               :categories="topCategories"
               :visible="visibleLines"
               :currency="summary.currency"
-              :current-month="currentMonth"
+              :current-month="thisMonth"
               :format-money="(m) => formatMoney(m, summary!.currency)"
               :format-month="(m) => formatMonth(m)"
               @select="onSelectMonth"

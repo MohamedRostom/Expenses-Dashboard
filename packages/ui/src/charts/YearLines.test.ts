@@ -100,6 +100,15 @@ describe('YearLines', () => {
     );
   });
 
+  it('does not mark a month that spends exactly its budget', async () => {
+    const onBudget = total.map((m, i) => (i === 4 ? { ...m, spent: 200000 } : m));
+    const { el } = await mount({ total: onBudget });
+    expect(el.querySelectorAll('[data-point][data-over-budget]').length).toBe(1);
+    expect(
+      el.querySelector('button[data-month="2026-05"]')!.getAttribute('aria-label'),
+    ).not.toContain('over budget');
+  });
+
   it('labels month buttons with every visible value, or "no data yet"', async () => {
     const { el } = await mount({ visible: ['total', 'g'], currentMonth: '2026-03' });
     expect(el.querySelector('button[data-month="2026-03"]')!.getAttribute('aria-label')).toContain(

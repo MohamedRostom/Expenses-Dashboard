@@ -72,11 +72,11 @@ const top = computed(() =>
 const x = (i: number) => (i + 0.5) * 10;
 const y = (v: number) => 96 - (v / top.value) * 92;
 const xPct = (i: number) => (x(i) / 120) * 100;
-const yPct = (v: number) => y(v);
 
+const shownCats = computed(() => shown.value.filter((s) => s.id !== 'total'));
 // Categories first, Total last so it sits on top (lines and dots alike).
 const ordered = computed(() => [
-  ...shown.value.filter((s) => s.id !== 'total'),
+  ...shownCats.value,
   ...shown.value.filter((s) => s.id === 'total'),
 ]);
 const lines = computed(() =>
@@ -100,7 +100,7 @@ const dots = computed(() =>
               id: s.id,
               colour: s.colour,
               left: xPct(i),
-              top: yPct(v),
+              top: y(v),
               over: s.id === 'total' && over(i),
             },
           ]
@@ -253,7 +253,7 @@ function toggle(id: string) {
             <th scope="col">Month</th>
             <th scope="col">Total</th>
             <th scope="col">Budgeted</th>
-            <th v-for="s in shown.filter((k) => k.id !== 'total')" :key="s.id" scope="col">
+            <th v-for="s in shownCats" :key="s.id" scope="col">
               {{ s.name }}
             </th>
           </tr>
@@ -274,7 +274,7 @@ function toggle(id: string) {
             </th>
             <td>{{ money(m.spent) }}</td>
             <td>{{ money(m.budgeted) }}</td>
-            <td v-for="s in shown.filter((k) => k.id !== 'total')" :key="s.id">
+            <td v-for="s in shownCats" :key="s.id">
               {{ money(s.values[i] ?? 0) }}
             </td>
           </tr>

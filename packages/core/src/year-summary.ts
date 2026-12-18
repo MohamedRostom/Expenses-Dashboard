@@ -40,11 +40,9 @@ export function yearSummary(
     months.push({ month, spent: tiles.spent, budgeted: tiles.budget });
   }
   const year_ = months.reduce((acc, m) => acc + m.spent, 0);
-  const perCategory = [...byCategory].map(([id, ms]) => ({
-    id,
-    total: ms.reduce((a, b) => a + b, 0),
-    months: ms,
-  }));
-  const withSpend = perCategory.filter((c) => c.total > 0).sort((a, b) => b.total - a.total);
+  const withSpend = [...byCategory]
+    .map(([id, ms]) => ({ id, total: ms.reduce((a, b) => a + b, 0), months: ms }))
+    .filter((c) => c.total > 0)
+    .sort((a, b) => b.total - a.total);
   return { year: year_, months, categories: withSpend };
 }
