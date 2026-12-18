@@ -661,8 +661,11 @@ export function createNotionService(
 
       const remoteRows = remotePages
         .filter((p) => !p.archived)
-        .map((p) => fromNotionProperties(p as unknown as NotionPage))
-        .map((r) => (r.ok ? r.row : { invalid: true as const, reason: r.reason, raw: r }));
+        .map((p) => {
+          const r = fromNotionProperties(p as unknown as NotionPage);
+          // pageId lets diff() keep a linked expense whose page is unreadable, not delete it.
+          return r.ok ? r.row : { invalid: true as const, reason: r.reason, raw: r, pageId: p.id };
+        });
 
       const localRows = await loadLocalRows(userId);
       // One category load for the whole pass (not a select per row).
@@ -674,7 +677,8 @@ export function createNotionService(
       for (const c of cats) categoryIdByName.set(c.name, c.id);
       // A Notion category Desk doesn't have can't be stored on the Desk side, so the pair would
       // never compare equal and diff() would write it on every other pass. It is compared as the
-      // Desk row's own category instead: Desk keeps its category, Notion keeps its name.
+      // Desk row's own category instead: Desk keeps its category, and Notion keeps its name until
+      // Desk's side is edited (then Desk's row, category included, is pushed).
       const localByPage = new Map(localRows.map((l) => [l.notionPageId, l]));
       const unlinkedById = new Map(localRows.filter((l) => !l.notionPageId).map((l) => [l.id, l]));
       const comparable = remoteRows.map((r) => {
@@ -735,8 +739,9 @@ export function createNotionService(
       }
 
       // One bad row must not stop the pass (it would block every later row on every pass). Safe
-      // because a failed import stays unlinked and is imported again next pass whatever the
-      // cursor, and a failed update stays different and is settled by diff()'s stale branch.
+      // because a failed import leaves nothing behind (the link is written with the row) and is
+      // imported again next pass whatever the cursor, and a failed update stays different and is
+      // settled by diff()'s stale branch.
       let failed = 0;
       for (const entry of result.toLocal) {
         try {
@@ -757,14 +762,11 @@ export function createNotionService(
                 notes: entry.row.notes ?? undefined,
               },
               'notion',
-            );
-            await db
-              .update(expensesTable)
-              .set({
+              {
                 notionPageId: entry.row.pageId,
                 notionLastEditedAt: new Date(entry.row.lastEditedTime),
-              })
-              .where(eq(expensesTable.id, expense.id));
+              },
+            );
             await writeVersion(expense.id, userId, 'notion', entry.row, entry.row.lastEditedTime);
           } else {
             const [local] = await db
@@ -815,6 +817,8 @@ export function createNotionService(
           // Kind only: the message can carry SQL and ids (BUG-007).
           await logFailure('notion.sync', 'row_failed', userId, 'sync_row_failed', {
             errorKind: errorKind(err),
+            pageId: entry.row.pageId,
+            op: entry.op,
           });
         }
       }
@@ -845,7 +849,10 @@ export function createNotionService(
         .update(notionConnections)
         .set({
           status: 'connected',
-          lastError: null,
+          lastError:
+            failed > 0
+              ? `${failed === 1 ? '1 row' : `${failed} rows`} could not be applied and will be retried on the next sync.`
+              : null,
           lastSyncAt: clock.now(),
           cursor: new Date(passStart.getTime() - CURSOR_OVERLAP_MS),
         })
