@@ -488,6 +488,8 @@ function toggle(id: string) {
 .desk-year-lines-rowbtn {
   display: block;
   inline-size: 100%;
+  /* WCAG 2.5.8: the month buttons are the full-size equivalent of the chart's narrow columns. */
+  min-block-size: 24px;
   padding: 0;
   border: none;
   background: none;
