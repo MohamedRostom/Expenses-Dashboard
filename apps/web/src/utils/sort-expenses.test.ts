@@ -54,6 +54,12 @@ describe('parseOrder', () => {
   it('accepts known orders', () => {
     expect(parseOrder('amount-asc')).toBe('amount-asc');
   });
+  it.each(['date-desc', 'date-asc', 'amount-desc', 'amount-asc'])('round-trips %s', (v) => {
+    expect(parseOrder(v)).toBe(v);
+  });
+  it('rejects a key that is not an order', () => {
+    expect(parseOrder('item-desc')).toBe(DEFAULT_ORDER);
+  });
   it.each([null, undefined, '', 'nope'])('falls back to default for %s', (v) => {
     expect(parseOrder(v)).toBe(DEFAULT_ORDER);
   });

@@ -581,6 +581,41 @@ describe('MonthView category rows (T032)', () => {
       el = await mount();
       expect(el.textContent).not.toContain('Newest first');
     });
+
+    it('blocked storage on read: mounts newest first', async () => {
+      money.rows = [row(1, '2026-10-05'), row(2, '2026-10-20'), row(3, '2026-10-12')];
+      const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      try {
+        expect(names(await mount())).toEqual(['Row 2', 'Row 3', 'Row 1']);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('blocked storage on write: changing the order still re-sorts and nothing throws', async () => {
+      money.rows = [
+        row(1, '2026-10-05', 300),
+        row(2, '2026-10-20', 100),
+        row(3, '2026-10-12', 200),
+      ];
+      const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      try {
+        const el = await mount();
+        const amountHead = [...el.querySelectorAll<HTMLElement>('th[aria-sort]')].find((t) =>
+          /Amount/.test(t.textContent ?? ''),
+        )!;
+        amountHead.querySelector('button')!.click();
+        await flush();
+        expect(names(el)).toHaveLength(3);
+        expect(names(el)).not.toEqual(['Row 2', 'Row 3', 'Row 1']);
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 
   describe('spec 005 month view', () => {

@@ -144,10 +144,11 @@ const visibleCols = ref(5); // all five columns until the queries are read
 const colQueries: MediaQueryList[] = [];
 // Must match the date column's breakpoint in packages/ui DataTable.vue's CSS.
 const DATE_MIN_WIDTH = 480;
-const dateShown = ref(true);
+// Below 480 the date head is hidden (and with it its sort button), so a native select takes over.
+const narrow = ref(false);
 function syncCols() {
   visibleCols.value = 3 + colQueries.filter((q) => q.matches).length;
-  dateShown.value = colQueries[0]?.matches ?? true;
+  narrow.value = !(colQueries[0]?.matches ?? true);
 }
 
 onMounted(() => {
@@ -411,16 +412,18 @@ const sortState = computed(() => {
   return { key, dir };
 });
 function onSort(s: { key: string; dir: 'asc' | 'desc' }) {
-  order.value = `${s.key}-${s.dir}` as ExpenseOrder;
+  order.value = parseOrder(`${s.key}-${s.dir}`);
 }
-// Below 480 the date head is hidden (and with it its sort button), so a native select takes over.
-const narrow = computed(() => !dateShown.value);
-const orderOptions = [
-  { value: 'date-desc', label: 'Newest first' },
-  { value: 'date-asc', label: 'Oldest first' },
-  { value: 'amount-desc', label: 'Largest first' },
-  { value: 'amount-asc', label: 'Smallest first' },
-];
+const orderLabels: Record<ExpenseOrder, string> = {
+  'date-desc': 'Newest first',
+  'date-asc': 'Oldest first',
+  'amount-desc': 'Largest first',
+  'amount-asc': 'Smallest first',
+};
+const orderOptions = (Object.keys(orderLabels) as ExpenseOrder[]).map((value) => ({
+  value,
+  label: orderLabels[value],
+}));
 const filteredExpenses = computed(() => {
   const q = filterText.value.trim().toLowerCase();
   return sortExpenses(
