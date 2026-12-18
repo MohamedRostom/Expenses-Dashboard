@@ -187,6 +187,15 @@ describe('YearLines', () => {
     expect(calm.el.querySelector('[data-legend="over-budget"]')).toBeNull();
   });
 
+  it('drops the Over budget legend and label suffix when Total is off', async () => {
+    const { el } = await mount({ visible: ['g'] });
+    expect(el.querySelector('[data-legend="over-budget"]')).toBeNull();
+    const labels = [...el.querySelectorAll('[data-month]')].map((b) =>
+      b.getAttribute('aria-label'),
+    );
+    expect(labels.join('|')).not.toContain('over budget');
+  });
+
   it('places the chips after the chart and before the table', async () => {
     const { el } = await mount();
     const chips = el.querySelector('.desk-year-lines-chips')!;

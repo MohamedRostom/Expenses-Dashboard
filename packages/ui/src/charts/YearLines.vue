@@ -109,7 +109,9 @@ const dots = computed(() =>
   ),
 );
 
-const anyOver = computed(() => props.total.some((_, i) => drawn(i) && over(i)));
+// Diamonds only draw on Total, so the legend and label suffix follow the Total chip.
+const totalOn = computed(() => props.visible.includes('total'));
+const anyOver = computed(() => totalOn.value && props.total.some((_, i) => drawn(i) && over(i)));
 function over(i: number): boolean {
   const m = props.total[i];
   return !!m && m.budgeted > 0 && m.spent > m.budgeted;
@@ -118,7 +120,7 @@ function label(i: number): string {
   const m = props.total[i]!;
   if (!drawn(i)) return `${monthName(m.month)}: no data yet`;
   const parts = shown.value.map((s) => `${s.name} ${money(s.values[i] ?? 0)}`);
-  return `${monthName(m.month)}: ${parts.join(', ')}${over(i) ? ', over budget' : ''}`;
+  return `${monthName(m.month)}: ${parts.join(', ')}${totalOn.value && over(i) ? ', over budget' : ''}`;
 }
 
 const onlyOne = (id: string) => props.visible.length === 1 && props.visible[0] === id;
@@ -332,7 +334,8 @@ function toggle(id: string) {
   opacity: 0.7;
 }
 .desk-year-lines-chip:focus-visible,
-.desk-year-lines-col:focus-visible {
+.desk-year-lines-col:focus-visible,
+.desk-year-lines-scroll:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -496,6 +499,20 @@ function toggle(id: string) {
 .desk-year-lines-rowbtn:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+/* Forced colours replace backgrounds: keep the markers visible, and keep Cancel Red on the diamond. */
+@media (forced-colors: active) {
+  .desk-year-lines-dot,
+  .desk-year-lines-swatch {
+    border: 1px solid CanvasText;
+    forced-color-adjust: none;
+  }
+  .desk-year-lines-diamond,
+  .desk-year-lines-legend-mark {
+    forced-color-adjust: none;
+    background: var(--color-critical);
+    border: 1px solid CanvasText;
+  }
 }
 @media (max-width: 767px) {
   .desk-year-lines-rowbtn {
