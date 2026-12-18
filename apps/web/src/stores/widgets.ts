@@ -79,13 +79,16 @@ export const useWidgetsStore = defineStore('widgets', {
     warm() {
       // toRaw: callers reach the store both as Pinia's proxy and as the raw object
       const key = toRaw(this);
-      if (warmed.has(key)) return;
+      const existing = warmed.get(key);
+      if (existing) return existing;
       const load = this.load();
       const types = this.types();
       // The strip handles these when it takes them; this only keeps an unused rejection quiet.
       load.catch(() => {});
       types.catch(() => {});
-      warmed.set(key, { load, types });
+      const entry = { load, types };
+      warmed.set(key, entry);
+      return entry;
     },
 
     takeWarm() {

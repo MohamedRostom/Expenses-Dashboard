@@ -53,13 +53,25 @@ const route = useRoute();
 const router = useRouter();
 const store = useExpensesStore();
 const session = useSessionStore();
-// One-way: the strip mounts once the first month load settles (R7) and then stays mounted, so
-// month changes and reloads don't refetch widget figures that don't depend on the month.
+/** Spec 003 FR-001 lets the strip delay the month by at most 100 ms; T048 / SC-004 uses all of it
+ * on the first load so the strip and the bento appear in one tick instead of the bento jumping. */
+const STRIP_WAIT_MS = 100;
+// One-way: on the first month load the bento and the strip wait together for the widget list and
+// the strip chunk (to settle, either way), at most STRIP_WAIT_MS after the month; then both show
+// and stay (R7). Later month changes and reloads never wait, and don't refetch widget figures.
 const settled = ref(false);
+let stripReady: Promise<unknown> = Promise.resolve();
+let stripTimer: ReturnType<typeof setTimeout> | undefined;
 watch(
   () => store.loading,
   (loading) => {
-    if (!loading) settled.value = true;
+    if (loading || settled.value || stripTimer) return;
+    const release = () => {
+      clearTimeout(stripTimer);
+      settled.value = true;
+    };
+    stripTimer = setTimeout(release, STRIP_WAIT_MS);
+    void stripReady.then(release);
   },
 );
 const toast = useToast();
@@ -154,14 +166,16 @@ onMounted(() => {
   loadCategoryNames();
   void loadNotionStatus();
   // The strip still mounts after the month renders (R7); its chunk and data start now.
-  useWidgetsStore().warm();
+  const warmed = useWidgetsStore().warm();
   // A failed prefetch is forgotten so the strip's own load retries it.
-  void loadStrip().catch(() => (stripChunk = undefined));
+  const chunk = loadStrip().catch(() => (stripChunk = undefined));
+  stripReady = Promise.allSettled([warmed.load, chunk]);
   loadQueue();
   window.addEventListener('online', onBackOnline);
 });
 
 onUnmounted(() => {
+  clearTimeout(stripTimer);
   for (const q of colQueries) q.removeEventListener('change', syncCols);
   window.removeEventListener('online', onBackOnline);
 });
@@ -490,7 +504,7 @@ const entryColumns: BoardColumn[] = [
          cached widget figures show (spec edge case "app is offline"). -->
     <WidgetStrip v-if="settled" />
 
-    <Skeleton v-if="store.loading" height="12rem" />
+    <Skeleton v-if="store.loading || !settled" height="12rem" />
     <!-- A pending/rejected queue is IndexedDB-backed, independent of the failed network summary
          fetch (store.error) — e.g. offline.spec.ts adds an expense while offline, where
          store.loadMonth() necessarily fails. Falling through to the full-page ErrorState would
