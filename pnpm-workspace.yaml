@@ -29,6 +29,8 @@ overrides:
   # undici <8.12.2 and <7.30.1: DoS, cache poisoning and TLS advisories (high); transitive via jsdom, testcontainers and wrangler.
   'undici@>=8.0.0 <8.12.2': ^8.12.2
   'undici@>=7.0.0 <7.30.1': ^7.30.1
+  # vite 8.3.0-8.3.6: network-exposed dev server allows remote code execution (critical, GHSA-p4f5-76q4-ffq7).
+  'vite@>=8.3.0 <8.3.7': ~8.3.7
   # zod <4.6.6 memory exhaustion (GHSA-mrhx-c7xc-m3w5); body-parser <1.20.9 DoS (GHSA-27r3-jxmh-p828, via @lhci/cli).
   'zod@>=4.0.0 <4.6.6': ^4.6.6
   body-parser@<1.20.9: ^1.20.9
