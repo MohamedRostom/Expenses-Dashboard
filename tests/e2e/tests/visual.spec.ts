@@ -504,7 +504,22 @@ const mockYear = async (page: Page) => {
           spent: v,
           budgeted: i < 6 ? 80_000 : 0,
         })),
-        categories: [],
+        // Spec 009: the line view's four categories (Total's twelve months split by hand).
+        categories: [
+          ['y1', 'Rent', '#3a6ea5', [20_000, 20_000, 20_000, 20_000, 20_000, 20_000]],
+          ['y2', 'Groceries', '#6a994e', [12_000, 15_500, 11_250, 14_900, 16_000, 13_100]],
+          ['y3', 'Travel', '#8e5ea2', [0, 0, 0, 0, 70_000, 2_000]],
+          ['y4', 'Eating out', '#b5651d', [10_000, 16_000, 7_000, 13_000, 14_000, 9_000]],
+        ].map(([id, name, colour, head]) => {
+          const months = [...(head as number[]), 0, 0, 0, 0, 0, 0];
+          return {
+            id,
+            name,
+            colour,
+            total: months.reduce((a, b) => a + b, 0),
+            months,
+          };
+        }),
       }),
     ),
   );
@@ -922,6 +937,19 @@ export const SCREENS: Screen[] = [
     panels: ['section[role="region"]:has(.desk-year-bars)', '[data-testid="month-compare"]'],
     states: ['loading', 'error'],
     force: { error: { setup: (page) => failGet(page, '**/summary/year*') } },
+  },
+  {
+    // Spec 009: the year view's Line tab (needs `charts.year_lines` on, as the visual job sets it).
+    // Same pinned summaries as 'year'; the baseline is the line chart with its chips.
+    name: 'year-lines',
+    route: '/year',
+    signedIn: true,
+    mock: mockYear,
+    afterLoad: async (page) => {
+      await page.getByRole('tab', { name: 'Line' }).click();
+      await expect(page.locator('.desk-year-lines')).toBeVisible();
+    },
+    panels: ['section[role="region"]:has(.desk-year-lines)'],
   },
   {
     // T040: the CSV import, step one (the file chooser). The later steps need an uploaded file.
