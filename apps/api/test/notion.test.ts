@@ -843,7 +843,7 @@ describe('Notion OAuth + connection', () => {
     expect(synced.status).toBe('connected');
     expect(synced.skipped).toBeGreaterThanOrEqual(1);
     expect(synced.lastError).toMatch(
-      /^(1 row|\d+ rows) could not be applied and will be retried on the next sync\.$/,
+      /^(1 row|([2-9]|[1-9]\d+) rows) could not be applied and will be retried on the next sync\.$/,
     );
     expect(JSON.stringify(synced)).not.toMatch(
       new RegExp(`${user.userId}|Failed query|insert into`, 'i'),
