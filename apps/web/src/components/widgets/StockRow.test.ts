@@ -166,11 +166,11 @@ describe('StockRow', () => {
     app.unmount();
   });
 
-  it('a native details table lists the closes under the adjustment caption (FR-006)', async () => {
+  it('a native details table lists the closes under the caption (FR-006)', async () => {
     const { el, app } = await mount(listing());
     const d = el.querySelector('details')!;
     expect(d.querySelector('caption')?.textContent?.trim()).toBe(
-      'adjusted for splits and dividends',
+      'published closes, not adjusted for splits or dividends',
     );
     expect(d.querySelectorAll('tbody tr')).toHaveLength(5);
     expect(d.querySelector('tbody tr')?.textContent).toContain('2026-11-27');

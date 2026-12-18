@@ -40,10 +40,8 @@ export function mapHistory(body: unknown): Close[] {
   try {
     // A day with no numeric close or a malformed date is dropped, not fatal: EODHD sends null closes now and then.
     return (body as Rec[])
-      .filter(
-        (r) => typeof r.adjusted_close === 'number' && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date)),
-      )
-      .map((r): Close => [r.date as string, toUnits(r.adjusted_close as number)])
+      .filter((r) => typeof r.close === 'number' && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date)))
+      .map((r): Close => [r.date as string, toUnits(r.close as number)])
       .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   } catch (cause) {
     throw new SourceError('eodhd returned an invalid price', { cause });

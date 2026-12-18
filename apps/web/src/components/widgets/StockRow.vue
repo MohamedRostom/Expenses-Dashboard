@@ -74,7 +74,7 @@ const label = computed(() => {
         <summary>Table of {{ listing.ticker }} closes</summary>
         <table>
           <caption>
-            adjusted for splits and dividends
+            published closes, not adjusted for splits or dividends
           </caption>
           <thead>
             <tr>

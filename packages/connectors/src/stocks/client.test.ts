@@ -43,11 +43,13 @@ describe.each<[string, (fixture: Fixture) => StockSource]>([
     });
   });
 
-  it('history returns [date, units] oldest first from adjusted_close', async () => {
+  it('history returns [date, units] oldest first from close', async () => {
     const h = await make(historyAapl).history('AAPL.US', '2025-01-01', '2027-01-01');
     expect(h).toHaveLength(40);
     expect(h[0]![0] < h[39]![0]).toBe(true);
-    expect(h[0]![1]).toBe(Math.round(historyAapl.response.body[0]!.adjusted_close * 10000));
+    expect(h[0]![1]).toBe(Math.round(historyAapl.response.body[0]!.close * 10000));
+    // close 340.42; adjusted_close would be 340.1615
+    expect(h[0]).toEqual(['2026-10-08', 3_404_200]);
   });
 });
 
@@ -105,12 +107,12 @@ describe('EodhdClient', () => {
 
   it('history skips rows without a numeric close or an ISO date, so one bad day never fails the listing', async () => {
     const body = [
-      { date: '2026-12-01', adjusted_close: 7.29 },
-      { date: '2026-12-02', adjusted_close: null },
+      { date: '2026-12-01', close: 7.29 },
+      { date: '2026-12-02', close: null },
       { date: '2026-12-03' },
-      { date: '2026-12-04', adjusted_close: '7.31' },
-      { date: '04/12/2026', adjusted_close: 7.3 },
-      { date: '2026-12-05', adjusted_close: 7.32 },
+      { date: '2026-12-04', close: '7.31' },
+      { date: '04/12/2026', close: 7.3 },
+      { date: '2026-12-05', close: 7.32 },
     ];
     const h = await client({ response: { status: 200, body } }).history('VOD.LSE', 'a', 'b');
     expect(h).toEqual([
@@ -206,7 +208,7 @@ describe('StocksFake', () => {
   });
 });
 
-// Every expected value below was worked out by hand from the fixture's adjusted closes.
+// Every expected value below was worked out by hand from the fixture's published closes.
 describe('SC-002: fixture figures match values worked out by hand', () => {
   const vwrl = mapHistory(historyVwrl.response.body);
   const gbp = (u: number) => formatPrice(u, 'GBP');

@@ -42,7 +42,7 @@ export function createStocksMockApp(): Hono {
           c.req.query('from') ?? '0000-01-01',
           c.req.query('to') ?? '9999-12-31',
         )
-      ).map(([date, units]) => ({ date, adjusted_close: units / 10_000 })),
+      ).map(([date, units]) => ({ date, close: units / 10_000 })),
     ),
   );
 

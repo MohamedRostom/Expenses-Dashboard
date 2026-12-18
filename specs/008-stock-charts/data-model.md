@@ -24,7 +24,7 @@ Every price is an integer count of ten-thousandths of its quote unit ("units"). 
 |---|---|---|
 | `listing_id` | text FK → `stock_listings.id` on delete cascade | |
 | `trade_date` | date | PK with `listing_id` |
-| `close_units` | bigint not null | `adjusted_close` from the source, converted once with `toUnits`; check > 0 |
+| `close_units` | bigint not null | the published `close` from the source (ADR-0012, T047), converted once with `toUnits`; check > 0 |
 
 A refresh upserts the source's last 370 days. The purge deletes rows older than 400 days.
 

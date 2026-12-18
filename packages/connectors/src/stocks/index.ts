@@ -15,7 +15,7 @@ export interface ListingResult {
 export interface StockSource {
   /** At most 15 US/LSE common stocks and ETFs; [] when none. */
   search(query: string): Promise<ListingResult[]>;
-  /** [date, units] pairs from adjusted_close, oldest first. Throws ListingGone on 404. */
+  /** [date, units] pairs from the published close, oldest first. Throws ListingGone on 404. */
   history(id: string, from: string, to: string): Promise<Close[]>;
 }
 

@@ -33,13 +33,13 @@ These HTTP statuses map to the existing error classes: 402 (daily quota) becomes
 
 **Alternatives considered**: adding `GBX` and an exponent of 4 to `CURRENCIES`. That leaks a stock-only unit into the expense currency list and the currency picker. Asking for CSV (`fmt=csv`) to parse decimal text: it is exact as well, but JSON keeps fixtures and the contract test simpler, and the single rounding at the boundary is proven by a property test.
 
-## R4. Adjusted closes for the series
+## R4. Published closes for the series
 
-**Decision**: store and chart `adjusted_close`, which EODHD adjusts for splits and dividends. The latest close shown is the latest `adjusted_close`. On the last trading day it equals the raw close, except on an ex-dividend day, which is accepted. The table caption says "adjusted for splits and dividends".
+**Decision** (reversed 2026-12-18, T047): store and chart the published `close`, as FR-009 says. The table caption says "published closes, not adjusted for splits or dividends". The first decision, `adjusted_close`, was taken here during planning without Rostom; converge flagged it against FR-009, and Rostom chose published closes.
 
-**Rationale**: raw closes show a 4-for-1 split as a 75 % crash. Because the refresh re-fetches the whole year (R6), back-adjustments after a split are picked up the next day.
+**Rationale**: the figures match what a broker or newspaper shows for each day, and FR-009 and SC-002 are written against published closes. The cost is that a split shows as a step (a 4-for-1 split looks like a 75 % fall), accepted by Rostom and recorded in ADR-0012.
 
-**Alternatives considered**: raw `close`, which draws false cliffs at splits; storing both, which doubles the storage for no requirement.
+**Alternatives considered**: `adjusted_close`, which hides splits but changes past closes after every dividend; storing both, which doubles the storage for no requirement.
 
 ## R5. Storage: two shared tables and one search cache
 

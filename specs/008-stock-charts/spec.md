@@ -5,7 +5,7 @@
 **Status**: Draft
 **Input**: "need to add new feature to dashboard is to add graphs for selected stocks in the today page"
 
-Three product choices in this spec were taken **by default**, not by Rostom: he did not answer within ten minutes on 2026-12-04, so the recommended option was applied. They are end-of-day prices only, a free data source that may need a key, and US plus London listings shown in their own currency. Each is listed under Assumptions and can be overturned.
+Three product choices in this spec were first taken **by default** on 2026-12-04, when Rostom did not answer within ten minutes: end-of-day prices only, a free data source that may need a key, and US plus London listings shown in their own currency. Rostom confirmed all three on 2026-12-18. They are listed under Assumptions.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -158,9 +158,11 @@ Operation and privacy
 
 ## Assumptions
 
-- **By default (Rostom did not answer, 2026-12-04)**: prices are end-of-day closes only, refreshed once a day; no intraday data.
-- **By default**: a free tier of a data source is acceptable even if it needs an API key, stored as a repo secret like Resend's. No paid plan. Plan research picks the source and records it in ADR-0012, to be revisited before any monetisation, as ADR-0005 is for weather.
-- **By default**: only US and London Stock Exchange listings, each shown in its own trading currency.
+- **Confirmed by Rostom 2026-12-18** (applied by default 2026-12-04): prices are end-of-day closes only, refreshed once a day; no intraday data.
+- **Confirmed by Rostom 2026-12-18**: a free tier of a data source is acceptable even if it needs an API key, stored as a repo secret like Resend's. No paid plan. Plan research picks the source and records it in ADR-0012, to be revisited before any monetisation, as ADR-0005 is for weather.
+- **Confirmed by Rostom 2026-12-18**: only US and London Stock Exchange listings, each shown in its own trading currency.
+- **Decided by Rostom 2026-12-18 (T047)**: every figure comes from the source's published close, not its split- and dividend-adjusted close. A split therefore shows as a step in the line; the table caption says the closes are not adjusted. See ADR-0012.
+- **Confirmed by Rostom 2026-12-18**: the cause banner wording is shared with the weather widget ("Data source unreachable / limit reached. Showing the last reading."), and "limit reached" shows whenever the day's call budget is spent, even while the figures are still fresh, because it mirrors EODHD's own limit (FR-014).
 - "Stocks" covers listed shares and exchange-traded funds, as the source returns them.
 - Like every widget, the Stocks widget appears wherever the widget strip appears, the Today page and the month view, because the arrangement is shared (spec 003 FR-001).
 - Four listings per widget keeps each chart readable at 360 px. A user wanting more adds a second widget, within the cap of eight.

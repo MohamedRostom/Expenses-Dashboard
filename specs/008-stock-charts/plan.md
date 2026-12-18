@@ -113,7 +113,7 @@ text: End-of-day closes, for information only. Data by EODHD. (new)
 2: **The unit is always named.** London rows read like "123.45p" or "£1.23".
 3: **Direction is never colour alone.** Arrow, sign and the word "up", "down" or "unchanged".
 4: **One line per listing, accent colour.** Scaled from the period's low to its high.
-5: **Native disclosure.** Opens the dates and closes the chart draws, adjusted for splits and dividends.
+5: **Native disclosure.** Opens the dates and closes the chart draws, as published, not adjusted for splits or dividends (T047).
 
 ## Constitution Check
 

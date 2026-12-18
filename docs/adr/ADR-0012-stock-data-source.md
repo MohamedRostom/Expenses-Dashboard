@@ -17,6 +17,8 @@ Use EODHD (`https://eodhd.com/api`), with the key in the `api_token` query param
 
 Run it on the **free tier** (20 calls a day). Switch `widgets.stocks` on **for Rostom's account only** (`pnpm flags set widgets.stocks --user <email> on`), which is personal use under any reading of the terms. The budget (`STOCKS_DAILY_CALLS`, default 20) is counted before every call. Tracked listings are capped at 70 % of it, and a 402 or 429 pauses the source as the weather source is paused.
 
+Every figure is computed from EODHD's published `close`, not its `adjusted_close` (Rostom, 2026-12-18, T047). The table caption says the closes are not adjusted for splits or dividends.
+
 This was option A of three put to Rostom on 2026-12-04. It was applied by default after ten unanswered minutes, and Rostom confirmed it on 2026-12-05 ("keep the free tier"), rejecting a paid EODHD plan (about $20 a month) and Twelve Data Grow (about $29 a month) for now.
 
 ## Before switching it on for everyone
@@ -34,3 +36,4 @@ One of these must be true, and recorded here, before `widgets.stocks` is switche
 - Fixtures for London listings are hand-written from EODHD's documented shapes until a real key records them (an owner task). US fixtures come from EODHD's public `demo` key.
 - The `StockSource` interface keeps a provider swap to one client file, its fake and fixtures.
 - Revisit before any monetisation, as with ADR-0005.
+- Published closes match what a broker or newspaper shows for each day, but a split appears as a step in the line (a 4-for-1 split looks like a 75 % fall) and a period that spans one reports that step as its change. Rostom accepted this on 2026-12-18. Switching to adjusted closes is one field in `mapHistory`; the refresh re-fetches the whole year, so stored rows follow the next day.

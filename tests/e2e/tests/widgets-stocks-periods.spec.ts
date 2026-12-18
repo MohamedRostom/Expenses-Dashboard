@@ -9,7 +9,7 @@ const PASSWORD = 'xk-e2e-Tr0ub4-fixture-2026';
 /**
  * Spec 008 US2 (T029, ci): periods, figures and the table view through the real stack with the
  * EODHD mock, which replays packages/connectors/src/stocks/fixtures. Every expected figure is
- * worked out here from the fixture's adjusted closes in integer ten-thousandths, independently of
+ * worked out here from the fixture's published closes in integer ten-thousandths, independently of
  * @desk/core, and compared to the cent (FR-005, FR-006, FR-007, SC-002, SC-006).
  */
 test.beforeAll(() => {
@@ -37,10 +37,10 @@ function closes(fixture: string): [string, number][] {
   );
   const body = JSON.parse(readFileSync(fileURLToPath(url), 'utf8')).response.body as {
     date: string;
-    adjusted_close: number;
+    close: number;
   }[];
   return body
-    .map((r): [string, number] => [r.date, Math.round(r.adjusted_close * 10_000)])
+    .map((r): [string, number] => [r.date, Math.round(r.close * 10_000)])
     .sort((a, b) => a[0].localeCompare(b[0]));
 }
 
