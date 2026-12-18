@@ -77,6 +77,17 @@ jobs:
           GOOGLE_PANELS_CLIENT_ID: ${{ secrets.PREVIEW_GOOGLE_PANELS_CLIENT_ID }}
           GOOGLE_PANELS_CLIENT_SECRET: ${{ secrets.PREVIEW_GOOGLE_PANELS_CLIENT_SECRET }}
 
+      - if: steps.gate.outputs.skip != 'true'
+        name: Stocks key (EODHD), only when PREVIEW_STOCKS_API_KEY is set
+        # Unset: the API registers no stocks kind (spec 008 FR-017), so FLAGS_ON=all alone shows no
+        # Stocks widget. Previews share one database, so they share the key's daily budget too.
+        run: |
+          if [ -n "$STOCKS_API_KEY" ]; then
+            flyctl secrets set --app "$APP" --stage STOCKS_API_KEY="$STOCKS_API_KEY"
+          fi
+        env:
+          STOCKS_API_KEY: ${{ secrets.PREVIEW_STOCKS_API_KEY }}
+
       # TODO: disable FLAGS_ON=all later. It turns on panels.google_mail too, so previews ask for
       # gmail.readonly before the CASA assessment passes (ADR-0004). Kept for now on purpose
       # (security review 2026-11-26); go back to an explicit list without panels.google_mail.
