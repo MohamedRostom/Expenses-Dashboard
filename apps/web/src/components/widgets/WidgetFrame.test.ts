@@ -2,6 +2,7 @@
 import { createApp, h, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 type WidgetT = { kind: string } & Record<string, unknown>;
+import { WidgetCause } from '@desk/contracts';
 import PanelFrame from './WidgetFrame.vue';
 import source from './WidgetFrame.vue?raw';
 
@@ -306,7 +307,37 @@ describe('WidgetFrame header: no repeated lines (review 2026-11-25)', () => {
   });
   it('a stale reading with a specific cause keeps its banner', async () => {
     const { el } = await mount({ widget: widget({ state: 'stale', cause: 'source_unreachable' }) });
-    expect(el.querySelector('.desk-widget-banner')?.textContent).toContain("Couldn't reach");
+    expect(el.querySelector('.desk-widget-banner')?.textContent).toContain(
+      'Data source unreachable. Showing the last reading.',
+    );
+  });
+  it('a stale weather reading names a reached limit', async () => {
+    const { el } = await mount({
+      widget: widget({ kind: 'weather', state: 'stale', cause: 'source_limit_reached' }),
+    });
+    expect(el.querySelector('.desk-widget-banner')?.textContent).toContain(
+      'Data source limit reached. Showing the last reading.',
+    );
+  });
+  it.each([
+    ['source_unreachable', 'source unreachable'],
+    ['source_limit_reached', 'source limit reached'],
+  ])(
+    'a ready stocks widget with cause %s names it and shows no stale chip',
+    async (cause, text) => {
+      const { el } = await mount({ widget: widget({ kind: 'stocks', state: 'ready', cause }) });
+      expect(el.querySelector('.desk-widget-banner')?.textContent?.toLowerCase()).toContain(text);
+      expect(el.querySelector('.desk-widget-asof')?.getAttribute('data-stale')).toBeNull();
+    },
+  );
+  // FR-014: whatever the cause, a ready widget that has one says it in words.
+  it.each(WidgetCause.options)('a ready widget with cause %s shows a banner', async (cause) => {
+    const { el } = await mount({ widget: widget({ kind: 'stocks', state: 'ready', cause }) });
+    expect(el.querySelector('.desk-widget-banner')?.textContent?.trim()).toBeTruthy();
+  });
+  it('a ready stocks widget with no cause has no banner', async () => {
+    const { el } = await mount({ widget: widget({ kind: 'stocks', state: 'ready' }) });
+    expect(el.querySelector('.desk-widget-banner')).toBeNull();
   });
   it('sunrise times do not go out of date: no as-of chip and no stale note', async () => {
     const { el } = await mount({ widget: widget({ kind: 'sunrise', state: 'stale' }) });

@@ -19,6 +19,9 @@ import { feedbackDigestJob, type FeedbackDigestDeps } from './feedback-digest.js
 import type { WeatherSource } from '@desk/connectors/open-meteo';
 import { widgetsWeatherRefreshJob, type Enqueue } from './widgets-weather-refresh.js';
 import { widgetsPurgeJob } from './widgets-purge.js';
+import { widgetsStocksRefreshJob } from './widgets-stocks-refresh.js';
+import type { StockSource } from '@desk/connectors/stocks';
+import { createStocksService } from '../services/stocks.js';
 import { logger } from '../adapters/logger.js';
 import type { RateLimiter } from '../adapters/rate-limiter.js';
 
@@ -34,6 +37,8 @@ export function registerAllJobs(deps: {
   /** T043/T073: the weather jobs register only when both are given. */
   weather?: WeatherSource;
   enqueue?: Enqueue;
+  /** Spec 008 FR-017: registered only when STOCKS_API_KEY gave a source. */
+  stocks?: { source: StockSource; dailyCalls: number } | undefined;
 }): void {
   registerJob(
     'currency.change',
@@ -62,6 +67,14 @@ export function registerAllJobs(deps: {
       widgetsWeatherRefreshJob({ db, source, clock, enqueue, logger }),
     );
     registerJob('widgets.purge', widgetsPurgeJob({ db, clock, enqueue }));
+  }
+  if (deps.stocks && deps.enqueue) {
+    const clock = { now: () => new Date() };
+    const stocks = createStocksService({ db: deps.db, ...deps.stocks, clock, logger });
+    registerJob(
+      'widgets.stocks_refresh',
+      widgetsStocksRefreshJob({ db: deps.db, stocks, clock, enqueue: deps.enqueue }),
+    );
   }
   if (deps.feedbackDigest) registerJob('feedback.digest', feedbackDigestJob(deps.feedbackDigest));
 }

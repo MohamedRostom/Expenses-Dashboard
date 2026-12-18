@@ -741,7 +741,7 @@ test.describe('weather and sunrise (shared mock state, serial)', () => {
       await page.reload();
       const weather = frame(page, 'Weather');
       await expect(weather).toHaveAttribute('data-state', 'stale');
-      await expect(weather).toContainText('daily limit is reached');
+      await expect(weather).toContainText('Data source limit reached');
       await expect(weather).toContainText(/\d+°C/); // the last reading stays
       await axeBoth(page);
 

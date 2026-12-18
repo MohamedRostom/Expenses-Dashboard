@@ -258,13 +258,18 @@ export function createStocksService(deps: {
 
   async function refreshListing(id: string): Promise<RefreshOutcome> {
     const now = clock.now().toISOString();
-    await db.execute(sql`UPDATE stock_listings SET last_attempt_at = ${now} WHERE id = ${id}`);
+    // Only a settled outcome spends the day; a failure or pause leaves the listing due for the next pass.
+    const settle = () =>
+      db.execute(sql`UPDATE stock_listings SET last_attempt_at = ${now} WHERE id = ${id}`);
     try {
       await storeYear(id);
+      await settle();
       return 'ok';
     } catch (e) {
       if (e instanceof ListingGone) {
-        await db.execute(sql`UPDATE stock_listings SET gone_at = ${now} WHERE id = ${id}`);
+        await db.execute(
+          sql`UPDATE stock_listings SET gone_at = ${now}, last_attempt_at = ${now} WHERE id = ${id}`,
+        );
         return 'gone';
       }
       if (e instanceof ApiError) return e.code === 'source_paused' ? 'paused' : 'failed';
@@ -276,7 +281,7 @@ export function createStocksService(deps: {
   async function dueListings(now: Date): Promise<string[]> {
     const rows = (await db.execute(sql`
       SELECT l.id, l.exchange, l.last_attempt_at AS "lastAttemptAt" FROM stock_listings l
-      WHERE EXISTS (
+      WHERE l.gone_at IS NULL AND EXISTS (
         SELECT 1 FROM widgets w WHERE w.kind = 'stocks' AND w.settings->'listings' ? l.id)
       ORDER BY l.id`)) as unknown as {
       id: string;
@@ -285,8 +290,10 @@ export function createStocksService(deps: {
     }[];
     return rows
       .filter((r) => {
-        const at = refreshInstant(r.exchange, now);
-        return now >= at && (!r.lastAttemptAt || new Date(r.lastAttemptAt) < at);
+        // The latest instant not after `now`: today's if it has passed, else yesterday's.
+        let at = refreshInstant(r.exchange, now);
+        if (at > now) at = refreshInstant(r.exchange, new Date(now.getTime() - 86_400_000));
+        return !r.lastAttemptAt || new Date(r.lastAttemptAt) < at;
       })
       .map((r) => r.id);
   }

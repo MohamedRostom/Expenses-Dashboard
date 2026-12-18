@@ -1,4 +1,4 @@
-import { createApp, nextTick } from 'vue';
+import { createApp, h, nextTick, reactive } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 import type { StocksFiguresT, StocksListingFiguresT } from '@desk/contracts';
 import StocksWidget from './StocksWidget.vue';
@@ -67,6 +67,36 @@ describe('StocksWidget', () => {
       settings: { listings: ['AAPL.US', 'MSFT.US'], period: '6M' },
     });
     resolve();
+  });
+
+  it('a late save for an earlier period does not undo a newer choice; settled, the server period is followed', async () => {
+    const resolves: (() => void)[] = [];
+    const patch = vi.fn(() => new Promise<void>((r) => resolves.push(r)));
+    const state = reactive({ figures: figures(['AAPL']), patch });
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    createApp({ render: () => h(StocksWidget, state) }).mount(el);
+    await flush();
+    const radio = (p: string) =>
+      el.querySelector<HTMLInputElement>(`input[type="radio"][value="${p}"]`)!;
+    for (const p of ['1W', '6M']) {
+      radio(p).checked = true;
+      radio(p).dispatchEvent(new Event('change'));
+      await flush();
+    }
+    // The 1W save lands after 6M was chosen, and the store refreshes the figures with it.
+    state.figures = figures(['AAPL'], '1W');
+    resolves[0]!();
+    await flush();
+    expect(radio('6M').checked).toBe(true);
+    resolves[1]!();
+    state.figures = figures(['AAPL'], '6M');
+    await flush();
+    expect(radio('6M').checked).toBe(true);
+    // A change from elsewhere (the settings sheet) is followed once no save is pending.
+    state.figures = figures(['AAPL'], '1Y');
+    await flush();
+    expect(radio('1Y').checked).toBe(true);
   });
 
   it('keeps the local period when the patch is rejected, and says offline when offline', async () => {

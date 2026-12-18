@@ -357,6 +357,9 @@ A real `<table>` with a caption: Label-role column heads over a Frame Line, rows
 ### Category Bars (chart)
 Hand-written SVG. Name left (truncated, full name in the accessible name), spent and budget right in the figure face, single-hue bar below, a 1px Board Ink tick at the budget, solid Cancel Red past it, and the red row lamp on the category. A table view is always one tab away.
 
+### Price Line (chart)
+The Stocks widget's line (spec 008): hand-written SVG, one accent stroke at 1.5px that does not scale, min-max scaled so a small move in a steady price stays visible, no axes, no fill. It is a labelled image whose text names the period (with its real start date when the history is shorter), the first and last close, the change with its direction in words, and the high and low; a native `<details>` table lists exactly the closes it draws. Direction is always three things together: an arrow icon, a plus or minus sign, and the word up, down or unchanged. It never takes a status colour: a fall is not Cancel Red, because red means over or broken.
+
 ### PanelFrame
 Titled glass panel on Raised (the shared `.surface` rule, 24px corners): the heading is a Label-role caption (small spaced capitals, muted) inside the panel at its top-left, still a real heading, optional `MenuButton`, body, and the Skeleton, EmptyState and ErrorState slots; the compact widget variant keeps 12rem.
 

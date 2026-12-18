@@ -103,27 +103,27 @@ Files: `apps/api/src/jobs/widgets-stocks-refresh.ts`, `apps/api/src/jobs/widgets
 
 ### Tests
 
-- [ ] **T030** [P] [US3] API: with 50 users on three listings each opening the page 20 times, the source sees at most three history calls that day; a refresh runs once per listing per refresh instant, weekends included; a 404 marks gone and keeps the closes; purge drops listings unused for 30 days and closes older than 400 days; nothing registers without a key (FR-011, FR-012, FR-013, FR-015, SC-003) · `apps/api/test/widgets-stocks-refresh.test.ts`
+- [x] **T030** [P] [US3] API: with 50 users on three listings each opening the page 20 times, the source sees at most three history calls that day; a refresh runs once per listing per refresh instant, weekends included; a 404 marks gone and keeps the closes; purge drops listings unused for 30 days and closes older than 400 days; nothing registers without a key (FR-011, FR-012, FR-013, FR-015, SC-003) · `apps/api/test/widgets-stocks-refresh.test.ts`
 - [x] **T031** [P] [US3] Store test: `refreshIfStale` never posts for a stocks widget, even when its `asOf` is days old (FR-010) · `apps/web/src/stores/widgets.test.ts`
-- [ ] **T032** [P] [US3] e2e `ci` with frozen clocks: Saturday shows Friday's close with no stale banner; 31 h with no refresh shows stale with its date; control `fail` keeps figures with "source unreachable"; control `pause` keeps figures with "source limit reached"; control `delist` marks one row "no longer available" and leaves the others untouched (FR-013, FR-014, FR-015, SC-005) · `tests/e2e/tests/widgets-stocks-failures.spec.ts`
+- [x] **T032** [P] [US3] e2e `ci` with frozen clocks: Saturday shows Friday's close with no stale banner; 31 h with no refresh shows stale with its date; control `fail` keeps figures with "source unreachable"; control `pause` keeps figures with "source limit reached"; control `delist` marks one row "no longer available" and leaves the others untouched (FR-013, FR-014, FR-015, SC-005) · `tests/e2e/tests/widgets-stocks-failures.spec.ts`
 
 ### Implementation
 
 **Wave 1 — independent (different files):**
 
-- [ ] **T033** [P] [US3] `widgets.stocks_refresh` job: re-enqueues itself hourly, refreshes `dueListings`, bumps `last_used_at` for referenced listings, and is added to `ensureWidgetJobs` · `apps/api/src/jobs/widgets-stocks-refresh.ts`, `apps/api/src/jobs/widgets-weather-refresh.ts`
-- [ ] **T034** [P] [US3] Purge unused listings and old closes · `apps/api/src/jobs/widgets-purge.ts`
+- [x] **T033** [P] [US3] `widgets.stocks_refresh` job: re-enqueues itself hourly, refreshes `dueListings`, bumps `last_used_at` for referenced listings, and is added to `ensureWidgetJobs` · `apps/api/src/jobs/widgets-stocks-refresh.ts`, `apps/api/src/jobs/widgets-weather-refresh.ts`
+- [x] **T034** [P] [US3] Purge unused listings and old closes · `apps/api/src/jobs/widgets-purge.ts`
 - [x] **T035** [P] [US3] Skip stocks in `refreshIfStale` · `apps/web/src/stores/widgets.ts`
 
 **⟶ Wait for Wave 1 to finish, then:**
 
-- [ ] **T036** [US3] Register `widgets.stocks_refresh` only when `deps.stocks` is set, on both runtimes · `apps/api/src/jobs/register.ts`
+- [x] **T036** [US3] Register `widgets.stocks_refresh` only when `deps.stocks` is set, on both runtimes · `apps/api/src/jobs/register.ts`
 
 **Checkpoint**: US3 holds: one call per listing per day and honest states.
 
 ## Phase 6: Polish
 
-- [ ] **T037** Docs: runbook (getting a free EODHD key, setting `STOCKS_API_KEY` on Fly, enabling `widgets.stocks` for one user, clearing `widgets.stocks_paused_until`, raising `STOCKS_DAILY_CALLS` after a plan change), a CHANGELOG `[Unreleased]` line, the CLAUDE.md ADR list and current state, and a DESIGN.md note on `PriceLine` and stock direction · `docs/runbooks/widgets-stocks.md`, `CHANGELOG.md`, `CLAUDE.md`, `DESIGN.md`
+- [x] **T037** Docs: runbook (getting a free EODHD key, setting `STOCKS_API_KEY` on Fly, enabling `widgets.stocks` for one user, clearing `widgets.stocks_paused_until`, raising `STOCKS_DAILY_CALLS` after a plan change), a CHANGELOG `[Unreleased]` line, the CLAUDE.md ADR list and current state, and a DESIGN.md note on `PriceLine` and stock direction · `docs/runbooks/widgets-stocks.md`, `CHANGELOG.md`, `CLAUDE.md`, `DESIGN.md`
 - [ ] **T038** Validate against the Success Criteria: lint, typecheck, unit, contract and API suites (coverage at or above 85 % on core and api), `worker:build`, the OpenAPI staleness check, and e2e `ci` (`--workers=2`), including Lighthouse on Today with and without a four-listing widget (SC-004, a drop of at most 2 points). Run the design tools per CLAUDE.md (`impeccable detect` at 360 and 1280, and the finish reviewer) on the widget files · (no file)
 
 ## Dependencies & Execution Order

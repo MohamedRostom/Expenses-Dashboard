@@ -101,8 +101,8 @@ const TITLES: Record<WidgetT['kind'], string> = {
 
 const CAUSE_COPY: Record<Cause, string> = {
   rate_unavailable: 'No rate has been published for this date yet.',
-  source_unreachable: "Couldn't reach the data source. Showing the last reading.",
-  source_limit_reached: "The data source's daily limit is reached. Showing the last reading.",
+  source_unreachable: 'Data source unreachable. Showing the last reading.',
+  source_limit_reached: 'Data source limit reached. Showing the last reading.',
   place_not_found: "This widget's place can't be found. Choose it again in settings.",
 };
 
@@ -142,6 +142,8 @@ const banner = computed(() => {
   if (state === 'error' && hasFigures.value) {
     return (cause && CAUSE_COPY[cause]) || 'Something went wrong. Showing the last reading.';
   }
+  // A ready reading can still carry a cause (stocks: some listings failed to refresh).
+  if (state === 'ready' && hasFigures.value && cause) return CAUSE_COPY[cause] ?? null;
   return null;
 });
 // state 'empty' with no figures is a reading that has not arrived yet: show the skeleton.

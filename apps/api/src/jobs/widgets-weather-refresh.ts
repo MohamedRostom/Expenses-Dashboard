@@ -4,7 +4,7 @@ import type { WeatherSource } from '@desk/connectors/open-meteo';
 import type { Logger } from '../adapters/logger.js';
 import type { Clock } from '../app.js';
 import { refreshReadings } from '../services/weather.js';
-import type { JobHandler } from './index.js';
+import { jobs, type JobHandler } from './index.js';
 
 const INTERVAL_MS = 60_000;
 
@@ -65,4 +65,6 @@ export const ensureWidgetJobs = async (db: Db, now: Date) => {
   await ensureRecurring(db, 'widgets.purge', now);
   // Hourly rate refresh (rates.warm re-queues itself); without this nothing ever queued it.
   await ensureRecurring(db, 'rates.warm', now);
+  // Only when registered (spec 008 FR-017): without a key the handler is absent and a queued row would just fail.
+  if (jobs.has('widgets.stocks_refresh')) await ensureRecurring(db, 'widgets.stocks_refresh', now);
 };

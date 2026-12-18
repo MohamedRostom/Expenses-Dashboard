@@ -6,6 +6,12 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Added
 
+- Stocks widget (spec 008, ADR-0012): up to four US or London listings per widget, each with its latest end-of-day close in its own currency, the change since the previous close, and a line over 1W, 1M, 6M or 1Y with that period's change, high and low and a table of the closes. Closes come from EODHD, fetched by the server once a day per listing after its exchange closes and shared by every user (migration 0020); opening the page never calls the source. Weekend and holiday closes are not marked stale, a listing is stale only after 30 hours without a refresh, a source outage or limit keeps the last figures and names the cause, and a delisted listing stays with its last close marked "no longer available". Off unless `STOCKS_API_KEY` is set, and behind `widgets.stocks` for the owner's account only (runbook `docs/runbooks/widgets-stocks.md`).
+
+### Changed
+
+- Widget cause banners now read "Data source unreachable. Showing the last reading." and "Data source limit reached. Showing the last reading.", naming the cause in the words spec 003 and spec 008 use.
+
 - Settings › Appearance has a "Panel opacity" slider (0 to 100 %, saved to the account through migration 0019): 100 % is the glass as before and the default, 0 % leaves the panels with no fill and no blur, so the background shows straight through. Solid panels ignore it.
 - "Event horizon" background preset (spec 007, ADR-0009): a non-rotating black hole whose shadow, disc and lensed far-side arc come from tracing light around it, drawn with WebGL 2. Light paths are traced once into a table when the preset starts, so a frame is a lookup; the disc turns Keplerian-fashion (inner edge once every 30 s) as two cross-faded copies so it never winds into finer rings, and three brighter clumps circle at their own radius's speed so the turning is easy to follow. It holds a still frame under pause, reduced motion, save-data and a hidden tab, drops to a lower resolution when frames run late, and falls back to a CSS still drawing without WebGL 2. It always draws on pure black with the dark colours, even in the light theme. Loaded only when chosen; stored through migration 0018 behind `appearance.event_horizon`, off by default.
 - Wide screens: the month view fills the window instead of centring at 1160px with empty sides, and widgets share the whole strip (two widgets take half each, a third splits it in three) instead of sitting at the left beside empty columns.

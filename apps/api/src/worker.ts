@@ -122,6 +122,7 @@ export default {
         ratesProvider: deps.rates,
         limiter: deps.limiter,
         weather: deps.weather,
+        stocks: deps.stocks,
         enqueue: (name, payload, opts) => jobRunner.enqueue(name, payload, opts),
       });
       app = createApp(deps);
@@ -143,6 +144,7 @@ export default {
       ratesProvider: deps.rates,
       limiter: deps.limiter,
       weather: deps.weather,
+      stocks: deps.stocks,
       enqueue: (name, payload, opts) => jobRunner.enqueue(name, payload, opts),
     });
     await ensureWidgetJobs(db, new Date());

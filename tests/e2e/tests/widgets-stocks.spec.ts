@@ -9,7 +9,6 @@ import {
 
 // Not a real phrase, see tests/e2e/fixtures/index.ts's signUpAndVerify comment.
 const PASSWORD = 'xk-e2e-Tr0ub4-fixture-2026';
-const MOCKS_URL = process.env['MOCKS_URL'] ?? 'http://localhost:4000';
 
 /**
  * Spec 008 US1 (T018, ci): the stocks widget through the real stack with the EODHD mock. The mock's
@@ -17,8 +16,8 @@ const MOCKS_URL = process.env['MOCKS_URL'] ?? 'http://localhost:4000';
  * as the data allows; the cap itself is checked in the picker. Search is limited to 10 per 60 s per
  * user, so each test signs up its own user and searches little.
  */
-// The source pause is stored by the API, not the mock, so one paused test would pause search for
-// every test running beside it: run this file in order and clear the stored pause around it.
+// The source pause is stored by the API, not the mock: the paused-picker test lives in
+// widgets-stocks-failures.spec.ts, which owns every mock control. Clear any stored pause first.
 test.describe.configure({ mode: 'default' });
 const clearStoredPause = () =>
   psql("update flags set value = null where key = 'widgets.stocks_paused_until'");
@@ -158,28 +157,4 @@ test('a duplicate is refused: the held listing is disabled in settings add-more'
     headers: await csrfHeaders(page),
   });
   expect(res.status()).toBe(422);
-});
-
-test.describe('mock controls (process-wide, serial)', () => {
-  test.describe.configure({ mode: 'serial' });
-  const control = (path: string, body: unknown = {}) =>
-    fetch(`${MOCKS_URL}/stocks/__control/stocks/${path}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-
-  test('a paused source shows the paused copy in the picker', async ({ page }) => {
-    await signedIn(page, 'stk-paused');
-    try {
-      await control('pause', { ms: 60_000 });
-      const dialog = await openStocksPicker(page);
-      // A query no other test runs: a cached search is served without asking the paused source.
-      await dialog.getByLabel('Search for a stock').fill('pause-probe');
-      await expect(dialog.getByText(/paused|unavailable/i)).toBeVisible({ timeout: 5000 });
-    } finally {
-      await control('reset');
-      clearStoredPause();
-    }
-  });
 });

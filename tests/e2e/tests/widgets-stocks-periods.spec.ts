@@ -59,7 +59,7 @@ function expected(l: Listing, period: Period) {
   // Less history than the period: the period is labelled with the first close's date (spec edge case).
   const first = all[0]![0];
   return {
-    label: first >= start ? `${period} from ${first}` : period,
+    since: first >= start ? first : null,
     table: slice.map(([d, u]) => [d, price(u)]),
     first: price(v[0]!),
     last: price(v.at(-1)!),
@@ -79,6 +79,8 @@ async function withStocksWidget(page: Page, tag: string) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await signUpAndVerify(page, uniqueEmail(tag), PASSWORD);
   await expect(page).toHaveURL('/');
+  // The API adds only a listing it tracks or has seen in a search, so search for each first.
+  for (const l of LISTINGS) await page.request.get(`/stocks/search?q=${l.ticker}`);
   const res = await page.request.post('/widgets', {
     data: { kind: 'stocks', settings: { listings: LISTINGS.map((l) => l.id), period: '1M' } },
     headers: await csrfHeaders(page),
@@ -95,7 +97,10 @@ async function expectPeriod(page: Page, period: Period) {
     const r = row(page, l);
     // The text alternative names the period, first and last close, change in words, high and low.
     const label = chart(r);
-    await expect(label).toHaveAttribute('aria-label', new RegExp(`^${l.ticker} ${e.label}: `));
+    await expect(label).toHaveAttribute(
+      'aria-label',
+      new RegExp(`^${l.ticker} ${period}${e.since ? ` since ${e.since}` : ''}: `),
+    );
     for (const part of [
       `first close ${e.first}`,
       `last close ${e.last}`,
@@ -105,11 +110,12 @@ async function expectPeriod(page: Page, period: Period) {
     ]) {
       expect(await label.getAttribute('aria-label')).toContain(part);
     }
-    await expect(r.locator('.desk-stock-range dt').nth(2)).toHaveText(e.label);
+    await expect(r.locator('.desk-stock-range dt').nth(2)).toHaveText(period);
+    await expect(r.locator('.desk-stock-since')).toHaveCount(e.since ? 1 : 0);
     const dd = r.locator('.desk-stock-range dd');
     await expect(dd.nth(0)).toHaveText(e.high);
     await expect(dd.nth(1)).toHaveText(e.low);
-    await expect(dd.nth(2)).toHaveText(e.change);
+    await expect(dd.nth(2)).toHaveText(e.since ? `${e.change} since ${e.since}` : e.change);
     // The table lists exactly the plotted closes, oldest first, one per point of the line.
     const cells = await r
       .locator('tbody tr')
@@ -145,7 +151,7 @@ test('1M → 6M redraws every chart and the choice survives a reload', async ({ 
     const label = chart(row(page, l));
     await expect(label).toHaveAttribute(
       'aria-label',
-      new RegExp(`^${l.ticker} ${expected(l, '6M').label}: `),
+      new RegExp(`^${l.ticker} 6M( since \\d{4}-\\d{2}-\\d{2})?: `),
     );
     expect(await label.getAttribute('aria-label')).not.toBe(before[i]);
   }

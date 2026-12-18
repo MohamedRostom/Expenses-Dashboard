@@ -69,12 +69,20 @@ const jobRunner = new JobRunner(queryDb);
 const weather = new OpenMeteoClient(
   env.OPEN_METEO_API_BASE ? { baseUrl: env.OPEN_METEO_API_BASE } : {},
 );
+// Spec 008 FR-017: no key, no stocks (neither the routes nor the refresh job).
+const stocks = env.STOCKS_API_KEY
+  ? {
+      source: new EodhdClient({ apiKey: env.STOCKS_API_KEY, baseUrl: env.STOCKS_API_BASE }),
+      dailyCalls: env.STOCKS_DAILY_CALLS,
+    }
+  : undefined;
 registerAllJobs({
   db,
   getRate: createRatesService(db, ratesProvider).getRate,
   ratesProvider,
   limiter,
   weather,
+  stocks,
   enqueue: (name, payload, opts) => jobRunner.enqueue(name, payload, opts),
 });
 void ensureWidgetJobs(db, new Date()).catch((err) =>
@@ -105,13 +113,7 @@ const app = createApp({
   breachChecker: new HibpBreachChecker(),
   rates: ratesProvider,
   weather,
-  // Spec 008 FR-017: no key, no stocks.
-  stocks: env.STOCKS_API_KEY
-    ? {
-        source: new EodhdClient({ apiKey: env.STOCKS_API_KEY, baseUrl: env.STOCKS_API_BASE }),
-        dailyCalls: env.STOCKS_DAILY_CALLS,
-      }
-    : undefined,
+  stocks,
   jobs: jobRunner,
   runJobsNow: () => jobRunner.runDueJobs(),
   socketConnect: socketNodeConnect,
