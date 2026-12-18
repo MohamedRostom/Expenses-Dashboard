@@ -28,14 +28,19 @@ const flush = async () => {
   for (let i = 0; i < 5; i++) await nextTick();
 };
 
-async function mount(f: StocksFiguresT, patch = vi.fn().mockResolvedValue(undefined)) {
+// The file's single createApp call (vue/one-component-per-file counts each one); `state` keeps props live.
+async function mount(
+  f: StocksFiguresT,
+  patch: (b: unknown) => Promise<void> = vi.fn().mockResolvedValue(undefined),
+) {
   const el = document.createElement('div');
   document.body.appendChild(el);
-  createApp(StocksWidget, { figures: f, patch }).mount(el);
+  const state = reactive({ figures: f, patch });
+  createApp({ render: () => h(StocksWidget, state) }).mount(el);
   await flush();
   const radio = (p: string) =>
     el.querySelector<HTMLInputElement>(`input[type="radio"][value="${p}"]`)!;
-  return { el, patch, radio };
+  return { el, patch, radio, state };
 }
 
 describe('StocksWidget', () => {
@@ -72,13 +77,7 @@ describe('StocksWidget', () => {
   it('a late save for an earlier period does not undo a newer choice; settled, the server period is followed', async () => {
     const resolves: (() => void)[] = [];
     const patch = vi.fn(() => new Promise<void>((r) => resolves.push(r)));
-    const state = reactive({ figures: figures(['AAPL']), patch });
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-    createApp({ render: () => h(StocksWidget, state) }).mount(el);
-    await flush();
-    const radio = (p: string) =>
-      el.querySelector<HTMLInputElement>(`input[type="radio"][value="${p}"]`)!;
+    const { radio, state } = await mount(figures(['AAPL']), patch);
     for (const p of ['1W', '6M']) {
       radio(p).checked = true;
       radio(p).dispatchEvent(new Event('change'));
