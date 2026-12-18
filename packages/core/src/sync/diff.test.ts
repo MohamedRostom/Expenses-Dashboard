@@ -270,6 +270,52 @@ describe('diff', () => {
       expect(linked.toLocal.filter((e) => e.op === 'create')).toEqual([{ row: r, op: 'create' }]);
     });
 
+    it('a linked row whose page failed mapping is skipped, never deleted (both and from_notion)', () => {
+      const l = localRow({ notionPageId: 'page-bad' });
+      const invalid: InvalidRemoteRow = {
+        invalid: true,
+        reason: 'missing or invalid Amount',
+        raw: { id: 'page-bad' },
+        pageId: 'page-bad',
+      };
+      for (const d of ['both', 'from_notion'] as const) {
+        const result = diff([l], [invalid], cursor, d);
+        expect(result.toLocal.filter((e) => e.op === 'delete')).toEqual([]);
+        expect(result.skipped).toEqual([
+          { remote: { id: 'page-bad' }, reason: 'missing or invalid Amount' },
+        ]);
+      }
+    });
+
+    it('a linked row whose page is absent still gets a delete (guard for the invalid-page skip)', () => {
+      const l = localRow({ notionPageId: 'page-gone' });
+      const other: InvalidRemoteRow = {
+        invalid: true,
+        reason: 'x',
+        raw: {},
+        pageId: 'page-other',
+      };
+      const result = diff([l], [other], cursor, 'from_notion');
+      expect(result.toLocal.map((e) => e.op)).toEqual(['delete']);
+    });
+
+    it('relinks onto toLink with no create under to_notion and from_notion', () => {
+      const l = localRow({ id: 'exp-9' });
+      const r = remoteRow({
+        pageId: 'p9',
+        expenseId: 'exp-9',
+        lastEditedTime: '2026-09-10T11:00:00.000Z',
+      });
+      for (const d of ['to_notion', 'from_notion'] as const) {
+        const result = diff([l], [r], cursor, d);
+        expect(result.toLink).toEqual([
+          { localId: 'exp-9', pageId: 'p9', lastEditedTime: '2026-09-10T11:00:00.000Z' },
+        ]);
+        expect(result.toNotion.filter((e) => e.op === 'create')).toEqual([]);
+        expect(result.toLocal.filter((e) => e.op === 'create')).toEqual([]);
+      }
+    });
+
     it('skips a matched pair with equal content when both sides changed since the cursor — no entry, no conflict', () => {
       const l = localRow({ notionPageId: 'page-1', updatedAt: '2026-09-11T00:00:00.000Z' });
       const r = remoteRow({ pageId: 'page-1', lastEditedTime: '2026-09-12T00:00:00.000Z' });

@@ -24,6 +24,7 @@ export interface InvalidRemoteRow {
   invalid: true;
   reason: string;
   raw: unknown;
+  pageId?: string;
 }
 
 export type Direction = 'to_notion' | 'from_notion' | 'both';
@@ -122,8 +123,10 @@ export function diff(
   const toLink: ToLink[] = [];
 
   const validRemote: RemoteRow[] = [];
+  const invalidPageIds = new Set<string>();
   for (const r of remote) {
     if ('invalid' in r && r.invalid) {
+      if (r.pageId) invalidPageIds.add(r.pageId);
       skipped.push({ remote: r.raw, reason: r.reason });
     } else if ((r as RemoteRow).archived) {
       // Real Notion's data source query excludes archived pages by default, so a linked local
@@ -164,8 +167,8 @@ export function diff(
 
   for (const l0 of local) {
     // A row being relinked this pass is compared against its page like any matched pair.
-    const pageId = l0.notionPageId ?? relinkPage.get(l0.id) ?? null;
-    const l = pageId && !l0.notionPageId ? { ...l0, notionPageId: pageId } : l0;
+    const relinked = l0.notionPageId ? undefined : relinkPage.get(l0.id);
+    const l = relinked ? { ...l0, notionPageId: relinked } : l0;
     if (!l.notionPageId) {
       // No remote link yet: a create candidate for Notion.
       if (includes(direction, 'to_notion') && !l.deletedAt) {
@@ -176,6 +179,8 @@ export function diff(
 
     const r = remoteByPageId.get(l.notionPageId);
     if (!r) {
+      // A page Desk can't read is not a deleted page.
+      if (invalidPageIds.has(l.notionPageId)) continue;
       // Linked pageId no longer present in the (complete) remote list: deleted on Notion's side.
       if (includes(direction, 'from_notion')) {
         toLocal.push({
@@ -219,10 +224,10 @@ export function diff(
     const stale = !localChanged && !remoteChanged;
 
     if ((localChanged && remoteChanged) || (stale && direction === 'both')) {
-      // Both sides moved since the cursor (or this is a full reconcile pass): compare
-      // timestamps directly. Tie goes to Desk (local). Comparison is on ISO strings, which
-      // sort lexicographically the same as chronologically — correct regardless of which
-      // machine's clock is skewed.
+      // Both sides moved since the cursor, or this is a full reconcile, or (under `both`) neither
+      // side moved but the content differs (`stale`): compare timestamps directly. Tie goes to
+      // Desk (local). Comparison is on ISO strings, which sort lexicographically the same as
+      // chronologically — correct regardless of which machine's clock is skewed.
       const winner: 'local' | 'remote' = l.updatedAt >= r.lastEditedTime ? 'local' : 'remote';
       conflicts.push({ local: l0, remote: r, winner });
       if (winner === 'local' && includes(direction, 'to_notion')) {
