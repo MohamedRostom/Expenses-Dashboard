@@ -258,7 +258,18 @@ function toggle(id: string) {
         </thead>
         <tbody>
           <tr v-for="(m, i) in total" :key="m.month">
-            <th scope="row">{{ monthName(m.month) }}</th>
+            <th scope="row">
+              <button
+                v-if="drawn(i)"
+                type="button"
+                class="desk-year-lines-rowbtn"
+                :aria-label="label(i)"
+                @click="emit('select', m.month)"
+              >
+                {{ monthName(m.month) }}
+              </button>
+              <template v-else>{{ monthName(m.month) }}</template>
+            </th>
             <td>{{ money(m.spent) }}</td>
             <td>{{ money(m.budgeted) }}</td>
             <td v-for="s in shown.filter((k) => k.id !== 'total')" :key="s.id">
@@ -470,5 +481,25 @@ function toggle(id: string) {
 .desk-year-lines-table td {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+.desk-year-lines-rowbtn {
+  display: block;
+  inline-size: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.desk-year-lines-rowbtn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .desk-year-lines-rowbtn {
+    min-block-size: var(--target-min);
+  }
 }
 </style>

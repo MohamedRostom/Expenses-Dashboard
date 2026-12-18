@@ -195,4 +195,13 @@ describe('YearLines', () => {
     expect(chart.compareDocumentPosition(chips) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(chips.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it('opens a month from its table row, except months with no data yet', async () => {
+    const { el, emitted } = await mount({ currentMonth: '2026-06' });
+    const rows = [...el.querySelectorAll('tbody tr')];
+    (rows[2]!.querySelector('th button') as HTMLButtonElement).click();
+    expect(emitted.select).toEqual([['2026-03']]);
+    expect(rows[8]!.querySelector('th button')).toBeNull();
+    expect(rows[8]!.querySelector('th')!.textContent).toContain('2026-09');
+  });
 });
