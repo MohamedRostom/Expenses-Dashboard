@@ -11,6 +11,7 @@ export default defineStory({
     { name: 'flat', props: { points: [100, 100, 100, 100], label } },
   ],
   states: [
+    { name: 'default' },
     { name: 'single', props: { points: [100], label } },
     { name: 'empty', props: { points: [], label } },
   ],

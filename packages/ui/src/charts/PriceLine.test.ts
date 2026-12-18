@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createApp, h, nextTick } from 'vue';
 import { describe, expect, it } from 'vitest';
 import PriceLine from './PriceLine.vue';
+import story from './PriceLine.story.js';
 
 async function mount(props: { points: number[]; label?: string; height?: string }) {
   const el = document.createElement('div');
@@ -31,6 +32,17 @@ describe('PriceLine', () => {
     const svg = (await mount({ points: [1, 2], label: 'VOD last month' })).querySelector('svg')!;
     expect(svg.getAttribute('role')).toBe('img');
     expect(svg.getAttribute('aria-label')).toBe('VOD last month');
+  });
+
+  it('story: every variant is drawn as a line in some catalogue cell', () => {
+    // The catalogue renders variant × state with the state's props last, so a state that sets
+    // `points` hides every variant's line (the first baselines were all blank).
+    for (const v of story.variants) {
+      const drawn = story.states.some(
+        (s) => (({ ...v.props, ...s.props }) as { points: number[] }).points.length > 1,
+      );
+      expect(drawn, v.name).toBe(true);
+    }
   });
 
   it('uses the accent token only, no colour literals', () => {
