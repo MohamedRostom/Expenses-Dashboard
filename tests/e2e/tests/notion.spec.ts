@@ -270,8 +270,16 @@ test.describe('Notion late rows (BUG-009)', () => {
     await page.goto('/settings/connectors');
     await page.getByRole('button', { name: /^connect notion$/i }).click();
     await page.getByRole('button', { name: /^create expenses table in notion$/i }).click();
-    await page.getByRole('button', { name: /^sync now$/i }).click();
-    await expect(page.getByText(/synced \(/i)).toBeVisible({ timeout: 30_000 });
+    const syncNow = () =>
+      Promise.all([
+        page.waitForResponse(
+          (r) =>
+            new URL(r.url()).pathname.endsWith('/notion/sync') && r.request().method() === 'POST',
+        ),
+        page.getByRole('button', { name: /^sync now$/i }).click(),
+      ]);
+    const [first] = await syncNow();
+    expect(first.ok()).toBe(true);
 
     const description = `Late row ${Date.now()}`;
     const now = Date.now();
@@ -286,8 +294,10 @@ test.describe('Notion late rows (BUG-009)', () => {
     });
     // Sync now is debounced for 10 s per user.
     await page.waitForTimeout(11_000);
-    await page.getByRole('button', { name: /^sync now$/i }).click();
-    await expect(page.getByText(/synced \(/i)).toBeVisible({ timeout: 30_000 });
+    const [second] = await syncNow();
+    expect(second.ok()).toBe(true);
+    // A debounced call returns applied 0, so this also proves the sync ran.
+    expect((await second.json()).applied).toBeGreaterThanOrEqual(1);
 
     await page.goto('/');
     await expect(page.getByText(description).first()).toBeVisible();
