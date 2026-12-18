@@ -48,6 +48,14 @@ const viewports = [
   { name: 'desktop', width: 1280, height: 800 },
 ];
 
+// A catalogue section is a fraction of a pixel tall (its usage text), so each story above a block
+// moved it by that fraction and changed its baseline: spec 008's PriceLine broke every block after
+// it. Block screenshots show their own block alone, so nothing above it depends on the story list.
+const showOnly = (page: Page, block: string) =>
+  page.addStyleTag({
+    content: `[data-catalogue-index], section[data-story]:not(#${block}) { display: none !important; }`,
+  });
+
 for (const block of stories) {
   for (const vp of viewports) {
     for (const theme of ['light', 'dark'] as const) {
@@ -58,6 +66,7 @@ for (const block of stories) {
         });
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.goto(`/__ui#${block}`);
+        await showOnly(page, block);
         const section = page.locator(`section#${block}`);
         await expect(section).toBeVisible();
         const col = section.locator(`[data-theme-col="${theme}"]`);
@@ -1642,6 +1651,7 @@ test.describe('@visual usage examples (T044)', () => {
           });
           await page.setViewportSize({ width: vp.width, height: vp.height });
           await page.goto(`/__ui#${block}`);
+          await showOnly(page, block);
           const live = page
             .locator(`[data-usage="${block}"] [data-theme-col="${theme}"] [data-usage-live]`)
             .first();
@@ -1654,6 +1664,7 @@ test.describe('@visual usage examples (T044)', () => {
       test(`@visual usage source ${block} ${vp.name}`, async ({ page }) => {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.goto(`/__ui#${block}`);
+        await showOnly(page, block);
         const source = page.locator(`[data-usage="${block}"] pre[data-usage-source]`);
         await expect(source).toBeVisible();
         expect((await source.textContent())?.trim()).toContain(`<${block}`);
