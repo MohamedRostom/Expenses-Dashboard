@@ -106,6 +106,8 @@ describe('formatPrice', () => {
     expect(formatPrice(5000, 'USD')).toBe('$0.50 USD');
     expect(formatPrice(5100, 'GBP')).toBe('£0.51');
     expect(formatPrice(9990, 'GBX')).toBe('0.999p');
+    expect(formatPrice(1000, 'USD')).toBe('$0.10 USD');
+    expect(formatPrice(0, 'GBX')).toBe('0.00p');
   });
 });
 

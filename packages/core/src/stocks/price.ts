@@ -66,7 +66,9 @@ function amount(units: number): string {
     const cents = Math.round(units / 100);
     return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
   }
-  const frac = String(units).padStart(4, '0').replace(/0+$/, '').padEnd(2, '0');
+  // A loop, not /0+$/: CodeQL flags that regex as polynomial backtracking (js/polynomial-redos).
+  let frac = String(units).padStart(4, '0');
+  while (frac.length > 2 && frac.endsWith('0')) frac = frac.slice(0, -1);
   return `0.${frac}`;
 }
 
