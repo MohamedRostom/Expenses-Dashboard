@@ -74,9 +74,13 @@ const y = (v: number) => 96 - (v / top.value) * 92;
 const xPct = (i: number) => (x(i) / 120) * 100;
 const yPct = (v: number) => y(v);
 
-// Categories first, Total last so it sits on top.
+// Categories first, Total last so it sits on top (lines and dots alike).
+const ordered = computed(() => [
+  ...shown.value.filter((s) => s.id !== 'total'),
+  ...shown.value.filter((s) => s.id === 'total'),
+]);
 const lines = computed(() =>
-  [...shown.value.filter((s) => s.id !== 'total'), ...shown.value.filter((s) => s.id === 'total')]
+  ordered.value
     .map((s) => ({
       ...s,
       points: s.values
@@ -87,7 +91,7 @@ const lines = computed(() =>
     .filter((s) => s.points),
 );
 const dots = computed(() =>
-  shown.value.flatMap((s) =>
+  ordered.value.flatMap((s) =>
     s.values.flatMap((v, i) =>
       drawn(i)
         ? [
@@ -105,6 +109,7 @@ const dots = computed(() =>
   ),
 );
 
+const anyOver = computed(() => props.total.some((_, i) => drawn(i) && over(i)));
 function over(i: number): boolean {
   const m = props.total[i];
   return !!m && m.budgeted > 0 && m.spent > m.budgeted;
@@ -129,23 +134,6 @@ function toggle(id: string) {
 
 <template>
   <div class="desk-year-lines">
-    <div class="desk-year-lines-chips" role="group" aria-label="Lines shown">
-      <button
-        v-for="s in all"
-        :key="s.id"
-        type="button"
-        class="desk-year-lines-chip"
-        :data-chip="s.id"
-        :aria-pressed="visible.includes(s.id)"
-        :aria-disabled="onlyOne(s.id) ? 'true' : undefined"
-        :title="onlyOne(s.id) ? 'At least one line stays on' : undefined"
-        @click="toggle(s.id)"
-      >
-        <span class="desk-year-lines-swatch" :style="{ background: s.colour }" aria-hidden="true" />
-        <span class="desk-year-lines-chip-name">{{ s.name }}</span>
-      </button>
-    </div>
-
     <div
       class="desk-year-lines-chart"
       role="group"
@@ -216,36 +204,70 @@ function toggle(id: string) {
           :aria-label="label(i)"
           @click="emit('select', m.month)"
         >
-          <span class="desk-year-lines-label" aria-hidden="true">{{ SHORT[i] }}</span>
+          <span class="desk-year-lines-label" aria-hidden="true"
+            ><span class="desk-year-lines-full">{{ SHORT[i] }}</span
+            ><span class="desk-year-lines-initial">{{ SHORT[i]!.charAt(0) }}</span></span
+          >
         </button>
       </div>
     </div>
 
-    <table class="desk-year-lines-table">
-      <caption class="desk-year-lines-caption">
-        Monthly spend by line, table view
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Month</th>
-          <th scope="col">Total</th>
-          <th scope="col">Budgeted</th>
-          <th v-for="s in shown.filter((k) => k.id !== 'total')" :key="s.id" scope="col">
-            {{ s.name }}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="(m, i) in total" :key="m.month">
-          <th scope="row">{{ monthName(m.month) }}</th>
-          <td>{{ money(m.spent) }}</td>
-          <td>{{ money(m.budgeted) }}</td>
-          <td v-for="s in shown.filter((k) => k.id !== 'total')" :key="s.id">
-            {{ money(s.values[i] ?? 0) }}
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="desk-year-lines-chips" role="group" aria-label="Lines shown">
+      <button
+        v-for="s in all"
+        :key="s.id"
+        type="button"
+        class="desk-year-lines-chip"
+        :data-chip="s.id"
+        :aria-pressed="visible.includes(s.id)"
+        :aria-disabled="onlyOne(s.id) ? 'true' : undefined"
+        :title="onlyOne(s.id) ? 'At least one line stays on' : undefined"
+        @click="toggle(s.id)"
+      >
+        <span
+          class="desk-year-lines-swatch"
+          :style="{ background: s.colour, '--swatch': s.colour }"
+          aria-hidden="true"
+        />
+        <span class="desk-year-lines-chip-name">{{ s.name }}</span>
+      </button>
+      <span v-if="anyOver" class="desk-year-lines-legend" data-legend="over-budget">
+        <span class="desk-year-lines-legend-mark" aria-hidden="true" />Over budget
+      </span>
+    </div>
+
+    <div
+      class="desk-year-lines-scroll"
+      role="region"
+      tabindex="0"
+      aria-label="Monthly spend by line, table"
+    >
+      <table class="desk-year-lines-table">
+        <caption class="desk-year-lines-caption">
+          Monthly spend by line, table view
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Month</th>
+            <th scope="col">Total</th>
+            <th scope="col">Budgeted</th>
+            <th v-for="s in shown.filter((k) => k.id !== 'total')" :key="s.id" scope="col">
+              {{ s.name }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(m, i) in total" :key="m.month">
+            <th scope="row">{{ monthName(m.month) }}</th>
+            <td>{{ money(m.spent) }}</td>
+            <td>{{ money(m.budgeted) }}</td>
+            <td v-for="s in shown.filter((k) => k.id !== 'total')" :key="s.id">
+              {{ money(s.values[i] ?? 0) }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </template>
 
@@ -255,6 +277,11 @@ function toggle(id: string) {
   flex-direction: column;
   gap: var(--space-4);
   font-family: var(--font-sans);
+}
+.desk-year-lines-chips,
+.desk-year-lines-chart,
+.desk-year-lines-scroll {
+  margin-inline: var(--space-4);
 }
 .desk-year-lines-chips {
   display: flex;
@@ -275,15 +302,27 @@ function toggle(id: string) {
   cursor: pointer;
 }
 .desk-year-lines-chip[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--color-fg) 10%, transparent);
-  border-color: var(--color-fg);
+  background: color-mix(in srgb, var(--color-fg) 16%, transparent);
+  border: 1.5px solid var(--color-fg);
+}
+@media (forced-colors: active) {
+  .desk-year-lines-chip[aria-pressed='true'] {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+  }
+}
+@media (max-width: 767px) {
+  .desk-year-lines-chip {
+    min-block-size: var(--target-min);
+  }
 }
 .desk-year-lines-chip[aria-disabled='true'] {
   cursor: not-allowed;
+  opacity: 0.7;
 }
 .desk-year-lines-chip:focus-visible,
 .desk-year-lines-col:focus-visible {
-  outline: 2px solid var(--color-fg);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .desk-year-lines-chip-name {
@@ -297,6 +336,23 @@ function toggle(id: string) {
   inline-size: 0.6rem;
   block-size: 0.6rem;
   border-radius: var(--radius-pill);
+  box-sizing: border-box;
+}
+.desk-year-lines-chip[aria-pressed='false'] .desk-year-lines-swatch {
+  background: transparent !important;
+  border: 2px solid var(--swatch);
+}
+.desk-year-lines-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+.desk-year-lines-legend-mark {
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  background: var(--color-critical);
+  transform: rotate(45deg);
 }
 .desk-year-lines-chart {
   --gutter: 3rem;
@@ -321,7 +377,7 @@ function toggle(id: string) {
   stroke-width: 1;
 }
 .desk-year-lines-line {
-  stroke-width: 1.5;
+  stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
@@ -336,15 +392,15 @@ function toggle(id: string) {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
-  opacity: 0.6;
+  opacity: 0.7;
   pointer-events: none;
 }
 /* Markers sit over the SVG as HTML so the stretched viewBox cannot squash them. */
 .desk-year-lines-dot {
   position: absolute;
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  margin: calc(-0.25rem) 0 0 calc(-0.25rem);
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  margin: calc(-0.1875rem) 0 0 calc(-0.1875rem);
   border-radius: var(--radius-pill);
   pointer-events: none;
 }
@@ -375,6 +431,24 @@ function toggle(id: string) {
 .desk-year-lines-label {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+}
+.desk-year-lines-initial {
+  display: none;
+}
+@media (max-width: 479px) {
+  .desk-year-lines-chart {
+    --gutter: 2.25rem;
+  }
+  .desk-year-lines-full {
+    display: none;
+  }
+  .desk-year-lines-initial {
+    display: inline;
+  }
+}
+.desk-year-lines-scroll {
+  overflow-x: auto;
+  max-inline-size: 100%;
 }
 .desk-year-lines-caption {
   text-align: left;

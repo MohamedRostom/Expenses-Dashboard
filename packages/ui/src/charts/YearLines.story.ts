@@ -24,7 +24,8 @@ const base = { total, categories, currency: 'GBP', currentMonth: '2026-09' };
 
 export default defineStory({
   title: 'YearLines',
-  purpose: 'twelve months of Total and top category lines, with toggle chips',
+  purpose:
+    'twelve months of Total and top category lines, with toggle chips and an over-budget legend',
   variants: [
     { name: 'all lines', props: { ...base, visible: ['total', 'rent', 'groc', 'trav'] } },
     { name: 'total only', props: { ...base, visible: ['total'] } },

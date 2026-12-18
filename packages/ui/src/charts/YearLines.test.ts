@@ -164,4 +164,35 @@ describe('YearLines', () => {
     expect(parseFloat(dot.style.top)).toBeCloseTo(pts(el, 'g')[0]![1], 5);
     expect(parseFloat(dot.style.left)).toBeCloseTo((pts(el, 'g')[0]![0] / 120) * 100, 5);
   });
+
+  it('puts the table in a named, scrollable region', async () => {
+    const { el } = await mount();
+    const region = el.querySelector('[role="region"]')!;
+    expect(region.getAttribute('aria-label')).toBeTruthy();
+    expect(region.getAttribute('tabindex')).toBe('0');
+    expect(region.querySelector('table')).not.toBeNull();
+  });
+
+  it('draws Total points after every category point', async () => {
+    const { el } = await mount();
+    const ids = [...el.querySelectorAll('[data-point]')].map((d) => d.getAttribute('data-series'));
+    expect(ids.lastIndexOf('g')).toBeLessThan(ids.indexOf('total'));
+    expect(ids.lastIndexOf('t')).toBeLessThan(ids.indexOf('total'));
+  });
+
+  it('shows an Over budget legend only when a drawn month is over budget', async () => {
+    const { el } = await mount();
+    expect(el.querySelector('[data-legend="over-budget"]')?.textContent).toContain('Over budget');
+    const calm = await mount({ total: total.map((m) => ({ ...m, budgeted: 0 })) });
+    expect(calm.el.querySelector('[data-legend="over-budget"]')).toBeNull();
+  });
+
+  it('places the chips after the chart and before the table', async () => {
+    const { el } = await mount();
+    const chips = el.querySelector('.desk-year-lines-chips')!;
+    const chart = el.querySelector('.desk-year-lines-chart')!;
+    const table = el.querySelector('table')!;
+    expect(chart.compareDocumentPosition(chips) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chips.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
