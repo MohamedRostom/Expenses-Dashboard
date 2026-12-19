@@ -38,7 +38,7 @@ A refresh upserts the source's last 370 days. The purge deletes rows older than 
 
 ### `flags` rows (seed)
 
-`widgets.stocks` is the operator switch: on by default in dev and CI, off in production, on per user with `pnpm flags set widgets.stocks --user <email> on`. `widgets.stocks_paused_until` is a value row holding an ISO deadline or null, like `widgets.weather_paused_until`.
+`widgets.stocks` is the operator switch: on by default in dev, CI and, since 2026-12-19, every environment (migration 0021, ADR-0012 amendment); a per-user override can switch it off with `pnpm flags set widgets.stocks --user <email> off`. `widgets.stocks_paused_until` is a value row holding an ISO deadline or null, like `widgets.weather_paused_until`.
 
 ### `widget_source_usage` / `widget_source_state` *(existing)*
 

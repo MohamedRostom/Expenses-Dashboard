@@ -22,7 +22,7 @@ A user adds a Stocks widget to the Today page and types a company name or ticker
 1. **Given** a user with the Stocks widget available, **When** they open the add list, **Then** "Stocks" is offered alongside the other widgets.
 2. **Given** the symbol search, **When** the user types a ticker or part of a company name, **Then** they see matching US and London listings, each with company name, ticker, exchange and quote currency.
 3. **Given** a widget with one listing, **When** it loads, **Then** it shows the latest close in the listing's own currency, the trading date of that close, the change since the previous close as an amount and a percentage with its direction, and a one-month line chart.
-4. **Given** a widget that already holds four listings, **When** the user tries to add a fifth, **Then** the add is refused and the limit is shown.
+4. **Given** a person whose list already holds the cap (15 by default), **When** they try to add another on the Stocks tab, **Then** the add is refused with `list_full` and the limit is shown. *Amended 2026-12-19: the first design refused a fifth listing in a four-listing widget.* See [stocks-tab-design.md](./stocks-tab-design.md).
 5. **Given** a widget holding a listing, **When** the user tries to add the same listing again, **Then** it is refused as already in the widget.
 
 ---
@@ -74,7 +74,7 @@ On a Saturday the widget shows Friday's close and says so, without a warning. If
 - **Capacity reached**: when the service already tracks as many listings as the source allows per day, a listing nobody tracks yet is refused with a message. One already tracked for another user can still be added.
 - **Source not configured**: if no source credentials are set on an environment, Stocks is absent from the add list and existing Stocks widgets show the unavailable state. Nothing else in the app changes.
 - **Operator switches the widget off**: existing Stocks widgets show the unavailable state and keep their settings, as spec 003 FR-007 requires for every widget kind.
-- **Duplicate widget**: duplicating a Stocks widget copies its listings and period, and the copy counts toward the eight-widget cap.
+- **Duplicate widget**: Duplicate is not offered on a Stocks widget, and a second Stocks widget is refused with `409 kind_taken`, because each kind appears once on the dashboard except weather. *Amended 2026-12-19: the first design copied the listings and period into a duplicate.* See [stocks-tab-design.md](./stocks-tab-design.md).
 - **Offline**: the widget keeps its last figures and says it is offline. Its period switch still works on the closes already loaded.
 
 ## Requirements *(mandatory)*
@@ -97,7 +97,7 @@ Data and source
 
 - **FR-010**: Daily closes MUST come from a single external source, fetched by the server and shared by every user who tracks the same listing. Nothing about a user is sent to the source except the search text and the listing identifier. Opening or reloading a page MUST NOT call the source.
 - **FR-011**: The server MUST refresh each tracked listing at most once a day, after its exchange's close. A listing nobody tracks yet is fetched once, when the first user adds it.
-- **FR-012**: The server MUST keep one year of daily closes for each tracked listing. Listings that no widget has used for 30 days are removed from the shared store.
+- **FR-012**: The server MUST keep one year of daily closes for each tracked listing. Listings that no widget has used for 30 days are removed from the shared store. *Amended 2026-12-19: "used" now means held in a person's list (`stock_list_entries`); listings no person's list has held for 30 days are removed.* See [stocks-tab-design.md](./stocks-tab-design.md).
 - **FR-013**: On weekends and exchange holidays the widget MUST show the last close with its trading date, without a stale or error state. A listing's figures are stale only when its last successful refresh is more than 30 hours old; the widget then shows the stale state with the date its figures are from.
 - **FR-014**: When the source is unreachable or its limit is reached, the widget MUST keep its last figures and name the cause: "source unreachable" or "source limit reached". When the limit is reached, the server MUST stop calling the source until the limit resets, and record that in the operator log, as it does for the weather source.
 - **FR-015**: A listing the source no longer returns MUST stay in the widget with its last known close and date, marked "no longer available", until the user removes it. A listing whose history cannot be fetched when it is added MUST be refused with its name and the cause.
@@ -107,8 +107,8 @@ Data and source
 
 Operation and privacy
 
-- **FR-019**: The Stocks widget kind MUST ship behind its own operator switch, `widgets.stocks`, off in production until announced.
-- **FR-020**: Changing a Stocks widget's listings or period MUST be recorded in the user's audit trail. The data export MUST list each Stocks widget with its listings and period, and never the shared prices.
+- **FR-019**: The Stocks widget kind MUST ship behind its own operator switch, `widgets.stocks`, off in production until announced. *Amended 2026-12-19: Rostom switched it on for every user in every environment (migration 0021, ADR-0012 amendment); a per-user override can still switch it off.*
+- **FR-020**: Changing a Stocks widget's listings or period MUST be recorded in the user's audit trail. The data export MUST list each Stocks widget with its listings and period, and never the shared prices. *Amended 2026-12-19: the export carries the person's list and its period, not per-widget settings.* See [stocks-tab-design.md](./stocks-tab-design.md).
 
 ### Key Entities
 
@@ -121,10 +121,10 @@ Operation and privacy
 
 ### Measurable Outcomes
 
-- **SC-001**: With the test source, a user adds a Stocks widget with four listings found by company name, and all four charts appear within 2 seconds of saving, at 360 px and desktop widths.
+- **SC-001**: With the test source, a user adds a Stocks widget with four listings found by company name, and all four charts appear within 2 seconds of saving, at 360 px and desktop widths. *Amended 2026-12-19: listings are added on the Stocks tab, where the charts appear; the dashboard widget shows tiles with no chart.* See [stocks-tab-design.md](./stocks-tab-design.md).
 - **SC-002**: For 100% of the recorded source responses in the test set, the latest close, change since the previous close and change over each period equal values worked out by hand from the published closes, to the displayed precision. The set includes a sub-dollar US share, a pence-quoted and a pound-quoted London share, a weekend and a holiday.
 - **SC-003**: With 50 users tracking the same three listings and each opening the Today page 20 times in a day, the source receives at most three history requests that day.
-- **SC-004**: Adding a four-listing Stocks widget lowers the Today page's Lighthouse performance score by no more than 2 points against the same page without it. Accessibility stays at 95 or above, and axe reports zero serious or critical issues at 360 px and desktop in light and dark themes.
+- **SC-004**: Adding a four-listing Stocks widget (the measured configuration, kept after the Stocks tab) lowers the Today page's Lighthouse performance score by no more than 2 points against the same page without it. Accessibility stays at 95 or above, and axe reports zero serious or critical issues at 360 px and desktop in light and dark themes.
 - **SC-005**: In 100% of the source-failure scenarios in the test set (unreachable, limit reached, listing gone), every widget that had figures keeps them, shows their date and names the cause.
 - **SC-006**: A keyboard-only user can add a listing, change the period and open the table view without a pointer, and a screen reader announces the period's change with its direction in words. This is checked automatically, and also by Rostom with NVDA and VoiceOver (`needs-rostom`).
 
@@ -165,7 +165,7 @@ Operation and privacy
 - **Confirmed by Rostom 2026-12-18**: the cause banner wording is shared with the weather widget ("Data source unreachable / limit reached. Showing the last reading."), and "limit reached" shows whenever the day's call budget is spent, even while the figures are still fresh, because it mirrors EODHD's own limit (FR-014).
 - "Stocks" covers listed shares and exchange-traded funds, as the source returns them.
 - Like every widget, the Stocks widget appears wherever the widget strip appears, the Today page and the month view, because the arrangement is shared (spec 003 FR-001).
-- Four listings per widget keeps each chart readable at 360 px. A user wanting more adds a second widget, within the cap of eight.
+- Four listings per widget keeps each chart readable at 360 px. A user wanting more adds a second widget, within the cap of eight. *Amended 2026-12-19: false now. There is one list per person, up to 15, shown as panels on the Stocks tab, and one Stocks widget.* See [stocks-tab-design.md](./stocks-tab-design.md).
 - The default period is 1M. The 30-hour stale threshold covers a missed daily refresh without flagging weekends or holidays, so no exchange holiday calendar is needed.
 - The search rate limit matches place search (10 a minute per user).
 - Listings unused for 30 days are dropped from the shared store, matching how spec 003 purges unused places.

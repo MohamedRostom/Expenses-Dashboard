@@ -37,7 +37,7 @@ The budget is unchanged: each environment counts its own 20 calls a day, shared 
 
 ## Amendment 2026-12-19: one list per person, capped
 
-Each person's listings live in one list (`stock_list_entries`, migration 0022), managed on the Stocks tab, not in widget settings. The list is capped by `STOCKS_MAX_LISTINGS`, default 15 (Rostom's choice, plan T049). 15 sits inside one request's recommended 15 to 20 and is close to the 14 listings the 70 % budget share can track at 20 calls a day. Lowering the cap keeps existing lists: only adding is refused, with `list_full`.
+Each person's listings live in one list (`stock_list_entries`, migration 0022), managed on the Stocks tab, not in widget settings. The list is capped by `STOCKS_MAX_LISTINGS`, default 15 (Rostom's choice, plan T049). 15 sits inside the 15 to 20 per request that the Stocks tab design note gives as guidance, not a hard limit (not checked against EODHD's documentation in this repo), and is close to the 14 listings the 70 % budget share can track at 20 calls a day. Lowering the cap keeps existing lists: only adding is refused, with `list_full`.
 
 ## Consequences
 

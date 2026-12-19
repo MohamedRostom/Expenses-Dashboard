@@ -17,7 +17,7 @@ The `widgets.stocks_refresh` job runs hourly. It refreshes each tracked listing 
 
 ## Per-person list and its cap
 
-Each person keeps one list on the Stocks tab, with at most `STOCKS_MAX_LISTINGS` companies. Empty or unset means 15; any other value must be a positive whole number, or the app refuses to start. Set it with `gh variable set STOCKS_MAX_LISTINGS --body 15`. The deploy workflows copy it onto staging, production and previews only when it is non-empty, and it takes effect on the next deploy. Keep it within one request's recommended 15 to 20 (the figure from the spec 008 plan; nothing else in the repo states EODHD's number). Lowering it never trims anyone's list: existing lists stay and only adding is refused with `list_full`. Cloudflare carries no `STOCKS_*` variables until the cut-over, so Workers use 15.
+Each person keeps one list on the Stocks tab, with at most `STOCKS_MAX_LISTINGS` companies. Empty or unset means 15; any other value must be a positive whole number, or the app refuses to start. Set it with `gh variable set STOCKS_MAX_LISTINGS --body 15`. The deploy workflows copy it onto staging, production and previews only when it is non-empty, and it takes effect on the next deploy. Keeping it within 15 to 20 is recommended: that figure is guidance from `specs/008-stock-charts/stocks-tab-design.md`, not from EODHD documentation checked in this repo. Lowering it never trims anyone's list: existing lists stay and only adding is refused with `list_full`. Cloudflare carries no `STOCKS_*` variables until the cut-over, so Workers use 15.
 
 ## When the source pauses
 
