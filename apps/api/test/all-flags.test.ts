@@ -34,13 +34,17 @@ describe('ALL_FLAGS', () => {
     expect([...used].filter((k) => !ALL_FLAGS.includes(k))).toEqual([]);
   });
 
+  it('includes charts.year_lines', () => {
+    expect(ALL_FLAGS).toContain('charts.year_lines');
+  });
+
   it('includes appearance.event_horizon', () => {
     expect(ALL_FLAGS).toContain('appearance.event_horizon');
   });
 
   it('matches the flags the migrations and seed create', () => {
     const seed = readFileSync(join(root, 'packages/db/src/seed.ts'), 'utf8');
-    const seeded = [...seed.matchAll(/key: '((?:panels|appearance|widgets)\.[a-z_]+)'/g)]
+    const seeded = [...seed.matchAll(/key: '((?:panels|appearance|widgets|charts)\.[a-z_]+)'/g)]
       .map((m) => m[1]!)
       .filter((k) => !k.endsWith('_until'));
     expect([...ALL_FLAGS].sort()).toEqual(seeded.sort());

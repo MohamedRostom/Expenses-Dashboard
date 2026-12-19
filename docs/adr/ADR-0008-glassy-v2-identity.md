@@ -84,6 +84,10 @@ Decided on acceptance (2026-11-24), as built: they are three nullable columns on
 - Every visual baseline, web and landing, is regenerated once.
 - No new dependency: icons are inline SVG paths in one stroke weight, so the `worker-build` job is unaffected.
 
+## Amendment, 2026-12-17: category colours on the year line chart
+
+The owner decided on 2026-12-17 that the year view's line chart (spec 009, behind `charts.year_lines`) draws each category line in that category's own stored colour, and the Total line in Board Ink. This is an exception to the single-hue chart rule: the month chart and the budget bars stay single hue. The Status Is Not a Series Rule is clarified: the app never assigns Delay Amber or Cancel Red to a series or category and seeded category colours avoid that band, but a colour a user picks for a category is drawn as they chose it; the over-budget diamond keeps its own shape, and colour never carries a line's identity alone, since every line has a named chip and a table column.
+
 ## Alternatives considered
 
 - **Soften the tokens only.** Raise the radii and thin the glass under ADR-0007 and leave layout and navigation alone. Cheapest, and offered to the owner, who chose all four parts.

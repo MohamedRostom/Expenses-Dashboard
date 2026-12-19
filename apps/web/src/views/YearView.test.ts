@@ -1,10 +1,14 @@
 import { createApp } from 'vue';
-import { createPinia } from 'pinia';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '../api/client.js';
+import { useFlagsStore } from '../stores/flags.js';
 import YearView from './YearView.vue';
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+let routerPush: (...a: unknown[]) => unknown = () => undefined;
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: (...a: unknown[]) => routerPush(...a) }),
+}));
 vi.mock('../api/client.js', () => ({
   ApiError: class extends Error {},
   apiFetch: vi.fn(),
@@ -20,7 +24,7 @@ const months = (spent: Record<number, number>) =>
 function serve(spent: Record<number, number>) {
   vi.mocked(apiFetch).mockImplementation((async (url: string) => {
     if (url.startsWith('/summary/year'))
-      return { year: '2026', currency: 'GBP', months: months(spent) };
+      return { year: '2026', currency: 'GBP', months: months(spent), categories: [] };
     return { categories: [], byCategory: [] };
   }) as never);
 }
@@ -95,5 +99,130 @@ describe('YearView top bar and table (finish review)', () => {
     const m = await mount();
     app = m.app;
     expect(m.el.querySelector('.desk-year-bars-table tbody th')?.textContent).toBe('Jan 2026');
+  });
+});
+
+describe('YearView Bars | Line switch (spec 009)', () => {
+  let app: ReturnType<typeof createApp> | undefined;
+  const cat = (id: string, n: number) => ({
+    id,
+    name: `Cat ${id}`,
+    colour: '#336699',
+    total: 1000 - n,
+    months: Array.from({ length: 12 }, (_, i) => (i === 0 ? 1000 - n : 0)),
+  });
+  const cats = ['a', 'b', 'c', 'd', 'e', 'f'].map(cat);
+  const push = vi.fn();
+
+  async function mountWith(flagOn: boolean) {
+    vi.mocked(apiFetch).mockImplementation((async (url: string) => {
+      if (url.startsWith('/summary/year'))
+        return { year: '2026', currency: 'GBP', months: months({ 1: 10000 }), categories: cats };
+      return { categories: [], byCategory: [] };
+    }) as never);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useFlagsStore().flags = flagOn ? { 'charts.year_lines': true } : {};
+    document.querySelector('#top-bar-actions')?.remove();
+    const bar = document.createElement('div');
+    bar.id = 'top-bar-actions';
+    document.body.appendChild(bar);
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const a = createApp(YearView);
+    a.use(pinia);
+    a.mount(el);
+    app = a;
+    await vi.waitFor(() => expect(el.querySelector('[data-tile]')).not.toBeNull());
+    return el;
+  }
+  const lineTab = (el: Element) =>
+    [...el.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+      (t) => t.textContent?.trim() === 'Line',
+    )!;
+  const pressed = (el: Element) =>
+    [...el.querySelectorAll('.desk-year-lines-chip[aria-pressed="true"]')].map((c) =>
+      c.getAttribute('data-chip'),
+    );
+
+  beforeEach(() => {
+    localStorage.clear();
+    push.mockClear();
+    routerPush = push;
+  });
+  afterEach(() => {
+    app?.unmount();
+    document.body.innerHTML = '';
+  });
+
+  it('has no switch and draws bars with the flag off', async () => {
+    const el = await mountWith(false);
+    expect(el.querySelector('[role="tablist"]')).toBeNull();
+    expect(el.querySelector('.desk-year-bars')).not.toBeNull();
+  });
+
+  it('shows Bars selected by default with the flag on', async () => {
+    const el = await mountWith(true);
+    const selected = el.querySelector('[role="tab"][aria-selected="true"]');
+    expect(selected?.textContent?.trim()).toBe('Bars');
+    expect(el.querySelector('.desk-year-lines')).toBeNull();
+  });
+
+  it('keeps the active chart inside the panel the selected tab controls', async () => {
+    const el = await mountWith(true);
+    const panelOf = () =>
+      el.querySelector(
+        `#${CSS.escape(el.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('aria-controls')!)}`,
+      )!;
+    expect(panelOf().getAttribute('role')).toBe('tabpanel');
+    expect(panelOf().querySelector('.desk-year-bars')).not.toBeNull();
+    lineTab(el).click();
+    await vi.waitFor(() => expect(panelOf().querySelector('.desk-year-lines')).not.toBeNull());
+  });
+
+  it('choosing Line draws the top five categories with the default lines and remembers it', async () => {
+    const el = await mountWith(true);
+    lineTab(el).click();
+    await vi.waitFor(() => expect(el.querySelector('.desk-year-lines')).not.toBeNull());
+    expect(el.querySelectorAll('.desk-year-lines-chip')).toHaveLength(6);
+    expect(pressed(el)).toEqual(['total', 'a', 'b', 'c']);
+    expect(localStorage.getItem('desk.year.chart')).toBe('line');
+  });
+
+  it('honours stored chart and line choices on mount', async () => {
+    localStorage.setItem('desk.year.chart', 'line');
+    localStorage.setItem('desk.year.lines', JSON.stringify(['e', 'total', 'gone']));
+    const el = await mountWith(true);
+    await vi.waitFor(() => expect(el.querySelector('.desk-year-lines')).not.toBeNull());
+    expect(pressed(el).sort()).toEqual(['e', 'total']);
+  });
+
+  it('ignores a stored line choice when the flag is off', async () => {
+    localStorage.setItem('desk.year.chart', 'line');
+    const el = await mountWith(false);
+    expect(el.querySelector('.desk-year-lines')).toBeNull();
+  });
+
+  it('writes the lines when a chip is toggled', async () => {
+    const el = await mountWith(true);
+    lineTab(el).click();
+    await vi.waitFor(() => expect(el.querySelector('.desk-year-lines')).not.toBeNull());
+    el.querySelector<HTMLElement>('[data-chip="d"]')!.click();
+    await vi.waitFor(() =>
+      expect(JSON.parse(localStorage.getItem('desk.year.lines')!)).toContain('d'),
+    );
+  });
+
+  it('routes to the month chosen in the line view', async () => {
+    const el = await mountWith(true);
+    lineTab(el).click();
+    await vi.waitFor(() => expect(el.querySelector('.desk-year-lines')).not.toBeNull());
+    el.querySelector<HTMLElement>('.desk-year-lines-chart button[aria-label]')!.click();
+    expect(push).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'home',
+        query: { month: expect.stringMatching(/^2026-\d\d$/) },
+      }),
+    );
   });
 });

@@ -101,6 +101,12 @@ export function createSummaryRoutes(db: Db, clock: Clock) {
       year,
       currency: user.defaultCurrency,
       months: result.months,
+      categories: result.categories
+        .flatMap((cs) => {
+          const cat = categoryRows.find((r) => r.id === cs.id);
+          return cat ? [{ ...cs, name: cat.name, colour: cat.colour }] : [];
+        })
+        .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
     };
     return c.json(body);
   });

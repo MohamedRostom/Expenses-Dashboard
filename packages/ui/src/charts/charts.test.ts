@@ -8,15 +8,18 @@ const style = (s: string) => s.match(/<style[^>]*>([\s\S]*?)<\/style>/)![1]!;
 const rule = (css: string, sel: string) =>
   css.match(new RegExp(String.raw`\.${sel}\s*\{([^}]*)\}`))?.[1] ?? '';
 
-describe.each(['CategoryBars', 'TrendSparkline', 'YearBars'])('%s consumes tokens', (name) => {
-  const s = src(name);
-  it('has no colour literal in template or style', () => {
-    expect(s).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?)\(/);
-  });
-  it('gaps equal to a space token use the token (0.4rem has none, kept as is)', () => {
-    expect(style(s)).not.toMatch(/\bgap\s*:\s*(0?\.25|0?\.5|0?\.75|1)rem/);
-  });
-});
+describe.each(['CategoryBars', 'TrendSparkline', 'YearBars', 'YearLines'])(
+  '%s consumes tokens',
+  (name) => {
+    const s = src(name);
+    it('has no colour literal in template or style', () => {
+      expect(s).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?)\(/);
+    });
+    it('gaps equal to a space token use the token (0.4rem has none, kept as is)', () => {
+      expect(style(s)).not.toMatch(/\bgap\s*:\s*(0?\.25|0?\.5|0?\.75|1)rem/);
+    });
+  },
+);
 
 describe('series and over-budget colours', () => {
   it('CategoryBars: fill is accent, over-budget is critical, tick is a token', () => {

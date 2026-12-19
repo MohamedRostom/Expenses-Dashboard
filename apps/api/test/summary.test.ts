@@ -143,6 +143,79 @@ describe('summary routes', () => {
     expect(oct).toMatchObject({ month: '2026-10', spent: 120000, budgeted: 100000 });
   });
 
+  function spend(userId: string, categoryId: string, date: string, amount: number) {
+    return {
+      id: crypto.randomUUID(),
+      userId,
+      categoryId,
+      description: 'x',
+      expenseDate: date,
+      paidWith: 'card' as const,
+      kind: 'variable' as const,
+      amountOriginal: amount,
+      currencyOriginal: 'GBP',
+      rateToDefault: '1',
+      rateDate: date,
+      rateSource: 'none',
+      amountDefault: amount,
+      addedVia: 'dashboard' as const,
+    };
+  }
+
+  type YearCategories = {
+    categories: { id: string; name: string; colour: string; total: number; months: number[] }[];
+  };
+
+  it('GET /summary/year returns each category with spend, its name, colour and twelve months', async () => {
+    const user = await harness.asUser('summary-year-cats@test.dev');
+    const { rent } = await seed(user.userId);
+
+    const body = (await (await user.get('/summary/year?year=2026')).json()) as YearCategories;
+    const row = body.categories.find((c) => c.id === rent.id);
+    expect(row).toMatchObject({ name: 'Rent', colour: '#000000', total: 240000 });
+    expect(row!.months).toHaveLength(12);
+    expect(row!.months[8]).toBe(120000);
+    expect(row!.months[9]).toBe(120000);
+  });
+
+  it('GET /summary/year orders categories by total, then by name', async () => {
+    const user = await harness.asUser('summary-year-order@test.dev');
+    const mk = async (name: string) =>
+      (
+        await harness.db
+          .insert(categories)
+          .values({ userId: user.userId, name, colour: '#222222', budgetMinor: null })
+          .returning()
+      )[0]!;
+    const zed = await mk('Zed');
+    const alpha = await mk('Alpha');
+    const big = await mk('Big');
+    await harness.db
+      .insert(expenses)
+      .values([
+        spend(user.userId, zed.id, '2026-03-01', 1000),
+        spend(user.userId, alpha.id, '2026-03-02', 1000),
+        spend(user.userId, big.id, '2026-03-03', 5000),
+      ]);
+
+    const body = (await (await user.get('/summary/year?year=2026')).json()) as YearCategories;
+    expect(body.categories.map((c) => c.name)).toEqual(['Big', 'Alpha', 'Zed']);
+  });
+
+  it('GET /summary/year leaves out categories with no spend that year', async () => {
+    const user = await harness.asUser('summary-year-empty@test.dev');
+    const { food } = await seed(user.userId);
+    await harness.db
+      .insert(categories)
+      .values({ userId: user.userId, name: 'Unused', colour: '#333333', budgetMinor: null });
+
+    const body = (await (await user.get('/summary/year?year=2025')).json()) as YearCategories;
+    expect(body.categories).toEqual([]);
+    const body26 = (await (await user.get('/summary/year?year=2026')).json()) as YearCategories;
+    expect(body26.categories.map((c) => c.name)).not.toContain('Unused');
+    expect(body26.categories.map((c) => c.id)).toContain(food.id);
+  });
+
   it('GET /summary/month requires auth', async () => {
     const res = await harness.app.request('/summary/month?month=2026-09');
     expect(res.status).toBe(401);

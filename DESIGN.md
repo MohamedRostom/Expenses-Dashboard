@@ -264,7 +264,7 @@ A person may pick any colour for three things: the accent, the ground's tint (bo
 ### Named Rules
 **The One Signal Rule.** One accent for actions and spend, Signal Green by default, any colour by choice: the primary action, the departure tile, budget bars. The selected nav item may take a second chosen colour. Nothing decorative takes the accent.
 
-**The Status Is Not a Series Rule.** Delay Amber and Cancel Red appear only as a row lamp, a status word, an over-budget fill or an error, never as a chart series, category, account colour, motion tint or ground tint. Amber always means pending and red always means over or broken.
+**The Status Is Not a Series Rule.** Delay Amber and Cancel Red appear only as a row lamp, a status word, an over-budget fill or an error, never as a chart series, category, account colour, motion tint or ground tint: the app never assigns them to a series or category, seeded category colours avoid that band, and a colour a user picks for a category is drawn as they chose it (the year line chart, ADR-0008 amendment 2026-12-17). Amber always means pending and red always means over or broken.
 
 **The Focus Is Blue Rule.** The focus ring is Focus Blue, 2px, with a 2px offset, on every interactive element in both themes.
 
@@ -320,7 +320,7 @@ Three planes, back to front: the ground with its background layer, glass panels 
 
 ## Shapes
 
-Everything is rounded, in a scale: 24px on tiles, panels, widget frames, dialogs and sheets on their free edges (`--radius-xl`); the pill, 9999px, on buttons, chips, segmented controls and tabs (`--radius-pill`); 12px on inputs, selects and menus (`--radius-field`); and the small radii inside panels for row highlights and keys (`--radius-md` 4px, `--radius-lg` 8px, `--radius-sm` 2px). Toasts keep 4px. Borders are 1px; a glass panel's border is the Glass line. Budget bars are SVG rectangles with rounded ends, single-hue accent, solid Cancel Red past the budget; the month chart's bars are rounded at the top only. Row lamps are 4px square-ended bars. Spinners and status dots are the only circles.
+Everything is rounded, in a scale: 24px on tiles, panels, widget frames, dialogs and sheets on their free edges (`--radius-xl`); the pill, 9999px, on buttons, chips, segmented controls and tabs (`--radius-pill`); 12px on inputs, selects and menus (`--radius-field`); and the small radii inside panels for row highlights and keys (`--radius-md` 4px, `--radius-lg` 8px, `--radius-sm` 2px). Toasts keep 4px. Borders are 1px; a glass panel's border is the Glass line. Budget bars are SVG rectangles with rounded ends, single-hue accent (the year line chart is the exception, see Year Lines), solid Cancel Red past the budget; the month chart's bars are rounded at the top only. Row lamps are 4px square-ended bars. Spinners, status dots, and the year line chart's points and chip dots are the only circles.
 
 ## Components
 
@@ -356,6 +356,9 @@ A real `<table>` with a caption: Label-role column heads over a Frame Line, rows
 
 ### Category Bars (chart)
 Hand-written SVG. Name left (truncated, full name in the accessible name), spent and budget right in the figure face, single-hue bar below, a 1px Board Ink tick at the budget, solid Cancel Red past it, and the red row lamp on the category. A table view is always one tab away.
+
+### Year Lines (chart)
+Hand-written SVG on the year view, one tab ("Line") beside the bars, behind `charts.year_lines`. A Total line in Board Ink, thicker and drawn last, and one line per top category in that category's own stored colour: the one place a chart is not single hue, by the owner's decision of 2026-12-17 (a person compares several categories at once, which one hue cannot show). Status colours still never form a series. Chips under the chart (after it, before the table) switch each line on and off, showing a filled colour dot when the line is on and a hollow ring when off, with its name; the last visible chip stays on. When a drawn Total month is over budget, a small legend after the chips shows the diamond with the words "Over budget". Twelve month columns, straight segments (no curves between months), three gridlines (zero, half, top) labelled in compact figures, the scale fitted to the visible lines. Months after the current one get no point. A Total month over budget gets a larger Cancel Red diamond, and its accessible label says so, so colour never carries the status. Twelve transparent buttons open a month, as in the bars; the table is always one tab away. Where the month columns are narrower than 24 px, each table row's month is a button that opens the month at every width, and it is the full-size equivalent (WCAG 2.5.8); months with no data yet stay plain text.
 
 ### PanelFrame
 Titled glass panel on Raised (the shared `.surface` rule, 24px corners): the heading is a Label-role caption (small spaced capitals, muted) inside the panel at its top-left, still a real heading, optional `MenuButton`, body, and the Skeleton, EmptyState and ErrorState slots; the compact widget variant keeps 12rem.
@@ -434,7 +437,7 @@ One row per design-system decision in CLAUDE.md and per decision from the 2026-1
 | Status colour warn (`#a8641a`, already `#8f5810` light for AA) | adjusted: Delay Amber `#8a5a00` light / `#ffb000` dark, the board's amber, still AA as text, and never dimmed to fit the glass |
 | Status colour critical `#a83a2e` | adjusted: Cancel Red `#b00020` light / `#ff6b6b` dark; the old dark value equalled light and measured 2.8:1, failing AA |
 | Three theme states (bare `:root`, guarded system dark, explicit dark) | kept; dark is the reference rendering, light the daylight board |
-| Charts are hand-written SVG, single hue, budget ticks, red when over, table view | kept; the month chart's bars are rounded at the top (ADR-0008) |
+| Charts are hand-written SVG, single hue, budget ticks, red when over, table view | kept; the month chart's bars are rounded at the top (ADR-0008); the year line chart draws each category in its own colour (owner, 2026-12-17) |
 | Status colours are never chart series | kept; status gains the row lamp, which is a state marker, not a series |
 | Lifted surfaces with two elevations (capture 2026-10-05) | adjusted (ADR-0008): still Raised and Overlay; Raised panels are glass at 76 % light / 70 % dark with 24px corners and a 24px blur; the sidebar and top bar use a stronger glass; overlays stay opaque |
 | Focus ring in its own blue (capture 2026-10-05) | adjusted: `#4d80da` light / `#a6caff` dark, reaching 3:1 on the ground, a flap and Signal Green |
