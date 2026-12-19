@@ -264,7 +264,10 @@ async function widgetUser(page: Page, tag: string, width: number) {
   });
   expect(added.ok(), await added.text()).toBe(true);
   await page.goto('/');
-  const frame = page.locator('[data-widget-id]').filter({ has: page.locator('.desk-stocks') });
+  // By title, not by `.desk-stocks`: below 768 the frame starts collapsed and the body isn't rendered.
+  const frame = page
+    .locator('[data-widget-id]')
+    .filter({ has: page.getByTestId('widget-title').filter({ hasText: /^Stocks$/ }) });
   return { frame, scroller: page.getByRole('region', { name: 'Stock closes' }) };
 }
 
