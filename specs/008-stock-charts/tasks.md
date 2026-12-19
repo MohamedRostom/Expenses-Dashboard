@@ -160,4 +160,4 @@ Design: [stocks-tab-design.md](./stocks-tab-design.md), approved by Rostom on 20
 - [x] T053 e2e (the three stocks specs rewritten against the tab, plus `widgets-one-per-kind.spec.ts`), Lighthouse on `/stocks` (performance at `warn`), and a visual `stocks` screen including the 360 targets check · `tests/e2e/`
 - [x] T054 Docs: DESIGN.md, the runbook (`STOCKS_MAX_LISTINGS`), ADR-0012 (the cap), spec.md FR-002, data-model.md, CHANGELOG and CLAUDE.md
 - [x] T055 Validate locally: lint, typecheck, unit, API (coverage at or above 85 %), `worker:build`, the OpenAPI check, e2e `ci` and `ci-stocks-failures`, and Lighthouse on `/`, `/settings` and `/stocks` (CLS stays 0 on `/`)
-- [ ] T056 Rebase onto `origin/main`, push with `--force-with-lease`, watch PR #61, run `update-snapshots.yml` for the new baselines, commit them, push again (Rostom's instruction, 2026-12-19)
+- [x] T056 Rebase onto `origin/main`, push with `--force-with-lease`, watch PR #61, run `update-snapshots.yml` for the new baselines, commit them, push again (Rostom's instruction, 2026-12-19)

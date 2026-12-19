@@ -428,3 +428,12 @@ UPDATE widgets SET settings = settings - 'listings' - 'period' WHERE kind = 'sto
   - `/` with a Stocks widget over four listings (AAPL.US, VOD.LSE, MSFT.US, VWRL.LSE): 0.73, 0.75, 0.74 (median 0.74) / 0.99 / CLS 0. T048 holds: CLS 0 with and without.
   - `/settings`: 0.82, 0.80, 0.80 (median 0.80) / 1.00 / 0. Fails the pre-existing 0.86 error assertion, as in two earlier runs; threshold not changed.
   - `/stocks`: 0.82, 0.83, 0.83 (median 0.83) / 1.00 / 0. Below its 0.86 warn assertion (warning only).
+
+### Task T056 results (2026-12-19, PR #61)
+
+- No rebase: `origin/main` was 0 commits ahead (main already merged in 694b125), so the build went up as a plain fast-forward, `972e0b9..45e8a6b`, with no force.
+- First CI run on 45e8a6b: `lint` failed on Prettier in `apps/api/src/env.ts` (from T049; the local hook passed it). Fixed in 40c7189.
+- CI on 40c7189: everything green except `visual`, 46 failures: the new `screen-stocks*` and the changed `screen-widgets-add-sheet*` shots, plus the catalogue blocks Button, ErrorState, PanelFrame, ThemeToggle and YearLines with their usage shots. `e2e-ci`, which carries the session Lighthouse assertions, passed, so the local `/settings` 0.80 was machine load.
+- `update-snapshots.yml` run 50471170416 on 45e8a6b: visual 814 passed with `--update-snapshots` (the landing `screenshots` job failed, as it does on main). Its 54 baseline files (20 new, 34 changed, the same set CI flagged) committed as 59ada4a `test(visual): Stocks tab baselines`.
+- CI on 59ada4a: `visual` passed. `e2e-ci` passed every test but failed the signed-out Lighthouse run (login 0.72, landing 0.77 against 0.9) on identical code to 40c7189's green run; one `gh run rerun --failed` passed.
+- Final: all 12 checks pass (`destroy` skipped by design): lint, typecheck, unit, api, worker-build, e2e-ci, visual, CodeQL, analyze, deploy, detect-changes, label.
