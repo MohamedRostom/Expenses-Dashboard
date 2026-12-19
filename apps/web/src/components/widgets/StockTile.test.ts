@@ -45,6 +45,25 @@ describe('StockTile', () => {
     expect(mount({ status: 'stale' }).textContent).toContain('may be out of date');
   });
 
+  it('shows the trading date of the latest close under the close, not asOf', () => {
+    const el = mount({ asOf: '2026-12-01' });
+    const d = el.querySelector('.desk-tile-date')!;
+    expect(d.textContent).toBe('2026-12-04');
+    const kids = [...el.querySelector('li')!.children].map((c) => c.className);
+    expect(kids.indexOf('desk-tile-date')).toBe(kids.indexOf('desk-tile-close') + 1);
+    expect(kids.indexOf('desk-tile-change')).toBeGreaterThan(kids.indexOf('desk-tile-date'));
+  });
+
+  it('a stale note names the date', () => {
+    expect(mount({ status: 'stale' }).textContent).toContain(
+      'prices from 2026-12-04 may be out of date',
+    );
+  });
+
+  it('with no closes there is no date', () => {
+    expect(mount({ closes: [], asOf: null }).querySelector('.desk-tile-date')).toBeNull();
+  });
+
   it('with one close there is no change', () => {
     const el = mount({ closes: [['2026-12-04', 1_100_000]] });
     expect(el.querySelector('.desk-tile-close')).toBeTruthy();

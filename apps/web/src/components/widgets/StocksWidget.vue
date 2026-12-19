@@ -13,9 +13,11 @@ defineProps<{ figures: StocksWidgetFiguresT }>();
         <RouterLink to="/stocks">Add companies on the Stocks tab</RouterLink>
       </template>
     </EmptyState>
-    <ul v-else class="desk-stocks-grid">
-      <StockTile v-for="l in figures.listings" :key="l.id" :listing="l" />
-    </ul>
+    <div v-else class="desk-stocks-scroller" role="region" aria-label="Stock closes" tabindex="0">
+      <ul class="desk-stocks-grid">
+        <StockTile v-for="l in figures.listings" :key="l.id" :listing="l" />
+      </ul>
+    </div>
     <p class="desk-stocks-note">End-of-day closes, for information only.</p>
   </div>
 </template>
@@ -26,17 +28,23 @@ defineProps<{ figures: StocksWidgetFiguresT }>();
   flex-direction: column;
   gap: var(--space-2);
 }
-/* At most four tiles to a row, wrapping below that; 9rem fits "$1,234.50 USD" on one line, and 360 still gets two columns. */
+/* One tile per line below 1024; from 1024 a single row that scrolls sideways and snaps (tile width is set in StockTile). */
 .desk-stocks-grid {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(
-    auto-fill,
-    minmax(max(9rem, calc((100% - 3 * var(--space-2)) / 4)), 1fr)
-  );
   gap: var(--space-2);
+}
+@media (min-width: 1024px) {
+  .desk-stocks-scroller {
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+  .desk-stocks-grid {
+    display: flex;
+    flex-direction: row;
+  }
 }
 .desk-stocks :deep(.desk-empty-state) {
   padding-block: var(--space-4);

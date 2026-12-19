@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { StocksListingFiguresT, StocksWidgetFiguresT } from '@desk/contracts';
 import StocksWidget from './StocksWidget.vue';
 import source from './StocksWidget.vue?raw';
+import tile from './StockTile.vue?raw';
 
 const listing = (ticker: string): StocksListingFiguresT => ({
   id: `${ticker}.US`,
@@ -50,18 +51,32 @@ describe('StocksWidget', () => {
     expect(el.textContent).toContain('End-of-day closes, for information only.');
   });
 
-  it('three listings render three tiles in a grid of at most four columns, with the info line', async () => {
+  it('three listings render three tiles inside a labelled, focusable scroller, with the info line', async () => {
     const el = await mount(figures(['AAPL', 'MSFT', 'NVDA']));
     expect(el.querySelectorAll('.desk-stocks-grid > li')).toHaveLength(3);
     expect(el.textContent).toContain('End-of-day closes, for information only.');
-    const squash = (t: string) => t.replace(/\s+/g, '');
-    expect(squash(source)).toContain(
-      squash('repeat(auto-fill, minmax(max(9rem, calc((100% - 3 * var(--space-2)) / 4)), 1fr))'),
-    );
+    const scroller = el.querySelector('[role="region"]')!;
+    expect(scroller.getAttribute('aria-label')).toBe('Stock closes');
+    expect(scroller.getAttribute('tabindex')).toBe('0');
+    const ul = scroller.querySelector('ul')!;
+    expect(ul.getAttribute('role')).toBeNull();
+    expect(ul.querySelectorAll('li')).toHaveLength(3);
+  });
+
+  it('is a row that scrolls and snaps from 1024 px, one tile per line below', () => {
+    expect(source).toContain('@media (min-width: 1024px)');
+    expect(source).toContain('overflow-x: auto');
+    expect(source).toContain('scroll-snap-type');
+    expect(source).not.toContain('auto-fill');
   });
 
   it('has no period picker', async () => {
     const el = await mount(figures(['AAPL']));
     expect(el.querySelector('[role="radiogroup"]')).toBeNull();
+  });
+
+  it('tiles are at least 9rem wide in the row and snap to start', () => {
+    expect(tile).toMatch(/flex: 0 0 (9|1\d)(\.\d+)?rem/);
+    expect(tile).toContain('scroll-snap-align: start');
   });
 });
