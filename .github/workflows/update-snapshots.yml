@@ -24,7 +24,7 @@ jobs:
       - run: for f in currency weather sunrise spend_pace fixed_costs; do pnpm flags set "widgets.$f" --global on; done
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
-      # widgets.stocks is on by default since migration 0020; the add-widget sheet baseline lists the
+      # widgets.stocks is on by default since migration 0021; the add-widget sheet baseline lists the
       # five kinds above, so the stack keeps it off here.
       - run: pnpm flags set "widgets.stocks" --global off
         env:

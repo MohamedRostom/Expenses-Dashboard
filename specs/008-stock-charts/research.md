@@ -43,7 +43,7 @@ These HTTP statuses map to the existing error classes: 402 (daily quota) becomes
 
 ## R5. Storage: two shared tables and one search cache
 
-**Decision**: migration `0020_stocks.sql`, hand-written like 0012 to 0019:
+**Decision**: migration `0020_stocks.sql` (renamed `0021_stocks.sql` on 2026-12-19: spec 009 merged first with its own 0020, PRs merged in the order #59, #60, #61), hand-written like 0012 to 0019:
 
 - `stock_listings` holds `id` (for example `VOD.LSE`), ticker, exchange, name, unit, `last_ok_at`, `last_attempt_at`, `gone_at` and `last_used_at`.
 - `stock_closes` holds `listing_id`, `trade_date` and `close_units` (bigint), with primary key (`listing_id`, `trade_date`), on-delete cascade from `stock_listings`.

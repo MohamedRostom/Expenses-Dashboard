@@ -11,7 +11,7 @@ Every task is test-first (Principle I): the implementer writes the named test, w
 **Wave 1 — independent (different files):**
 
 - [x] **T001** [P] Add optional `STOCKS_API_KEY`, `STOCKS_API_BASE` (URL, default `https://eodhd.com/api`) and `STOCKS_DAILY_CALLS` (int, default 20) to `envObjectSchema`, `WorkersBindings` and `parseWorkersBindings`, with a test that the app boots with none of them set · `apps/api/src/env.ts`, `.env.example`, `apps/api/test/env.test.ts`
-- [x] **T002** [P] Migration `0020_stocks.sql` (hand-written) and the Drizzle tables `stockListings`, `stockCloses` and `stockSearchCache` per data-model.md, with checks on exchange, unit and `close_units > 0`; a test applies migrations from scratch · `packages/db/migrations/0020_stocks.sql`, `packages/db/src/schema.ts`, `packages/db/test/migrations.test.ts`
+- [x] **T002** [P] Migration `0021_stocks.sql` (hand-written; 0020 until spec 009 merged first on 2026-12-19, journal `when` 1793100000000 so it runs after 009's) and the Drizzle tables `stockListings`, `stockCloses` and `stockSearchCache` per data-model.md, with checks on exchange, unit and `close_units > 0`; a test applies migrations from scratch · `packages/db/migrations/0021_stocks.sql`, `packages/db/src/schema.ts`, `packages/db/test/migrations.test.ts`
 - [x] **T003** [P] Seed the `widgets.stocks` flag row (follows `ENABLE_PANELS_FLAGS`, off in production) and the `widgets.stocks_paused_until` value row, and add the flag to `ALL_FLAGS` · `packages/db/src/seed.ts`, `apps/api/test/seed.test.ts`
 
 ## Phase 2: Foundational (blocks every story)

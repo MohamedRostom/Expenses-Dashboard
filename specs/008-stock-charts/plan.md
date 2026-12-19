@@ -18,7 +18,7 @@ packages/core/src/widgets/settings.ts           changed: 'stocks' kind, STOCKS_C
 packages/contracts/src/widgets.ts               changed: WidgetKind, Widget union, StocksFigures
 packages/contracts/src/stocks.ts                new: search query + result schemas
 packages/connectors/src/stocks/                 new: index.ts (StockSource, ListingGone), eodhd.ts, fake.ts, fixtures/, eodhd.test.ts
-packages/db/migrations/0020_stocks.sql          new: stock_listings, stock_closes, stock_search_cache
+packages/db/migrations/0021_stocks.sql          new: stock_listings, stock_closes, stock_search_cache
 packages/db/src/schema.ts, seed.ts              changed: three tables; widgets.stocks and widgets.stocks_paused_until rows
 apps/api/src/env.ts, .env.example               changed: STOCKS_API_KEY, STOCKS_API_BASE, STOCKS_DAILY_CALLS
 apps/api/src/services/stocks.ts                 new: search (cache, budget), ensureListings, refreshListing

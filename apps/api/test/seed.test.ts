@@ -76,7 +76,7 @@ describe('db seed', () => {
         expect(rows.map((r) => r.key).sort()).toEqual(
           [...WIDGET_FLAGS, 'widgets.weather_paused_until', 'widgets.stocks_paused_until'].sort(),
         );
-        // Stocks on for every user in every environment (Rostom, 2026-12-19, migration 0020).
+        // Stocks on for every user in every environment (Rostom, 2026-12-19, migration 0021).
         expect(rows.filter((r) => r.defaultOn).map((r) => r.key)).toEqual(['widgets.stocks']);
         expect(rows.find((r) => r.key === 'widgets.weather_paused_until')?.value).toBeNull();
         expect(rows.find((r) => r.key === 'widgets.stocks_paused_until')?.value).toBeNull();

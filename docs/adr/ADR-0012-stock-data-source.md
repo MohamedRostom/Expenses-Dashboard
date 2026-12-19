@@ -31,7 +31,7 @@ One of these must be true, and recorded here, before `widgets.stocks` is switche
 
 ## Amendment 2026-12-19: on for everyone
 
-Rostom decided on 2026-12-19 to switch `widgets.stocks` on for every user in preview, staging and production, before any of the three conditions above held, accepting that EODHD has not confirmed a free-tier key may serve a multi-user app. Migration 0020 sets the flag's `default_on` to true; a per-user override can still switch it off. Condition 1, an email to EODHD support, costs nothing and would settle the licensing question.
+Rostom decided on 2026-12-19 to switch `widgets.stocks` on for every user in preview, staging and production, before any of the three conditions above held, accepting that EODHD has not confirmed a free-tier key may serve a multi-user app. Migration 0021 sets the flag's `default_on` to true; a per-user override can still switch it off. Condition 1, an email to EODHD support, costs nothing and would settle the licensing question.
 
 The budget is unchanged: each environment counts its own 20 calls a day, shared by all its users, so together they track about 14 listings plus searches. Once that share is used, adding a listing nobody tracks yet is refused (FR-016). EODHD counts calls per key, so each environment needs its own key, or `STOCKS_DAILY_CALLS` values that add up to 20 if they share one.
 

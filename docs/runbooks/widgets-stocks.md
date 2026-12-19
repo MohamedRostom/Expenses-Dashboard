@@ -7,7 +7,7 @@ The Stocks widget reads end-of-day closes from EODHD (ADR-0012). The server fetc
 1. Sign up for a free account at eodhd.com and copy the API token from the account page. The free tier allows 20 calls a day per key. Each environment counts its own budget, so give each environment its own key, or split one key's 20 calls between them with `STOCKS_DAILY_CALLS` (for example 4 preview, 6 staging, 10 production).
 2. Store it as the repo secrets `STAGING_STOCKS_API_KEY` and `PRODUCTION_STOCKS_API_KEY`; `deploy-staging.yml` and `deploy-fly.yml` copy them onto the apps on each deploy (or set it directly: `fly secrets set STOCKS_API_KEY=<token> -a ros-desk-staging`). For PR previews, store it once as the repo secret `PREVIEW_STOCKS_API_KEY` (`gh secret set PREVIEW_STOCKS_API_KEY`); `deploy-preview.yml` copies it onto each preview app, where `FLAGS_ON=all` already switches `widgets.stocks` on. On Cloudflare, `wrangler secret put STOCKS_API_KEY`. Without the key the API never registers the stocks kind, the `/stocks/*` routes or the `widgets.stocks_refresh` job (FR-017), so a missing key switches the whole feature off.
 3. Leave `STOCKS_API_BASE` unset (it defaults to `https://eodhd.com/api`) and `STOCKS_DAILY_CALLS` at its default of 20.
-4. Nothing to switch on: migration 0020 sets `widgets.stocks` on for everyone. To switch it off for one account, `pnpm flags set widgets.stocks --user <email> off` with `DATABASE_URL` pointing at the target environment.
+4. Nothing to switch on: migration 0021 sets `widgets.stocks` on for everyone. To switch it off for one account, `pnpm flags set widgets.stocks --user <email> off` with `DATABASE_URL` pointing at the target environment.
 
 ## How the budget works
 

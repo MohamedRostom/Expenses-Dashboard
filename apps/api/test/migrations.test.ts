@@ -50,7 +50,7 @@ describe('migrations', () => {
     }
   });
 
-  // Migration 0020: stock listings, closes and the search cache (spec 008).
+  // Migration 0021 (0020 until spec 009 merged first): stock listings, closes and the search cache (spec 008).
   it('creates the stock tables with their checks and cascade', async () => {
     const url = container.getConnectionUri();
     await runMigrations(url);

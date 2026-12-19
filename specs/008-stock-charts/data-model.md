@@ -2,7 +2,7 @@
 
 Every price is an integer count of ten-thousandths of its quote unit ("units"). For example, $189.43 is `1894300` with unit `USD`, and 123.45p is `1234500` with unit `GBX`. Dates are ISO `YYYY-MM-DD` trading dates in the exchange's own calendar. Instants are `timestamptz`.
 
-## Shared store (migration `0020_stocks.sql`, no user columns)
+## Shared store (migration `0021_stocks.sql`, numbered 0020 until spec 009 merged first, no user columns)
 
 ### `stock_listings`
 
