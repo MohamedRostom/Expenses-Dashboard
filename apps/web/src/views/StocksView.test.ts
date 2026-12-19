@@ -174,13 +174,86 @@ describe('StocksView', () => {
     expect(items[0]!.textContent).toContain('VOD Inc');
   });
 
-  it('disables Add at the cap with the reason', async () => {
+  it('marks Add aria-disabled at the cap, names the reason, and ignores the click', async () => {
     vi.mocked(api.getStockList).mockResolvedValue(
       board({ cap: 2, listings: [L('AAPL'), L('VOD', 'LSE')] }),
     );
     await mount();
-    expect(addButton()!.disabled).toBe(true);
-    expect(text()).toContain('Your list is full: 2 companies. Remove one to add another.');
+    const add = addButton()!;
+    expect(add.getAttribute('aria-disabled')).toBe('true');
+    expect(add.disabled).toBe(false); // stays focusable
+    const note = document.getElementById(add.getAttribute('aria-describedby')!);
+    expect(note?.textContent).toContain(
+      'Your list is full: 2 companies. Remove one to add another.',
+    );
+    add.click();
+    await flush();
+    expect(q('[data-testid="picker"]')).toBeNull();
+  });
+
+  it('a remove during an in-flight add ends with the added companies and without the removed one', async () => {
+    vi.mocked(api.getStockList)
+      .mockResolvedValueOnce(board({ cap: 5 }))
+      .mockResolvedValueOnce(board({ cap: 5, listings: [L('VOD', 'LSE'), L('MSFT')] }));
+    let addDone!: (b: StocksBoardT) => void;
+    vi.mocked(api.addToStockList).mockReturnValue(new Promise((r) => (addDone = r)));
+    vi.mocked(api.removeFromStockList).mockResolvedValue();
+    await mount();
+    addButton()!.click();
+    await flush();
+    q<HTMLButtonElement>('[data-testid="pick"]')!.click();
+    await flush();
+    q<HTMLButtonElement>('[aria-label="Remove AAPL Inc"]')!.click();
+    await flush();
+    addDone(board({ cap: 5, listings: [L('AAPL'), L('VOD', 'LSE'), L('MSFT')] }));
+    await flush();
+    const names = [...document.body.querySelectorAll('ul.desk-stocks-grid > li')].map(
+      (li) => li.textContent,
+    );
+    expect(names).toHaveLength(2);
+    expect(names.join('|')).toContain('MSFT Inc');
+    expect(names.join('|')).toContain('VOD Inc');
+    expect(names.join('|')).not.toContain('AAPL Inc');
+  });
+
+  it('two overlapping removes where the first fails end with the failed company back and the second gone', async () => {
+    vi.mocked(api.getStockList)
+      .mockResolvedValueOnce(board({ listings: [L('AAPL'), L('VOD', 'LSE'), L('MSFT')] }))
+      .mockResolvedValueOnce(board({ listings: [L('AAPL'), L('MSFT')] }));
+    let failFirst!: () => void;
+    vi.mocked(api.removeFromStockList)
+      .mockReturnValueOnce(
+        new Promise<void>((_, rej) => (failFirst = () => rej(new ApiError('internal', 'x', 500)))),
+      )
+      .mockResolvedValueOnce();
+    await mount();
+    q<HTMLButtonElement>('[aria-label="Remove AAPL Inc"]')!.click();
+    await flush();
+    q<HTMLButtonElement>('[aria-label="Remove VOD Inc"]')!.click();
+    await flush();
+    failFirst();
+    await flush();
+    const txt = [...document.body.querySelectorAll('ul.desk-stocks-grid > li')]
+      .map((li) => li.textContent)
+      .join('|');
+    expect(txt).toContain('AAPL Inc');
+    expect(txt).toContain('MSFT Inc');
+    expect(txt).not.toContain('VOD Inc');
+    expect(q('[role="alert"]')?.textContent).toContain('Failed to remove company.');
+  });
+
+  it('a failed single remove restores the panel with remove-specific copy', async () => {
+    vi.mocked(api.getStockList).mockResolvedValue(board());
+    vi.mocked(api.removeFromStockList).mockRejectedValue(
+      new ApiError('validation_failed', 'bad', 400),
+    );
+    await mount();
+    q<HTMLButtonElement>('[aria-label="Remove AAPL Inc"]')!.click();
+    await flush();
+    expect(document.body.querySelectorAll('ul.desk-stocks-grid > li')).toHaveLength(2);
+    const alert = q('[role="alert"]')?.textContent ?? '';
+    expect(alert).toContain('Failed to remove company.');
+    expect(alert).not.toContain('Search for the stock');
   });
 
   it.each([

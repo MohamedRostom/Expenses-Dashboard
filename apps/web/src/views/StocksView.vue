@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The Stocks tab (spec 008): one glass panel per company on the person's list, four to a row at most. */
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, useId } from 'vue';
 import { Button, Dialog, EmptyState, PanelFrame } from '@desk/ui';
 import type { ListingResultT, StocksBoardT, StocksPeriodT } from '@desk/contracts';
 import { ApiError } from '../api/client.js';
@@ -22,19 +22,24 @@ const period = ref<StocksPeriodT>('1M');
 const writeError = ref('');
 const busy = ref(false);
 const pickerOpen = ref(false);
-// A newer write wins: an answer for an older one is dropped.
-let seq = 0;
+// Writes in flight. When the last one settles the view must equal the server's list: one write that
+// succeeded already tells us how (an add returns the board, a remove was applied optimistically);
+// anything else (overlap, or a failure) is settled by reading the list once. GET /stocks/list reads
+// cached closes, with no source call.
+let inflight = 0;
+let writes = 0;
+const noteId = `stocks-full-${useId()}`;
 
 const held = computed(() => board.value?.listings.length ?? 0);
 const cap = computed(() => board.value?.cap ?? 0);
 const full = computed(() => held.value >= cap.value);
 const heldIds = computed(() => board.value?.listings.map((l) => l.id) ?? []);
 
-/** Copy for a failed write, by the API's error code; add errors reuse the picker's copy. */
-function errorCopy(err: unknown, fallback: string): string {
+/** Copy for a failed write, by the API's error code; only adds reuse the picker's add copy. */
+function errorCopy(err: unknown, fallback: string, isAdd = false): string {
   if (!(err instanceof ApiError)) return fallback;
   if (err.code === 'feature_unavailable') return "The stock list isn't available on this server.";
-  return stocksWriteError(err);
+  return isAdd ? stocksWriteError(err) : fallback;
 }
 
 onMounted(async () => {
@@ -47,6 +52,10 @@ onMounted(async () => {
   }
 });
 
+function openPicker() {
+  if (!full.value) pickerOpen.value = true;
+}
+
 async function choosePeriod(p: StocksPeriodT) {
   period.value = p; // the panels redraw first; a failed save keeps the choice
   writeError.value = '';
@@ -57,34 +66,57 @@ async function choosePeriod(p: StocksPeriodT) {
   }
 }
 
+function begin() {
+  inflight++;
+  writes++;
+}
+
+async function settle(onlyWrite: () => void) {
+  if (--inflight > 0) return;
+  const solo = writes === 1;
+  writes = 0;
+  if (solo) return onlyWrite();
+  try {
+    board.value = await getStockList();
+  } catch {
+    writeError.value = "Couldn't refresh the list. Reload to see it.";
+  }
+}
+
 async function add(picked: ListingResultT[]) {
   if (busy.value) return;
   busy.value = true;
   writeError.value = '';
-  const mine = ++seq;
+  begin();
+  let result: StocksBoardT | null = null;
   try {
-    const b = await addToStockList(picked.map((l) => l.id));
-    if (mine === seq) board.value = b;
-    pickerOpen.value = false;
+    result = await addToStockList(picked.map((l) => l.id));
   } catch (err) {
-    writeError.value = errorCopy(err, 'Failed to add company.');
-    pickerOpen.value = false;
+    writeError.value = errorCopy(err, 'Failed to add company.', true);
   } finally {
     busy.value = false;
+    pickerOpen.value = false;
   }
+  await settle(() => {
+    if (result) board.value = result;
+  });
 }
 
 async function remove(id: string) {
   writeError.value = '';
-  const mine = ++seq;
   const before = board.value;
   if (before) board.value = { ...before, listings: before.listings.filter((l) => l.id !== id) };
+  begin();
+  let failed = false;
   try {
     await removeFromStockList(id);
   } catch (err) {
-    if (mine === seq) board.value = before;
+    failed = true;
     writeError.value = errorCopy(err, 'Failed to remove company.');
   }
+  await settle(() => {
+    if (failed && before) board.value = before;
+  });
 }
 </script>
 
@@ -95,11 +127,21 @@ async function remove(id: string) {
     <template v-else>
       <header class="desk-stocks-head">
         <PeriodPicker :model-value="period" @update:model-value="choosePeriod" />
-        <Button type="button" :disabled="full" @click="pickerOpen = true">Add company</Button>
+        <div class="desk-stocks-add">
+          <Button
+            type="button"
+            class="desk-stocks-add-btn"
+            :aria-disabled="full ? 'true' : undefined"
+            :aria-describedby="full ? noteId : undefined"
+            @click="openPicker"
+          >
+            Add company
+          </Button>
+          <p v-if="full" :id="noteId" role="status" class="desk-stocks-note">
+            Your list is full: {{ cap }} companies. Remove one to add another.
+          </p>
+        </div>
       </header>
-      <p v-if="full" role="status" class="desk-stocks-note">
-        Your list is full: {{ cap }} companies. Remove one to add another.
-      </p>
       <p v-if="board.cause" role="status" class="desk-stocks-note">{{ CAUSE_COPY[board.cause] }}</p>
       <p v-if="writeError" role="alert" class="desk-stocks-error">{{ writeError }}</p>
 
@@ -167,24 +209,28 @@ async function remove(id: string) {
 .desk-stocks-note {
   color: var(--color-fg-muted);
 }
-/* Four columns from 1024 px, two from 640 px, one below. */
+/* As many per row as fit at 15rem or wider, at most four: the sidebar makes 1024 px a narrow width. */
 .desk-stocks-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(15rem, calc((100% - 3 * var(--space-4)) / 4)), 1fr)
+  );
   gap: var(--space-4);
   list-style: none;
   margin: 0;
   padding: 0;
 }
-@media (min-width: 640px) {
-  .desk-stocks-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.desk-stocks-add {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
 }
-@media (min-width: 1024px) {
-  .desk-stocks-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+/* aria-disabled keeps the button focusable so its reason is reachable; it must still look inert. */
+.desk-stocks-add-btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
 }
 .desk-stocks-foot {
   display: flex;

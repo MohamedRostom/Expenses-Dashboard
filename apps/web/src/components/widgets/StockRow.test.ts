@@ -111,11 +111,11 @@ describe('StockRow', () => {
     expect(wk.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(wk.textContent).not.toMatch(/[▲▼▬]/);
     expect(wk.textContent).toContain('up');
-    expect(wk.textContent).toContain('+$15.00 USD (+15.00 %)');
+    expect(wk.textContent!.replace(/\s+/g, ' ')).toContain('+$15.00 USD (+15.00 %)');
     w.app.unmount();
     const m = await mount(longer(), '1M');
     const mo = m.el.querySelector<HTMLElement>('.desk-stock-period')!;
-    expect(mo.textContent).toContain('+$35.00 USD (+43.75 %)');
+    expect(mo.textContent!.replace(/\s+/g, ' ')).toContain('+$35.00 USD (+43.75 %)');
     expect(mo.textContent).not.toContain('+15.00 %');
     m.app.unmount();
   });
@@ -228,6 +228,44 @@ describe('StockRow', () => {
   it('without panel the root carries no glass class', async () => {
     const { el, app } = await mount(listing());
     expect(el.firstElementChild!.classList.contains('surface')).toBe(false);
+    app.unmount();
+  });
+
+  const panelMount = async (over: Partial<StocksListingFiguresT> = {}) => {
+    const el = document.createElement('div');
+    const app = createApp(StockRow, { listing: listing(over), period: '1M', panel: true });
+    app.mount(el);
+    await nextTick();
+    return { el, app };
+  };
+
+  it('panel mode names the company in an h2; the widget keeps strong', async () => {
+    const p = await panelMount();
+    expect(p.el.querySelector('h2.desk-stock-name')?.textContent).toBe('Apple Inc');
+    p.app.unmount();
+    const w = await mount(listing());
+    expect(w.el.querySelector('h2')).toBeNull();
+    expect(w.el.querySelector('strong.desk-stock-name')).not.toBeNull();
+    w.app.unmount();
+  });
+
+  it('panel mode shows one headline change over the period under the close, and no daily pill', async () => {
+    const { el, app } = await panelMount();
+    expect(el.querySelector('.desk-stock-change')).toBeNull();
+    const h = el.querySelector('.desk-stock-headline')!;
+    expect(h.querySelector('.desk-stock-plabel')?.textContent).toBe('1M');
+    expect(h.textContent!.replace(/\s+/g, ' ')).toContain('up +$15.00 USD (+15.00 %)');
+    expect(el.querySelectorAll('.desk-stock-period')).toHaveLength(1);
+    expect(h.previousElementSibling?.classList.contains('desk-stock-quote')).toBe(true);
+    app.unmount();
+  });
+
+  it('the change breaks only between amount and percent', async () => {
+    const { el, app } = await panelMount();
+    const nw = [...el.querySelectorAll('.desk-stock-headline .desk-stock-nw')].map((n) =>
+      n.textContent!.replace(/\s+/g, ' ').trim(),
+    );
+    expect(nw).toEqual(['up +$15.00 USD', '(+15.00 %)']);
     app.unmount();
   });
 

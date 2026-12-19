@@ -28,8 +28,11 @@ const day = computed(() => {
   const c = props.listing.closes;
   return c.length < 2 ? null : change(c[c.length - 2]![1], c[c.length - 1]![1]);
 });
-const signed = (c: { units: number; bp: number }) =>
-  `${c.units < 0 ? '-' : c.units > 0 ? '+' : ''}${price(Math.abs(c.units))} (${formatPercent(c.bp)})`;
+type Chg = { units: number; bp: number };
+const amount = (c: Chg) =>
+  `${c.units < 0 ? '-' : c.units > 0 ? '+' : ''}${price(Math.abs(c.units))}`;
+const pct = (c: Chg) => `(${formatPercent(c.bp)})`;
+const signed = (c: Chg) => `${amount(c)} ${pct(c)}`;
 
 const label = computed(() => {
   const s = stats.value;
@@ -42,7 +45,8 @@ const label = computed(() => {
 <template>
   <li class="desk-stock-row" :class="{ surface: panel, 'desk-stock-row--panel': panel }">
     <div class="desk-stock-top">
-      <strong class="desk-stock-name">{{ listing.name }}</strong>
+      <h2 v-if="panel" class="desk-stock-name">{{ listing.name }}</h2>
+      <strong v-else class="desk-stock-name">{{ listing.name }}</strong>
       <span class="desk-stock-ticker">{{ listing.ticker }} · {{ listing.exchange }}</span>
       <span class="desk-stock-actions"><slot name="actions" /></span>
     </div>
@@ -55,22 +59,45 @@ const label = computed(() => {
       <div class="desk-stock-quote">
         <span class="desk-stock-close">{{ price(latest[1]) }}</span>
         <span class="desk-stock-date">{{ listing.asOf }}</span>
-        <span v-if="day" class="desk-stock-change" :data-direction="day.direction">
-          <DirectionIcon :direction="day.direction" />
-          {{ day.direction }} {{ signed(day) }}
+        <span v-if="day && !panel" class="desk-stock-change" :data-direction="day.direction">
+          <span class="desk-stock-nw">
+            <DirectionIcon :direction="day.direction" />
+            {{ day.direction }} {{ amount(day) }}
+          </span>
+          {{ ' ' }}
+          <span class="desk-stock-nw">{{ pct(day) }}</span>
         </span>
       </div>
+      <!-- Panels carry one headline change, over the chosen period, under the close. -->
+      <p v-if="panel && stats?.change" class="desk-stock-headline">
+        <span class="desk-stock-plabel">{{ period }}</span>
+        <span class="desk-stock-period" :data-direction="stats.change.direction">
+          <span class="desk-stock-nw">
+            <DirectionIcon :direction="stats.change.direction" />
+            {{ stats.change.direction }} {{ amount(stats.change) }}
+          </span>
+          {{ ' ' }}
+          <span class="desk-stock-nw">{{ pct(stats.change) }}</span>
+          {{ ' ' }}
+          <span v-if="since" class="desk-stock-since">since {{ since }}</span>
+        </span>
+      </p>
       <PriceLine :points="slice.map((c) => c[1])" :label="label" />
       <dl v-if="stats" class="desk-stock-range">
         <dt>High</dt>
         <dd>{{ price(stats.high) }}</dd>
         <dt>Low</dt>
         <dd>{{ price(stats.low) }}</dd>
-        <template v-if="stats.change">
+        <template v-if="stats.change && !panel">
           <dt>{{ period }}</dt>
           <dd class="desk-stock-period" :data-direction="stats.change.direction">
-            <DirectionIcon :direction="stats.change.direction" />
-            {{ stats.change.direction }} {{ signed(stats.change) }}
+            <span class="desk-stock-nw">
+              <DirectionIcon :direction="stats.change.direction" />
+              {{ stats.change.direction }} {{ amount(stats.change) }}
+            </span>
+            {{ ' ' }}
+            <span class="desk-stock-nw">{{ pct(stats.change) }}</span>
+            {{ ' ' }}
             <span v-if="since" class="desk-stock-since">since {{ since }}</span>
           </dd>
         </template>
@@ -116,16 +143,49 @@ const label = computed(() => {
   border-radius: var(--radius-xl);
   background: none;
 }
+/* Panel header: name and Remove on row one at every width, the ticker under the name. */
 .desk-stock-row--panel .desk-stock-top {
-  flex-wrap: wrap;
-  row-gap: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 var(--space-2);
+}
+.desk-stock-row--panel .desk-stock-name {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 700;
+}
+.desk-stock-row--panel .desk-stock-actions {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  /* The ghost button's own side padding would otherwise float it in from the panel edge. */
+  margin-inline-end: calc(var(--space-3) * -1);
 }
 .desk-stock-row--panel .desk-stock-ticker {
+  grid-column: 1 / -1;
+  margin-inline-start: 0;
   white-space: nowrap;
 }
-/* Four to a row leaves about 200 px: a long change wraps inside a rounded box, not a clipped pill. */
-.desk-stock-row--panel .desk-stock-change {
-  border-radius: var(--radius-field);
+.desk-stock-nw {
+  white-space: nowrap;
+}
+.desk-stock-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+}
+.desk-stock-plabel {
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-fg-muted);
 }
 .desk-stock-actions {
   flex: none;
