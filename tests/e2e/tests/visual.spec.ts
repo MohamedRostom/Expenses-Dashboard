@@ -1199,16 +1199,16 @@ async function prepare(page: Page, screen: Screen): Promise<SeedCtx> {
           kind: 'variable',
         },
       });
-      // The newest row (the list is newest first) is a foreign one with a pinned rate, so the
-      // converted-row treatment (tint, second line) has a baseline. Create takes no rate override,
-      // so the rate is set by a patch.
+      // The top row is a foreign one with a pinned rate, so the converted-row treatment (tint,
+      // second line) has a baseline. The list reads newest date first, so it is dated FIXED_NOW's
+      // day, after the busy day. Create takes no rate override, so the rate is set by a patch.
       const foreign = currency === 'EUR' ? 'GBP' : 'EUR';
       const eur = await page.request.post('/expenses', {
         headers,
         data: {
           description: 'Hotel abroad',
           amount: { minor: 12_000, currency: foreign },
-          date: `${month}-12`,
+          date: `${month}-16`,
           categoryId,
           paidWith: 'card',
           kind: 'variable',

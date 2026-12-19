@@ -41,6 +41,9 @@ overrides:
   # transitive via wrangler > miniflare and @lhci/cli > lighthouse (dev tools, never shipped).
   'ws@>=8.0.0 <8.23.0': ^8.23.0
   'ws@>=7.0.0 <7.5.14': ^7.5.14
+  # vite >=8.3.0 <8.3.7: a network-exposed dev server permits remote code execution (GHSA-p4f5-76q4-ffq7, critical, 2026-12-17);
+  # direct in apps/web and apps/landing, transitive via vitest and @vitejs/plugin-vue.
+  'vite@>=8.3.0 <8.3.7': ~8.3.7
 
 auditConfig:
   ignoreGhsas:

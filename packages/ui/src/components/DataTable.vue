@@ -16,6 +16,8 @@ export interface BoardColumn {
   hideBelow?: 'md';
   /** Head is read by screen readers only (lamp, actions). */
   srOnly?: boolean;
+  /** Head becomes a sort button (column mode); the caller owns the order via `sort`. */
+  sortable?: boolean;
 }
 
 defineOptions({ inheritAttrs: false });
@@ -33,6 +35,8 @@ const props = withDefaults(
     loading?: boolean;
     /** Board mode: these columns, rows from the default slot. */
     columns?: BoardColumn[];
+    /** Column mode: the current order. A sortable head emits `update:sort`; the caller sorts. */
+    sort?: { key: string; dir: 'asc' | 'desc' } | null;
   }>(),
   { categories: () => [] },
 );
@@ -44,14 +48,22 @@ const COLUMNS: [SortKey, string][] = [
   ['budget', 'Budget'],
   ['remaining', 'Remaining'],
 ];
+const emit = defineEmits<{ 'update:sort': [{ key: string; dir: 'asc' | 'desc' }] }>();
+const colAriaSort = (key: string) =>
+  props.sort?.key !== key ? 'none' : props.sort.dir === 'asc' ? 'ascending' : 'descending';
+const colSort = (key: string) =>
+  emit('update:sort', {
+    key,
+    dir: props.sort?.key === key && props.sort.dir === 'desc' ? 'asc' : 'desc',
+  });
 const columnCount = computed(() => props.columns?.length ?? COLUMNS.length);
-const sort = ref<{ key: SortKey; dir: 1 | -1 } | null>(null);
+const catSort = ref<{ key: SortKey; dir: 1 | -1 } | null>(null);
 function sortBy(key: SortKey) {
-  const cur = sort.value;
-  sort.value = { key, dir: cur?.key === key && cur.dir === 1 ? -1 : 1 };
+  const cur = catSort.value;
+  catSort.value = { key, dir: cur?.key === key && cur.dir === 1 ? -1 : 1 };
 }
 function ariaSort(key: SortKey) {
-  const cur = sort.value;
+  const cur = catSort.value;
   if (cur?.key !== key) return 'none';
   return cur.dir === 1 ? 'ascending' : 'descending';
 }
@@ -65,7 +77,7 @@ const value = (c: CategoryBarData, key: SortKey) =>
       : c[key];
 // ponytail: rows without a budget sort as lowest; add a nulls-last rule if that reads wrong.
 const rows = computed(() => {
-  const cur = sort.value;
+  const cur = catSort.value;
   if (!props.sortable || !cur) return props.categories;
   return [...props.categories].sort((a, b) => {
     const x = value(a, cur.key) ?? -Infinity;
@@ -116,8 +128,25 @@ const colClass = (c: BoardColumn) => [
       <thead>
         <tr>
           <template v-if="columns">
-            <th v-for="c in columns" :key="c.key" scope="col" :class="colClass(c)">
-              <span :class="{ 'desk-sr-only': c.srOnly }">{{ c.label }}</span>
+            <th
+              v-for="c in columns"
+              :key="c.key"
+              scope="col"
+              :class="colClass(c)"
+              :aria-sort="c.sortable ? colAriaSort(c.key) : undefined"
+            >
+              <button
+                v-if="c.sortable"
+                type="button"
+                class="desk-data-table-sort"
+                @click="colSort(c.key)"
+              >
+                {{ c.label }}
+                <span class="desk-sort-mark" aria-hidden="true">{{
+                  sort?.key === c.key ? (sort.dir === 'asc' ? '\u2191' : '\u2193') : ''
+                }}</span>
+              </button>
+              <span v-else :class="{ 'desk-sr-only': c.srOnly }">{{ c.label }}</span>
             </th>
           </template>
           <template v-else>
@@ -388,6 +417,9 @@ const colClass = (c: BoardColumn) => [
   align-items: center;
   min-height: var(--target-min);
   cursor: pointer;
+}
+.desk-sort-mark {
+  margin-inline-start: var(--space-1);
 }
 .desk-data-table-sort:focus-visible {
   outline: 2px solid var(--color-focus);

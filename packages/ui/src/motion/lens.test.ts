@@ -70,17 +70,16 @@ describe('epochs', () => {
     for (const base of [k * 10, k * 20]) times.push(base - 1e-6, base, base + 1e-6);
   const ok = times.filter((t) => t >= 0);
 
+  // ~52k times: plain comparisons and one expect, since ~470k expect calls ran past 5 s under CI load.
   it('keeps phases in range, weights summing to 1, offsets in range', () => {
-    for (const t of ok) {
+    const bad = ok.filter((t) => {
       const e = epochs(t);
-      for (const i of [0, 1] as const) {
-        expect(e.phase[i]).toBeGreaterThanOrEqual(0);
-        expect(e.phase[i]).toBeLessThan(1);
-        expect(e.offset[i]).toBeGreaterThanOrEqual(0);
-        expect(e.offset[i]).toBeLessThan(2 * Math.PI);
-      }
-      expect(Math.abs(e.weight[0] + e.weight[1] - 1)).toBeLessThan(1e-12);
-    }
+      const inRange = ([0, 1] as const).every(
+        (i) => e.phase[i] >= 0 && e.phase[i] < 1 && e.offset[i] >= 0 && e.offset[i] < 2 * Math.PI,
+      );
+      return !inRange || !(Math.abs(e.weight[0] + e.weight[1] - 1) < 1e-12);
+    });
+    expect(bad).toEqual([]);
   });
 
   it('starts at phase [0, 0.5] and weight [0, 1]', () => {

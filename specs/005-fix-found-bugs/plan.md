@@ -330,3 +330,50 @@ infra/fly/fly.toml                          # health check grace_period
 ```
 
 **Structure Decision**: tests and one config value; no file shared with BUG-002 to BUG-004.
+
+## Summary (BUG-009, BUG-010)
+
+BUG-009 is two small changes to code that already exists. In `packages/core/src/sync/diff.ts`, the last loop imports every readable remote row that matches no local row, whatever its edit time. A new first step links a remote row whose Expense ID names a live local row with no Notion link: it goes on a new `toLink` list, which the service stores as that row's `notion_page_id`, so neither side creates a copy. A matched pair whose content already agrees is skipped on every pass, not only on a full reconcile. In `apps/api/src/services/notion.ts`, `syncWith` reads the clock before it queries Notion and stores that time minus two minutes as the cursor. The skip is what keeps the earlier cursor from bouncing each pass's own writes back and forth. BUG-010 is in the web app only. A pure comparator orders the month's entries. `DataTable`'s column mode gains sortable columns, reusing the category mode's header buttons and `aria-sort`. The month view keeps the choice in `localStorage` and shows a native select below 480 px.
+
+## Call paths (BUG-009)
+
+```text
+cron / Sync now / write trigger → applySync → syncWith
+  t0 = clock.now()
+  query every page (paged) → map → diff(local, remote, cursor, direction)
+    → toLink (Expense ID) · toNotion · toLocal (every unmatched row) · conflicts (unequal pairs only)
+  apply in that order
+  cursor = t0 − 2 min
+```
+
+## Constitution Check (BUG-009, BUG-010)
+
+| Principle | Check | Result |
+|---|---|---|
+| I. Test-First | Failing `diff` tests for the cursor gate, Expense ID linking and the equal-pair skip; API tests with the mocked Notion; a comparator unit test and a `DataTable` test; one e2e `ci` scenario per bug. | Pass |
+| II. One Codebase, Two Runtimes | Pure core and web changes; `syncWith` runs the same on Workers. | Pass |
+| III. Money Is Exact | Amount sorts on integer minor units in the default currency. | Pass |
+| IV. Every User Is an Island | Linking by Expense ID only looks at the syncing user's rows; no new route, so the ownership matrix is unchanged. | Pass |
+| V. Decide Once, Write It Down | Spec clarifications of 2026-12-16 (BUG-009, BUG-010). | Pass |
+| VI. Simplicity and Finished Surfaces | No new dependency; no API or contract change for BUG-010; the sort headers keep the focus ring and work at 360 and 1280. | Pass |
+| Security baseline | Nothing new; `localStorage` holds only a sort key. | Pass |
+
+## Project Structure (BUG-009, BUG-010)
+
+```text
+packages/core/src/sync/diff.ts             # BUG-009: import unmatched rows always; toLink by Expense ID; skip equal pairs
+packages/core/src/sync/diff.test.ts
+apps/api/src/services/notion.ts            # BUG-009: cursor = pass start − 2 min; store toLink page ids
+apps/api/test/notion.test.ts
+infra/mocks/src/notion-fake-routes.ts      # BUG-009: a test can set a page's last_edited_time, if it can't already
+tests/e2e/tests/notion.spec.ts             # BUG-009: a late row reaches the month view
+apps/web/src/utils/sort-expenses.ts        # BUG-010: comparator and stored-choice parsing (new)
+apps/web/src/utils/sort-expenses.test.ts
+packages/ui/src/components/DataTable.vue   # BUG-010: sortable columns in column mode
+packages/ui/src/components/DataTable.test.ts
+apps/web/src/views/MonthView.vue           # BUG-010: order, header sort, select below 480 px, localStorage
+tests/e2e/tests/month-sort.spec.ts         # BUG-010 (new)
+CHANGELOG.md
+```
+
+**Structure Decision**: BUG-009 touches core, API and mocks; BUG-010 touches web and ui. No file is shared, so the two phases can run in parallel.

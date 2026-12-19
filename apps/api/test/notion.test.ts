@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { expenses as expensesTable, expenseVersions, notionConnections } from '@desk/db';
+import {
+  categories as categoriesTable,
+  expenses as expensesTable,
+  expenseVersions,
+  notionConnections,
+} from '@desk/db';
 import { Hono } from 'hono';
 import { startHarness, TEST_SECRET_BOX_KEY, type Harness } from './harness.js';
 import { createSecretBox } from '../src/adapters/secret-box.js';
@@ -760,18 +765,14 @@ describe('Notion OAuth + connection', () => {
     const measure = async (n: number) => {
       const user = await connect(`notion-conflict-${n}@test.com`, 'to_notion');
       for (let i = 0; i < n; i++) {
-        const res = await user.post('/expenses', {
-          description: `Local ${n} ${i}`,
-          amount: { minor: 100, currency: 'GBP' },
-          date: '2026-09-10',
-          categoryId: null,
-          paidWith: 'card',
-          kind: 'variable',
-        });
-        const { expense } = (await res.json()) as { expense: { id: string } };
+        // Through the service, not POST /expenses: that route's 10 s debounced sync could run
+        // inside the other measurement's window and add its queries to the count.
+        const expense = await addExpense(user.userId, `Local ${n} ${i}`);
         // remote edited after the local row, content differs: a conflict the remote side wins,
         // which a to_notion-only connection records but does not apply.
         const page = await h.notionFake.createPage('ds', remoteProps(`Remote ${n} ${i}`, null));
+        // Pinned later: stamped in the same millisecond as the expense, a tie goes to Desk.
+        h.notionFake.setEditTime(page.id, '2099-01-01T00:00:00.000Z');
         await h.db
           .update(expensesTable)
           .set({ notionPageId: page.id })
@@ -823,9 +824,10 @@ describe('Notion OAuth + connection', () => {
     expect(rows.length).toBeGreaterThan(0);
   });
 
-  // Spec 005 BUG-007 (FR-007.1, SC-007.1): a sync that fails on a database write shows a fixed
-  // message, never Drizzle's "Failed query: … params: …" with the user's id in it.
-  it('a sync that fails on a database write stores a fixed message, not the query or the user id', async () => {
+  // Spec 005 BUG-007 (FR-007.1, SC-007.1): a row that fails on a database write shows nothing of
+  // Drizzle's "Failed query: … params: …" (with the user's id in it). Since BUG-009 that failure
+  // no longer stops the pass: the sync stays connected and counts the row as skipped.
+  it('a row that fails on a database write is skipped, with no query or user id in the response', async () => {
     const user = await connect('notion-sync-dberror@test.com', 'from_notion');
     // Amount 0 passes the mapping but breaks expenses_amount_original_nonzero on insert.
     const page = await h.notionFake.createPage('ds', {
@@ -834,16 +836,16 @@ describe('Notion OAuth + connection', () => {
     });
     const synced = (await (await user.post('/notion/sync')).json()) as {
       status: string;
+      skipped: number;
       lastError: string | null;
     };
     await h.notionFake.archivePage(page.id);
-    expect(synced.status).toBe('error');
-    expect(synced.lastError).toBe('An unexpected error stopped the sync.');
-    const { connection: conn } = (await (await user.get('/notion/connection')).json()) as {
-      connection: { lastError: string | null };
-    };
-    expect(conn.lastError).toBe('An unexpected error stopped the sync.');
-    expect(JSON.stringify([synced, conn])).not.toMatch(
+    expect(synced.status).toBe('connected');
+    expect(synced.skipped).toBeGreaterThanOrEqual(1);
+    expect(synced.lastError).toMatch(
+      /^(1 row|([2-9]|[1-9]\d+) rows) could not be applied and will be retried on the next sync\.$/,
+    );
+    expect(JSON.stringify(synced)).not.toMatch(
       new RegExp(`${user.userId}|Failed query|insert into`, 'i'),
     );
   });
@@ -1110,8 +1112,8 @@ describe('Notion token renewal and revoke', () => {
   });
 
   // PR #52 D5: a failed sync write logs the error name and SQLSTATE, never the message.
-  it('a sync that fails on a database write logs one line with errorKind and no user id', async () => {
-    const { svc, logged } = rig();
+  it('a row that fails on a database write logs one line with errorKind and no user id', async () => {
+    const { svc, logged, advance } = rig();
     const id = await connected(svc, 'notion-sync-errorkind@test.com');
     await h.db
       .update(notionConnections)
@@ -1128,14 +1130,54 @@ describe('Notion token renewal and revoke', () => {
     });
     logged.length = 0;
     try {
-      expect((await svc.syncNow(id)).status).toBe('error');
+      expect((await svc.syncNow(id)).status).toBe('connected');
     } finally {
       await h.notionFake.archivePage(page.id);
     }
-    const lines = logged.filter((e) => e.event === 'notion.sync' && e.outcome === 'failed');
+    const lines = logged.filter((e) => e.event === 'notion.sync' && e.outcome === 'row_failed');
     expect(lines).toHaveLength(1);
     expect(lines[0]!.errorKind).toMatch(/^\w+:23514$/);
+    expect(lines[0]).toMatchObject({ pageId: page.id, op: 'create' });
     expect(JSON.stringify(logged)).not.toContain(id);
+    // A failed row is visible on the connection (still connected), and a clean pass clears it.
+    const failedConn = await rowFor(id);
+    expect(failedConn!.status).toBe('connected');
+    expect(failedConn!.lastError).toBe(
+      '1 row could not be applied and will be retried on the next sync.',
+    );
+    advance();
+    expect((await svc.syncNow(id)).status).toBe('connected');
+    expect((await rowFor(id))!.lastError).toBeNull();
+  });
+
+  // BUG-007 still holds for a failure outside the per-row loop: the pass stops with a fixed
+  // message, and neither the stored error nor the log carries the query or the user id.
+  it('a sync that fails outside a row stores a fixed message and logs no query or user id', async () => {
+    const { svc, logged } = rig();
+    const id = await connected(svc, 'notion-sync-pass-fails@test.com');
+    await h.db
+      .update(notionConnections)
+      .set({ direction: 'to_notion' })
+      .where(eq(notionConnections.userId, id));
+    await addExpense(id, 'Pushed');
+    // The version write after a page is created sits outside the per-row loop.
+    const insert = vi.spyOn(h.db, 'insert').mockImplementation(() => {
+      throw new Error(`Failed query: insert into "expense_versions" params: ${id}`);
+    });
+    logged.length = 0;
+    try {
+      expect((await svc.syncNow(id)).status).toBe('error');
+    } finally {
+      insert.mockRestore();
+    }
+    const [conn] = await h.db
+      .select()
+      .from(notionConnections)
+      .where(eq(notionConnections.userId, id));
+    expect(conn!.lastError).toBe('An unexpected error stopped the sync.');
+    const lines = logged.filter((e) => e.event === 'notion.sync' && e.outcome === 'failed');
+    expect(lines).toHaveLength(1);
+    expect(JSON.stringify([conn!.lastError, logged])).not.toMatch(new RegExp(`${id}|Failed query`));
   });
 
   // PR #49 review: a new workspace's database can't hold the old workspace's pages.
@@ -1282,5 +1324,432 @@ describe('Notion token renewal and revoke', () => {
       expect(h.notionFake.revoked).toEqual(['fake-notion-access-token']);
       expect(await rowFor(u.userId)).toBeUndefined();
     }
+  });
+});
+
+// Spec 005 BUG-009: a row Notion holds is never lost to the cursor, a lost link is rebuilt from
+// the Expense ID, and a settled pair is not written again.
+describe('Notion sync cursor and relinking (BUG-009)', () => {
+  const MIN = 60_000;
+  const T0 = new Date('2026-09-18T10:00:00Z');
+  const at = (ms: number) => new Date(T0.getTime() + ms);
+
+  // Notion hands back plain_text for what it stores; the fake keeps what it was given, so pages
+  // here are written the way Notion would return them.
+  const page = (description: string, expenseId?: string) => ({
+    Expense: { title: [{ plain_text: description, text: { content: description } }] },
+    Amount: { number: 5 },
+    Currency: { select: { name: 'GBP' } },
+    Date: { date: { start: '2026-09-10' } },
+    'Paid with': { select: { name: 'Card' } },
+    Kind: { select: { name: 'Variable' } },
+    'Added via': { select: { name: 'Notion' } },
+    ...(expenseId
+      ? { 'Expense ID': { rich_text: [{ plain_text: expenseId, text: { content: expenseId } }] } }
+      : {}),
+  });
+
+  const connectBoth = async (email: string) => {
+    const user = await h.asUser(email);
+    await connectViaOAuth(user.sessionToken);
+    await user.put('/notion/connection', {
+      databaseId: `db-${email}`,
+      dataSourceId: `ds-${email}`,
+      direction: 'both',
+    });
+    return user;
+  };
+  const syncAt = async (user: Awaited<ReturnType<typeof connectBoth>>, when: Date) => {
+    h.clock.set(when);
+    const res = await user.post('/notion/sync');
+    expect(res.status).toBe(200);
+    return (await res.json()) as { applied: number; skipped: number };
+  };
+  const descriptions = async (user: Awaited<ReturnType<typeof connectBoth>>) => {
+    const body = (await (await user.get('/expenses?month=2026-09')).json()) as {
+      items?: Array<{ description: string }>;
+      expenses?: Array<{ description: string }>;
+    };
+    return (body.items ?? body.expenses ?? []).map((e) => e.description);
+  };
+
+  it('imports pages edited a minute before the last sync finished, one or ten (SC-009.1)', async () => {
+    const user = await connectBoth('notion-late-rows@test.com');
+    await syncAt(user, T0);
+    const ids: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const p = await h.notionFake.createPage('ds', page(`Late ${i}`));
+      h.notionFake.setEditTime(p.id, at(-MIN).toISOString());
+      ids.push(p.id);
+    }
+    await syncAt(user, at(MIN));
+    const seen = await descriptions(user);
+    for (let i = 0; i < 10; i++) expect(seen).toContain(`Late ${i}`);
+    for (const id of ids) await h.notionFake.archivePage(id);
+  });
+
+  it('stores the cursor as the pass start minus two minutes, and lastSyncAt as the finish time', async () => {
+    const user = await connectBoth('notion-cursor@test.com');
+    await syncAt(user, T0);
+    const row = await rowFor(user.userId);
+    expect(row!.cursor!.getTime()).toBe(T0.getTime() - 2 * MIN);
+    expect(row!.lastSyncAt!.getTime()).toBe(T0.getTime());
+  });
+
+  it('re-links an expense whose notion_page_id was cleared by its Expense ID, with no new page or expense', async () => {
+    const user = await connectBoth('notion-relink@test.com');
+    const expense = await addExpense(user.userId, 'Relink me');
+    await syncAt(user, T0);
+    const [linked] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, expense.id));
+    const pageId = linked!.notionPageId!;
+    expect(pageId).toBeTruthy();
+    await h.notionFake.updatePage(pageId, page('Relink me', expense.id));
+    await h.db
+      .update(expensesTable)
+      .set({ notionPageId: null })
+      .where(eq(expensesTable.id, expense.id));
+
+    const created = vi.spyOn(h.notionFake, 'createPage');
+    await syncAt(user, at(MIN));
+    expect(created).not.toHaveBeenCalled();
+    created.mockRestore();
+
+    const [after] = await h.db.select().from(expensesTable).where(eq(expensesTable.id, expense.id));
+    expect(after!.notionPageId).toBe(pageId);
+    const all = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.userId, user.userId));
+    // (pages other tests left in the shared fake may be imported; none may copy this one)
+    expect(all.filter((e) => e.description === 'Relink me')).toHaveLength(1);
+    const versions = await h.db
+      .select()
+      .from(expenseVersions)
+      .where(eq(expenseVersions.expenseId, expense.id));
+    expect(
+      versions.some(
+        (v) =>
+          v.source === 'notion' &&
+          (v.snapshot as { relinkedPageId?: string }).relinkedPageId === pageId,
+      ),
+    ).toBe(true);
+    await h.notionFake.archivePage(pageId);
+  });
+
+  it('settles a relinked expense whose page differs: the newer side wins, no new page or expense', async () => {
+    const user = await connectBoth('notion-relink-differs@test.com');
+    const expense = await addExpense(user.userId, 'Differs');
+    await syncAt(user, T0);
+    const [linked] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, expense.id));
+    const pageId = linked!.notionPageId!;
+    // Notion holds 5.00 and was edited last; Desk still holds 9.00. Link and cursor both lost.
+    await h.notionFake.updatePage(pageId, page('Differs', expense.id));
+    h.notionFake.setEditTime(pageId, '2099-01-01T00:00:00.000Z');
+    await h.db
+      .update(expensesTable)
+      .set({ notionPageId: null })
+      .where(eq(expensesTable.id, expense.id));
+    await h.db
+      .update(notionConnections)
+      .set({ cursor: null })
+      .where(eq(notionConnections.userId, user.userId));
+
+    const created = vi.spyOn(h.notionFake, 'createPage');
+    await syncAt(user, at(MIN));
+    expect(created).not.toHaveBeenCalled();
+    created.mockRestore();
+
+    const [after] = await h.db.select().from(expensesTable).where(eq(expensesTable.id, expense.id));
+    expect(after!.notionPageId).toBe(pageId);
+    expect(after!.amountOriginal).toBe(500);
+    const all = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.userId, user.userId));
+    expect(all.filter((e) => e.description === 'Differs')).toHaveLength(1);
+    await h.notionFake.archivePage(pageId);
+  });
+
+  it('one row whose import throws does not stop the pass: the good row imports, status stays connected, the cursor advances', async () => {
+    const user = await connectBoth('notion-bad-row@test.com');
+    const bad = await h.notionFake.createPage('ds', {
+      ...page('Bad date'),
+      Date: { date: { start: '2026-13-45' } }, // maps fine, Postgres refuses it on insert
+    });
+    const good = await h.notionFake.createPage('ds', page('Good row'));
+    const res = await (async () => {
+      h.clock.set(T0);
+      const r = await user.post('/notion/sync');
+      expect(r.status).toBe(200);
+      return (await r.json()) as { status: string; skipped: number };
+    })();
+    expect(res.status).toBe('connected');
+    expect(res.skipped).toBeGreaterThanOrEqual(1); // other tests' pages may linger in the shared fake
+    const seen = await descriptions(user);
+    expect(seen).toContain('Good row');
+    expect(seen).not.toContain('Bad date');
+    const row = await rowFor(user.userId);
+    expect(row!.status).toBe('connected');
+    expect(row!.cursor!.getTime()).toBe(T0.getTime() - 2 * MIN);
+    await h.notionFake.archivePage(bad.id);
+    await h.notionFake.archivePage(good.id);
+  });
+
+  it('an import whose link write fails leaves one linked expense after the next pass, not a duplicate', async () => {
+    const user = await connectBoth('notion-import-link-fails@test.com');
+    const p = await h.notionFake.createPage('ds', page('Imported once'));
+    // Every write to the expenses table throws during the first pass (so a page another test
+    // left in the shared fake can't absorb it): on the old code that is the link update that
+    // followed the create; the create path itself must not need one.
+    const realUpdate = h.db.update.bind(h.db) as (t: unknown) => unknown;
+    const spy = vi.spyOn(h.db, 'update').mockImplementation(((t: unknown) => {
+      if (t === expensesTable) {
+        throw new Error('link write failed');
+      }
+      return realUpdate(t);
+    }) as never);
+    try {
+      await syncAt(user, T0);
+    } finally {
+      spy.mockRestore();
+    }
+    await syncAt(user, at(MIN));
+    const rows = (
+      await h.db.select().from(expensesTable).where(eq(expensesTable.userId, user.userId))
+    ).filter((e) => e.description === 'Imported once');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.notionPageId).toBe(p.id);
+    await h.notionFake.archivePage(p.id);
+  });
+
+  it('a linked expense whose Notion page becomes invalid is kept, not deleted (BUG-009)', async () => {
+    const user = await connectBoth('notion-invalid-page@test.com');
+    const expense = await addExpense(user.userId, 'Keep me');
+    await syncAt(user, T0);
+    const [linked] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, expense.id));
+    const pageId = linked!.notionPageId!;
+    expect(pageId).toBeTruthy();
+    await h.notionFake.updatePage(pageId, { Currency: { select: { name: 'ZZZ' } } });
+    const res = await syncAt(user, at(MIN));
+    expect(res.skipped).toBeGreaterThanOrEqual(1);
+    const [after] = await h.db.select().from(expensesTable).where(eq(expensesTable.id, expense.id));
+    expect(after!.deletedAt).toBeNull();
+    await h.notionFake.archivePage(pageId);
+  });
+
+  it('relinks an expense that Desk edited after the page: Desk wins, the page is updated, no new page or expense', async () => {
+    const user = await connectBoth('notion-relink-desk-newer@test.com');
+    const expense = await addExpense(user.userId, 'Desk newer');
+    await syncAt(user, T0);
+    const [linked] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, expense.id));
+    const pageId = linked!.notionPageId!;
+    // Notion holds 5.00; Desk holds 9.00 and was edited after the page. Link and cursor lost.
+    await h.notionFake.updatePage(pageId, page('Desk newer', expense.id));
+    await h.db
+      .update(expensesTable)
+      .set({ notionPageId: null, updatedAt: new Date('2099-01-01T00:00:00.000Z') })
+      .where(eq(expensesTable.id, expense.id));
+    await h.db
+      .update(notionConnections)
+      .set({ cursor: null })
+      .where(eq(notionConnections.userId, user.userId));
+
+    const created = vi.spyOn(h.notionFake, 'createPage');
+    const updated = vi.spyOn(h.notionFake, 'updatePage');
+    await syncAt(user, at(MIN));
+    expect(created).not.toHaveBeenCalled();
+    expect(updated.mock.calls.map(([id]) => id)).toContain(pageId);
+    created.mockRestore();
+    updated.mockRestore();
+
+    const [after] = await h.db.select().from(expensesTable).where(eq(expensesTable.id, expense.id));
+    expect(after!.notionPageId).toBe(pageId);
+    expect(after!.amountOriginal).toBe(900);
+    const all = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.userId, user.userId));
+    expect(all.filter((e) => e.description === 'Desk newer')).toHaveLength(1);
+    await h.notionFake.archivePage(pageId);
+  });
+
+  it('a Notion category Desk does not have is written to neither side, pass after pass (SC-009.2)', async () => {
+    for (const direction of ['from_notion', 'both'] as const) {
+      const user = await connectBoth(`notion-unknown-cat-${direction}@test.com`);
+      await h.db
+        .update(notionConnections)
+        .set({ direction })
+        .where(eq(notionConnections.userId, user.userId));
+      const p = await h.notionFake.createPage('ds', {
+        ...page(`Unknown category ${direction}`),
+        Category: { select: { name: 'Not a Desk category' } },
+      });
+      h.notionFake.setEditTime(p.id, at(-60 * MIN).toISOString());
+      await syncAt(user, T0);
+      const [imported] = await h.db
+        .select()
+        .from(expensesTable)
+        .where(eq(expensesTable.notionPageId, p.id));
+      // Desk files it under one of its own categories; Notion keeps its name.
+      const [groceries] = await h.db
+        .insert(categoriesTable)
+        .values({ userId: user.userId, name: 'Groceries', colour: '#2c7452' })
+        .returning();
+      await h.db
+        .update(expensesTable)
+        // updatedAt as at the import (create stamps the database's real clock, not the test's).
+        .set({ categoryId: groceries!.id, updatedAt: T0 })
+        .where(eq(expensesTable.id, imported!.id));
+      const versionsOf = async () =>
+        (
+          await h.db
+            .select()
+            .from(expenseVersions)
+            .where(eq(expenseVersions.expenseId, imported!.id))
+        ).length;
+      const before = await versionsOf();
+      const updated = vi.spyOn(h.notionFake, 'updatePage');
+      for (const m of [10, 20, 30, 40]) await syncAt(user, at(m * MIN));
+      expect(
+        updated.mock.calls.filter(([id]) => id === p.id),
+        direction,
+      ).toHaveLength(0);
+      updated.mockRestore();
+      expect(await versionsOf(), direction).toBe(before);
+      const [row] = await h.db
+        .select()
+        .from(expensesTable)
+        .where(eq(expensesTable.id, imported!.id));
+      expect(row!.categoryId, direction).toBe(groceries!.id);
+
+      // Case 1: an edit made in Notion keeps the unknown category name; Desk keeps its category.
+      await h.notionFake.updatePage(p.id, {
+        Expense: {
+          title: [{ plain_text: 'Edited in Notion', text: { content: 'Edited in Notion' } }],
+        },
+      });
+      h.notionFake.setEditTime(p.id, at(50 * MIN).toISOString());
+      await syncAt(user, at(60 * MIN));
+      const [afterNotionEdit] = await h.db
+        .select()
+        .from(expensesTable)
+        .where(eq(expensesTable.id, imported!.id));
+      expect(afterNotionEdit!.description, direction).toBe('Edited in Notion');
+      expect(afterNotionEdit!.categoryId, direction).toBe(groceries!.id);
+
+      // Case 2 (both only): once Desk edits the row, Desk's whole row is pushed, category
+      // included, so Notion's unknown name is replaced by Desk's.
+      if (direction === 'both') {
+        const edits = createExpensesService(h.db, createRatesService(h.db, new FakeRates()), {
+          now: () => at(70 * MIN),
+        });
+        await edits.patch(user.userId, 'GBP', imported!.id, { description: 'Edited in Desk' });
+        const pushed = vi.spyOn(h.notionFake, 'updatePage');
+        await syncAt(user, at(80 * MIN));
+        const sent = pushed.mock.calls.filter(([id]) => id === p.id);
+        pushed.mockRestore();
+        expect(sent).toHaveLength(1);
+        expect(JSON.stringify(sent[0]![1])).toContain('Groceries');
+        expect(JSON.stringify(sent[0]![1])).not.toContain('Not a Desk category');
+      }
+      await h.notionFake.archivePage(p.id);
+    }
+  });
+
+  it('two syncs in a row: the second writes 0 pages, 0 expense updates and 0 versions (SC-009.2)', async () => {
+    const user = await connectBoth('notion-settled@test.com');
+    const expense = await addExpense(user.userId, 'Settled');
+    const remote = await h.notionFake.createPage('ds', page('From Notion'));
+    await syncAt(user, T0);
+    const [linked] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, expense.id));
+    await h.notionFake.updatePage(linked!.notionPageId!, page('Settled', expense.id));
+    await syncAt(user, at(MIN)); // settles anything the first pass left
+    const snapshot = async () =>
+      (await h.db.select().from(expensesTable).where(eq(expensesTable.userId, user.userId)))
+        .map((e) => `${e.id}${e.updatedAt.toISOString()}`)
+        .sort();
+    const versions = async () =>
+      (await h.db.select().from(expenseVersions).where(eq(expenseVersions.userId, user.userId)))
+        .length;
+    const before = { rows: await snapshot(), versions: await versions() };
+
+    const writes = [
+      vi.spyOn(h.notionFake, 'createPage'),
+      vi.spyOn(h.notionFake, 'updatePage'),
+      vi.spyOn(h.notionFake, 'archivePage'),
+    ];
+    const second = await syncAt(user, at(2 * MIN));
+    expect(second.applied).toBe(0);
+    for (const w of writes) {
+      expect(w).not.toHaveBeenCalled();
+      w.mockRestore();
+    }
+    expect(await snapshot()).toEqual(before.rows);
+    expect(await versions()).toBe(before.versions);
+    await h.notionFake.archivePage(remote.id);
+    await h.notionFake.archivePage(linked!.notionPageId!);
+  });
+
+  it('applies an edit made in the minute the last sync finished to a row Desk has not changed since', async () => {
+    const user = await connectBoth('notion-edit-window@test.com');
+    const expense = await addExpense(user.userId, 'Before edit');
+    await syncAt(user, T0);
+    const [linked] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, expense.id));
+    const pageId = linked!.notionPageId!;
+    await h.db
+      .update(expensesTable)
+      .set({ updatedAt: at(-60 * MIN) })
+      .where(eq(expensesTable.id, expense.id));
+    await h.notionFake.updatePage(pageId, page('After edit', expense.id));
+    h.notionFake.setEditTime(pageId, at(-30_000).toISOString());
+
+    await syncAt(user, at(MIN));
+    const [after] = await h.db.select().from(expensesTable).where(eq(expensesTable.id, expense.id));
+    expect(after!.description).toBe('After edit');
+    await h.notionFake.archivePage(pageId);
+  });
+
+  it("ownership: a page naming user B's expense id in user A's table imports as a new row for A and leaves B's expense alone", async () => {
+    const a = await connectBoth('notion-own-a@test.com');
+    const b = await h.asUser('notion-own-b@test.com');
+    const bExpense = await addExpense(b.userId, 'B private');
+    const [bBefore] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, bExpense.id));
+    expect(bBefore!.notionPageId).toBeNull();
+
+    const p = await h.notionFake.createPage('ds', page('Foreign id', bExpense.id));
+    await syncAt(a, T0);
+
+    const aRows = await h.db.select().from(expensesTable).where(eq(expensesTable.userId, a.userId));
+    expect(aRows.filter((e) => e.description === 'Foreign id')).toHaveLength(1);
+    expect(aRows.some((e) => e.id === bExpense.id)).toBe(false);
+    const [bAfter] = await h.db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.id, bExpense.id));
+    expect(bAfter!.notionPageId).toBeNull();
+    expect(bAfter!.updatedAt.toISOString()).toBe(bBefore!.updatedAt.toISOString());
+    expect(bAfter!.description).toBe('B private');
+    await h.notionFake.archivePage(p.id);
   });
 });

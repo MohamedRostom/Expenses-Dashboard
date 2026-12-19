@@ -95,10 +95,12 @@ async function refreshUntilAllowed(page: Page, timeoutMs = 90_000): Promise<void
   }).toPass({ timeout: timeoutMs, intervals: [2000, 5000, 10000] });
 }
 
+// A refresh job the request's kick misses waits for the API's next 30 s job tick (JOB_TICK_MS in
+// apps/api/src/node.ts) and then runs; under parallel load that took longer than 40 s.
 async function waitForTodayPayload(
   page: Page,
   predicate: (body: TodayPayload) => boolean,
-  timeoutMs = 40_000,
+  timeoutMs = 75_000,
 ): Promise<TodayPayload> {
   let last: TodayPayload | undefined;
   await expect(async () => {

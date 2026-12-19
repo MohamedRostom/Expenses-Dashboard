@@ -152,6 +152,21 @@ describe('createLoop', () => {
     });
   });
 
+  it('redraws the same frame right after stepping down: resizing the buffer clears it', async () => {
+    const events: string[] = [];
+    loop = createLoop({
+      draw: (t) => events.push(`draw ${t}`),
+      setScale: (s) => events.push(`scale ${s}`),
+      now: () => clock,
+      raf: (cb) => ((pending = cb), 1),
+      caf: () => (pending = null),
+    });
+    await run(2200, 100); // every draw late: steps down once
+    const i = events.indexOf('scale 0.35');
+    expect(i).toBeGreaterThan(0);
+    expect(events[i + 1]).toBe(events[i - 1]);
+  });
+
   it('steps down to 0.35 when over 10 % of draws are late, then holds still for good', async () => {
     start();
     await run(2200, 100); // every draw is 100 ms after the last
