@@ -75,6 +75,15 @@ describe('StocksWidget', () => {
     expect(el.querySelector('[role="radiogroup"]')).toBeNull();
   });
 
+  it('draws the scroller focus ring inside the frame', () => {
+    expect(source).toMatch(/\.desk-stocks-scroller:focus-visible\s*\{[^}]*outline-offset: -2px/);
+    expect(source).toMatch(/\.desk-stocks-scroller:focus-visible\s*\{[^}]*var\(--color-focus\)/);
+  });
+
+  it('the narrow tile gives the change line its own full-width row', () => {
+    expect(tile).toMatch(/'ticker close'\s+'name date'\s+'change change'\s+'note note'/);
+  });
+
   it('tiles are at least 9rem wide in the row and snap to start', () => {
     expect(tile).toMatch(/flex: 0 0 (9|1\d)(\.\d+)?rem/);
     expect(tile).toContain('scroll-snap-align: start');

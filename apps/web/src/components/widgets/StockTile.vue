@@ -53,7 +53,7 @@ const amount = computed(() =>
   grid-template-areas:
     'ticker close'
     'name date'
-    '. change'
+    'change change'
     'note note';
   column-gap: var(--space-3);
   row-gap: var(--space-1);
@@ -117,7 +117,7 @@ const amount = computed(() =>
 .desk-tile-nw {
   white-space: nowrap;
 }
-/* From 1024 the tiles sit in one scrolling row (StocksWidget); 9rem fits "$1,234.50 USD". */
+/* From 1024 the tiles sit in one scrolling row (StocksWidget); 11rem fits "$1,234.50 USD". */
 @media (min-width: 1024px) {
   .desk-tile {
     display: flex;

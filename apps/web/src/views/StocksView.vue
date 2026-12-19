@@ -15,7 +15,7 @@ import { CAUSE_COPY } from '../components/widgets/cause-copy.js';
 import ListingPicker, { stocksWriteError } from '../components/widgets/ListingPicker.vue';
 import PeriodPicker from '../components/widgets/PeriodPicker.vue';
 import StockRow from '../components/widgets/StockRow.vue';
-import { markRemoved, reconcile, restore, sent, visible } from '../stores/stockRemovals.js';
+import { isGone, markRemoved, reconcile, restore, sent, visible } from '../stores/stockRemovals.js';
 
 const POLL_MS = 5 * 60 * 1000;
 
@@ -32,13 +32,16 @@ const viewEl = ref<HTMLElement | null>(null);
 // cached closes, with no source call.
 let inflight = 0;
 let writes = 0;
+let writeGen = 0; // bumped by every write, so a read that began earlier can be told apart
 const noteId = `stocks-full-${useId()}`;
 
-const held = computed(() => board.value?.listings.length ?? 0);
+// Pending removals (toast open) still count toward the cap; deleted ones (`gone`) don't, even if a stale board lists them.
+const live = computed(() => (board.value?.listings ?? []).filter((l) => !isGone(l.id)));
+const held = computed(() => live.value.length);
 const cap = computed(() => board.value?.cap ?? 0);
 const full = computed(() => held.value >= cap.value);
 const shown = computed(() => visible(board.value?.listings ?? []));
-const heldIds = computed(() => board.value?.listings.map((l) => l.id) ?? []);
+const heldIds = computed(() => live.value.map((l) => l.id));
 
 /** Copy for a failed write, by the API's error code; only adds reuse the picker's add copy. */
 function errorCopy(err: unknown, fallback: string, isAdd = false): string {
@@ -60,8 +63,9 @@ function setBoard(b: StocksBoardT) {
 async function reload() {
   if (document.visibilityState === 'hidden' || inflight > 0 || unmounted) return;
   try {
+    const gen = writeGen;
     const fresh = await getStockList();
-    if (inflight > 0 || unmounted) return; // a write started meanwhile: its settle reads the truth
+    if (gen !== writeGen || inflight > 0 || unmounted) return; // a write started meanwhile: its settle reads the truth
     setBoard(fresh);
   } catch {
     /* silent: keep the current board */
@@ -110,6 +114,7 @@ async function choosePeriod(p: StocksPeriodT) {
 function begin() {
   inflight++;
   writes++;
+  writeGen++;
 }
 
 async function settle(onlyWrite: () => void) {
@@ -193,7 +198,10 @@ async function closed(id: string, name: string, index: number, undone: boolean) 
   if (undone) {
     if (!unmounted && focusLost()) {
       await nextTick();
-      viewEl.value?.querySelector<HTMLElement>(`[aria-label="Remove ${name}"]`)?.focus();
+      const label = `Remove ${name}`;
+      [...(viewEl.value?.querySelectorAll<HTMLElement>('.desk-stocks-grid li button') ?? [])]
+        .find((b) => b.getAttribute('aria-label') === label)
+        ?.focus();
     }
     return;
   }

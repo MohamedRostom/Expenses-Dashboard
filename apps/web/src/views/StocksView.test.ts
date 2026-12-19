@@ -472,6 +472,57 @@ describe('StocksView', () => {
       expect(api.removeFromStockList).toHaveBeenCalledExactlyOnceWith('AAPL.US');
     });
 
+    it('a deleted id that a stale board still lists does not count toward the cap', async () => {
+      const two = board({ cap: 2, listings: [L('AAPL'), L('VOD', 'LSE')] });
+      vi.mocked(api.getStockList).mockResolvedValue(two); // the re-read after two overlapping deletes is stale
+      let first!: () => void;
+      vi.mocked(api.removeFromStockList)
+        .mockReturnValueOnce(new Promise<void>((r) => (first = r)))
+        .mockResolvedValueOnce();
+      await mount();
+      rmAapl().click();
+      q<HTMLButtonElement>('[aria-label="Remove VOD Inc"]')!.click();
+      await elapse(UNDO_MS); // the first delete is still open, the second is done
+      first();
+      await flush();
+      expect(items()).toHaveLength(0);
+      expect(addButton()!.getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('a name with a double quote still gets focus back after Undo', async () => {
+      const q2 = { ...L('AAPL'), name: 'A"B \\ Inc' };
+      vi.mocked(api.getStockList).mockResolvedValue(board({ listings: [q2, L('VOD', 'LSE')] }));
+      mountToast();
+      await mount();
+      const rm = () => button(/Remove A"B/)!;
+      rm().click();
+      await flush();
+      q<HTMLButtonElement>('[data-toast-undo]')!.click();
+      await flush();
+      expect(document.activeElement).toBe(rm());
+    });
+
+    it('a reload that was pending when an add finished does not hide the added panel', async () => {
+      let stale!: (b: StocksBoardT) => void;
+      vi.mocked(api.getStockList)
+        .mockResolvedValueOnce(board())
+        .mockReturnValueOnce(new Promise((r) => (stale = r)));
+      vi.mocked(api.addToStockList).mockResolvedValue(
+        board({ listings: [L('AAPL'), L('VOD', 'LSE'), L('MSFT')] }),
+      );
+      await mount();
+      setVisibility('visible'); // the reload GET is now pending
+      await flush();
+      addButton()!.click();
+      await flush();
+      q<HTMLButtonElement>('[data-testid="pick"]')!.click();
+      await flush();
+      expect(items()).toHaveLength(3);
+      stale(board()); // read before the add
+      await flush();
+      expect(items()).toHaveLength(3);
+    });
+
     it('a pending removal still counts toward the cap', async () => {
       vi.mocked(api.getStockList).mockResolvedValue(
         board({ cap: 2, listings: [L('AAPL'), L('VOD', 'LSE')] }),

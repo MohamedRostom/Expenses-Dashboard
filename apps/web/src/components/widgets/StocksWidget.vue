@@ -36,6 +36,11 @@ defineProps<{ figures: StocksWidgetFiguresT }>();
   display: grid;
   gap: var(--space-2);
 }
+/* The glass frame clips an outside ring, so draw it inside. */
+.desk-stocks-scroller:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
 @media (min-width: 1024px) {
   .desk-stocks-scroller {
     overflow-x: auto;

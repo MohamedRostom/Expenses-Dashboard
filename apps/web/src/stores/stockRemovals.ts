@@ -4,9 +4,12 @@
 import { reactive } from 'vue';
 
 const pending = reactive(new Set<string>());
+// ponytail: if another device re-adds a removed company before any board without it is read here, it
+// stays hidden until the page reloads; expire `gone` ids by age if that matters.
 const gone = reactive(new Set<string>());
 
 export const isPending = (id: string) => pending.has(id);
+export const isGone = (id: string) => gone.has(id);
 export const markRemoved = (id: string) => void pending.add(id);
 export const restore = (id: string) => {
   pending.delete(id);
