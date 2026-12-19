@@ -64,7 +64,8 @@ export function periodStats(slice: Close[]): PeriodStats | null {
 function amount(units: number): string {
   if (units >= 10_000) {
     const cents = Math.round(units / 100);
-    return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
+    // Fixed locale, so grouping never follows the host; no regex (CodeQL).
+    return `${Math.floor(cents / 100).toLocaleString('en-US')}.${String(cents % 100).padStart(2, '0')}`;
   }
   // A loop, not /0+$/: CodeQL flags that regex as polynomial backtracking (js/polynomial-redos).
   let frac = String(units).padStart(4, '0');

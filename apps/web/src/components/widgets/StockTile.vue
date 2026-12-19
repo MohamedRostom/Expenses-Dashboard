@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { StocksListingFiguresT } from '@desk/contracts';
 import { change, formatPercent, formatPrice } from '@desk/core';
+import { formatTradingDay } from '../../utils/format.js';
 import DirectionIcon from './DirectionIcon.vue';
 
 const props = defineProps<{ listing: StocksListingFiguresT }>();
@@ -26,7 +27,7 @@ const amount = computed(() =>
     <p class="desk-tile-name" :title="listing.name">{{ listing.name }}</p>
     <template v-if="latest">
       <p class="desk-tile-close">{{ price(latest[1]) }}</p>
-      <p class="desk-tile-date">{{ latest[0] }}</p>
+      <p class="desk-tile-date">{{ formatTradingDay(latest[0]) }}</p>
       <p v-if="day" class="desk-tile-change" :data-direction="day.direction">
         <span class="desk-tile-nw">
           <DirectionIcon :direction="day.direction" />
@@ -40,7 +41,7 @@ const amount = computed(() =>
     <!-- Notes come last so the closes of tiles in a row line up. -->
     <p v-if="listing.status === 'gone'" class="desk-tile-note">no longer available</p>
     <p v-else-if="listing.status === 'stale'" class="desk-tile-note">
-      prices{{ latest ? ` from ${latest[0]}` : '' }} may be out of date
+      prices{{ latest ? ` from ${formatTradingDay(latest[0])}` : '' }} may be out of date
     </p>
   </li>
 </template>
@@ -131,6 +132,11 @@ const amount = computed(() =>
     justify-self: auto;
     text-align: start;
     justify-content: flex-start;
+  }
+  /* Amount on one line, percent on the next, so every tile has the same two lines. */
+  .desk-tile-change {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 </style>

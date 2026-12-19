@@ -29,12 +29,6 @@ function notWired(name: string): never {
   throw new Error(`worker.ts: ${name} not wired yet — set it with 'wrangler secret put'`);
 }
 
-/** A positive whole number from a raw binding string, else the fallback. */
-function positiveInt(raw: string | undefined, fallback: number): number {
-  const n = Number(raw);
-  return Number.isInteger(n) && n > 0 ? n : fallback;
-}
-
 /** Exported for worker.test.ts (T125) — builds every AppDeps adapter without touching the
  * network (postgres.js/ResendMailer/FrankfurterRates all connect lazily, on first real call). */
 export function buildDeps(
@@ -59,14 +53,14 @@ export function buildDeps(
     breachChecker: new HibpBreachChecker(),
     rates: new FrankfurterRates(),
     weather: new OpenMeteoClient(),
-    // Spec 008 FR-017: no key, no stocks. The bindings are raw strings here, so apply the defaults.
+    // Spec 008 FR-017: no key, no stocks. The numbers are parsed by parseWorkersBindings; tests may omit them.
     stocks: env.STOCKS_API_KEY
       ? {
           source: new EodhdClient({
             apiKey: env.STOCKS_API_KEY,
             ...(env.STOCKS_API_BASE && { baseUrl: env.STOCKS_API_BASE }),
           }),
-          dailyCalls: positiveInt(env.STOCKS_DAILY_CALLS, 20),
+          dailyCalls: env.STOCKS_DAILY_CALLS ?? 20,
           maxListings: env.STOCKS_MAX_LISTINGS ?? 15,
         }
       : undefined,

@@ -94,7 +94,7 @@ describe('worker adapter wiring (T125)', () => {
     expect(off.stocks).toBeUndefined();
 
     const on = buildDeps(
-      { ...bindings, STOCKS_API_KEY: 'k', STOCKS_DAILY_CALLS: '50' },
+      { ...bindings, STOCKS_API_KEY: 'k', STOCKS_DAILY_CALLS: 50 },
       new JobRunner(noopQueryDb),
       noopQueryDb,
     );
@@ -107,15 +107,6 @@ describe('worker adapter wiring (T125)', () => {
       noopQueryDb,
     );
     expect(dflt.stocks?.dailyCalls).toBe(20);
-
-    for (const bad of ['-5', '2.5', 'abc', '0']) {
-      const d = buildDeps(
-        { ...bindings, STOCKS_API_KEY: 'k', STOCKS_DAILY_CALLS: bad },
-        new JobRunner(noopQueryDb),
-        noopQueryDb,
-      );
-      expect(d.stocks?.dailyCalls).toBe(20);
-    }
   });
 
   it('falls back to a clear error for mailer/secretBox when their secrets are unset', async () => {

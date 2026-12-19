@@ -404,6 +404,46 @@ describe('StocksView', () => {
       expect(api.removeFromStockList).toHaveBeenCalledExactlyOnceWith('AAPL.US');
     });
 
+    it('pagehide inside the window sends the delete and closes the toast', async () => {
+      mountToast();
+      await mount();
+      rmAapl().click();
+      await flush();
+      expect(document.body.textContent).toContain('Removed AAPL Inc');
+      window.dispatchEvent(new Event('pagehide'));
+      await flush();
+      expect(api.removeFromStockList).toHaveBeenCalledExactlyOnceWith('AAPL.US');
+      expect(useToast().toasts).toHaveLength(0); // the DOM node lingers through its leave transition
+      await elapse(UNDO_MS * 2);
+      expect(api.removeFromStockList).toHaveBeenCalledTimes(1);
+    });
+
+    it('Undo then pagehide sends nothing', async () => {
+      mountToast();
+      await mount();
+      rmAapl().click();
+      await flush();
+      q<HTMLButtonElement>('[data-toast-undo]')!.click();
+      await flush();
+      window.dispatchEvent(new Event('pagehide'));
+      await elapse(UNDO_MS * 2);
+      expect(api.removeFromStockList).not.toHaveBeenCalled();
+    });
+
+    it('the DELETE is sent with keepalive so it outlives the page', async () => {
+      const real = await vi.importActual<typeof api>('../api/stocks.js');
+      const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        await real.removeFromStockList('AAPL.US');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+      const [url, init] = fetchMock.mock.calls[0]!;
+      expect(String(url)).toContain('/stocks/list/AAPL.US');
+      expect(init).toMatchObject({ method: 'DELETE', keepalive: true });
+    });
+
     it('Undo sends nothing and puts the panel back in its place', async () => {
       mountToast();
       await mount();

@@ -38,9 +38,15 @@ export function mapSearch(body: unknown): ListingResult[] {
 export function mapHistory(body: unknown): Close[] {
   if (!Array.isArray(body)) throw new SourceError('eodhd returned an unexpected history body');
   try {
-    // A day with no numeric close or a malformed date is dropped, not fatal: EODHD sends null closes now and then.
+    // A day with no positive numeric close or a malformed date is dropped, not fatal: EODHD sends null (and sometimes 0) closes now and then.
     return (body as Rec[])
-      .filter((r) => typeof r.close === 'number' && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date)))
+      .filter(
+        (r) =>
+          // 0.00005 is the smallest close that rounds to 1 unit; toUnits throws below it.
+          typeof r.close === 'number' &&
+          r.close >= 0.00005 &&
+          /^\d{4}-\d{2}-\d{2}$/.test(String(r.date)),
+      )
       .map((r): Close => [r.date as string, toUnits(r.close as number)])
       .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   } catch (cause) {

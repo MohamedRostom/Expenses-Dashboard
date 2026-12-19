@@ -96,7 +96,7 @@ The widget-level `state` is `unavailable` when the flag is off or no key is set.
 - `slicePeriod(closes, period, today)` returns the closes on or after `today − {7, 30, 182, 365} days`. If history is shorter, it returns all of it, and `start` is the first date.
 - `change(from, to)` returns `{ units: to − from, bp: round half away from zero ((to − from) × 10000 / from), direction: 'up' | 'down' | 'unchanged' }`.
 - `periodStats(slice)` returns `{ first, last, high, low, change }`. A single close gives a null change.
-- `formatPrice(units, unit)` shows two decimals, or up to four (trailing zeros trimmed to two) below 10 000 units. `GBX` renders as `123.45p`, `GBP` as `£1.23`, `USD` as `$1.23 USD`. `formatPercent(bp)` renders `+0.52 %`.
+- `formatPrice(units, unit)` shows two decimals, or up to four (trailing zeros trimmed to two) below 10 000 units. The whole-number part is grouped with commas (fixed `en-US` locale). `GBX` renders as `123.45p`, `GBP` as `£1.23`, `USD` as `$1,234.50 USD`. `formatPercent(bp)` renders `+0.52 %`.
 
 ## Listing status transitions
 

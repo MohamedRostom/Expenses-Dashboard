@@ -50,6 +50,21 @@ describe('parseEnv', () => {
     });
   });
 
+  it('STOCKS_API_BASE: empty means the default on Node and unset on Workers', () => {
+    expect(parseEnv({ ...required, STOCKS_API_BASE: '' }).STOCKS_API_BASE).toBe(
+      'https://eodhd.com/api',
+    );
+    const bindings = {
+      HYPERDRIVE: { connectionString: 'postgres://x' },
+      SESSIONS_KV: {},
+      APP_ORIGIN: 'https://app.test',
+      GIT_SHA: 'abc',
+    };
+    expect(
+      parseWorkersBindings({ ...bindings, STOCKS_API_BASE: '' }).STOCKS_API_BASE,
+    ).toBeUndefined();
+  });
+
   it('STOCKS_MAX_LISTINGS: unset or empty gives 15, a positive integer is kept, anything else is refused', () => {
     expect(parseEnv(required).STOCKS_MAX_LISTINGS).toBe(15);
     expect(parseEnv({ ...required, STOCKS_MAX_LISTINGS: '' }).STOCKS_MAX_LISTINGS).toBe(15);
@@ -80,6 +95,34 @@ describe('parseEnv', () => {
         /STOCKS_MAX_LISTINGS/,
       );
     }
+  });
+
+  it('STOCKS_DAILY_CALLS: empty is 20 on Node; Workers parses it and refuses a bad value or base', () => {
+    expect(parseEnv({ ...required, STOCKS_DAILY_CALLS: '' }).STOCKS_DAILY_CALLS).toBe(20);
+    const bindings = {
+      HYPERDRIVE: { connectionString: 'postgres://x' },
+      SESSIONS_KV: {},
+      APP_ORIGIN: 'https://app.test',
+      GIT_SHA: 'abc',
+    };
+    expect(parseWorkersBindings(bindings).STOCKS_DAILY_CALLS).toBe(20);
+    expect(parseWorkersBindings({ ...bindings, STOCKS_DAILY_CALLS: '' }).STOCKS_DAILY_CALLS).toBe(
+      20,
+    );
+    expect(parseWorkersBindings({ ...bindings, STOCKS_DAILY_CALLS: '25' }).STOCKS_DAILY_CALLS).toBe(
+      25,
+    );
+    for (const bad of ['abc', '0', '-5', '2.5']) {
+      expect(() => parseWorkersBindings({ ...bindings, STOCKS_DAILY_CALLS: bad })).toThrow(
+        /STOCKS_DAILY_CALLS/,
+      );
+    }
+    expect(() => parseWorkersBindings({ ...bindings, STOCKS_API_BASE: 'not a url' })).toThrow(
+      /STOCKS_API_BASE/,
+    );
+    expect(
+      parseWorkersBindings({ ...bindings, STOCKS_API_BASE: 'https://x.test/api' }).STOCKS_API_BASE,
+    ).toBe('https://x.test/api');
   });
 
   it('refuses an empty DATABASE_URL and a non-numeric PORT, naming each', () => {

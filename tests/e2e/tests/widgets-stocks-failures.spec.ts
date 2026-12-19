@@ -98,7 +98,7 @@ test('a freshly fetched listing is not stale on a weekend or holiday, though its
   await withList(page, 'stk-fresh', ['VWRL.LSE']);
   const r = row(page, 'VWRL');
   await expect(r.locator('.desk-stock-close')).toHaveText('£114.48');
-  await expect(r.locator('.desk-stock-date')).toHaveText('2026-09-04');
+  await expect(r.locator('.desk-stock-date')).toHaveText(/^(4 Sept?|Sep 4)$/);
   await expect(r.getByText(/prices may be out of date/)).toHaveCount(0);
   await expect(cause(page)).toHaveCount(0);
   await openMonthWidget(page);
@@ -118,10 +118,12 @@ test('a listing last fetched 31 h ago is stale and still shows the date its figu
     await page.reload();
     const r = row(page, 'VWRL');
     await expect(
-      r.getByText(/prices may be out of date, last fetched \d{4}-\d{2}-\d{2}/),
+      r.getByText(
+        /prices may be out of date, last fetched (\d{1,2} [A-Z][a-z]{2,4}|[A-Z][a-z]{2,4} \d{1,2})/,
+      ),
     ).toBeVisible();
     await expect(r.locator('.desk-stock-close')).toHaveText('£114.48');
-    await expect(r.locator('.desk-stock-date')).toHaveText('2026-09-04');
+    await expect(r.locator('.desk-stock-date')).toHaveText(/^(4 Sept?|Sep 4)$/);
     // The month widget carries the same state on its frame, with the trade date in its chip.
     await openMonthWidget(page);
     await expect(frame(page)).toHaveAttribute('data-state', 'stale');

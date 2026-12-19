@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { describeDevice, formatDate, formatMoney, formatMonth, formatSeen } from './format.js';
+import {
+  describeDevice,
+  formatDate,
+  formatMoney,
+  formatMonth,
+  formatSeen,
+  formatTradingDay,
+} from './format.js';
 
 describe('formatSeen', () => {
   const now = new Date(2026, 9, 18, 12, 0);
@@ -69,5 +76,13 @@ describe('formatMonth', () => {
     ['2026-12', 'Dec 2026'],
   ])('%s -> %s', (month, label) => {
     expect(formatMonth(month, 'en-GB')).toBe(label);
+  });
+});
+
+describe('formatTradingDay', () => {
+  it('prints a short day in the locale order, never shifted by the zone', () => {
+    expect(formatTradingDay('2026-12-03', 'en-US')).toBe('Dec 3');
+    expect(formatTradingDay('2026-12-03', 'en-GB')).toBe('3 Dec');
+    expect(formatTradingDay('2027-01-01', 'en-US')).toBe('Jan 1');
   });
 });

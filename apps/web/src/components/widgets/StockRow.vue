@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import type { StocksListingFiguresT, StocksPeriodT } from '@desk/contracts';
 import { formatPercent, formatPrice, periodStats, slicePeriod } from '@desk/core';
 import { PriceLine } from '@desk/ui';
+import { formatTradingDay } from '../../utils/format.js';
 import DirectionIcon from './DirectionIcon.vue';
 
 const props = defineProps<{
@@ -19,7 +20,7 @@ const stats = computed(() => periodStats(slice.value));
 // Short history: when every held close is inside the period, name the date it really starts from.
 const since = computed(() => {
   const first = props.listing.closes[0];
-  return first && slice.value[0] === first ? first[0] : null;
+  return first && slice.value[0] === first ? formatTradingDay(first[0]) : null;
 });
 const latest = computed(() => props.listing.closes.at(-1) ?? null);
 type Chg = { units: number; bp: number };
@@ -45,13 +46,16 @@ const label = computed(() => {
     </div>
     <p v-if="listing.status === 'gone'" class="desk-stock-note">no longer available</p>
     <p v-else-if="listing.status === 'stale'" class="desk-stock-note">
-      prices may be out of date, last fetched {{ listing.fetchedAt?.slice(0, 10) ?? 'never' }}
+      prices may be out of date, last fetched
+      {{ listing.fetchedAt ? formatTradingDay(listing.fetchedAt.slice(0, 10)) : 'never' }}
     </p>
     <p v-if="!latest" class="desk-stock-note">No prices yet</p>
     <template v-else>
       <div class="desk-stock-quote">
         <span class="desk-stock-close">{{ price(latest[1]) }}</span>
-        <span class="desk-stock-date">{{ listing.asOf }}</span>
+        <span class="desk-stock-date">{{
+          listing.asOf ? formatTradingDay(listing.asOf) : ''
+        }}</span>
       </div>
       <!-- One headline change, over the chosen period, under the close. -->
       <p v-if="stats?.change" class="desk-stock-headline">

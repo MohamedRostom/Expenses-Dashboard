@@ -10,7 +10,8 @@ export const addToStockList = (ids: string[]) =>
   apiFetch<StocksBoardT>('/stocks/list', { method: 'POST', body: JSON.stringify({ ids }) });
 
 export const removeFromStockList = (id: string) =>
-  apiFetch<void>(`/stocks/list/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  // keepalive lets the request finish while the page unloads (no body, so its size limit is moot).
+  apiFetch<void>(`/stocks/list/${encodeURIComponent(id)}`, { method: 'DELETE', keepalive: true });
 
 export const setStocksPeriod = (period: StocksPeriodT) =>
   apiFetch<void>('/stocks/list', { method: 'PATCH', body: JSON.stringify({ period }) });

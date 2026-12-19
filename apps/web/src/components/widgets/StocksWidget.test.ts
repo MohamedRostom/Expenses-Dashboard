@@ -1,6 +1,6 @@
-import { createApp, h } from 'vue';
+import { createApp, h, nextTick, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StocksListingFiguresT, StocksWidgetFiguresT } from '@desk/contracts';
 import StocksWidget from './StocksWidget.vue';
 import source from './StocksWidget.vue?raw';
@@ -25,21 +25,101 @@ const figures = (tickers: string[]): StocksWidgetFiguresT => ({
   listings: tickers.map(listing),
 });
 
-async function mount(f: StocksWidgetFiguresT) {
+async function mount(f: StocksWidgetFiguresT, reactive = ref(f)) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/stocks', component: {} }],
   });
   const el = document.createElement('div');
   document.body.appendChild(el);
-  createApp({ render: () => h(StocksWidget, { figures: f }) })
+  createApp({ render: () => h(StocksWidget, { figures: reactive.value }) })
     .use(router)
     .mount(el);
   await router.isReady();
   return el;
 }
 
+// happy-dom/jsdom lay nothing out: stub the two measures the overflow check reads.
+function stubWidths(scroll: number, client: number) {
+  Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+    configurable: true,
+    get: () => scroll,
+  });
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+    configurable: true,
+    get: () => client,
+  });
+}
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollWidth;
+  delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+});
+
 describe('StocksWidget', () => {
+  it('tiles that all fit: a plain container, no region role, label or Tab stop', async () => {
+    stubWidths(500, 500);
+    const el = await mount(figures(['AAPL', 'MSFT']));
+    await nextTick();
+    const scroller = el.querySelector('.desk-stocks-scroller')!;
+    expect(scroller.getAttribute('role')).toBeNull();
+    expect(scroller.getAttribute('aria-label')).toBeNull();
+    expect(scroller.getAttribute('tabindex')).toBeNull();
+  });
+
+  it('tiles that overflow: a labelled, focusable region', async () => {
+    stubWidths(900, 500);
+    const el = await mount(figures(['AAPL', 'MSFT', 'NVDA']));
+    await nextTick();
+    const scroller = el.querySelector('.desk-stocks-scroller')!;
+    expect(scroller.getAttribute('role')).toBe('region');
+    expect(scroller.getAttribute('aria-label')).toBe('Stock closes');
+    expect(scroller.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('swapping the tiles for an overflowing set of the same size is observed', async () => {
+    stubWidths(500, 500);
+    const f = ref(figures(['AAPL', 'MSFT']));
+    const el = await mount(f.value, f);
+    await nextTick();
+    const scroller = el.querySelector('.desk-stocks-scroller')!;
+    expect(scroller.getAttribute('tabindex')).toBeNull();
+    stubWidths(900, 500);
+    f.value = figures(['NVDA', 'TSLA']);
+    for (let i = 0; i < 4; i++) await nextTick();
+    expect(scroller.getAttribute('role')).toBe('region');
+    expect(scroller.getAttribute('aria-label')).toBe('Stock closes');
+    expect(scroller.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('disconnects its ResizeObserver on unmount', async () => {
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect = disconnect;
+      },
+    );
+    stubWidths(500, 500);
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/stocks', component: {} }],
+    });
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const app = createApp({ render: () => h(StocksWidget, { figures: figures(['AAPL']) }) }).use(
+      router,
+    );
+    app.mount(el);
+    await router.isReady();
+    await nextTick();
+    await nextTick();
+    disconnect.mockClear();
+    app.unmount();
+    expect(disconnect).toHaveBeenCalled();
+  });
+
   it('zero listings: "No companies yet" with a link to the Stocks tab, and the info line', async () => {
     const el = await mount(figures([]));
     expect(el.textContent).toContain('No companies yet');
@@ -51,16 +131,18 @@ describe('StocksWidget', () => {
     expect(el.textContent).toContain('End-of-day closes, for information only.');
   });
 
-  it('three listings render three tiles inside a labelled, focusable scroller, with the info line', async () => {
+  it('three listings render three tiles inside a scroller, with the info line', async () => {
     const el = await mount(figures(['AAPL', 'MSFT', 'NVDA']));
     expect(el.querySelectorAll('.desk-stocks-grid > li')).toHaveLength(3);
     expect(el.textContent).toContain('End-of-day closes, for information only.');
-    const scroller = el.querySelector('[role="region"]')!;
-    expect(scroller.getAttribute('aria-label')).toBe('Stock closes');
-    expect(scroller.getAttribute('tabindex')).toBe('0');
-    const ul = scroller.querySelector('ul')!;
+    const ul = el.querySelector('.desk-stocks-scroller ul')!;
     expect(ul.getAttribute('role')).toBeNull();
     expect(ul.querySelectorAll('li')).toHaveLength(3);
+  });
+
+  // The Tab stop appears whenever the row overflows, so the row must be able to scroll at every width.
+  it('the scroller scrolls sideways at every width, not only from 1024 px', () => {
+    expect(source.split('@media')[0]).toMatch(/\.desk-stocks-scroller\s*\{[^}]*overflow-x: auto/);
   });
 
   it('is a row that scrolls and snaps from 1024 px, one tile per line below', () => {
@@ -68,6 +150,12 @@ describe('StocksWidget', () => {
     expect(source).toContain('overflow-x: auto');
     expect(source).toContain('scroll-snap-type');
     expect(source).not.toContain('auto-fill');
+  });
+
+  it('keeps 2px of padding inside the scroller from 1024 so the inset ring clears the tiles', () => {
+    expect(source).toMatch(
+      /@media \(min-width: 1024px\)\s*\{\s*\.desk-stocks-scroller\s*\{[^}]*padding: 2px/,
+    );
   });
 
   it('has no period picker', async () => {

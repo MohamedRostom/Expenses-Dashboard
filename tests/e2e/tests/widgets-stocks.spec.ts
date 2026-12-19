@@ -268,7 +268,7 @@ async function widgetUser(page: Page, tag: string, width: number) {
   const frame = page
     .locator('[data-widget-id]')
     .filter({ has: page.getByTestId('widget-title').filter({ hasText: /^Stocks$/ }) });
-  return { frame, scroller: page.getByRole('region', { name: 'Stock closes' }) };
+  return { frame, scroller: page.locator('.desk-stocks-scroller') };
 }
 
 test('each tile shows its trading date at 1280', async ({ page }) => {
@@ -277,11 +277,11 @@ test('each tile shows its trading date at 1280', async ({ page }) => {
   await expect(dates).toHaveCount(2);
   for (const d of await dates.all()) {
     await expect(d).toBeVisible();
-    await expect(d).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
+    await expect(d).toHaveText(/^(\d{1,2} [A-Z][a-z]{2}|[A-Z][a-z]{2} \d{1,2})$/);
   }
 });
 
-test('at 1280 the Stocks frame spans the grid, tiles share one row, the scroller is focusable and axe clean', async ({
+test('at 1280 the Stocks frame spans the grid, tiles share one row, the scroller is no Tab stop while the tiles fit, and axe clean', async ({
   page,
 }) => {
   const { frame, scroller } = await widgetUser(page, 'stk-w1280', 1280);
@@ -293,9 +293,21 @@ test('at 1280 the Stocks frame spans the grid, tiles share one row, the scroller
     .locator('li.desk-tile')
     .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)));
   expect(new Set(ys).size).toBe(1);
-  await expect(scroller).toHaveAttribute('tabindex', '0');
+  await expect(scroller).not.toHaveAttribute('tabindex', /.*/);
+  await expect(page.getByRole('region', { name: 'Stock closes' })).toHaveCount(0);
   await expect(scroller).toHaveCSS('overflow-x', 'auto');
-  // ponytail: no overflow assertion; two or four 11rem tiles fit at 1280, so it cannot be shown to be true.
+  await axeCheck(page);
+});
+
+test('at 1280 the scroller becomes a labelled, focusable region once the tiles overflow', async ({
+  page,
+}) => {
+  const { scroller } = await widgetUser(page, 'stk-ovf', 1280);
+  await expect(page.locator('li.desk-tile')).toHaveCount(2);
+  await page.addStyleTag({ content: '.desk-tile { flex-basis: 40rem !important; }' });
+  await expect(scroller).toHaveAttribute('tabindex', '0');
+  await expect(scroller).toHaveAttribute('role', 'region');
+  await expect(page.getByRole('region', { name: 'Stock closes' })).toHaveCount(1);
   await axeCheck(page);
 });
 

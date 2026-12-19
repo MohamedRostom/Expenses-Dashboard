@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { StocksListingFiguresT } from '@desk/contracts';
 import StockRow from './StockRow.vue';
 import source from './StockRow.vue?raw';
+import { formatTradingDay } from '../../utils/format.js';
 
 const listing = (over: Partial<StocksListingFiguresT> = {}): StocksListingFiguresT => ({
   id: 'AAPL.US',
@@ -35,7 +36,7 @@ describe('StockRow', () => {
   it('shows name, ticker, exchange, latest close with unit and date (FR-004)', async () => {
     const { el, app } = await mount(listing());
     const t = el.textContent ?? '';
-    for (const s of ['Apple Inc', 'AAPL', 'US', '$115.00 USD', '2026-12-04'])
+    for (const s of ['Apple Inc', 'AAPL', 'US', '$115.00 USD', formatTradingDay('2026-12-04')])
       expect(t).toContain(s);
     app.unmount();
   });
@@ -96,9 +97,11 @@ describe('StockRow', () => {
     // The label column keeps just the period, so the figures grid holds at 360 px.
     const dd = el.querySelector<HTMLElement>('.desk-stock-period')!;
     expect(dd.previousElementSibling!.textContent).toBe('1M');
-    expect(dd.querySelector('.desk-stock-since')?.textContent).toBe('since 2026-11-27');
+    expect(dd.querySelector('.desk-stock-since')?.textContent).toBe(
+      `since ${formatTradingDay('2026-11-27')}`,
+    );
     const label = el.querySelector('svg[role="img"]')!.getAttribute('aria-label')!;
-    expect(label.startsWith('AAPL 1M since 2026-11-27: ')).toBe(true);
+    expect(label.startsWith(`AAPL 1M since ${formatTradingDay('2026-11-27')}: `)).toBe(true);
     expect(el.querySelectorAll('tbody tr')).toHaveLength(5);
     app.unmount();
   });
@@ -134,7 +137,9 @@ describe('StockRow', () => {
   it('a stale listing says so with its last fetch', async () => {
     const { el, app } = await mount(listing({ status: 'stale' }));
     expect(el.textContent).toMatch(/out of date/);
-    expect(el.textContent).toContain('2026-12-04');
+    expect(el.querySelector('.desk-stock-note')!.textContent).toContain(
+      `last fetched ${formatTradingDay('2026-12-04')}`,
+    );
     app.unmount();
   });
 

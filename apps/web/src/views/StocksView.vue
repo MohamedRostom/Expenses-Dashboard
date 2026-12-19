@@ -170,7 +170,6 @@ function remove(id: string, event: MouseEvent) {
   writeError.value = '';
   const name = board.value?.listings.find((l) => l.id === id)?.name ?? id;
   const index = shown.value.findIndex((l) => l.id === id);
-  markRemoved(id);
   const keyboard = event.detail === 0;
   const toastId = toast.push(
     `Removed ${name}`,
@@ -179,6 +178,8 @@ function remove(id: string, event: MouseEvent) {
     () => restore(id),
     (undone) => void closed(id, name, index, undone),
   );
+  // pagehide closes the toast early so the DELETE goes out before the page is gone.
+  markRemoved(id, () => toast.dismiss(toastId));
   if (!keyboard) return void moveFocus(index);
   // The toast is at the end of the tab order and closes on a timer, which the focus pauses.
   void nextTick().then(() => {

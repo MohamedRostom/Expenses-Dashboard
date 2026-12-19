@@ -3,6 +3,7 @@ import { createApp, h, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 type WidgetT = { kind: string } & Record<string, unknown>;
 import { WidgetCause } from '@desk/contracts';
+import { formatTradingDay } from '../../utils/format.js';
 import PanelFrame from './WidgetFrame.vue';
 import source from './WidgetFrame.vue?raw';
 
@@ -63,7 +64,7 @@ describe('WidgetFrame as-of chip (FR-013)', () => {
 
   it('a date-only asOf reads as a day, not a clock time', async () => {
     const { el } = await mount({ widget: widget({ asOf: '2026-12-05' }) });
-    expect(chip(el)).toContain('5');
+    expect(chip(el)).toContain(formatTradingDay('2026-12-05'));
     expect(chip(el)).not.toContain(':');
   });
 

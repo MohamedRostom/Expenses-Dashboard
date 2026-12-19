@@ -3,7 +3,35 @@ import { EmptyState } from '@desk/ui';
 import type { StocksWidgetFiguresT } from '@desk/contracts';
 import StockTile from './StockTile.vue';
 
-defineProps<{ figures: StocksWidgetFiguresT }>();
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
+const props = defineProps<{ figures: StocksWidgetFiguresT }>();
+
+// The row is a labelled, focusable region only while it really scrolls: a Tab stop that moves
+// nothing is a trap. Tiles are 11rem, so text zoom resizes them; adding tiles resizes neither the
+// scroller nor the full-width list, hence the watch (on the ids, so swapped tiles count too).
+const scroller = ref<HTMLElement | null>(null);
+const overflows = ref(false);
+const measure = () => {
+  const el = scroller.value;
+  overflows.value = !!el && el.scrollWidth > el.clientWidth;
+};
+let observer: ResizeObserver | undefined;
+function observe() {
+  observer?.disconnect();
+  if (typeof ResizeObserver === 'undefined' || !scroller.value) return;
+  observer = new ResizeObserver(measure);
+  observer.observe(scroller.value);
+  scroller.value.querySelectorAll('li').forEach((li) => observer!.observe(li));
+}
+async function refresh() {
+  await nextTick();
+  measure();
+  observe();
+}
+onMounted(refresh);
+watch(() => props.figures.listings.map((l) => l.id).join(), refresh);
+onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
@@ -13,7 +41,14 @@ defineProps<{ figures: StocksWidgetFiguresT }>();
         <RouterLink to="/stocks">Add companies on the Stocks tab</RouterLink>
       </template>
     </EmptyState>
-    <div v-else class="desk-stocks-scroller" role="region" aria-label="Stock closes" tabindex="0">
+    <div
+      v-else
+      ref="scroller"
+      class="desk-stocks-scroller"
+      :role="overflows ? 'region' : undefined"
+      :aria-label="overflows ? 'Stock closes' : undefined"
+      :tabindex="overflows ? 0 : undefined"
+    >
       <ul class="desk-stocks-grid">
         <StockTile v-for="l in figures.listings" :key="l.id" :listing="l" />
       </ul>
@@ -36,6 +71,10 @@ defineProps<{ figures: StocksWidgetFiguresT }>();
   display: grid;
   gap: var(--space-2);
 }
+/* It becomes a Tab stop whenever the tiles overflow, so it scrolls at every width (zoomed text can overflow below 1024 too). */
+.desk-stocks-scroller {
+  overflow-x: auto;
+}
 /* The glass frame clips an outside ring, so draw it inside. */
 .desk-stocks-scroller:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -43,7 +82,8 @@ defineProps<{ figures: StocksWidgetFiguresT }>();
 }
 @media (min-width: 1024px) {
   .desk-stocks-scroller {
-    overflow-x: auto;
+    /* Room for the inset focus ring between the frame edge and the tiles. */
+    padding: 2px;
     scroll-snap-type: x proximity;
   }
   .desk-stocks-grid {

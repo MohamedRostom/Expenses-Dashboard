@@ -121,6 +121,21 @@ describe('EodhdClient', () => {
     ]);
   });
 
+  it('history drops a day whose close is 0 or negative instead of failing the whole listing', async () => {
+    const body = [
+      { date: '2026-12-01', close: 7.29 },
+      { date: '2026-12-02', close: 0 },
+      { date: '2026-12-03', close: -1 },
+      { date: '2026-12-05', close: 0.00004 },
+      { date: '2026-12-04', close: 7.3 },
+    ];
+    const h = await client({ response: { status: 200, body } }).history('VOD.LSE', 'a', 'b');
+    expect(h).toEqual([
+      ['2026-12-01', 72900],
+      ['2026-12-04', 73000],
+    ]);
+  });
+
   it('429 with Retry-After 0 still pauses for at least a second', async () => {
     const r = { response: { status: 429, headers: { 'retry-after': '0' }, body: {} } };
     await expect(client(r).history('AAPL.US', 'a', 'b')).rejects.toMatchObject({

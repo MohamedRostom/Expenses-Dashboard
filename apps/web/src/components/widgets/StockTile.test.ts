@@ -2,6 +2,8 @@ import { createApp, h } from 'vue';
 import { describe, expect, it } from 'vitest';
 import type { StocksListingFiguresT } from '@desk/contracts';
 import StockTile from './StockTile.vue';
+import source from './StockTile.vue?raw';
+import { formatTradingDay } from '../../utils/format.js';
 
 const base: StocksListingFiguresT = {
   id: 'AAPL.US',
@@ -48,7 +50,8 @@ describe('StockTile', () => {
   it('shows the trading date of the latest close under the close, not asOf', () => {
     const el = mount({ asOf: '2026-12-01' });
     const d = el.querySelector('.desk-tile-date')!;
-    expect(d.textContent).toBe('2026-12-04');
+    expect(d.textContent).toBe(formatTradingDay('2026-12-04'));
+    expect(d.textContent).toMatch(/^(\d{1,2} [A-Z][a-z]{2}|[A-Z][a-z]{2} \d{1,2})$/);
     const kids = [...el.querySelector('li')!.children].map((c) => c.className);
     expect(kids.indexOf('desk-tile-date')).toBe(kids.indexOf('desk-tile-close') + 1);
     expect(kids.indexOf('desk-tile-change')).toBeGreaterThan(kids.indexOf('desk-tile-date'));
@@ -56,7 +59,7 @@ describe('StockTile', () => {
 
   it('a stale note names the date', () => {
     expect(mount({ status: 'stale' }).textContent).toContain(
-      'prices from 2026-12-04 may be out of date',
+      `prices from ${formatTradingDay('2026-12-04')} may be out of date`,
     );
   });
 
@@ -90,5 +93,11 @@ describe('StockTile', () => {
     });
     const t = el.querySelector('.desk-tile-change')!.textContent!.replace(/\s+/g, ' ').trim();
     expect(t).toBe('unchanged (0.00 %)');
+  });
+
+  it('from 1024 the change line is two lines in every tile (amount, then percent)', () => {
+    expect(source).toMatch(
+      /@media \(min-width: 1024px\)[\s\S]*\.desk-tile-change\s*\{[^}]*flex-direction: column;[^}]*align-items: flex-start/,
+    );
   });
 });

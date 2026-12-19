@@ -11,6 +11,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Changed
 
+- Stocks, PR #61 review fixes (spec 008): a close of 0, or one too small to price, is dropped instead of failing the whole year; Workers refuses a bad `STOCKS_DAILY_CALLS` or `STOCKS_API_BASE` as Node does, and an empty one means the default on both; a Remove whose undo toast is still open is sent when the page closes or reloads; prices of 1,000 or more carry thousands separators; tile, panel and stale-note dates read as a short day ("Dec 3") like the widget's as-of chip; the widget row is a Tab stop only while it scrolls, its focus ring keeps a 2 px gap from the tiles, and from 1024 px every tile's change takes two lines so tiles line up.
 - Stocks, second round (spec 008, T057–T061):
   - Each widget tile shows its close's trading date.
   - From 1024px the Stocks widget spans the widget row and its companies sit in one sideways-scrolling row. Below 1024px it shows one company per line.

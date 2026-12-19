@@ -5,6 +5,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { PanelFrame } from '@desk/ui';
 import type { WidgetT } from '@desk/contracts';
+import { formatTradingDay } from '../../utils/format.js';
 import { CAUSE_COPY } from './cause-copy.js';
 
 const props = defineProps<{
@@ -106,11 +107,7 @@ const asOf = computed(() => {
   const v = w.value.asOf;
   if (!v) return '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
-    return new Date(`${v}T00:00:00Z`).toLocaleDateString([], {
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    });
+    return formatTradingDay(v);
   }
   return new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 });

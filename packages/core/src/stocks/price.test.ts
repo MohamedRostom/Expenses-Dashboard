@@ -101,6 +101,12 @@ describe('formatPrice', () => {
     expect(formatPrice(12300, 'USD')).toBe('$1.23 USD');
     expect(formatPrice(1894300, 'USD')).toBe('$189.43 USD');
   });
+  it('groups the whole-number part with commas', () => {
+    expect(formatPrice(12_345_000, 'USD')).toBe('$1,234.50 USD');
+    expect(formatPrice(23_450_000, 'GBX')).toBe('2,345.00p');
+    expect(formatPrice(12_345_678_900, 'GBP')).toBe('£1,234,567.89');
+    expect(formatPrice(9_999_000, 'USD')).toBe('$999.90 USD');
+  });
   it('shows up to four decimals below one unit, trailing zeros trimmed to two', () => {
     expect(formatPrice(512, 'USD')).toBe('$0.0512 USD');
     expect(formatPrice(5000, 'USD')).toBe('$0.50 USD');

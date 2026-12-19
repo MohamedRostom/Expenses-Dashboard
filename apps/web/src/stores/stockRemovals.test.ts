@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   markRemoved,
   reconcile,
@@ -37,6 +37,49 @@ describe('stockRemovals', () => {
     sent('A');
     restore('A');
     expect(visible(rows('A'))).toEqual(rows('A'));
+  });
+
+  describe('pagehide', () => {
+    const hide = () => window.dispatchEvent(new Event('pagehide'));
+
+    it('runs the close of every pending removal', () => {
+      const a = vi.fn();
+      const b = vi.fn();
+      markRemoved('A', a);
+      markRemoved('B', b);
+      hide();
+      expect(a).toHaveBeenCalledTimes(1);
+      expect(b).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not run it after restore or sent', () => {
+      const a = vi.fn();
+      const b = vi.fn();
+      markRemoved('A', a);
+      markRemoved('B', b);
+      restore('A');
+      sent('B');
+      hide();
+      expect(a).not.toHaveBeenCalled();
+      expect(b).not.toHaveBeenCalled();
+    });
+
+    it('resetStockRemovals clears it', () => {
+      const a = vi.fn();
+      markRemoved('A', a);
+      resetStockRemovals();
+      hide();
+      expect(a).not.toHaveBeenCalled();
+    });
+
+    it('survives a close that removes its own entry', () => {
+      const a = vi.fn(() => sent('A'));
+      const b = vi.fn();
+      markRemoved('A', a);
+      markRemoved('B', b);
+      hide();
+      expect(b).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('reconcile never touches pending ids', () => {

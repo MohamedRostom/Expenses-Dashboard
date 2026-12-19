@@ -86,7 +86,6 @@ export function createStocksService(deps: {
   }
 
   /** One counted upstream call. Refuses while paused or over budget; maps source failures. */
-  // ponytail: read-then-call, so N concurrent requests can overshoot by N-1 calls; EODHD's own 402/429 then pauses until 00:00 UTC. Reserve atomically (UPDATE … WHERE calls < limit RETURNING) if a paid plan makes overshoot cost money.
   async function counted<T>(call: () => Promise<T>): Promise<T> {
     if ((await pausedUntil(db, 'stocks', clock.now())) || !(await withinBudget())) {
       throw new ApiError('source_paused', 'Stock data is paused, try again later', 503);
