@@ -188,11 +188,9 @@ export function parseWorkersBindings(source: unknown): Bindings & WorkersBinding
       'Refusing to start, invalid environment:\n  SESSIONS_KV: missing binding (see infra/cloudflare/wrangler.toml [[kv_namespaces]])',
     );
   }
-  const maxListings = z
-    .object({ STOCKS_MAX_LISTINGS: maxListingsSchema })
-    .safeParse({
-      STOCKS_MAX_LISTINGS: (source as { STOCKS_MAX_LISTINGS?: unknown }).STOCKS_MAX_LISTINGS,
-    });
+  const maxListings = z.object({ STOCKS_MAX_LISTINGS: maxListingsSchema }).safeParse({
+    STOCKS_MAX_LISTINGS: (source as { STOCKS_MAX_LISTINGS?: unknown }).STOCKS_MAX_LISTINGS,
+  });
   if (!maxListings.success) fail(maxListings.error.issues);
   return {
     ...bindings,
