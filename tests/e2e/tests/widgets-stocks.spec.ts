@@ -251,3 +251,120 @@ test('axe finds nothing serious on /stocks and on / in both themes', async ({ pa
     }
   }
 });
+
+// Spec 008 T061: tile date, widget layout (T057-T058) and undo on remove (T059). The five-minute
+// reload (T060) has no e2e: unit tests cover the poll with fake timers.
+async function widgetUser(page: Page, tag: string, width: number) {
+  await page.setViewportSize({ width, height: 800 });
+  await signedIn(page, tag);
+  await seedList(page, ['AAPL.US', 'VOD.LSE'], ['Apple', 'Vodafone']);
+  const added = await page.request.post('/widgets', {
+    data: { kind: 'stocks' },
+    headers: await csrfHeaders(page),
+  });
+  expect(added.ok(), await added.text()).toBe(true);
+  await page.goto('/');
+  const frame = page.locator('[data-widget-id]').filter({ has: page.locator('.desk-stocks') });
+  return { frame, scroller: page.getByRole('region', { name: 'Stock closes' }) };
+}
+
+test('each tile shows its trading date at 1280', async ({ page }) => {
+  await widgetUser(page, 'stk-date', 1280);
+  const dates = page.locator('li.desk-tile .desk-tile-date');
+  await expect(dates).toHaveCount(2);
+  for (const d of await dates.all()) {
+    await expect(d).toBeVisible();
+    await expect(d).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
+  }
+});
+
+test('at 1280 the Stocks frame spans the grid, tiles share one row, the scroller is focusable and axe clean', async ({
+  page,
+}) => {
+  const { frame, scroller } = await widgetUser(page, 'stk-w1280', 1280);
+  await expect(page.locator('li.desk-tile')).toHaveCount(2);
+  const grid = (await page.locator('.desk-widget-grid').boundingBox())!;
+  const box = (await frame.boundingBox())!;
+  expect(Math.abs(box.width - grid.width)).toBeLessThanOrEqual(2);
+  const ys = await page
+    .locator('li.desk-tile')
+    .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().y)));
+  expect(new Set(ys).size).toBe(1);
+  await expect(scroller).toHaveAttribute('tabindex', '0');
+  await expect(scroller).toHaveCSS('overflow-x', 'auto');
+  // ponytail: no overflow assertion; two or four 11rem tiles fit at 1280, so it cannot be shown to be true.
+  await axeCheck(page);
+});
+
+test('at 360 each tile is one full-width line', async ({ page }) => {
+  const { frame, scroller } = await widgetUser(page, 'stk-w360', 360);
+  await frame.getByTestId('widget-toggle').click(); // compact below 768: the body is hidden until expanded
+  const tiles = page.locator('li.desk-tile');
+  await expect(tiles).toHaveCount(2);
+  await expect(page.locator('.desk-tile-date').first()).toBeVisible();
+  const boxes = await tiles.evaluateAll((els) =>
+    els.map((e) => {
+      const r = e.getBoundingClientRect();
+      return { y: r.y, w: r.width };
+    }),
+  );
+  const sw = (await scroller.boundingBox())!.width;
+  expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y);
+  for (const b of boxes) expect(Math.abs(b.w - sw)).toBeLessThanOrEqual(1);
+  expect(Math.abs(boxes[0]!.w - boxes[1]!.w)).toBeLessThanOrEqual(1);
+});
+
+async function undoUser(page: Page, tag: string) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signedIn(page, tag);
+  await seedList(page, ['AAPL.US', 'VOD.LSE'], ['Apple', 'Vodafone']);
+  const deletes: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'DELETE' && r.url().includes('/stocks/list')) deletes.push(r.url());
+  });
+  await page.goto('/stocks');
+  await expect(panels(page)).toHaveCount(2);
+  return deletes;
+}
+const listNames = async (page: Page) =>
+  JSON.stringify((await (await page.request.get('/stocks/list')).json()).listings);
+
+test('Undo on the tab brings the panel back and sends no DELETE', async ({ page }) => {
+  const deletes = await undoUser(page, 'stk-undo');
+  await page.getByRole('button', { name: 'Remove Apple Inc' }).click();
+  await expect(page.getByText('Removed Apple Inc')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Apple Inc' })).toBeHidden();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(panels(page).first().locator('h2.desk-stock-name')).toHaveText(/Apple Inc/);
+  await page.waitForTimeout(7000); // past the 6 s toast
+  expect(deletes).toHaveLength(0);
+  expect(await listNames(page)).toContain('AAPL.US');
+  expect(await listNames(page)).toContain('VOD.LSE');
+});
+
+test('an expired Remove toast sends the DELETE once', async ({ page }) => {
+  const deletes = await undoUser(page, 'stk-expire');
+  const sent = page.waitForRequest(
+    (r) => r.method() === 'DELETE' && r.url().includes('/stocks/list'),
+  );
+  await page.getByRole('button', { name: 'Remove Apple Inc' }).click();
+  await expect(page.getByText('Removed Apple Inc')).toBeVisible();
+  await expect(page.getByText('Removed Apple Inc')).toBeHidden({ timeout: 10_000 });
+  await sent;
+  expect(deletes).toHaveLength(1);
+  await expect.poll(() => listNames(page)).not.toContain('AAPL.US');
+  expect(await listNames(page)).toContain('VOD.LSE');
+});
+
+test('Remove then Undo by keyboard: focus moves to Undo, no DELETE follows', async ({ page }) => {
+  const deletes = await undoUser(page, 'stk-undo-kb');
+  await page.getByRole('button', { name: 'Remove Apple Inc' }).focus();
+  await page.keyboard.press('Enter');
+  const undo = page.locator('[data-toast-undo]');
+  await expect(undo).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(panels(page)).toHaveCount(2);
+  await page.waitForTimeout(7000);
+  expect(deletes).toHaveLength(0);
+  expect(await listNames(page)).toContain('AAPL.US');
+});
