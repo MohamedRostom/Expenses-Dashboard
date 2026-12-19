@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   CURRENCY_CAP,
-  STOCKS_CAP,
   WIDGET_KINDS,
   WIDGET_LIMIT,
   isListingId,
@@ -25,7 +24,6 @@ describe('constants', () => {
       'fixed_costs',
       'stocks',
     ]);
-    expect(STOCKS_CAP).toBe(4);
   });
 });
 

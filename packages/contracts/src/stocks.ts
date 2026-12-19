@@ -33,12 +33,12 @@ export const StocksListingFigures = ListingResult.extend({
 });
 export type StocksListingFiguresT = z.infer<typeof StocksListingFigures>;
 
-export const StocksFigures = z.object({
-  period: StocksPeriod,
+/** The widget's figures: the last two closes per listing, no period (the Stocks tab owns that). */
+export const StocksWidgetFigures = z.object({
   attribution: z.literal('EODHD'),
   listings: z.array(StocksListingFigures),
 });
-export type StocksFiguresT = z.infer<typeof StocksFigures>;
+export type StocksWidgetFiguresT = z.infer<typeof StocksWidgetFigures>;
 
 /** GET /stocks/list, and the answer to POST /stocks/list. The cause is declared here, not imported
  * from widgets.ts, which would make the two files import each other. */

@@ -38,7 +38,7 @@ async function mount(props: Record<string, unknown> = {}) {
   const el = document.createElement('div');
   document.body.appendChild(el);
   const state = reactive({ ...props });
-  createApp({ render: () => h(ListingPicker, { onAdd, ...state }) }).mount(el);
+  createApp({ render: () => h(ListingPicker, { onAdd, cap: 4, max: 4, ...state }) }).mount(el);
   const type = async (v: string) => {
     const input = el.querySelector('input')!;
     input.value = v;
@@ -200,7 +200,7 @@ describe('ListingPicker', () => {
     const { search, rows, el } = await mount({ exclude: ['AAPL.US'] });
     await search('a');
     expect(rows()[0]!.disabled).toBe(true);
-    expect(el.textContent).toContain('Already in this widget');
+    expect(el.textContent).toContain('Already on your list');
   });
 
   it('honours a smaller max (add-more with room for one)', async () => {

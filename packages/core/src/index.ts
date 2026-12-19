@@ -63,7 +63,6 @@ export {
   WIDGET_KINDS,
   WIDGET_LIMIT,
   CURRENCY_CAP,
-  STOCKS_CAP,
   isListingId,
   settingsDescriptor,
   validateSettings,

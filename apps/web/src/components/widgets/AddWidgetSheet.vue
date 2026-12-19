@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { Dialog, Button, EmptyState, PanelFrame } from '@desk/ui';
-import type { ListingResultT, WidgetCreateT, WidgetKindT, WidgetTypeT } from '@desk/contracts';
+import type { WidgetCreateT, WidgetKindT, WidgetTypeT } from '@desk/contracts';
 import { ApiError } from '../../api/client.js';
 import { CURRENCY_CAP } from '@desk/core';
 import CurrencyPicker from './CurrencyPicker.vue';
 import PlacePicker from './PlacePicker.vue';
-import ListingPicker, { stocksWriteError } from './ListingPicker.vue';
 import type { PanelErrorKind } from '../../utils/errors.js';
 
 const props = defineProps<{
@@ -16,6 +15,8 @@ const props = defineProps<{
   typesError?: PanelErrorKind | null;
   /** True when the user has a weather widget: sunrise then borrows its place. */
   hasWeather: boolean;
+  /** Kinds the user already has: all but weather are one per person. */
+  ownedKinds: WidgetKindT[];
   /** Adds the widget; rejects with the server's error, shown here. */
   add: (body: WidgetCreateT) => Promise<void>;
 }>();
@@ -40,29 +41,17 @@ async function submit(body: WidgetCreateT) {
     await props.add(body);
   } catch (err) {
     error.value =
-      body.kind === 'stocks'
-        ? stocksWriteError(err)
-        : err instanceof ApiError
-          ? err.message
-          : 'Failed to add widget.';
+      err instanceof ApiError
+        ? err.code === 'kind_taken'
+          ? 'You already have this widget.'
+          : err.message
+        : 'Failed to add widget.';
   }
-}
-
-const saving = ref(false);
-async function addStocks(listings: ListingResultT[]) {
-  saving.value = true;
-  await submit({ kind: 'stocks', settings: { listings: listings.map((l) => l.id), period: '1M' } });
-  saving.value = false;
 }
 
 function choose(kind: WidgetKindT) {
   error.value = '';
-  if (
-    kind === 'currency' ||
-    kind === 'weather' ||
-    kind === 'stocks' ||
-    (kind === 'sunrise' && !props.hasWeather)
-  ) {
+  if (kind === 'currency' || kind === 'weather' || (kind === 'sunrise' && !props.hasWeather)) {
     configuring.value = kind;
   } else {
     void submit({ kind });
@@ -89,6 +78,7 @@ const PREVIEW: Record<WidgetKindT, string> = {
 
 // Money first: the widgets about the user's own spending lead, then the outside-world ones.
 const ORDER = ['spend_pace', 'fixed_costs', 'currency', 'weather', 'sunrise', 'stocks'];
+const taken = (kind: WidgetKindT) => kind !== 'weather' && props.ownedKinds.includes(kind);
 const offered = computed(() =>
   props.types
     .filter((x) => x.enabled)
@@ -100,7 +90,6 @@ const offered = computed(() =>
   <Dialog :open="open" title="Add widget" @close="$emit('close')">
     <div v-if="configuring">
       <CurrencyPicker v-if="configuring === 'currency'" :chosen="codes" @toggle="toggle" />
-      <ListingPicker v-else-if="configuring === 'stocks'" :busy="saving" @add="addStocks" />
       <PlacePicker v-else @select="(place) => submit({ kind: configuring!, place })" />
       <div class="desk-add-widget-actions">
         <Button variant="secondary" @click="configuring = null">Back</Button>
@@ -126,7 +115,10 @@ const offered = computed(() =>
           <p class="desk-add-widget-desc">{{ t.description }}</p>
           <p class="desk-add-widget-preview" aria-label="Example">{{ PREVIEW[t.kind] }}</p>
         </div>
-        <Button @click="choose(t.kind)">Add</Button>
+        <p v-if="taken(t.kind)" class="desk-add-widget-taken" data-unavailable>
+          Already on your dashboard
+        </p>
+        <Button v-else @click="choose(t.kind)">Add</Button>
       </li>
     </ul>
     <p v-if="error" role="alert">{{ error }}</p>
@@ -159,6 +151,13 @@ const offered = computed(() =>
 }
 .desk-add-widget-desc {
   margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--color-fg-muted);
+}
+.desk-add-widget-taken {
+  margin: 0;
+  flex: none;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   color: var(--color-fg-muted);

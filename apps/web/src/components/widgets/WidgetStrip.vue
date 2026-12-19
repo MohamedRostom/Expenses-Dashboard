@@ -274,11 +274,7 @@ async function onDragEnd() {
         />
         <SpendPaceWidget v-else-if="w.kind === 'spend_pace' && w.figures" :figures="w.figures" />
         <FixedCostsWidget v-else-if="w.kind === 'fixed_costs' && w.figures" :figures="w.figures" />
-        <StocksWidget
-          v-else-if="w.kind === 'stocks' && w.figures"
-          :figures="w.figures"
-          :patch="(b) => store.patch(w.id, b)"
-        />
+        <StocksWidget v-else-if="w.kind === 'stocks' && w.figures" :figures="w.figures" />
       </WidgetFrame>
     </div>
 
@@ -293,6 +289,7 @@ async function onDragEnd() {
       :types="catalogue"
       :types-error="typesError"
       :has-weather="store.widgets.some((w) => w.kind === 'weather')"
+      :owned-kinds="store.widgets.map((w) => w.kind)"
       :add="onAdd"
       @close="adding = false"
     />

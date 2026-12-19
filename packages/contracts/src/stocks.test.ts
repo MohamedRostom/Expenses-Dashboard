@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ListingResult, StocksFigures, StocksSearchQuery, StocksSearchResponse } from './stocks.js';
+import {
+  ListingResult,
+  StocksWidgetFigures,
+  StocksSearchQuery,
+  StocksSearchResponse,
+} from './stocks.js';
 import { Widget } from './widgets.js';
 
 const vod = {
@@ -19,7 +24,7 @@ const listing = {
     ['2026-12-03', 72.5],
   ],
 };
-const figures = { period: '1M', attribution: 'EODHD', listings: [listing] };
+const figures = { attribution: 'EODHD', listings: [listing] };
 
 describe('ListingResult', () => {
   it('parses a listing', () => expect(ListingResult.parse(vod)).toEqual(vod));
@@ -43,26 +48,23 @@ describe('search', () => {
   });
 });
 
-describe('StocksFigures', () => {
+describe('StocksWidgetFigures', () => {
   it('parses ok, stale and gone listings with nullable dates', () => {
     for (const status of ['ok', 'stale', 'gone']) {
       expect(
-        StocksFigures.safeParse({ ...figures, listings: [{ ...listing, status }] }).success,
+        StocksWidgetFigures.safeParse({ ...figures, listings: [{ ...listing, status }] }).success,
       ).toBe(true);
     }
     const none = { ...listing, asOf: null, fetchedAt: null, closes: [] };
-    expect(StocksFigures.safeParse({ ...figures, listings: [none] }).success).toBe(true);
+    expect(StocksWidgetFigures.safeParse({ ...figures, listings: [none] }).success).toBe(true);
   });
-  it('accepts the four periods and only EODHD', () => {
-    for (const period of ['1W', '1M', '6M', '1Y']) {
-      expect(StocksFigures.safeParse({ ...figures, period }).success).toBe(true);
-    }
-    expect(StocksFigures.safeParse({ ...figures, period: '5Y' }).success).toBe(false);
-    expect(StocksFigures.safeParse({ ...figures, attribution: 'other' }).success).toBe(false);
+  it('accepts only EODHD, and carries no period', () => {
+    expect(StocksWidgetFigures.safeParse({ ...figures, attribution: 'other' }).success).toBe(false);
+    expect(StocksWidgetFigures.parse({ ...figures, period: '1M' })).not.toHaveProperty('period');
   });
   it('rejects non-integer closes tuples with a bad shape', () => {
     const bad = { ...listing, closes: [['2026-12-03']] };
-    expect(StocksFigures.safeParse({ ...figures, listings: [bad] }).success).toBe(false);
+    expect(StocksWidgetFigures.safeParse({ ...figures, listings: [bad] }).success).toBe(false);
   });
 });
 

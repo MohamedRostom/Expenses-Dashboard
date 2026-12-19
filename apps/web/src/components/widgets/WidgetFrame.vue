@@ -99,11 +99,6 @@ const TITLES: Record<WidgetT['kind'], string> = {
   stocks: 'Stocks',
 };
 
-// Stocks frames are sized from the settings, known before figures arrive, so they never jump.
-const stocksRows = computed(() => {
-  const l = w.value.kind === 'stocks' ? w.value.settings['listings'] : undefined;
-  return Array.isArray(l) && l.length > 0 ? l.length : null;
-});
 const frameTitle = computed(() => TITLES[w.value.kind]);
 // asOf is server time; formatting it never consults the device clock.
 // Stocks send a trading date (YYYY-MM-DD), shown as a day; every other widget sends a timestamp.
@@ -152,8 +147,10 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
 <template>
   <article
     class="desk-widget-frame surface"
-    :class="{ 'desk-widget-frame--compact': compact, 'desk-widget-frame--stocks': stocksRows }"
-    :style="stocksRows ? { '--stocks-rows': stocksRows } : undefined"
+    :class="{
+      'desk-widget-frame--compact': compact,
+      'desk-widget-frame--stocks': w.kind === 'stocks',
+    }"
     data-testid="widget-frame"
     :data-state="w.state"
     :data-widget-id="w.id"
@@ -207,7 +204,14 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
           <button type="button" :disabled="index === (count ?? 0) - 1" @click="$emit('move', 1)">
             Move down
           </button>
-          <button type="button" :disabled="atLimit" @click="$emit('duplicate')">Duplicate</button>
+          <button
+            v-if="w.kind === 'weather'"
+            type="button"
+            :disabled="atLimit"
+            @click="$emit('duplicate')"
+          >
+            Duplicate
+          </button>
           <button type="button" @click="$emit('settings')">Settings</button>
           <button type="button" @click="$emit('remove')">Remove</button>
         </div>
@@ -288,13 +292,15 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   letter-spacing: normal;
   text-transform: none;
 }
-/* Stocks: every listing row in full, no inner scroll. Sized from the listing count in the settings
- * (--stocks-rows), measured at 1280 with the details closed: header + period pills + info line (7.6rem),
- * plus one StockRow each (11.7rem, plus room for a status note line). Zero listings keep the base height. */
+/* Stocks: the tiles set the height, so the frame is as tall as its content and, from 1024 px, takes
+ * the whole grid row (its figures arrive with the widget list, so it settles in one paint). */
 .desk-widget-frame--stocks {
-  --stocks-chrome: 7.75rem;
-  --stocks-row: 12.75rem;
-  height: calc(var(--stocks-chrome) + var(--stocks-rows) * var(--stocks-row));
+  height: auto;
+}
+@media (min-width: 1024px) {
+  .desk-widget-frame--stocks {
+    grid-column: 1 / -1;
+  }
 }
 /* Phones: the frame grows to its content; the page scrolls, never the widget. */
 .desk-widget-frame--compact {

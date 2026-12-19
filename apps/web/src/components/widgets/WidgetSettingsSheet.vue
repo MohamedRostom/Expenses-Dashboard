@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Button, Dialog, PanelFrame } from '@desk/ui';
+import { Dialog, PanelFrame } from '@desk/ui';
 import { CURRENCY_CAP } from '@desk/core';
 import type { WidgetPatchT, WidgetT } from '@desk/contracts';
 import { useWidgetsStore } from '../../stores/widgets.js';
 import CurrencyPicker from './CurrencyPicker.vue';
 import WeatherSettings from './WeatherSettings.vue';
 import SunriseSettings from './SunriseSettings.vue';
-import StocksSettings from './StocksSettings.vue';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
 
 const props = defineProps<{ open: boolean; widget: WidgetT | null }>();
@@ -35,15 +34,6 @@ async function toggle(code: string) {
     error.value = toPanelErrorKind(err);
   }
 }
-
-async function addSecond() {
-  error.value = null;
-  try {
-    await store.add({ kind: 'currency' });
-  } catch (err) {
-    error.value = toPanelErrorKind(err);
-  }
-}
 </script>
 
 <template>
@@ -51,15 +41,16 @@ async function addSecond() {
     <template v-if="widget">
       <div v-if="widget.kind === 'currency'">
         <CurrencyPicker :chosen="chosen" @toggle="toggle" />
-        <p v-if="atCap">
-          A currency widget shows up to six currencies.
-          <Button variant="secondary" @click="addSecond">Add a second currency widget</Button>
-        </p>
+        <p v-if="atCap">A currency widget shows up to six currencies.</p>
         <PanelFrame v-if="error" kind="error" :code="error" />
       </div>
       <WeatherSettings v-else-if="widget.kind === 'weather'" :widget="widget" :patch="patch" />
       <SunriseSettings v-else-if="widget.kind === 'sunrise'" :widget="widget" :patch="patch" />
-      <StocksSettings v-else-if="widget.kind === 'stocks'" :widget="widget" :patch="patch" />
+      <p v-else-if="widget.kind === 'stocks'">
+        <RouterLink to="/stocks" @click="$emit('close')"
+          >Manage companies on the Stocks tab</RouterLink
+        >
+      </p>
       <p v-else>This widget has no options.</p>
     </template>
   </Dialog>

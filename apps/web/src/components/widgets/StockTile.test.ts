@@ -1,0 +1,57 @@
+import { createApp, h } from 'vue';
+import { describe, expect, it } from 'vitest';
+import type { StocksListingFiguresT } from '@desk/contracts';
+import StockTile from './StockTile.vue';
+
+const base: StocksListingFiguresT = {
+  id: 'AAPL.US',
+  ticker: 'AAPL',
+  exchange: 'US',
+  name: 'Apple Inc',
+  unit: 'USD',
+  status: 'ok',
+  asOf: '2026-12-04',
+  fetchedAt: '2026-12-04T21:00:00Z',
+  closes: [
+    ['2026-12-03', 1_000_000],
+    ['2026-12-04', 1_100_000],
+  ],
+};
+
+function mount(l: Partial<StocksListingFiguresT> = {}) {
+  const el = document.createElement('ul');
+  document.body.appendChild(el);
+  createApp({ render: () => h(StockTile, { listing: { ...base, ...l } }) }).mount(el);
+  return el;
+}
+
+describe('StockTile', () => {
+  it('shows ticker, name, last close and the change since the previous close in words', () => {
+    const el = mount();
+    const li = el.querySelector('li')!;
+    expect(li.textContent).toContain('AAPL');
+    expect(li.textContent).toContain('Apple Inc');
+    expect(li.querySelector('.desk-tile-close')!.textContent).toBe('$110.00 USD');
+    const chg = li.querySelector('.desk-tile-change')!;
+    expect(chg.getAttribute('data-direction')).toBe('up');
+    expect(chg.querySelector('svg')).toBeTruthy();
+    expect(chg.textContent).toContain('up');
+    expect(chg.textContent).toContain('+$10.00 USD');
+    expect(chg.textContent).toContain('+10.00 %');
+  });
+
+  it('says a gone listing is no longer available, and a stale one may be out of date', () => {
+    expect(mount({ status: 'gone' }).textContent).toContain('no longer available');
+    expect(mount({ status: 'stale' }).textContent).toContain('may be out of date');
+  });
+
+  it('with one close there is no change', () => {
+    const el = mount({ closes: [['2026-12-04', 1_100_000]] });
+    expect(el.querySelector('.desk-tile-close')).toBeTruthy();
+    expect(el.querySelector('.desk-tile-change')).toBeNull();
+  });
+
+  it('with no closes says so', () => {
+    expect(mount({ closes: [], asOf: null }).textContent).toContain('No prices yet');
+  });
+});

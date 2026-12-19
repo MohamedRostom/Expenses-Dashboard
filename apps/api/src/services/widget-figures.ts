@@ -307,14 +307,38 @@ export async function listingFigures(
   db: Db,
   ids: string[],
   now: Date,
+  /** Keep only this many of the newest closes per listing (the widget); none keeps them all. */
+  closesLimit?: number,
 ): Promise<StocksListingFiguresT[]> {
+  // With a limit the database ranks each listing's closes newest first and drops the rest.
+  const closesQuery =
+    closesLimit === undefined
+      ? db
+          .select()
+          .from(stockCloses)
+          .where(inArray(stockCloses.listingId, ids))
+          .orderBy(asc(stockCloses.tradeDate))
+      : db
+          .select()
+          .from(
+            db
+              .select({
+                listingId: stockCloses.listingId,
+                tradeDate: stockCloses.tradeDate,
+                closeUnits: stockCloses.closeUnits,
+                n: sql<number>`row_number() OVER (PARTITION BY ${stockCloses.listingId} ORDER BY ${stockCloses.tradeDate} DESC)`.as(
+                  'n',
+                ),
+              })
+              .from(stockCloses)
+              .where(inArray(stockCloses.listingId, ids))
+              .as('ranked'),
+          )
+          .where(sql`n <= ${closesLimit}`)
+          .orderBy(asc(sql`trade_date`));
   const [rows, closeRows] = await Promise.all([
     db.select().from(stockListings).where(inArray(stockListings.id, ids)),
-    db
-      .select()
-      .from(stockCloses)
-      .where(inArray(stockCloses.listingId, ids))
-      .orderBy(asc(stockCloses.tradeDate)),
+    closesQuery,
   ]);
   const byId = new Map(rows.map((r) => [r.id, r]));
   const listings = ids.flatMap((id): StocksListingFiguresT[] => {
@@ -343,22 +367,19 @@ export async function listingFigures(
 
 /** Spec 008: reads stock_listings and stock_closes only; never calls the source. */
 const stocks: Builder = async (db, user, _widget, ctx) => {
-  const { period, listings: ids } = await stockListOf(db, user.id);
+  const { listings: ids } = await stockListOf(db, user.id);
   if (ids.length === 0) {
-    return { state: 'empty', figures: { period, attribution: 'EODHD', listings: [] } };
+    return { state: 'empty', figures: { attribution: 'EODHD', listings: [] } };
   }
   // The widget shows the last two closes; the Stocks tab reads the whole history.
-  const listings = (await listingFigures(db, ids, ctx.now)).map((l) => ({
-    ...l,
-    closes: l.closes.slice(-2),
-  }));
+  const listings = await listingFigures(db, ids, ctx.now, 2);
   const cause = await ctx.stocksCause();
   const newest = listings.reduce((m, l) => (l.asOf && l.asOf > m ? l.asOf : m), '');
   return {
     state: listings.some((l) => l.status === 'stale') ? 'stale' : 'ready',
     ...(cause && { cause }),
     ...(newest && { asOf: newest }),
-    figures: { period, attribution: 'EODHD', listings },
+    figures: { attribution: 'EODHD', listings },
   };
 };
 

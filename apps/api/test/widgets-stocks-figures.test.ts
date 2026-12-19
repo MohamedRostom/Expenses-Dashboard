@@ -23,7 +23,7 @@ describe('stocks figures', () => {
   const setListing = (id: string, set: ReturnType<typeof sql>) =>
     h.db.execute(sql`UPDATE stock_listings SET ${set} WHERE id = ${id}`);
 
-  async function withWidget(email: string, listings: string[] = [AAPL, VOD], period?: string) {
+  async function withWidget(email: string, listings: string[] = [AAPL, VOD]) {
     const u = await h.asUser(email);
     // What an add does: fetch and store the history (the searches in beforeEach made the ids known).
     await createStocksService({
@@ -36,9 +36,6 @@ describe('stocks figures', () => {
     for (const [i, id] of listings.entries()) {
       await h.db.execute(sql`INSERT INTO stock_list_entries (user_id, listing_id, position)
         VALUES (${u.userId}, ${id}, ${i})`);
-    }
-    if (period) {
-      await h.db.execute(sql`UPDATE users SET stocks_period = ${period} WHERE id = ${u.userId}`);
     }
     const res = await u.post('/widgets', { kind: 'stocks' });
     expect(res.status).toBe(201);
@@ -97,7 +94,7 @@ describe('stocks figures', () => {
     const w = await stocksOf(u);
     expect(w.state).toBe('ready');
     expect(w.cause).toBeUndefined();
-    expect(w.figures).toMatchObject({ period: '1M', attribution: 'EODHD' });
+    expect(w.figures).toMatchObject({ attribution: 'EODHD' });
     const [apple, vod] = w.figures.listings;
     expect(apple).toMatchObject({
       id: AAPL,
@@ -120,17 +117,30 @@ describe('stocks figures', () => {
     expect(w.figures.listings.map((l: { id: string }) => l.id)).toEqual([VOD, AAPL]);
   });
 
-  it('carries the person’s period and at most two closes per listing', async () => {
-    const w = await stocksOf(await withWidget('sf-two@example.com', [AAPL, VOD], '6M'));
-    expect(w.figures.period).toBe('6M');
+  it('carries at most two closes and no period, while the board keeps the full history', async () => {
+    const u = await withWidget('sf-two@example.com');
+    const w = await stocksOf(u);
+    expect(w.figures).not.toHaveProperty('period');
     for (const l of w.figures.listings) expect(l.closes.length).toBeLessThanOrEqual(2);
-    expect(w.figures.listings[0].closes).toHaveLength(2);
+    const apple = w.figures.listings[0];
+    expect(apple.closes).toHaveLength(2);
+    expect(apple.asOf).toBe(apple.closes[1][0]);
+    const stored = (await h.db.execute(
+      sql`SELECT trade_date::text AS d FROM stock_closes WHERE listing_id = ${AAPL} ORDER BY trade_date DESC`,
+    )) as unknown as { rows?: { d: string }[] } & { d: string }[];
+    const dates = (stored.rows ?? stored).map((r) => r.d);
+    expect(dates.length).toBeGreaterThan(2);
+    expect(apple.closes[0][0]).toBe(dates[1]);
+    const board = await j(await u.get('/stocks/list'));
+    const boardApple = board.listings.find((l: { id: string }) => l.id === AAPL);
+    expect(boardApple.closes).toHaveLength(dates.length);
   });
 
   it('is empty with an empty list', async () => {
     const w = await stocksOf(await withWidget('sf-empty@example.com', []));
     expect(w.state).toBe('empty');
     expect(w.figures.listings).toEqual([]);
+    expect(w.figures).not.toHaveProperty('period');
   });
 
   it('a listing is stale after 30 hours without a successful refresh, and so is the widget', async () => {

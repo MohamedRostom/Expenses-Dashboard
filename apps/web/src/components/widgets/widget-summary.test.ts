@@ -126,7 +126,6 @@ describe('summary: one line per widget for the compact phone strip', () => {
       ['2026-12-04', 1_100_000],
     ];
     const fig = (listings: ReturnType<typeof l>[]) => ({
-      period: '1M' as const,
       attribution: 'EODHD' as const,
       listings,
     });

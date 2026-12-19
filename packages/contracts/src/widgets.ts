@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PlaceCandidate } from './places.js';
-import { StocksFigures } from './stocks.js';
+import { StocksWidgetFigures } from './stocks.js';
 
 export const WidgetKind = z.enum([
   'currency',
@@ -112,7 +112,7 @@ export const Widget = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('sunrise'), figures: SunriseFigures.optional() }),
   z.object({ ...base, kind: z.literal('spend_pace'), figures: SpendPaceFigures.optional() }),
   z.object({ ...base, kind: z.literal('fixed_costs'), figures: FixedCostsFigures.optional() }),
-  z.object({ ...base, kind: z.literal('stocks'), figures: StocksFigures.optional() }),
+  z.object({ ...base, kind: z.literal('stocks'), figures: StocksWidgetFigures.optional() }),
 ]);
 export type WidgetT = z.infer<typeof Widget>;
 

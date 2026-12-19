@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, h, nextTick } from 'vue';
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { WidgetCreateT, WidgetTypeT } from '@desk/contracts';
+import type { WidgetCreateT, WidgetKindT, WidgetTypeT } from '@desk/contracts';
 import type { PanelErrorKind } from '../../utils/errors.js';
 
 vi.mock('../../api/client.js', async (orig: () => Promise<Record<string, unknown>>) => ({
@@ -58,6 +58,7 @@ async function mount(
   hasWeather = false,
   types = TYPES,
   typesError: PanelErrorKind | null = null,
+  ownedKinds: WidgetKindT[] = [],
 ) {
   const { default: AddWidgetSheet } = await import('./AddWidgetSheet.vue');
   const { useSessionStore } = await import('../../stores/session.js');
@@ -68,7 +69,15 @@ async function mount(
   document.body.appendChild(el);
   const app = createApp({
     render: () =>
-      h(AddWidgetSheet, { open: true, types, typesError, hasWeather, add, onClose: vi.fn() }),
+      h(AddWidgetSheet, {
+        open: true,
+        types,
+        typesError,
+        hasWeather,
+        ownedKinds,
+        add,
+        onClose: vi.fn(),
+      }),
   }).use(pinia);
   app.mount(el);
   await flush();
@@ -195,49 +204,37 @@ describe('AddWidgetSheet', () => {
     );
   });
 
-  it('stocks opens the listing picker and adds the chosen ids with the 1M default', async () => {
+  it('stocks adds at once with no settings and no configure step', async () => {
     const add = vi.fn(async () => {});
     await mount(add);
     addFor('stocks').click();
     await flush();
-    expect(add).not.toHaveBeenCalled();
-    const input = body().querySelector<HTMLInputElement>('input')!;
-    input.value = 'a';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    await vi.waitFor(() =>
-      expect(body().querySelector('[data-testid="listing-option"]')).toBeTruthy(),
-    );
-    body().querySelector<HTMLButtonElement>('[data-testid="listing-option"]')!.click();
-    await flush();
-    body().querySelector<HTMLButtonElement>('[data-testid="listing-add"]')!.click();
-    await flush();
-    expect(add).toHaveBeenCalledWith({
-      kind: 'stocks',
-      settings: { listings: ['AAPL.US'], period: '1M' },
-    });
+    expect(add).toHaveBeenCalledWith({ kind: 'stocks' });
+    expect(body().querySelector('input')).toBeNull();
   });
 
-  it('a failed stocks add stays on the picker with the copy by code, Back still there', async () => {
+  it('a kind already on the dashboard says so in words and has no button; weather stays offered', async () => {
+    await mount(vi.fn(), true, TYPES, null, ['currency', 'weather']);
+    const li = (name: string) =>
+      [...body().querySelectorAll('li')].find((l) =>
+        l.textContent?.includes(`${name} description`),
+      )!;
+    expect(li('currency').textContent).toContain('Already on your dashboard');
+    expect(li('currency').querySelector('button')).toBeNull();
+    expect(li('weather').textContent).not.toContain('Already on your dashboard');
+    expect(li('weather').querySelector('button')).toBeTruthy();
+  });
+
+  it('a kind_taken answer reads "You already have this widget."', async () => {
     const { ApiError } = await import('../../api/client.js');
     const add = vi.fn(async () => {
-      throw new ApiError('not_found', 'Vodafone is no longer available', 404);
+      throw new ApiError('kind_taken', 'x', 409);
     });
     await mount(add);
     addFor('stocks').click();
     await flush();
-    const input = body().querySelector<HTMLInputElement>('input')!;
-    input.value = 'a';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    await vi.waitFor(() =>
-      expect(body().querySelector('[data-testid="listing-option"]')).toBeTruthy(),
-    );
-    body().querySelector<HTMLButtonElement>('[data-testid="listing-option"]')!.click();
-    await flush();
-    body().querySelector<HTMLButtonElement>('[data-testid="listing-add"]')!.click();
-    await flush();
     expect(body().querySelector('[role="alert"]')?.textContent).toContain(
-      'Vodafone is no longer available',
+      'You already have this widget.',
     );
-    expect(button('Back')).toBeTruthy();
   });
 });

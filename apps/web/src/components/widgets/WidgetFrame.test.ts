@@ -82,7 +82,7 @@ describe('WidgetFrame menu (T052)', () => {
   afterEach(() => (document.body.innerHTML = ''));
 
   it('Move up, Move down and Duplicate emit', async () => {
-    const { el, events } = await mount({});
+    const { el, events } = await mount({ widget: widget({ kind: 'weather' }) });
     btn(el, 'Move up')?.click();
     btn(el, 'Move down')?.click();
     btn(el, 'Duplicate')?.click();
@@ -101,8 +101,18 @@ describe('WidgetFrame menu (T052)', () => {
   });
 
   it('disables Duplicate at the limit', async () => {
-    const { el } = await mount({ atLimit: true });
+    const { el } = await mount({ widget: widget({ kind: 'weather' }), atLimit: true });
     expect(btn(el, 'Duplicate')?.disabled).toBe(true);
+  });
+
+  it('offers Duplicate on a weather widget only', async () => {
+    for (const kind of ['currency', 'sunrise', 'spend_pace', 'fixed_costs', 'stocks']) {
+      const { el } = await mount({ widget: widget({ kind }) });
+      expect(btn(el, 'Duplicate'), kind).toBeUndefined();
+      document.body.innerHTML = '';
+    }
+    const { el } = await mount({ widget: widget({ kind: 'weather' }) });
+    expect(btn(el, 'Duplicate')).toBeTruthy();
   });
 });
 
@@ -186,7 +196,7 @@ describe('WidgetFrame menu closes', () => {
   };
 
   it('after an item is chosen, with focus back on the summary', async () => {
-    const { el, events } = await mount({});
+    const { el, events } = await mount({ widget: widget({ kind: 'weather' }) });
     const d = open(el);
     btn(el, 'Duplicate')?.click();
     expect(d.open).toBe(false);
@@ -416,23 +426,27 @@ describe('WidgetFrame compact header stays one line', () => {
   });
 });
 
-describe('WidgetFrame stocks height hook', () => {
+describe('WidgetFrame stocks frame', () => {
   afterEach(() => (document.body.innerHTML = ''));
-  const rows = async (over: Partial<WidgetT>) =>
-    (await mount({ widget: widget(over) })).el
-      .querySelector<HTMLElement>('[data-testid="widget-frame"]')!
-      .style.getPropertyValue('--stocks-rows');
-  it('a stocks widget is sized from its settings listings, before figures arrive', async () => {
-    expect(
-      await rows({
-        kind: 'stocks',
-        settings: { listings: ['AAPL.US', 'VOD.LSE'] },
-        figures: undefined,
-      }),
-    ).toBe('2');
+  const frame = async (over: Partial<WidgetT>) =>
+    (await mount({ widget: widget(over) })).el.querySelector<HTMLElement>(
+      '[data-testid="widget-frame"]',
+    )!;
+  it('a stocks frame carries its class from the kind alone, before figures arrive', async () => {
+    const f = await frame({ kind: 'stocks', settings: {}, figures: undefined });
+    expect(f.classList.contains('desk-widget-frame--stocks')).toBe(true);
+    expect(f.getAttribute('style')).toBeNull();
   });
-  it('zero listings and other kinds keep the base height', async () => {
-    expect(await rows({ kind: 'stocks', settings: { listings: [] } })).toBe('');
-    expect(await rows({ kind: 'currency', settings: { listings: ['x'] } })).toBe('');
+  it('other kinds do not carry it', async () => {
+    expect(
+      (await frame({ kind: 'currency' })).classList.contains('desk-widget-frame--stocks'),
+    ).toBe(false);
+  });
+  it('the class gives auto height and, from 1024 px, the whole grid row', () => {
+    const rule = source.slice(source.indexOf('.desk-widget-frame--stocks {'));
+    expect(rule.slice(0, rule.indexOf('}'))).toContain('height: auto');
+    const media = source.slice(source.indexOf('@media (min-width: 1024px)'));
+    expect(media.slice(0, 120)).toContain('grid-column: 1 / -1');
+    expect(source).not.toContain('--stocks-rows');
   });
 });

@@ -1,10 +1,6 @@
 <script lang="ts">
 import { ApiError } from '../../api/client.js';
 
-import { STOCKS_CAP } from '@desk/core';
-
-export { STOCKS_CAP };
-
 const SEARCH_COPY: Record<string, string> = {
   rate_limited: 'Please wait a moment before searching again.',
   source_paused: 'Stock search is paused, try again later.',
@@ -39,13 +35,13 @@ const props = withDefaults(
     /** Listing ids the widget already holds: shown, but not pickable. */
     exclude?: string[];
     /** How many more may be picked (the cap less what is held). */
-    max?: number;
+    max: number;
     /** The list's size limit, named in the at-cap copy. */
-    cap?: number;
+    cap: number;
     /** True while the add request is in flight. */
     busy?: boolean;
   }>(),
-  { exclude: () => [], max: STOCKS_CAP, cap: STOCKS_CAP, busy: false },
+  { exclude: () => [], busy: false },
 );
 const emit = defineEmits<{ add: [listings: ListingResultT[]] }>();
 
@@ -136,7 +132,7 @@ function toggle(l: ListingResultT) {
         >
           <span class="desk-listing-name">{{ l.name }}</span>
           <span class="desk-listing-meta">{{ l.ticker }} · {{ l.exchange }} · {{ l.unit }}</span>
-          <span v-if="held(l)" class="desk-listing-meta">Already in this widget</span>
+          <span v-if="held(l)" class="desk-listing-meta">Already on your list</span>
         </button>
       </li>
     </ul>

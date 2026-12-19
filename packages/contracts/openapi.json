@@ -5683,86 +5683,6 @@
         "type": "string",
         "enum": ["US", "LSE"]
       },
-      "StocksFigures": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "period": {
-            "type": "string",
-            "enum": ["1W", "1M", "6M", "1Y"]
-          },
-          "attribution": {
-            "type": "string",
-            "const": "EODHD"
-          },
-          "listings": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "ticker": {
-                  "type": "string"
-                },
-                "exchange": {
-                  "type": "string",
-                  "enum": ["US", "LSE"]
-                },
-                "name": {
-                  "type": "string"
-                },
-                "unit": {
-                  "type": "string",
-                  "enum": ["USD", "GBP", "GBX"]
-                },
-                "status": {
-                  "type": "string",
-                  "enum": ["ok", "stale", "gone"]
-                },
-                "asOf": {
-                  "type": ["string", "null"]
-                },
-                "fetchedAt": {
-                  "type": ["string", "null"]
-                },
-                "closes": {
-                  "type": "array",
-                  "items": {
-                    "type": "array",
-                    "prefixItems": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ],
-                    "items": false,
-                    "minItems": 2,
-                    "maxItems": 2
-                  }
-                }
-              },
-              "required": [
-                "id",
-                "ticker",
-                "exchange",
-                "name",
-                "unit",
-                "status",
-                "asOf",
-                "fetchedAt",
-                "closes"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": ["period", "attribution", "listings"],
-        "additionalProperties": false
-      },
       "StocksListAdd": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5911,6 +5831,82 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string",
         "enum": ["USD", "GBP", "GBX"]
+      },
+      "StocksWidgetFigures": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "attribution": {
+            "type": "string",
+            "const": "EODHD"
+          },
+          "listings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "ticker": {
+                  "type": "string"
+                },
+                "exchange": {
+                  "type": "string",
+                  "enum": ["US", "LSE"]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": ["USD", "GBP", "GBX"]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["ok", "stale", "gone"]
+                },
+                "asOf": {
+                  "type": ["string", "null"]
+                },
+                "fetchedAt": {
+                  "type": ["string", "null"]
+                },
+                "closes": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "ticker",
+                "exchange",
+                "name",
+                "unit",
+                "status",
+                "asOf",
+                "fetchedAt",
+                "closes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["attribution", "listings"],
+        "additionalProperties": false
       },
       "SunriseFigures": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7690,10 +7686,6 @@
               "figures": {
                 "type": "object",
                 "properties": {
-                  "period": {
-                    "type": "string",
-                    "enum": ["1W", "1M", "6M", "1Y"]
-                  },
                   "attribution": {
                     "type": "string",
                     "const": "EODHD"
@@ -7763,7 +7755,7 @@
                     }
                   }
                 },
-                "required": ["period", "attribution", "listings"],
+                "required": ["attribution", "listings"],
                 "additionalProperties": false
               }
             },
@@ -8740,10 +8732,6 @@
                   "figures": {
                     "type": "object",
                     "properties": {
-                      "period": {
-                        "type": "string",
-                        "enum": ["1W", "1M", "6M", "1Y"]
-                      },
                       "attribution": {
                         "type": "string",
                         "const": "EODHD"
@@ -8813,7 +8801,7 @@
                         }
                       }
                     },
-                    "required": ["period", "attribution", "listings"],
+                    "required": ["attribution", "listings"],
                     "additionalProperties": false
                   }
                 },
@@ -9758,10 +9746,6 @@
                     "figures": {
                       "type": "object",
                       "properties": {
-                        "period": {
-                          "type": "string",
-                          "enum": ["1W", "1M", "6M", "1Y"]
-                        },
                         "attribution": {
                           "type": "string",
                           "const": "EODHD"
@@ -9831,7 +9815,7 @@
                           }
                         }
                       },
-                      "required": ["period", "attribution", "listings"],
+                      "required": ["attribution", "listings"],
                       "additionalProperties": false
                     }
                   },
