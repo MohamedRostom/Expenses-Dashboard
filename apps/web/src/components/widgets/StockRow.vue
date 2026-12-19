@@ -37,7 +37,7 @@ const label = computed(() => {
 </script>
 
 <template>
-  <li class="desk-stock-row surface">
+  <li class="desk-stock-row desk-stock-row--panel surface">
     <div class="desk-stock-top">
       <h2 class="desk-stock-name">{{ listing.name }}</h2>
       <span class="desk-stock-ticker">{{ listing.ticker }} · {{ listing.exchange }}</span>

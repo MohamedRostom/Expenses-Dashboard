@@ -177,7 +177,7 @@ describe('StockRow', () => {
 
   it('takes the glass fill: no background override on the panel root (R23)', () => {
     expect(source).not.toMatch(/background:\s*none/);
-    expect(source).toContain('class="desk-stock-row surface"');
+    expect(source).toMatch(/class="[^"]*\bsurface\b/);
   });
 
   it('names the company in an h2', async () => {
