@@ -11,7 +11,7 @@ Three product choices in this spec were first taken **by default** on 2026-12-04
 
 ### User Story 1 - Follow the stocks I care about (Priority: P1)
 
-A user adds a Stocks widget to the Today page and types a company name or ticker, for example "Apple" or "VOD". They pick up to four listings from the results. For each one the widget shows the company name and ticker, the latest closing price and the day it is from, how much it moved since the previous close, and a line chart of the last month of daily closes.
+A user adds a Stocks widget to the Today page and types a company name or ticker, for example "Apple" or "VOD". They pick listings from the results (the list holds up to 15 since the Stocks tab; this story records the first design, which held four per widget). For each one the widget shows the company name and ticker, the latest closing price and the day it is from, how much it moved since the previous close, and a line chart of the last month of daily closes.
 
 **Why this priority**: it is the request itself. Picking listings and seeing their charts is the smallest slice that delivers value.
 
@@ -84,10 +84,10 @@ On a Saturday the widget shows Friday's close and says so, without a warning. If
 Widget
 
 - **FR-001**: Users MUST be able to add, remove, reorder and duplicate a Stocks widget in the widget area, and it MUST follow every widget-area rule of spec 003 (FR-001 to FR-007): placement, the eight-widget cap, the loading, ready, empty, stale, error and unavailable states, keyboard and screen-reader use, read-only behaviour, ownership, and the operator switch.
-- **FR-002**: A Stocks widget MUST hold up to four listings chosen by the user. A fifth is refused with the limit shown, and the same listing cannot appear twice in one widget. Users MUST be able to remove listings and change their order within the widget.
+- **FR-002**: Each person MUST have one stock list, up to the cap (`STOCKS_MAX_LISTINGS`, default 15), managed on the Stocks tab. A listing appears once in a list. An addition beyond the cap is refused with the limit shown, and lowering the cap never trims an existing list. Users MUST be able to remove listings and change their order. The Stocks widget on the dashboard shows the list as tiles.
 - **FR-003**: Users MUST be able to find a listing by ticker or by part of a company name, from one character typed. Each result shows the company name, ticker, exchange and quote currency. Only listings on US exchanges and the London Stock Exchange are offered. A user MAY run at most 10 searches a minute; beyond that the search says to wait.
 - **FR-004**: For each listing the widget MUST show the company name and ticker, the latest close and its trading date, the change since the previous close as an amount and a percentage, and a line chart of daily closes over the selected period.
-- **FR-005**: Each widget MUST offer the periods 1W, 1M, 6M and 1Y, defaulting to 1M. The choice is saved with the widget and applies to every listing in it. For the selected period each listing MUST show the change from its first to its last close (amount and percentage) and its highest and lowest close.
+- **FR-005**: Each widget MUST offer the periods 1W, 1M, 6M and 1Y, defaulting to 1M. The choice is saved with the person's list and applies to every listing in it. For the selected period each listing MUST show the change from its first to its last close (amount and percentage) and its highest and lowest close.
 - **FR-006**: Every chart MUST have a table view listing each trading date and close the chart draws, and a text alternative naming the period, the first and last close, the change with its direction, and the high and low.
 - **FR-007**: The direction of a change MUST be shown by an arrow, a plus or minus sign, and a word for assistive technology ("up", "down", "unchanged"). Colour alone never carries direction. The line uses the accent colour, never a status colour.
 - **FR-008**: Prices MUST be shown in the unit the exchange quotes them in: US dollars, or pounds or pence for London. The unit is always named, and prices are never converted to the user's default currency. Prices show two decimals, or up to four below one unit. Percentages show two decimals.
@@ -112,7 +112,7 @@ Operation and privacy
 
 ### Key Entities
 
-- **Widget** *(existing)*: a user's widget in the widget area. A Stocks widget's settings hold its ordered listings (up to four) and its period.
+- **Widget** *(existing)*: a user's widget in the widget area. A Stocks widget holds no settings; it shows the person's stock list (`stock_list_entries`, up to the cap), whose period is saved on the person (`users.stocks_period`). Since the Stocks tab (T049 to T054) there is one Stocks widget per person.
 - **Listing**: a tradable share or fund on one exchange. It has a ticker, exchange, company name, and the currency and unit its price is quoted in. It is shared by all users and holds no user data.
 - **Daily close**: the closing price of one listing on one trading date, kept for one year. It is shared by all users who track that listing.
 - **Source status** *(existing)*: the health and pause state of an external data source, already kept for the weather source. It gains an entry for the stocks source.

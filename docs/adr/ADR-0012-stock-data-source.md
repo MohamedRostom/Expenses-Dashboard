@@ -35,6 +35,10 @@ Rostom decided on 2026-12-19 to switch `widgets.stocks` on for every user in pre
 
 The budget is unchanged: each environment counts its own 20 calls a day, shared by all its users, so together they track about 14 listings plus searches. Once that share is used, adding a listing nobody tracks yet is refused (FR-016). EODHD counts calls per key, so each environment has its own key (Rostom, 2026-12-19, chosen over splitting one key's 20 calls with `STOCKS_DAILY_CALLS`): `PREVIEW_STOCKS_API_KEY`, `STAGING_STOCKS_API_KEY` and `PRODUCTION_STOCKS_API_KEY` each hold a different key.
 
+## Amendment 2026-12-19: one list per person, capped
+
+Each person's listings live in one list (`stock_list_entries`, migration 0022), managed on the Stocks tab, not in widget settings. The list is capped by `STOCKS_MAX_LISTINGS`, default 15 (Rostom's choice, plan T049). 15 sits inside one request's recommended 15 to 20 and is close to the 14 listings the 70 % budget share can track at 20 calls a day. Lowering the cap keeps existing lists: only adding is refused, with `list_full`.
+
 ## Consequences
 
 - No money is spent now. The widget works for one person within 20 calls a day (14 listings plus searches).

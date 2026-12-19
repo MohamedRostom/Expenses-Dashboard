@@ -13,7 +13,11 @@ The Stocks widget reads end-of-day closes from EODHD (ADR-0012). The server fetc
 
 Every call to EODHD (a search or a year of closes) is counted in `widget_source_usage` before it is made, and none is made once the day's count reaches `STOCKS_DAILY_CALLS`. Tracked listings may use at most 70 % of the budget, so adding a listing nobody tracks yet is refused with "can't be added right now" once that share is reached (FR-016); listings already tracked can always be added. Searches are cached for seven days.
 
-The `widgets.stocks_refresh` job runs hourly. It refreshes each tracked listing once a day, three hours after its exchange closes (16:00 New York for US, 16:30 London for LSE), weekends included, and marks a listing "no longer available" when EODHD answers 404, keeping its last closes. The daily `widgets.purge` job removes listings no widget has used for 30 days and closes older than 400 days.
+The `widgets.stocks_refresh` job runs hourly. It refreshes each tracked listing once a day, three hours after its exchange closes (16:00 New York for US, 16:30 London for LSE), weekends included, and marks a listing "no longer available" when EODHD answers 404, keeping its last closes. The daily `widgets.purge` job removes listings no person's list has held for 30 days and closes older than 400 days.
+
+## Per-person list and its cap
+
+Each person keeps one list on the Stocks tab, with at most `STOCKS_MAX_LISTINGS` companies. Empty or unset means 15; any other value must be a positive whole number, or the app refuses to start. Set it with `gh variable set STOCKS_MAX_LISTINGS --body 15`. The deploy workflows copy it onto staging, production and previews only when it is non-empty, and it takes effect on the next deploy. Keep it within one request's recommended 15 to 20 (the figure from the spec 008 plan; nothing else in the repo states EODHD's number). Lowering it never trims anyone's list: existing lists stay and only adding is refused with `list_full`. Cloudflare carries no `STOCKS_*` variables until the cut-over, so Workers use 15.
 
 ## When the source pauses
 

@@ -2,7 +2,7 @@
 
 Every price is an integer count of ten-thousandths of its quote unit ("units"). For example, $189.43 is `1894300` with unit `USD`, and 123.45p is `1234500` with unit `GBX`. Dates are ISO `YYYY-MM-DD` trading dates in the exchange's own calendar. Instants are `timestamptz`.
 
-## Shared store (migration `0021_stocks.sql`, numbered 0020 until spec 009 merged first, no user columns)
+## Shared store (migration `0021_stocks.sql`, numbered 0020 until spec 009 merged first; shared tables only, per-person data is in migrations 0022 and 0023 below)
 
 ### `stock_listings`
 
@@ -16,7 +16,7 @@ Every price is an integer count of ten-thousandths of its quote unit ("units"). 
 | `last_attempt_at` | timestamptz null | set on every refresh attempt; at most one attempt per refresh instant |
 | `last_ok_at` | timestamptz null | set when a refresh stores closes |
 | `gone_at` | timestamptz null | set when the source answers not found; cleared if it returns again |
-| `last_used_at` | timestamptz not null | bumped by the refresh job for each listing a widget references |
+| `last_used_at` | timestamptz not null | bumped by the refresh job for each listing a person's list holds |
 
 ### `stock_closes`
 
@@ -44,16 +44,24 @@ A refresh upserts the source's last 370 days. The purge deletes rows older than 
 
 A new source key, `eodhd`, has its own daily call count, which drives the budget (`STOCKS_DAILY_CALLS`, default 20), and its own failure streak.
 
-## Per-user data (existing `widgets` table)
+## Per-user data (migrations `0022_stock_list.sql` and `0023_stock_list_move.sql`)
 
-### Stocks widget settings (`widgets.settings` jsonb, kind `stocks`)
+The Stocks widget (kind `stocks`, in the existing `widgets` table) keeps no settings. Its figures are built from the person's list, and the period belongs to the person.
 
-```ts
-{ listings: string[]   // 0..4 listing ids, unique, in display order
-  period: '1W' | '1M' | '6M' | '1Y' }   // default '1M'
-```
+### `stock_list_entries`
 
-Validation, in `validateSettings`: every id matches `^[A-Z0-9.\-]{1,20}\.(US|LSE)$`, there are no duplicates, there are at most `STOCKS_CAP = 4`, the period is one of the four, and no other keys are allowed. A new id must exist in `stock_listings` or be fetchable at add time (FR-015). Capacity (FR-016): if the id is untracked and the tracked count is already at least `floor(STOCKS_DAILY_CALLS * 0.7)`, the request is refused with `409 limit_reached` and `details.reason = 'stocks_capacity'`.
+| Column | Type | Rule |
+|---|---|---|
+| `user_id` | uuid FK → `users.id` on delete cascade | PK with `listing_id`, so a listing appears once per person |
+| `listing_id` | text FK → `stock_listings.id` on delete cascade | indexed, for the refresh and purge jobs |
+| `position` | int not null | display order |
+| `added_at` | timestamptz not null | |
+
+`users.stocks_period` is text, not null, default `'1M'`, with a check in (`1W`, `1M`, `6M`, `1Y`).
+
+Validation, in the list service: every id matches `^[A-Z0-9.\-]{1,20}\.(US|LSE)$`, the count stays below `STOCKS_MAX_LISTINGS` (default 15) for a real addition (`409 list_full`; a request that adds nothing new answers 200 even if the list is above a lowered cap), a new id must exist in `stock_listings` or be fetchable at add time (FR-015), and capacity (FR-016) is unchanged: if the id is untracked and the tracked count is already at least `floor(STOCKS_DAILY_CALLS * 0.7)`, the request is refused with `409 limit_reached` and `details.reason = 'stocks_capacity'`. A second widget of a kind other than weather is refused with `409 kind_taken`.
+
+Migration 0023 moves each person's ids from their stocks widgets' `settings.listings` into the list. It skips ids no longer in `stock_listings` (purged), keeps the first occurrence of a repeat (by widget position, then place in the widget), and keeps at most 15 per person. It takes `stocks_period` from the person's first stocks widget when valid, then strips `listings` and `period` from every stocks widget's settings. Existing duplicate non-weather widgets stay in place; only new ones are refused.
 
 ## Wire shapes (`packages/contracts`)
 
@@ -68,16 +76,17 @@ Validation, in `validateSettings`: every id matches `^[A-Z0-9.\-]{1,20}\.(US|LSE
 ### `StocksFigures` (inside `GET /widgets`, kind `stocks`)
 
 ```ts
-{ period: '1W' | '1M' | '6M' | '1Y',
-  attribution: 'EODHD',
+{ attribution: 'EODHD',
   listings: Array<{
     id: string, ticker: string, exchange: 'US' | 'LSE', name: string, unit: 'USD' | 'GBP' | 'GBX',
     status: 'ok' | 'stale' | 'gone',
     asOf: string | null,          // latest trade_date
     fetchedAt: string | null,     // last_ok_at
-    closes: Array<[string, number]>   // [trade_date, close_units], oldest first, up to 1 year
+    closes: Array<[string, number]>   // [trade_date, close_units], oldest first; the widget gets the last two, the tab up to 1 year
   }> }
 ```
+
+`GET /stocks/list` (and the answer to `POST /stocks/list`) returns the same listings with `period`, `cap` and an optional `cause`; `PATCH /stocks/list` sets the period and `DELETE /stocks/list/:id` removes one.
 
 The widget-level `state` is `unavailable` when the flag is off or no key is set. It is `empty` with no listings, `stale` when any listing is stale, and `ready` otherwise. `cause` is `source_limit_reached` while the stocks pause is active, and `source_unreachable` when the `eodhd` failure streak has reached 3 or more. The widget-level `asOf` is the newest `asOf` across listings.
 
@@ -91,4 +100,4 @@ The widget-level `state` is `unavailable` when the flag is off or no key is set.
 
 ## Listing status transitions
 
-`ok → stale` when `now − last_ok_at > 30 h`, and back to `ok` on the next stored refresh. `ok`/`stale → gone` when the source answers 404; `gone → ok` if a later refresh succeeds. Any status leads to deletion when no widget references the listing and `last_used_at` is older than 30 days (purge job), and its closes cascade away.
+`ok → stale` when `now − last_ok_at > 30 h`, and back to `ok` on the next stored refresh. `ok`/`stale → gone` when the source answers 404; `gone → ok` if a later refresh succeeds. Any status leads to deletion when no person's list holds the listing and `last_used_at` is older than 30 days (purge job), and its closes cascade away.
