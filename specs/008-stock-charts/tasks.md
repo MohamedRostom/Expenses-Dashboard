@@ -161,3 +161,15 @@ Design: [stocks-tab-design.md](./stocks-tab-design.md), approved by Rostom on 20
 - [x] T054 Docs: DESIGN.md, the runbook (`STOCKS_MAX_LISTINGS`), ADR-0012 (the cap), spec.md FR-002, data-model.md, CHANGELOG and CLAUDE.md
 - [x] T055 Validate locally: lint, typecheck, unit, API (coverage at or above 85 %), `worker:build`, the OpenAPI check, e2e `ci` and `ci-stocks-failures`, and Lighthouse on `/`, `/settings` and `/stocks` (CLS stays 0 on `/`)
 - [x] T056 Rebase onto `origin/main`, push with `--force-with-lease`, watch PR #61, run `update-snapshots.yml` for the new baselines, commit them, push again (Rostom's instruction, 2026-12-19)
+
+## Phase 11: Second round of owner answers
+
+Design: [stocks-tab-design.md § Second round](./stocks-tab-design.md#second-round-2026-12-19-after-t056). Tests come first in every task. UI tasks run the design tools in CLAUDE.md. Nothing is pushed without Rostom's word; the visual baselines for the widget can only be re-recorded after a push.
+
+- [ ] T057 The tile's trading date (FR-013): `StockTile` shows the latest close's date under the close, and the stale note names it · `apps/web/src/components/widgets/StockTile.vue`
+- [ ] T058 The widget layout: from 1024 px the Stocks frame spans the widget row, and its tiles sit in one sideways-scrolling row with snapping (a focusable, labelled region). Below 1024 px, one company per line. Checked on the month view and Today at 360 and 1280. Lighthouse `/` with a four-listing widget is re-measured, with CLS staying 0 · `apps/web/src/components/widgets/{StocksWidget,StockTile,WidgetStrip}.vue`
+- [ ] T059 Undo on remove (D7): `useToast` gains a close callback that says whether Undo was pressed. The pending removals sit in a small module outside the view. Every board hides them, and they count toward the cap. The delete is sent when the toast closes without Undo. Fake-timer tests cover expiry, Undo, hovering past six seconds then Undo, an add during the window, and a reload during the window · `packages/ui/src/composables/useToast.ts`, `apps/web/src/views/StocksView.vue`, `apps/web/src/stores/` or `apps/web/src/utils/`
+- [ ] T060 The tab reloads by itself: a five-minute `GET /stocks/list` while visible, a reload on return, stopped on unmount, skipped while a write is in flight, with no source refresh call · `apps/web/src/views/StocksView.vue`
+- [ ] T061 e2e for the four changes (tile date, the layout at 360 and 1280 including axe on the scroller, undo, reload). The stocks mock rules hold · `tests/e2e/tests/widgets-stocks*.spec.ts`
+- [ ] T062 Docs: spec.md FR-013 note and new requirements for undo, layout and reload; DESIGN.md widget anatomy and tab undo; CHANGELOG; CLAUDE.md spec 008 line
+- [ ] T063 Validate locally: lint, typecheck, unit, e2e `ci` and `ci-stocks-failures` at `--workers=2`, Lighthouse `/` and `/stocks`. Then ask Rostom before any push; the visual job stays red until the widget baselines are re-recorded
