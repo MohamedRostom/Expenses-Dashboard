@@ -11,6 +11,11 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Changed
 
+- Stocks, second round (spec 008, T057–T061):
+  - Each widget tile shows its close's trading date.
+  - From 1024px the Stocks widget spans the widget row and its companies sit in one sideways-scrolling row. Below 1024px it shows one company per line.
+  - Removing a company on the Stocks tab can be undone from the toast for six seconds. The delete is sent only when the toast closes without Undo.
+  - The tab re-reads its list every five minutes and when it becomes visible again. The read uses stored closes, so it makes no extra source calls.
 - One widget per kind, except weather: Duplicate is offered on weather widgets only, the add sheet shows a taken kind as "Already on your dashboard", and a second widget of another kind answers `409 kind_taken`. Migration 0023 leaves existing duplicate non-weather widgets in place, and they keep working; only new duplicates are refused.
 - Widget cause banners now read "Data source unreachable. Showing the last reading." and "Data source limit reached. Showing the last reading.", naming the cause in the words spec 003 and spec 008 use.
 
