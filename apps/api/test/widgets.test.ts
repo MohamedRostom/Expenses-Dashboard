@@ -52,7 +52,8 @@ describe('widgets', () => {
     const u = await h.asUser('w-types@example.com');
     const { types } = await j(await u.get('/widgets/types'));
     expect(types.map((t: { kind: string }) => t.kind).sort()).toEqual(
-      ['currency', 'fixed_costs', 'spend_pace', 'sunrise', 'weather'].sort(),
+      // stocks is on by default since 2026-12-19 (migration 0020).
+      ['currency', 'fixed_costs', 'spend_pace', 'stocks', 'sunrise', 'weather'].sort(),
     );
     const weather = types.find((t: { kind: string }) => t.kind === 'weather');
     expect(weather).toMatchObject({ enabled: true, needsPlace: true });
