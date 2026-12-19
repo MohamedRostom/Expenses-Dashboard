@@ -9697,9 +9697,43 @@
               "required": ["month", "spent", "budgeted"],
               "additionalProperties": false
             }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "colour": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "months": {
+                  "minItems": 12,
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                }
+              },
+              "required": ["id", "name", "colour", "total", "months"],
+              "additionalProperties": false
+            }
           }
         },
-        "required": ["year", "currency", "months"],
+        "required": ["year", "currency", "months", "categories"],
         "additionalProperties": false
       }
     }

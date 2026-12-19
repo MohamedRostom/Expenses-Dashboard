@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { setGlobalFlag } from '@desk/db';
+import { categories, expenses, setGlobalFlag } from '@desk/db';
 import type { MailSource } from '@desk/connectors/panels';
 import { startHarness, type ApiClient, type Harness } from './harness.js';
 import { requestAs, unconfiguredNotionApp } from './unconfigured.js';
@@ -389,6 +389,37 @@ describe('ownership matrix', () => {
         }
       },
     );
+  });
+
+  it("GET /summary/year never lists user B's categories in user A's categories (spec 009)", async () => {
+    const [cat] = await harness.db
+      .insert(categories)
+      .values({ userId: userB.userId, name: 'B-only', colour: '#123456', budgetMinor: null })
+      .returning();
+    await harness.db.insert(expenses).values({
+      id: crypto.randomUUID(),
+      userId: userB.userId,
+      categoryId: cat!.id,
+      description: 'b spend',
+      expenseDate: '2026-04-01',
+      paidWith: 'card',
+      kind: 'variable',
+      amountOriginal: 900,
+      currencyOriginal: 'GBP',
+      rateToDefault: '1',
+      rateDate: '2026-04-01',
+      rateSource: 'none',
+      amountDefault: 900,
+      addedVia: 'dashboard',
+    });
+    const asB = (await (await userB.get('/summary/year?year=2026')).json()) as {
+      categories: { id: string }[];
+    };
+    expect(asB.categories.map((c) => c.id)).toContain(cat!.id);
+    const asA = (await (await userA.get('/summary/year?year=2026')).json()) as {
+      categories: { id: string }[];
+    };
+    expect(asA.categories.map((c) => c.id)).not.toContain(cat!.id);
   });
 
   describe('appearance (spec 006)', () => {

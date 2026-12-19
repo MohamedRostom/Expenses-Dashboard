@@ -7,6 +7,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 ### Added
 
 - Stocks widget (spec 008, ADR-0012): up to four US or London listings per widget, each with its latest end-of-day close in its own currency, the change since the previous close, and a line over 1W, 1M, 6M or 1Y with that period's change, high and low and a table of the closes. Closes come from EODHD, fetched by the server once a day per listing after its exchange closes and shared by every user (migration 0021); opening the page never calls the source. Weekend and holiday closes are not marked stale, a listing is stale only after 30 hours without a refresh, a source outage or limit keeps the last figures and names the cause, and a delisted listing stays with its last close marked "no longer available". Off unless `STOCKS_API_KEY` is set; `widgets.stocks` is on for every user once the key is there (runbook `docs/runbooks/widgets-stocks.md`).
+- Year view: a Bars | Line switch (spec 009, behind `charts.year_lines`, migration 0020, off by default). The line view draws Total and the year's top categories, each in its own category colour, with chips to switch lines on and off, a diamond on over-budget months, and a button per month that opens it; the choice is remembered per browser. `GET /summary/year` gains a per-category `categories` array.
 
 ### Changed
 

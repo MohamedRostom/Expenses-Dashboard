@@ -360,7 +360,7 @@ describe('block inventory (contracts/blocks.md)', () => {
         states: tokens(cells[3]!),
       };
     });
-  const charts = ['CategoryBars', 'PriceLine', 'TrendSparkline', 'YearBars'];
+  const charts = ['CategoryBars', 'PriceLine', 'TrendSparkline', 'YearBars', 'YearLines'];
   const dir = (b: string) => join(here, charts.includes(b) ? 'charts' : 'components');
 
   it('parses every inventory row', () => {

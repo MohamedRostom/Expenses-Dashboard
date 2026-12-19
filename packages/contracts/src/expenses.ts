@@ -129,6 +129,15 @@ export const YearSummary = z.object({
       budgeted: z.number().int(),
     }),
   ),
+  categories: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      colour: z.string(),
+      total: z.number().int(),
+      months: z.array(z.number().int()).length(12),
+    }),
+  ),
 });
 export type YearSummaryT = z.infer<typeof YearSummary>;
 
