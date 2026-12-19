@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The Stocks tab (spec 008): one glass panel per company on the person's list, four to a row at most. */
-import { computed, nextTick, onMounted, ref, useId } from 'vue';
-import { Button, Dialog, EmptyState, PanelFrame } from '@desk/ui';
+import { computed, nextTick, onMounted, onUnmounted, ref, useId } from 'vue';
+import { Button, Dialog, EmptyState, PanelFrame, useToast } from '@desk/ui';
 import type { ListingResultT, StocksBoardT, StocksPeriodT } from '@desk/contracts';
 import { ApiError } from '../api/client.js';
 import {
@@ -15,6 +15,9 @@ import { CAUSE_COPY } from '../components/widgets/cause-copy.js';
 import ListingPicker, { stocksWriteError } from '../components/widgets/ListingPicker.vue';
 import PeriodPicker from '../components/widgets/PeriodPicker.vue';
 import StockRow from '../components/widgets/StockRow.vue';
+import { markRemoved, reconcile, restore, sent, visible } from '../stores/stockRemovals.js';
+
+const POLL_MS = 5 * 60 * 1000;
 
 const board = ref<StocksBoardT | null>(null);
 const loadError = ref<PanelErrorKind | null>(null);
@@ -34,6 +37,7 @@ const noteId = `stocks-full-${useId()}`;
 const held = computed(() => board.value?.listings.length ?? 0);
 const cap = computed(() => board.value?.cap ?? 0);
 const full = computed(() => held.value >= cap.value);
+const shown = computed(() => visible(board.value?.listings ?? []));
 const heldIds = computed(() => board.value?.listings.map((l) => l.id) ?? []);
 
 /** Copy for a failed write, by the API's error code; only adds reuse the picker's add copy. */
@@ -43,14 +47,50 @@ function errorCopy(err: unknown, fallback: string, isAdd = false): string {
   return isAdd ? stocksWriteError(err) : fallback;
 }
 
+let unmounted = false;
+let pollHandle: ReturnType<typeof setTimeout> | null = null;
+
+/** Every board from the server goes through here, so a pending or just-sent removal stays hidden. */
+function setBoard(b: StocksBoardT) {
+  board.value = b;
+  reconcile(b.listings);
+}
+
+/** The tab re-reads the stored closes (GET /stocks/list, never a source call) while it is visible. */
+async function reload() {
+  if (document.visibilityState === 'hidden' || inflight > 0 || unmounted) return;
+  try {
+    const fresh = await getStockList();
+    if (inflight > 0 || unmounted) return; // a write started meanwhile: its settle reads the truth
+    setBoard(fresh);
+  } catch {
+    /* silent: keep the current board */
+  }
+}
+function tick() {
+  void reload();
+  pollHandle = setTimeout(tick, POLL_MS);
+}
+const onVisibility = () => {
+  if (document.visibilityState === 'visible') void reload();
+};
+
 onMounted(async () => {
   try {
     const b = await getStockList();
-    board.value = b;
+    setBoard(b);
     period.value = b.period;
   } catch (err) {
     loadError.value = toPanelErrorKind(err);
   }
+  if (unmounted) return;
+  pollHandle = setTimeout(tick, POLL_MS);
+  document.addEventListener('visibilitychange', onVisibility);
+});
+onUnmounted(() => {
+  unmounted = true;
+  if (pollHandle) clearTimeout(pollHandle);
+  document.removeEventListener('visibilitychange', onVisibility);
 });
 
 function openPicker() {
@@ -80,7 +120,7 @@ async function settle(onlyWrite: () => void) {
   try {
     const fresh = await getStockList();
     // A write that started meanwhile is not in this read yet: keep the view, and let the next settle re-read.
-    if (inflight === 0) board.value = fresh;
+    if (inflight === 0) setBoard(fresh);
     else writes++;
   } catch {
     writeError.value = "Couldn't refresh the list. Reload to see it.";
@@ -93,6 +133,7 @@ async function add(picked: ListingResultT[]) {
   writeError.value = '';
   begin();
   let result: StocksBoardT | null = null;
+  for (const l of picked) restore(l.id); // re-adding a company that was just removed
   try {
     result = await addToStockList(picked.map((l) => l.id));
   } catch (err) {
@@ -102,7 +143,7 @@ async function add(picked: ListingResultT[]) {
     pickerOpen.value = false;
   }
   await settle(() => {
-    if (result) board.value = result;
+    if (result) setBoard(result);
   });
 }
 
@@ -117,26 +158,79 @@ async function moveFocus(index: number) {
   target?.focus();
 }
 
-async function remove(id: string) {
+const toast = useToast();
+
+/** Remove hides the panel now and sends the DELETE when the undo toast closes without Undo. */
+function remove(id: string, event: MouseEvent) {
   writeError.value = '';
-  const before = board.value;
-  const index = before?.listings.findIndex((l) => l.id === id) ?? -1;
-  if (before) board.value = { ...before, listings: before.listings.filter((l) => l.id !== id) };
-  void moveFocus(index);
+  const name = board.value?.listings.find((l) => l.id === id)?.name ?? id;
+  const index = shown.value.findIndex((l) => l.id === id);
+  markRemoved(id);
+  const keyboard = event.detail === 0;
+  const toastId = toast.push(
+    `Removed ${name}`,
+    'info',
+    undefined,
+    () => restore(id),
+    (undone) => void closed(id, name, index, undone),
+  );
+  if (!keyboard) return void moveFocus(index);
+  // The toast is at the end of the tab order and closes on a timer, which the focus pauses.
+  void nextTick().then(() => {
+    const undo = document.querySelector<HTMLElement>(`[data-toast-undo="${toastId}"]`);
+    if (undo) undo.focus();
+    else void moveFocus(index);
+  });
+}
+
+/** Focus is lost (body) or still in the toast stack: send it back to the panels. */
+function focusLost() {
+  const a = document.activeElement;
+  return !a || a === document.body || !!a.closest('.desk-toast-stack');
+}
+
+async function closed(id: string, name: string, index: number, undone: boolean) {
+  if (undone) {
+    if (!unmounted && focusLost()) {
+      await nextTick();
+      viewEl.value?.querySelector<HTMLElement>(`[aria-label="Remove ${name}"]`)?.focus();
+    }
+    return;
+  }
+  if (unmounted) {
+    // Leaving the tab within the window still sends the delete; only a failure needs a voice.
+    try {
+      await removeFromStockList(id);
+      sent(id);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'not_found') return sent(id);
+      restore(id);
+      toast.push(`Failed to remove ${name}.`, 'critical');
+    }
+    return;
+  }
+  const moveOn = focusLost();
   begin();
   let failed = false;
   try {
     await removeFromStockList(id);
+    sent(id);
   } catch (err) {
     // 404: already removed elsewhere, so the panel stays gone.
-    if (!(err instanceof ApiError && err.code === 'not_found')) {
+    if (err instanceof ApiError && err.code === 'not_found') sent(id);
+    else {
       failed = true;
-      writeError.value = errorCopy(err, 'Failed to remove company.');
+      restore(id);
+      if (!unmounted) writeError.value = errorCopy(err, 'Failed to remove company.');
     }
   }
+  if (unmounted) return;
   await settle(() => {
-    if (failed && before) board.value = before;
+    if (!failed && board.value) {
+      setBoard({ ...board.value, listings: board.value.listings.filter((l) => l.id !== id) });
+    }
   });
+  if (moveOn && !unmounted && focusLost()) void moveFocus(index);
 }
 </script>
 
@@ -166,20 +260,20 @@ async function remove(id: string) {
       <p v-if="writeError" role="alert" class="desk-stocks-error">{{ writeError }}</p>
 
       <EmptyState
-        v-if="board.listings.length === 0"
+        v-if="shown.length === 0"
         title="No companies yet"
         description="Add a US or London company to follow its closing prices."
       />
       <template v-else>
         <ul class="desk-stocks-grid">
-          <StockRow v-for="l in board.listings" :key="l.id" :listing="l" :period="period">
+          <StockRow v-for="l in shown" :key="l.id" :listing="l" :period="period">
             <template #actions>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 :aria-label="`Remove ${l.name}`"
-                @click="remove(l.id)"
+                @click="remove(l.id, $event)"
               >
                 Remove
               </Button>

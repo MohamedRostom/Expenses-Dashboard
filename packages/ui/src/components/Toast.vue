@@ -26,7 +26,7 @@ function hold(id: number, key: 'hover' | 'focus', on: boolean) {
 }
 function undo(t: ToastMessage) {
   t.undo?.();
-  dismiss(t.id);
+  dismiss(t.id, true);
 }
 </script>
 
@@ -59,6 +59,7 @@ function undo(t: ToastMessage) {
           variant="ghost"
           size="sm"
           class="desk-toast-undo"
+          :data-toast-undo="t.id"
           @click.stop="undo(t)"
         >
           Undo

@@ -1,10 +1,12 @@
 import { createApp, defineComponent, h } from 'vue';
 import { createPinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Toast, useToast } from '@desk/ui';
 import type { StocksBoardT, StocksListingFiguresT } from '@desk/contracts';
 import { ApiError } from '../api/client.js';
 import { CAUSE_COPY } from '../components/widgets/cause-copy.js';
 import * as api from '../api/stocks.js';
+import { resetStockRemovals } from '../stores/stockRemovals.js';
 
 vi.mock('../api/stocks.js', () => ({
   getStockList: vi.fn(),
@@ -50,8 +52,21 @@ const board = (over: Partial<StocksBoardT> = {}): StocksBoardT => ({
   ...over,
 });
 
+// Timers are faked (setTimeout only): the undo toast waits 6 s and the tab polls every 5 min.
 const flush = async () => {
-  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 10; i++) await vi.advanceTimersByTimeAsync(0);
+};
+const elapse = async (ms: number) => {
+  await vi.advanceTimersByTimeAsync(ms);
+  await flush();
+};
+const UNDO_MS = 6000;
+// Element.click() has detail 0, which the view reads as keyboard activation; a pointer click has detail 1.
+const pointer = (el: Element) =>
+  el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+const setVisibility = (v: 'hidden' | 'visible') => {
+  Object.defineProperty(document, 'visibilityState', { value: v, configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
 };
 
 let app: ReturnType<typeof createApp> | undefined;
@@ -73,10 +88,18 @@ const button = (re: RegExp) =>
 const addButton = () => button(/Add company/);
 
 describe('StocksView', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks(); // also drops unused mockResolvedValueOnce values
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  });
   afterEach(() => {
     app?.unmount();
+    app = undefined;
     document.body.innerHTML = '';
+    useToast().toasts.splice(0);
+    resetStockRemovals();
+    delete (document as { visibilityState?: unknown }).visibilityState;
+    vi.useRealTimers();
   });
 
   it('shows a skeleton while loading', async () => {
@@ -168,6 +191,8 @@ describe('StocksView', () => {
     await mount();
     q<HTMLButtonElement>('[aria-label="Remove AAPL Inc"]')!.click();
     await flush();
+    expect(api.removeFromStockList).not.toHaveBeenCalled();
+    await elapse(UNDO_MS);
     expect(api.removeFromStockList).toHaveBeenCalledWith('AAPL.US');
     const items = document.body.querySelectorAll('ul.desk-stocks-grid > li');
     expect(items).toHaveLength(1);
@@ -192,9 +217,7 @@ describe('StocksView', () => {
   });
 
   it('a remove during an in-flight add ends with the added companies and without the removed one', async () => {
-    vi.mocked(api.getStockList)
-      .mockResolvedValueOnce(board({ cap: 5 }))
-      .mockResolvedValueOnce(board({ cap: 5, listings: [L('VOD', 'LSE'), L('MSFT')] }));
+    vi.mocked(api.getStockList).mockResolvedValueOnce(board({ cap: 5 }));
     let addDone!: (b: StocksBoardT) => void;
     vi.mocked(api.addToStockList).mockReturnValue(new Promise((r) => (addDone = r)));
     vi.mocked(api.removeFromStockList).mockResolvedValue();
@@ -207,6 +230,8 @@ describe('StocksView', () => {
     await flush();
     addDone(board({ cap: 5, listings: [L('AAPL'), L('VOD', 'LSE'), L('MSFT')] }));
     await flush();
+    expect(document.body.querySelector('ul.desk-stocks-grid')!.textContent).not.toContain('AAPL');
+    await elapse(UNDO_MS);
     const names = [...document.body.querySelectorAll('ul.desk-stocks-grid > li')].map(
       (li) => li.textContent,
     );
@@ -231,6 +256,7 @@ describe('StocksView', () => {
     await flush();
     q<HTMLButtonElement>('[aria-label="Remove VOD Inc"]')!.click();
     await flush();
+    await elapse(UNDO_MS);
     failFirst();
     await flush();
     const txt = [...document.body.querySelectorAll('ul.desk-stocks-grid > li')]
@@ -250,6 +276,7 @@ describe('StocksView', () => {
     await mount();
     q<HTMLButtonElement>('[aria-label="Remove AAPL Inc"]')!.click();
     await flush();
+    await elapse(UNDO_MS);
     expect(document.body.querySelectorAll('ul.desk-stocks-grid > li')).toHaveLength(2);
     const alert = q('[role="alert"]')?.textContent ?? '';
     expect(alert).toContain('Failed to remove company.');
@@ -269,9 +296,11 @@ describe('StocksView', () => {
     await mount();
     q<HTMLButtonElement>('[aria-label="Remove AAPL Inc"]')!.click();
     q<HTMLButtonElement>('[aria-label="Remove VOD Inc"]')!.click();
-    await flush(); // both settle; the re-read GET is now pending
+    await flush();
+    await elapse(UNDO_MS); // both deletes settle; the re-read GET is now pending
     q<HTMLButtonElement>('[aria-label="Remove MSFT Inc"]')!.click();
     await flush();
+    await elapse(UNDO_MS); // the third delete is in flight
     reread(board({ listings: [L('MSFT')] })); // stale: the server had not yet seen the third remove
     await flush();
     expect(document.body.querySelectorAll('ul.desk-stocks-grid > li')).toHaveLength(0);
@@ -286,6 +315,8 @@ describe('StocksView', () => {
     await mount();
     q<HTMLButtonElement>('[aria-label="Remove AAPL Inc"]')!.click();
     await flush();
+    await elapse(UNDO_MS);
+    expect(api.removeFromStockList).toHaveBeenCalledOnce();
     const txt = q('ul.desk-stocks-grid')!.textContent;
     expect(txt).not.toContain('AAPL Inc');
     expect(txt).toContain('VOD Inc');
@@ -300,15 +331,15 @@ describe('StocksView', () => {
     await mount();
     const rm = (n: string) => q<HTMLButtonElement>(`[aria-label="Remove ${n} Inc"]`)!;
     rm('VOD').focus();
-    rm('VOD').click();
+    pointer(rm('VOD'));
     await flush();
     expect(document.activeElement).toBe(rm('MSFT')); // next
     rm('MSFT').focus();
-    rm('MSFT').click();
+    pointer(rm('MSFT'));
     await flush();
     expect(document.activeElement).toBe(rm('AAPL')); // no next: previous
     rm('AAPL').focus();
-    rm('AAPL').click();
+    pointer(rm('AAPL'));
     await flush();
     expect(document.activeElement).toBe(addButton()); // none left
   });
@@ -348,5 +379,245 @@ describe('StocksView', () => {
       s.textContent?.includes(CAUSE_COPY.source_unreachable),
     );
     expect(line).toBeTruthy();
+  });
+
+  describe('undo on remove (T059)', () => {
+    const rmAapl = () => q<HTMLButtonElement>('[aria-label="Remove AAPL Inc"]')!;
+    const items = () => [...document.body.querySelectorAll('ul.desk-stocks-grid > li')];
+    function mountToast() {
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      createApp(Toast).mount(host);
+    }
+    beforeEach(() => {
+      vi.mocked(api.getStockList).mockResolvedValue(board());
+      vi.mocked(api.removeFromStockList).mockResolvedValue();
+    });
+
+    it('sends the delete only after six seconds', async () => {
+      await mount();
+      rmAapl().click();
+      await elapse(UNDO_MS - 1);
+      expect(api.removeFromStockList).not.toHaveBeenCalled();
+      expect(items()).toHaveLength(1);
+      await elapse(1);
+      expect(api.removeFromStockList).toHaveBeenCalledExactlyOnceWith('AAPL.US');
+    });
+
+    it('Undo sends nothing and puts the panel back in its place', async () => {
+      mountToast();
+      await mount();
+      rmAapl().click();
+      await flush();
+      expect(document.body.textContent).toContain('Removed AAPL Inc');
+      q<HTMLButtonElement>('[data-toast-undo]')!.click();
+      await elapse(UNDO_MS * 2);
+      expect(api.removeFromStockList).not.toHaveBeenCalled();
+      expect(items()[0]!.textContent).toContain('AAPL Inc');
+      expect(items()).toHaveLength(2);
+    });
+
+    it('hovering past six seconds and then Undo sends nothing', async () => {
+      mountToast();
+      await mount();
+      rmAapl().click();
+      await flush();
+      q('.desk-toast')!.dispatchEvent(new MouseEvent('mouseenter'));
+      await elapse(UNDO_MS * 3);
+      expect(api.removeFromStockList).not.toHaveBeenCalled();
+      q<HTMLButtonElement>('[data-toast-undo]')!.click();
+      await elapse(UNDO_MS * 2);
+      expect(api.removeFromStockList).not.toHaveBeenCalled();
+      expect(items()).toHaveLength(2);
+    });
+
+    it('an add during the window keeps the pending panel hidden', async () => {
+      vi.mocked(api.addToStockList).mockResolvedValue(
+        board({ listings: [L('AAPL'), L('VOD', 'LSE'), L('MSFT')] }),
+      );
+      await mount();
+      rmAapl().click();
+      await flush();
+      addButton()!.click();
+      await flush();
+      q<HTMLButtonElement>('[data-testid="pick"]')!.click();
+      await flush();
+      expect(
+        items()
+          .map((li) => li.textContent)
+          .join('|'),
+      ).not.toContain('AAPL Inc');
+      expect(items()).toHaveLength(2);
+    });
+
+    it('a reload during the window keeps the pending panel hidden', async () => {
+      await mount();
+      rmAapl().click();
+      await flush();
+      setVisibility('visible');
+      await flush();
+      expect(api.getStockList).toHaveBeenCalledTimes(2);
+      expect(items()).toHaveLength(1);
+    });
+
+    it('a view mounted afresh during the window hides it too, and the first delete still goes out', async () => {
+      await mount();
+      rmAapl().click();
+      await flush();
+      app!.unmount();
+      await mount();
+      expect(items()).toHaveLength(1);
+      expect(items()[0]!.textContent).toContain('VOD Inc');
+      await elapse(UNDO_MS);
+      expect(api.removeFromStockList).toHaveBeenCalledExactlyOnceWith('AAPL.US');
+    });
+
+    it('a pending removal still counts toward the cap', async () => {
+      vi.mocked(api.getStockList).mockResolvedValue(
+        board({ cap: 2, listings: [L('AAPL'), L('VOD', 'LSE')] }),
+      );
+      await mount();
+      rmAapl().click();
+      await flush();
+      expect(addButton()!.getAttribute('aria-disabled')).toBe('true');
+      await elapse(UNDO_MS);
+      expect(addButton()!.getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('a failed delete restores the panel and shows the error', async () => {
+      vi.mocked(api.removeFromStockList).mockRejectedValue(new ApiError('internal', 'x', 500));
+      await mount();
+      rmAapl().click();
+      await elapse(UNDO_MS);
+      expect(items()).toHaveLength(2);
+      expect(q('[role="alert"]')?.textContent).toContain('Failed to remove company.');
+    });
+
+    it('keyboard activation focuses Undo, and a pointer click does not', async () => {
+      mountToast();
+      await mount();
+      rmAapl().click(); // detail 0
+      await flush();
+      expect(document.activeElement).toBe(q('[data-toast-undo]'));
+      // Focus holds the timer: the toast is still there well past six seconds.
+      document.activeElement!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await elapse(UNDO_MS * 2);
+      expect(api.removeFromStockList).not.toHaveBeenCalled();
+    });
+
+    it('a pointer click does not move focus to Undo', async () => {
+      mountToast();
+      await mount();
+      pointer(rmAapl());
+      await flush();
+      expect(document.activeElement).not.toBe(q('[data-toast-undo]'));
+    });
+
+    it('after keyboard Undo, focus returns to the restored panel Remove', async () => {
+      mountToast();
+      await mount();
+      rmAapl().click();
+      await flush();
+      q<HTMLButtonElement>('[data-toast-undo]')!.click();
+      await flush();
+      expect(document.activeElement).toBe(rmAapl());
+    });
+
+    it('unmounted before the delete fires: it is still sent, and nothing throws', async () => {
+      await mount();
+      rmAapl().click();
+      await flush();
+      app!.unmount();
+      await elapse(UNDO_MS);
+      expect(api.removeFromStockList).toHaveBeenCalledExactlyOnceWith('AAPL.US');
+      expect(api.getStockList).toHaveBeenCalledOnce(); // no settle re-read
+    });
+
+    it('a delete that fails after unmount shows a critical toast and restores the id', async () => {
+      vi.mocked(api.removeFromStockList).mockRejectedValue(new ApiError('internal', 'x', 500));
+      await mount();
+      rmAapl().click();
+      await flush();
+      app!.unmount();
+      await elapse(UNDO_MS);
+      const t = useToast().toasts.find((m) => m.variant === 'critical');
+      expect(t?.text).toBe('Failed to remove AAPL Inc.');
+      await mount();
+      expect(items()).toHaveLength(2);
+    });
+  });
+
+  describe('the tab reloads by itself (T060)', () => {
+    const POLL = 5 * 60 * 1000;
+    beforeEach(() => {
+      vi.mocked(api.getStockList).mockResolvedValue(board());
+    });
+
+    it('reads the list again every five minutes', async () => {
+      await mount();
+      expect(api.getStockList).toHaveBeenCalledTimes(1);
+      await elapse(POLL);
+      expect(api.getStockList).toHaveBeenCalledTimes(2);
+      await elapse(POLL);
+      expect(api.getStockList).toHaveBeenCalledTimes(3);
+    });
+
+    it('applies what it reads without touching the chosen period', async () => {
+      await mount();
+      vi.mocked(api.setStocksPeriod).mockResolvedValue();
+      document.body
+        .querySelector<HTMLInputElement>('input[type=radio][value="6M"]')!
+        .dispatchEvent(new Event('change'));
+      await flush();
+      vi.mocked(api.getStockList).mockResolvedValue(board({ period: '1W', listings: [L('IBM')] }));
+      await elapse(POLL);
+      expect(document.body.querySelectorAll('ul.desk-stocks-grid > li')).toHaveLength(1);
+      expect(
+        document.body.querySelector('.desk-stock-period')?.previousElementSibling?.textContent,
+      ).toBe('6M');
+    });
+
+    it('skips a tick while a write is in flight', async () => {
+      vi.mocked(api.addToStockList).mockReturnValue(new Promise(() => {}));
+      await mount();
+      addButton()!.click();
+      await flush();
+      q<HTMLButtonElement>('[data-testid="pick"]')!.click();
+      await flush();
+      await elapse(POLL);
+      expect(api.getStockList).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips a tick while the tab is hidden, and re-reads on becoming visible', async () => {
+      await mount();
+      setVisibility('hidden');
+      await elapse(POLL);
+      expect(api.getStockList).toHaveBeenCalledTimes(1);
+      setVisibility('visible');
+      await flush();
+      expect(api.getStockList).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the board when a read fails', async () => {
+      await mount();
+      vi.mocked(api.getStockList).mockImplementation(() =>
+        Promise.reject(new ApiError('internal', 'x', 500)),
+      );
+      await elapse(POLL);
+      expect(document.body.querySelectorAll('ul.desk-stocks-grid > li')).toHaveLength(2);
+      expect(q('[role="alert"]')).toBeNull();
+    });
+
+    it('calls nothing after unmount, and never a write', async () => {
+      await mount();
+      app!.unmount();
+      await elapse(POLL * 2);
+      setVisibility('visible');
+      await flush();
+      expect(api.getStockList).toHaveBeenCalledTimes(1);
+      expect(api.addToStockList).not.toHaveBeenCalled();
+      expect(api.removeFromStockList).not.toHaveBeenCalled();
+      expect(api.setStocksPeriod).not.toHaveBeenCalled();
+    });
   });
 });

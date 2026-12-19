@@ -32,4 +32,19 @@ describe('useToast', () => {
     expect(toasts.find((t) => t.id === id)?.variant).toBe('info');
     dismiss(id);
   });
+
+  it('onClose runs once with undone=false on expiry, and not again on a later dismiss', () => {
+    vi.useFakeTimers();
+    try {
+      const { push, dismiss } = useToast();
+      const onClose = vi.fn();
+      const id = push('x', 'info', 1000, undefined, onClose);
+      vi.advanceTimersByTime(1000);
+      dismiss(id);
+      dismiss(id, true);
+      expect(onClose.mock.calls).toEqual([[false]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
