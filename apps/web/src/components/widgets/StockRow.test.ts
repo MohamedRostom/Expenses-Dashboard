@@ -175,6 +175,11 @@ describe('StockRow', () => {
     app.unmount();
   });
 
+  it('takes the glass fill: no background override on the panel root (R23)', () => {
+    expect(source).not.toMatch(/background:\s*none/);
+    expect(source).toContain('class="desk-stock-row surface"');
+  });
+
   it('names the company in an h2', async () => {
     const { el, app } = await mount(listing());
     expect(el.querySelector('h2.desk-stock-name')?.textContent).toBe('Apple Inc');

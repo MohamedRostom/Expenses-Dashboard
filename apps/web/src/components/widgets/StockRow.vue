@@ -105,7 +105,6 @@ const label = computed(() => {
   gap: var(--space-1);
   padding: var(--space-4);
   border-radius: var(--radius-xl);
-  background: none; /* as before: this scoped rule outranks .surface's fill */
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   list-style: none;
