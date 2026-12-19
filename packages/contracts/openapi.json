@@ -1146,6 +1146,74 @@
         }
       }
     },
+    "/stocks/list": {
+      "get": {
+        "summary": "Read my stock list",
+        "responses": {
+          "200": {
+            "description": "Read my stock list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StocksBoard"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add listings to my stock list",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StocksListAdd"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Add listings to my stock list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StocksBoard"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Set my stocks period",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StocksListPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "See specs/001-phased-product-baseline/contracts/api.md"
+          }
+        }
+      }
+    },
+    "/stocks/list/{id}": {
+      "delete": {
+        "summary": "Remove a listing from my stock list",
+        "responses": {
+          "default": {
+            "description": "See specs/001-phased-product-baseline/contracts/api.md"
+          }
+        }
+      }
+    },
     "/healthz/widgets": {
       "get": {
         "summary": "Widget source health probe",
@@ -2655,6 +2723,7 @@
           "place_not_found",
           "source_paused",
           "place_required",
+          "list_full",
           "feature_unavailable"
         ]
       },
@@ -2686,6 +2755,7 @@
                   "place_not_found",
                   "source_paused",
                   "place_required",
+                  "list_full",
                   "feature_unavailable"
                 ]
               },
@@ -5517,6 +5587,95 @@
         "required": ["account"],
         "additionalProperties": false
       },
+      "StocksBoard": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": ["1W", "1M", "6M", "1Y"]
+          },
+          "cap": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "attribution": {
+            "type": "string",
+            "const": "EODHD"
+          },
+          "listings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "ticker": {
+                  "type": "string"
+                },
+                "exchange": {
+                  "type": "string",
+                  "enum": ["US", "LSE"]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": ["USD", "GBP", "GBX"]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["ok", "stale", "gone"]
+                },
+                "asOf": {
+                  "type": ["string", "null"]
+                },
+                "fetchedAt": {
+                  "type": ["string", "null"]
+                },
+                "closes": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "ticker",
+                "exchange",
+                "name",
+                "unit",
+                "status",
+                "asOf",
+                "fetchedAt",
+                "closes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "cause": {
+            "type": "string",
+            "enum": ["source_unreachable", "source_limit_reached"]
+          }
+        },
+        "required": ["period", "cap", "attribution", "listings"],
+        "additionalProperties": false
+      },
       "StocksExchange": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string",
@@ -5600,6 +5759,34 @@
           }
         },
         "required": ["period", "attribution", "listings"],
+        "additionalProperties": false
+      },
+      "StocksListAdd": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["ids"],
+        "additionalProperties": false
+      },
+      "StocksListPatch": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": ["1W", "1M", "6M", "1Y"]
+          }
+        },
+        "required": ["period"],
         "additionalProperties": false
       },
       "StocksListingFigures": {

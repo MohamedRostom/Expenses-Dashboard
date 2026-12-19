@@ -14,6 +14,7 @@ import {
   type WidgetCauseT,
   type WidgetKindT,
   type StocksFiguresT,
+  type StocksListingFiguresT,
   type WidgetStateT,
 } from '@desk/contracts';
 import type { Forecast } from '@desk/connectors/open-meteo';
@@ -300,15 +301,13 @@ const fixed_costs: Builder = async (_db, _user, _widget, ctx) => {
 /** A listing is stale once 30 h pass without a stored refresh (spec 008 FR-013). */
 const STOCK_STALE_AFTER_MS = 30 * 3600_000;
 
-/** Spec 008: reads stock_listings and stock_closes only; never calls the source. */
-const stocks: Builder = async (db, _user, widget, ctx) => {
-  const { listings: ids = [], period = '1M' } = widget.settings as {
-    listings?: string[];
-    period?: StocksFiguresT['period'];
-  };
-  if (ids.length === 0) {
-    return { state: 'empty', figures: { period, attribution: 'EODHD', listings: [] } };
-  }
+/** The figures of the given listings, in the order of `ids`; an id with no row is skipped.
+ * Reads stock_listings and stock_closes only, never the source. */
+export async function listingFigures(
+  db: Db,
+  ids: string[],
+  now: Date,
+): Promise<StocksListingFiguresT[]> {
   const [rows, closeRows] = await Promise.all([
     db.select().from(stockListings).where(inArray(stockListings.id, ids)),
     db
@@ -318,13 +317,13 @@ const stocks: Builder = async (db, _user, widget, ctx) => {
       .orderBy(asc(stockCloses.tradeDate)),
   ]);
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const listings = ids.flatMap((id): StocksFiguresT['listings'] => {
+  const listings = ids.flatMap((id): StocksListingFiguresT[] => {
     const l = byId.get(id);
     if (!l) return []; // purged under the widget; the next edit drops it
     const closes = closeRows
       .filter((c) => c.listingId === id)
       .map((c): [string, number] => [c.tradeDate, c.closeUnits]);
-    const stale = !l.lastOkAt || ctx.now.getTime() - l.lastOkAt.getTime() > STOCK_STALE_AFTER_MS;
+    const stale = !l.lastOkAt || now.getTime() - l.lastOkAt.getTime() > STOCK_STALE_AFTER_MS;
     return [
       {
         id,
@@ -339,6 +338,19 @@ const stocks: Builder = async (db, _user, widget, ctx) => {
       },
     ];
   });
+  return listings;
+}
+
+/** Spec 008: reads stock_listings and stock_closes only; never calls the source. */
+const stocks: Builder = async (db, _user, widget, ctx) => {
+  const { listings: ids = [], period = '1M' } = widget.settings as {
+    listings?: string[];
+    period?: StocksFiguresT['period'];
+  };
+  if (ids.length === 0) {
+    return { state: 'empty', figures: { period, attribution: 'EODHD', listings: [] } };
+  }
+  const listings = await listingFigures(db, ids, ctx.now);
   const cause = await ctx.stocksCause();
   const newest = listings.reduce((m, l) => (l.asOf && l.asOf > m ? l.asOf : m), '');
   return {
@@ -348,6 +360,22 @@ const stocks: Builder = async (db, _user, widget, ctx) => {
     figures: { period, attribution: 'EODHD', listings },
   };
 };
+
+/** Why stocks data is not arriving, if it is not: the stocks pause, else the eodhd streak, else a
+ * spent budget. A stored pause is the source saying "limit"; an outage outranks a budget it may
+ * have eaten. */
+export async function stocksCause(
+  db: Db,
+  now: Date,
+  stocks?: Pick<StocksService, 'withinBudget'>,
+): Promise<WidgetCauseT | undefined> {
+  if (await pausedUntil(db, 'stocks', now)) return 'source_limit_reached';
+  const rows = (await db.execute(
+    sql`SELECT consecutive_failures AS n FROM widget_source_state WHERE source = 'eodhd'`,
+  )) as unknown as { n: number }[];
+  if ((rows[0]?.n ?? 0) >= FAILING_AFTER) return 'source_unreachable';
+  return stocks && !(await stocks.withinBudget()) ? 'source_limit_reached' : undefined;
+}
 
 const builders: Record<WidgetKindT, Builder> = {
   currency,
@@ -391,15 +419,7 @@ export async function figuresFor(
       return r?.d ?? null;
     }),
     pausedUntil: once(() => weatherPausedUntil(db, now)),
-    stocksCause: once(async () => {
-      // A stored pause is the source saying "limit"; an outage outranks a budget it may have eaten.
-      if (await pausedUntil(db, 'stocks', now)) return 'source_limit_reached';
-      const rows = (await db.execute(
-        sql`SELECT consecutive_failures AS n FROM widget_source_state WHERE source = 'eodhd'`,
-      )) as unknown as { n: number }[];
-      if ((rows[0]?.n ?? 0) >= FAILING_AFTER) return 'source_unreachable';
-      return stocks && !(await stocks.withinBudget()) ? 'source_limit_reached' : undefined;
-    }),
+    stocksCause: once(() => stocksCause(db, now, stocks)),
     rollups: once(() => monthRollups(db, user, month)),
     readings: once(async () => {
       const cells = new Map(

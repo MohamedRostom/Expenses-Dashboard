@@ -74,6 +74,7 @@ const stocks = env.STOCKS_API_KEY
   ? {
       source: new EodhdClient({ apiKey: env.STOCKS_API_KEY, baseUrl: env.STOCKS_API_BASE }),
       dailyCalls: env.STOCKS_DAILY_CALLS,
+      maxListings: env.STOCKS_MAX_LISTINGS,
     }
   : undefined;
 registerAllJobs({

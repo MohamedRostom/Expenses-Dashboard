@@ -11,7 +11,7 @@ import { ApiError } from '../lib/api-error.js';
 const PUBLIC_FLAGS = ['appearance.motion'];
 
 /** GET /currencies, GET /jobs/:id, GET /flags, GET /flags/public. */
-export function createMiscRoutes(db: Db) {
+export function createMiscRoutes(db: Db, stocksConfigured: boolean) {
   const app = new Hono<{ Variables: AppVariables }>();
 
   app.get('/currencies', (c) => {
@@ -39,6 +39,8 @@ export function createMiscRoutes(db: Db) {
   app.get('/flags', async (c) => {
     const user = requireAuth(c);
     const flags = await resolveAllFlags(db, user.id);
+    // No source key: the Stocks tab must hide even where the flag row is on.
+    if (!stocksConfigured) flags['widgets.stocks'] = false;
     const body: FlagsResponseT = { flags };
     return c.json(body);
   });

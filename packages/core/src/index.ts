@@ -64,6 +64,7 @@ export {
   WIDGET_LIMIT,
   CURRENCY_CAP,
   STOCKS_CAP,
+  isListingId,
   settingsDescriptor,
   validateSettings,
   type WidgetKind,

@@ -4,6 +4,7 @@ import {
   STOCKS_CAP,
   WIDGET_KINDS,
   WIDGET_LIMIT,
+  isListingId,
   settingsDescriptor,
   validateSettings,
 } from './settings.js';
@@ -48,6 +49,15 @@ describe('stocks settings', () => {
   });
   it('needs no place', () => {
     expect(settingsDescriptor('stocks').requiresPlace).toBe(false);
+  });
+});
+
+describe('isListingId', () => {
+  it('accepts a US or LSE listing id and nothing else', () => {
+    expect(isListingId('AAPL.US')).toBe(true);
+    expect(isListingId('VOD.LSE')).toBe(true);
+    expect(isListingId('AAPL')).toBe(false);
+    expect(isListingId('aapl.us')).toBe(false);
   });
 });
 

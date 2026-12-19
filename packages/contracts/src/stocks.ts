@@ -39,3 +39,22 @@ export const StocksFigures = z.object({
   listings: z.array(StocksListingFigures),
 });
 export type StocksFiguresT = z.infer<typeof StocksFigures>;
+
+/** GET /stocks/list, and the answer to POST /stocks/list. The cause is declared here, not imported
+ * from widgets.ts, which would make the two files import each other. */
+export const StocksBoard = z.object({
+  period: StocksPeriod,
+  cap: z.number().int().positive(),
+  attribution: z.literal('EODHD'),
+  listings: z.array(StocksListingFigures),
+  cause: z.enum(['source_unreachable', 'source_limit_reached']).optional(),
+});
+export type StocksBoardT = z.infer<typeof StocksBoard>;
+
+/** POST /stocks/list. The cap itself is enforced by the server. */
+export const StocksListAdd = z.object({ ids: z.array(z.string()).min(1).max(50) });
+export type StocksListAddT = z.infer<typeof StocksListAdd>;
+
+/** PATCH /stocks/list */
+export const StocksListPatch = z.object({ period: StocksPeriod });
+export type StocksListPatchT = z.infer<typeof StocksListPatch>;

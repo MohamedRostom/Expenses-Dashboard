@@ -1,5 +1,5 @@
 import { ALL_FLAGS } from '@desk/db';
-import { parseEnv } from '../src/env.js';
+import { parseEnv, parseWorkersBindings } from '../src/env.js';
 
 const required = {
   DATABASE_URL: 'postgres://x',
@@ -29,6 +29,7 @@ describe('parseEnv', () => {
       STANDARDS_ALLOW_PRIVATE_HOSTS: false,
       STOCKS_API_BASE: 'https://eodhd.com/api',
       STOCKS_DAILY_CALLS: 20,
+      STOCKS_MAX_LISTINGS: 15,
     });
   });
 
@@ -47,6 +48,38 @@ describe('parseEnv', () => {
       STOCKS_DAILY_CALLS: 20,
       STOCKS_API_KEY: 'k',
     });
+  });
+
+  it('STOCKS_MAX_LISTINGS: unset or empty gives 15, a positive integer is kept, anything else is refused', () => {
+    expect(parseEnv(required).STOCKS_MAX_LISTINGS).toBe(15);
+    expect(parseEnv({ ...required, STOCKS_MAX_LISTINGS: '' }).STOCKS_MAX_LISTINGS).toBe(15);
+    expect(parseEnv({ ...required, STOCKS_MAX_LISTINGS: '7' }).STOCKS_MAX_LISTINGS).toBe(7);
+    for (const bad of ['0', '-1', 'abc', '1.5']) {
+      expect(() => parseEnv({ ...required, STOCKS_MAX_LISTINGS: bad })).toThrow(
+        /STOCKS_MAX_LISTINGS/,
+      );
+    }
+  });
+
+  it('parseWorkersBindings treats STOCKS_MAX_LISTINGS the same way', () => {
+    const bindings = {
+      HYPERDRIVE: { connectionString: 'postgres://x' },
+      SESSIONS_KV: {},
+      APP_ORIGIN: 'https://app.test',
+      GIT_SHA: 'abc',
+    };
+    expect(parseWorkersBindings(bindings).STOCKS_MAX_LISTINGS).toBe(15);
+    expect(parseWorkersBindings({ ...bindings, STOCKS_MAX_LISTINGS: '' }).STOCKS_MAX_LISTINGS).toBe(
+      15,
+    );
+    expect(
+      parseWorkersBindings({ ...bindings, STOCKS_MAX_LISTINGS: '7' }).STOCKS_MAX_LISTINGS,
+    ).toBe(7);
+    for (const bad of ['0', '-1', 'abc', '1.5']) {
+      expect(() => parseWorkersBindings({ ...bindings, STOCKS_MAX_LISTINGS: bad })).toThrow(
+        /STOCKS_MAX_LISTINGS/,
+      );
+    }
   });
 
   it('refuses an empty DATABASE_URL and a non-numeric PORT, naming each', () => {

@@ -82,6 +82,28 @@ describe('migrations', () => {
     }
   });
 
+  // Migration 0022: the per-person stock list and the chosen period (spec 008 Stocks tab).
+  it('creates stock_list_entries and users.stocks_period with its check', async () => {
+    const url = container.getConnectionUri();
+    await runMigrations(url);
+    const sql = postgres(url);
+    try {
+      const tables = await sql`
+        SELECT table_name FROM information_schema.tables WHERE table_name = 'stock_list_entries'`;
+      expect(tables).toHaveLength(1);
+      const [u] = await sql`
+        INSERT INTO users (email, default_currency) VALUES ('period@example.com', 'GBP')
+        RETURNING id, stocks_period`;
+      expect(u!.stocks_period).toBe('1M');
+      await expect(
+        sql`UPDATE users SET stocks_period = '2Y' WHERE id = ${u!.id}`,
+      ).rejects.toMatchObject({ code: '23514' });
+      await sql`UPDATE users SET stocks_period = '1W' WHERE id = ${u!.id}`;
+    } finally {
+      await sql.end();
+    }
+  });
+
   // Migration 0017: Notion refresh token, nullable so existing connections stay valid.
   it('adds a nullable bytea notion_connections.refresh_token_enc', async () => {
     const url = container.getConnectionUri();

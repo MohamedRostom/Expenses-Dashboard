@@ -36,6 +36,7 @@ import { createPlacesService } from './services/places.js';
 import type { WeatherSource } from '@desk/connectors/open-meteo';
 import type { StockSource } from '@desk/connectors/stocks';
 import { createStocksService } from './services/stocks.js';
+import { createStockListService } from './services/stock-list.js';
 import { createHealthWidgetsRoutes } from './routes/health-widgets.js';
 import { createConnectionsRoutes } from './routes/connections.js';
 import { createTodayRoutes } from './routes/today.js';
@@ -89,7 +90,7 @@ export type AppDeps = {
   rates: RatesDep;
   weather: WeatherSource;
   /** Undefined until STOCKS_API_KEY is set (spec 008 FR-017): the stocks kind and /stocks/* are then off. */
-  stocks?: { source: StockSource; dailyCalls: number } | undefined;
+  stocks?: { source: StockSource; dailyCalls: number; maxListings: number } | undefined;
   jobs: JobsDep;
   clock: Clock;
   build: BuildInfo;
@@ -296,7 +297,7 @@ export function createApp(deps: AppDeps) {
     );
   }
 
-  app.route('/', createMiscRoutes(deps.db));
+  app.route('/', createMiscRoutes(deps.db, deps.stocks !== undefined));
   app.route('/', createSummaryRoutes(deps.db, deps.clock));
   app.route('/', createRatesRoutes(deps.db, deps.rates));
   app.route(
@@ -487,7 +488,21 @@ export function createApp(deps: AppDeps) {
   );
   // The free-tier budget is shared, so search is gated like the widget itself.
   app.use('/stocks/*', requireFlag(deps.db, 'widgets.stocks'));
-  app.route('/', createStocksRoutes(stocksService, deps.limiter));
+  app.route(
+    '/',
+    createStocksRoutes(
+      stocksService,
+      deps.limiter,
+      stocksService && deps.stocks
+        ? createStockListService({
+            db: deps.db,
+            stocks: stocksService,
+            clock: deps.clock,
+            maxListings: deps.stocks.maxListings,
+          })
+        : undefined,
+    ),
+  );
   app.route('/', createHealthWidgetsRoutes(deps.db, deps.clock));
 
   app.get('/healthz', async (c) => {

@@ -67,6 +67,7 @@ export function buildDeps(
             ...(env.STOCKS_API_BASE && { baseUrl: env.STOCKS_API_BASE }),
           }),
           dailyCalls: positiveInt(env.STOCKS_DAILY_CALLS, 20),
+          maxListings: env.STOCKS_MAX_LISTINGS ?? 15,
         }
       : undefined,
     jobs: jobRunner,

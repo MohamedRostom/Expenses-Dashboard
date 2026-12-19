@@ -13,6 +13,7 @@ export const CURRENCY_CAP = 6;
 export const STOCKS_CAP = 4;
 const PERIODS = ['1W', '1M', '6M', '1Y'];
 const LISTING_ID = /^[A-Z0-9.-]{1,20}\.(US|LSE)$/;
+export const isListingId = (id: string): boolean => LISTING_ID.test(id);
 
 export interface SettingsContext {
   defaultCurrency: string;
@@ -88,7 +89,7 @@ export function validateSettings(
       }
       const seen = new Set<string>();
       for (const id of listings as string[]) {
-        if (!LISTING_ID.test(id))
+        if (!isListingId(id))
           issues.push({ path: 'listings', message: `${id} is not a valid listing` });
         else if (seen.has(id)) issues.push({ path: 'listings', message: `${id} is listed twice` });
         seen.add(id);

@@ -305,4 +305,10 @@ export {
   type StocksListingFiguresT,
   StocksFigures,
   type StocksFiguresT,
+  StocksBoard,
+  type StocksBoardT,
+  StocksListAdd,
+  type StocksListAddT,
+  StocksListPatch,
+  type StocksListPatchT,
 } from './stocks.js';
