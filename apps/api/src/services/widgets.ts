@@ -248,8 +248,8 @@ export function createWidgetsService(
       if (!flags[`widgets.${body.kind}`] || (body.kind === 'stocks' && !stocks)) {
         throw new ApiError('not_found', 'This feature is not available', 404);
       }
-      // ponytail: count-then-insert can race two concurrent adds past the cap; the deferred
-      // unique (user_id, position) catches a position clash. Lock the user row if it matters.
+      // ponytail: count-then-insert can race two concurrent adds past the cap (or past kind_taken); the
+      // deferred unique (user_id, position) fails the second insert. Lock the user row if it matters.
       const row = await db.transaction(async (tx) => {
         const rows = await select(tx, user.id);
         let settings = body.settings;

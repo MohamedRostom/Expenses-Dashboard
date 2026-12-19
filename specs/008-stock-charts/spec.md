@@ -23,7 +23,7 @@ A user adds a Stocks widget to the Today page and types a company name or ticker
 2. **Given** the symbol search, **When** the user types a ticker or part of a company name, **Then** they see matching US and London listings, each with company name, ticker, exchange and quote currency.
 3. **Given** a widget with one listing, **When** it loads, **Then** it shows the latest close in the listing's own currency, the trading date of that close, the change since the previous close as an amount and a percentage with its direction, and a one-month line chart.
 4. **Given** a person whose list already holds the cap (15 by default), **When** they try to add another on the Stocks tab, **Then** the add is refused with `list_full` and the limit is shown. *Amended 2026-12-19: the first design refused a fifth listing in a four-listing widget.* See [stocks-tab-design.md](./stocks-tab-design.md).
-5. **Given** a widget holding a listing, **When** the user tries to add the same listing again, **Then** it is refused as already in the widget.
+5. **Given** a widget holding a listing, **When** the user tries to add the same listing again, **Then** it is refused as already in the widget. *Amended 2026-12-19: the list belongs to the person; adding a company already on the list is a no-op that answers 200.* See [stocks-tab-design.md](./stocks-tab-design.md).
 
 ---
 
@@ -64,7 +64,7 @@ On a Saturday the widget shows Friday's close and says so, without a warning. If
 ### Edge Cases
 
 - **No listings left**: a user removes every listing from a widget. The widget shows its empty state with a way to search, and is not deleted.
-- **Same company, two exchanges**: a company listed in both New York and London appears as two results, told apart by exchange and currency. A user may add both to one widget.
+- **Same company, two exchanges**: a company listed in both New York and London appears as two results, told apart by exchange and currency. A user may add both to one widget. *Amended 2026-12-19: both go on the person's one list, as two panels.* See [stocks-tab-design.md](./stocks-tab-design.md).
 - **Pence and pounds**: a London share quoted in pence shows as pence, for example "123.45p". One quoted in pounds shows as pounds. The unit is always named.
 - **Very small prices**: a share below one dollar or one penny shows up to four decimals so its movement is visible.
 - **Short history**: a listing with less history than the chosen period, such as a recent flotation, draws what exists and labels the period with its real start date.
@@ -83,7 +83,7 @@ On a Saturday the widget shows Friday's close and says so, without a warning. If
 
 Widget
 
-- **FR-001**: Users MUST be able to add, remove, reorder and duplicate a Stocks widget in the widget area, and it MUST follow every widget-area rule of spec 003 (FR-001 to FR-007): placement, the eight-widget cap, the loading, ready, empty, stale, error and unavailable states, keyboard and screen-reader use, read-only behaviour, ownership, and the operator switch.
+- **FR-001**: Users MUST be able to add, remove, reorder and duplicate a Stocks widget in the widget area, and it MUST follow every widget-area rule of spec 003 (FR-001 to FR-007): placement, the eight-widget cap, the loading, ready, empty, stale, error and unavailable states, keyboard and screen-reader use, read-only behaviour, ownership, and the operator switch. *Amended 2026-12-19: there is one Stocks widget per person, so Duplicate is not offered; add, remove and reorder stand.* See [stocks-tab-design.md](./stocks-tab-design.md).
 - **FR-002**: Each person MUST have one stock list, up to the cap (`STOCKS_MAX_LISTINGS`, default 15), managed on the Stocks tab. A listing appears once in a list. An addition beyond the cap is refused with the limit shown, and lowering the cap never trims an existing list. Users MUST be able to remove listings and change their order. The Stocks widget on the dashboard shows the list as tiles.
 - **FR-003**: Users MUST be able to find a listing by ticker or by part of a company name, from one character typed. Each result shows the company name, ticker, exchange and quote currency. Only listings on US exchanges and the London Stock Exchange are offered. A user MAY run at most 10 searches a minute; beyond that the search says to wait.
 - **FR-004**: For each listing the widget MUST show the company name and ticker, the latest close and its trading date, the change since the previous close as an amount and a percentage, and a line chart of daily closes over the selected period.

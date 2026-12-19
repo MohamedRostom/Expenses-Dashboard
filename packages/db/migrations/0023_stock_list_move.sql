@@ -22,4 +22,4 @@ FROM (SELECT DISTINCT ON (user_id) user_id, settings FROM widgets
       WHERE kind = 'stocks' ORDER BY user_id, position) w
 WHERE u.id = w.user_id AND w.settings->>'period' IN ('1W','1M','6M','1Y');
 --> statement-breakpoint
-UPDATE widgets SET settings = settings - 'listings' - 'period' WHERE kind = 'stocks';
+UPDATE widgets SET settings = settings - 'listings' - 'period' WHERE kind = 'stocks' AND jsonb_typeof(settings) = 'object';

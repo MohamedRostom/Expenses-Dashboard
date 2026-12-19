@@ -205,6 +205,14 @@ const routes: Row[] = [
       return await createStocksWidget(userB);
     },
   },
+  {
+    method: 'DELETE',
+    path: '/stocks/list/:id',
+    async createForeignId(userB) {
+      await putOnList(userB);
+      return 'AAPL.US';
+    },
+  },
 ];
 
 const CSV_MAPPING = {
@@ -267,13 +275,17 @@ async function createWidget(
   return widget;
 }
 
-/** A stocks widget for user B tracking AAPL.US; the listing is inserted directly so no source call is needed. */
-async function createStocksWidget(userB: ApiClient): Promise<string> {
+/** Puts AAPL.US on user B's Stocks list; the listing is inserted directly so no source call is needed. */
+async function putOnList(userB: ApiClient): Promise<void> {
   await db.execute(sql`INSERT INTO stock_listings (id, ticker, exchange, name, unit, last_ok_at)
     VALUES ('AAPL.US', 'AAPL', 'US', 'Apple', 'USD', now()) ON CONFLICT (id) DO NOTHING`);
   const { userId } = userB as ApiClient & { userId: string };
   await db.execute(sql`INSERT INTO stock_list_entries (user_id, listing_id, position)
     VALUES (${userId}, 'AAPL.US', 0) ON CONFLICT DO NOTHING`);
+}
+
+async function createStocksWidget(userB: ApiClient): Promise<string> {
+  await putOnList(userB);
   return (await createWidget(userB, { kind: 'stocks' })).id;
 }
 
@@ -364,6 +376,49 @@ describe('ownership matrix', () => {
     expect(JSON.parse(ta)).toEqual(JSON.parse(tb));
     expect(ta).not.toContain(userA.userId);
     expect(ta).not.toContain(userB.userId);
+  });
+
+  // Spec 008 Stocks tab: the list routes address the caller's own rows only.
+  describe('/stocks/list', () => {
+    const entries = async (userId: string) =>
+      (await db.execute(
+        sql`SELECT listing_id FROM stock_list_entries WHERE user_id = ${userId}`,
+      )) as unknown as { listing_id: string }[];
+    const clear = (userId: string) =>
+      db.execute(sql`DELETE FROM stock_list_entries WHERE user_id = ${userId}`);
+
+    it("DELETE /stocks/list/:id as user A leaves user B's entry in place", async () => {
+      await putOnList(userB);
+      await clear(userA.userId);
+      expect((await userA.delete('/stocks/list/AAPL.US')).status).toBe(404);
+      expect((await entries(userB.userId)).map((r) => r.listing_id)).toEqual(['AAPL.US']);
+    });
+
+    it("GET /stocks/list never shows user B's companies to user A", async () => {
+      await putOnList(userB);
+      await clear(userA.userId);
+      const res = await userA.get('/stocks/list');
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { listings: unknown[] }).listings).toEqual([]);
+    });
+
+    it("PATCH /stocks/list as user A leaves user B's period alone", async () => {
+      await db.execute(sql`UPDATE users SET stocks_period = '1M' WHERE id = ${userB.userId}`);
+      expect((await userA.patch('/stocks/list', { period: '1Y' })).status).toBe(204);
+      const rows = (await db.execute(
+        sql`SELECT stocks_period FROM users WHERE id = ${userB.userId}`,
+      )) as unknown as { stocks_period: string }[];
+      expect(rows[0]!.stocks_period).toBe('1M');
+    });
+
+    it("POST /stocks/list as user A never adds to user B's list", async () => {
+      await clear(userB.userId);
+      await clear(userA.userId);
+      await userA.get('/stocks/search?q=apple');
+      expect((await userA.post('/stocks/list', { ids: ['AAPL.US'] })).status).toBe(200);
+      expect(await entries(userB.userId)).toEqual([]);
+      expect((await entries(userA.userId)).map((r) => r.listing_id)).toEqual(['AAPL.US']);
+    });
   });
 
   // T013 / BUG-001: with Notion unconfigured every /notion/* route answers the same 503 to both

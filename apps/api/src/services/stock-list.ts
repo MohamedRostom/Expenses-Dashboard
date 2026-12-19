@@ -1,5 +1,5 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { stockListEntries, users, type Db } from '@desk/db';
+import { auditLog, stockListEntries, users, type Db } from '@desk/db';
 import type { StocksBoardT, StocksPeriodT } from '@desk/contracts';
 import { isListingId } from '@desk/core';
 import { ApiError } from '../lib/api-error.js';
@@ -62,6 +62,9 @@ export function createStockListService(deps: {
         throw new ApiError('list_full', 'Your list is full', 409, { cap: maxListings });
       }
       await stocks.ensureListings(fresh);
+      // ponytail: count-then-insert can race two adds past the cap; accepted, as the per-person cap
+      // does not guard the source budget (ensureListings' global count and the daily budget do) and
+      // the web's busy flag blocks double clicks.
       // ponytail: two concurrent adds can take the same position, and order then falls back to added_at; add a unique (user_id, position) constraint if order ever matters more.
       await db.transaction(async (tx) => {
         const [top] = await tx
@@ -78,21 +81,46 @@ export function createStockListService(deps: {
             })),
           )
           .onConflictDoNothing();
+        await tx.insert(auditLog).values({
+          userId: user.id,
+          actor: 'user',
+          action: 'stocks.list.add',
+          subject: user.id,
+          details: { ids: fresh }, // listing ids only, never prices
+        });
       });
     }
     return board(user);
   }
 
   async function remove(user: SessionUser, id: string): Promise<void> {
-    const gone = await db
-      .delete(stockListEntries)
-      .where(and(eq(stockListEntries.userId, user.id), eq(stockListEntries.listingId, id)))
-      .returning({ id: stockListEntries.listingId });
-    if (gone.length === 0) throw new ApiError('not_found', 'Listing not on your list', 404);
+    await db.transaction(async (tx) => {
+      const gone = await tx
+        .delete(stockListEntries)
+        .where(and(eq(stockListEntries.userId, user.id), eq(stockListEntries.listingId, id)))
+        .returning({ id: stockListEntries.listingId });
+      if (gone.length === 0) throw new ApiError('not_found', 'Listing not on your list', 404);
+      await tx.insert(auditLog).values({
+        userId: user.id,
+        actor: 'user',
+        action: 'stocks.list.remove',
+        subject: id,
+        details: { id },
+      });
+    });
   }
 
   async function setPeriod(user: SessionUser, period: StocksPeriodT): Promise<void> {
-    await db.update(users).set({ stocksPeriod: period }).where(eq(users.id, user.id));
+    await db.transaction(async (tx) => {
+      await tx.update(users).set({ stocksPeriod: period }).where(eq(users.id, user.id));
+      await tx.insert(auditLog).values({
+        userId: user.id,
+        actor: 'user',
+        action: 'stocks.period.set',
+        subject: user.id,
+        details: { period },
+      });
+    });
   }
 
   return { board, add, remove, setPeriod };

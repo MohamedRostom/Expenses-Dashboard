@@ -40,36 +40,6 @@ describe('StockRow', () => {
     app.unmount();
   });
 
-  it('change since the previous close carries arrow, sign and word, never colour alone (FR-004, FR-007)', async () => {
-    const { el, app } = await mount(listing());
-    const c = el.querySelector<HTMLElement>('.desk-stock-change')!;
-    // Latest 115.00 against the previous close 120.00: a fall of 5.00, 4.17 %.
-    expect(c.dataset.direction).toBe('down');
-    expect(c.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(c.textContent).not.toMatch(/[▲▼▬]/);
-    expect(c.textContent).toContain('down');
-    expect(c.textContent).toContain('-4.17 %');
-    expect(c.textContent).toContain('-$5.00 USD');
-    app.unmount();
-  });
-
-  it('rising change reads up with a plus sign', async () => {
-    const { el, app } = await mount(
-      listing({
-        closes: [
-          ['2026-12-03', 1_000_000],
-          ['2026-12-04', 1_100_000],
-        ],
-      }),
-    );
-    const c = el.querySelector<HTMLElement>('.desk-stock-change')!;
-    expect(c.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(c.textContent).not.toMatch(/[▲▼▬]/);
-    expect(c.textContent).toContain('up');
-    expect(c.textContent).toContain('+10.00 %');
-    app.unmount();
-  });
-
   it('the line is a labelled image naming period, first and last close, change and high and low (FR-006)', async () => {
     const { el, app } = await mount(listing());
     const label = el.querySelector('svg[role="img"]')!.getAttribute('aria-label')!;
@@ -143,23 +113,6 @@ describe('StockRow', () => {
     app.unmount();
   });
 
-  it('an unchanged day reads an icon and "unchanged"', async () => {
-    const { el, app } = await mount(
-      listing({
-        closes: [
-          ['2026-12-03', 1_000_000],
-          ['2026-12-04', 1_000_000],
-        ],
-      }),
-    );
-    const c = el.querySelector<HTMLElement>('.desk-stock-change')!;
-    expect(c.dataset.direction).toBe('unchanged');
-    expect(c.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(c.textContent).not.toMatch(/[▲▼▬]/);
-    expect(c.textContent).toContain('unchanged');
-    app.unmount();
-  });
-
   it('each table summary names its ticker', async () => {
     const { el, app } = await mount(listing());
     expect(el.querySelector('summary')?.textContent?.trim()).toBe('Table of AAPL closes');
@@ -216,41 +169,20 @@ describe('StockRow', () => {
     app.unmount();
   });
 
-  it('panel prop puts the glass class on the root', async () => {
-    const el = document.createElement('div');
-    const app = createApp(StockRow, { listing: listing(), period: '1M', panel: true });
-    app.mount(el);
-    await nextTick();
+  it('the root is a glass panel', async () => {
+    const { el, app } = await mount(listing());
     expect(el.firstElementChild!.classList.contains('surface')).toBe(true);
     app.unmount();
   });
 
-  it('without panel the root carries no glass class', async () => {
+  it('names the company in an h2', async () => {
     const { el, app } = await mount(listing());
-    expect(el.firstElementChild!.classList.contains('surface')).toBe(false);
+    expect(el.querySelector('h2.desk-stock-name')?.textContent).toBe('Apple Inc');
     app.unmount();
   });
 
-  const panelMount = async (over: Partial<StocksListingFiguresT> = {}) => {
-    const el = document.createElement('div');
-    const app = createApp(StockRow, { listing: listing(over), period: '1M', panel: true });
-    app.mount(el);
-    await nextTick();
-    return { el, app };
-  };
-
-  it('panel mode names the company in an h2; the widget keeps strong', async () => {
-    const p = await panelMount();
-    expect(p.el.querySelector('h2.desk-stock-name')?.textContent).toBe('Apple Inc');
-    p.app.unmount();
-    const w = await mount(listing());
-    expect(w.el.querySelector('h2')).toBeNull();
-    expect(w.el.querySelector('strong.desk-stock-name')).not.toBeNull();
-    w.app.unmount();
-  });
-
-  it('panel mode shows one headline change over the period under the close, and no daily pill', async () => {
-    const { el, app } = await panelMount();
+  it('shows one headline change over the period under the close, and no daily pill', async () => {
+    const { el, app } = await mount(listing());
     expect(el.querySelector('.desk-stock-change')).toBeNull();
     const h = el.querySelector('.desk-stock-headline')!;
     expect(h.querySelector('.desk-stock-plabel')?.textContent).toBe('1M');
@@ -261,7 +193,7 @@ describe('StockRow', () => {
   });
 
   it('the change breaks only between amount and percent', async () => {
-    const { el, app } = await panelMount();
+    const { el, app } = await mount(listing());
     const nw = [...el.querySelectorAll('.desk-stock-headline .desk-stock-nw')].map((n) =>
       n.textContent!.replace(/\s+/g, ' ').trim(),
     );

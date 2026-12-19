@@ -256,6 +256,63 @@ describe('StocksView', () => {
     expect(alert).not.toContain('Search for the stock');
   });
 
+  it('a remove started while the re-read GET is pending stays removed (F3)', async () => {
+    vi.mocked(api.getStockList).mockResolvedValueOnce(
+      board({ listings: [L('AAPL'), L('VOD', 'LSE'), L('MSFT')] }),
+    );
+    let reread!: (b: StocksBoardT) => void;
+    vi.mocked(api.getStockList).mockReturnValueOnce(new Promise((r) => (reread = r)));
+    vi.mocked(api.getStockList).mockResolvedValueOnce(board({ listings: [] })); // the next settle's read
+    vi.mocked(api.removeFromStockList).mockResolvedValueOnce().mockResolvedValueOnce();
+    let third!: () => void;
+    vi.mocked(api.removeFromStockList).mockReturnValueOnce(new Promise<void>((r) => (third = r)));
+    await mount();
+    q<HTMLButtonElement>('[aria-label="Remove AAPL Inc"]')!.click();
+    q<HTMLButtonElement>('[aria-label="Remove VOD Inc"]')!.click();
+    await flush(); // both settle; the re-read GET is now pending
+    q<HTMLButtonElement>('[aria-label="Remove MSFT Inc"]')!.click();
+    await flush();
+    reread(board({ listings: [L('MSFT')] })); // stale: the server had not yet seen the third remove
+    await flush();
+    expect(document.body.querySelectorAll('ul.desk-stocks-grid > li')).toHaveLength(0);
+    third();
+    await flush();
+    expect(document.body.querySelectorAll('ul.desk-stocks-grid > li')).toHaveLength(0);
+  });
+
+  it('a remove answered 404 (gone elsewhere) keeps the panel gone and shows no error (F4)', async () => {
+    vi.mocked(api.getStockList).mockResolvedValue(board());
+    vi.mocked(api.removeFromStockList).mockRejectedValue(new ApiError('not_found', 'gone', 404));
+    await mount();
+    q<HTMLButtonElement>('[aria-label="Remove AAPL Inc"]')!.click();
+    await flush();
+    const txt = q('ul.desk-stocks-grid')!.textContent;
+    expect(txt).not.toContain('AAPL Inc');
+    expect(txt).toContain('VOD Inc');
+    expect(q('[role="alert"]')).toBeNull();
+  });
+
+  it('after a remove, focus moves to the next panel Remove, else the previous, else Add company (F5)', async () => {
+    vi.mocked(api.getStockList).mockResolvedValue(
+      board({ listings: [L('AAPL'), L('VOD', 'LSE'), L('MSFT')] }),
+    );
+    vi.mocked(api.removeFromStockList).mockResolvedValue();
+    await mount();
+    const rm = (n: string) => q<HTMLButtonElement>(`[aria-label="Remove ${n} Inc"]`)!;
+    rm('VOD').focus();
+    rm('VOD').click();
+    await flush();
+    expect(document.activeElement).toBe(rm('MSFT')); // next
+    rm('MSFT').focus();
+    rm('MSFT').click();
+    await flush();
+    expect(document.activeElement).toBe(rm('AAPL')); // no next: previous
+    rm('AAPL').focus();
+    rm('AAPL').click();
+    await flush();
+    expect(document.activeElement).toBe(addButton()); // none left
+  });
+
   it.each([
     ['list_full', {}, 409, 'Your list is full'],
     ['limit_reached', { reason: 'stocks_capacity' }, 429, "can't be added right now"],

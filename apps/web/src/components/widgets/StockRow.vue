@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { StocksListingFiguresT, StocksPeriodT } from '@desk/contracts';
-import { change, formatPercent, formatPrice, periodStats, slicePeriod } from '@desk/core';
+import { formatPercent, formatPrice, periodStats, slicePeriod } from '@desk/core';
 import { PriceLine } from '@desk/ui';
 import DirectionIcon from './DirectionIcon.vue';
 
 const props = defineProps<{
   listing: StocksListingFiguresT;
   period: StocksPeriodT;
-  panel?: boolean;
 }>();
 
 const price = (u: number) => formatPrice(u, props.listing.unit);
@@ -23,11 +22,6 @@ const since = computed(() => {
   return first && slice.value[0] === first ? first[0] : null;
 });
 const latest = computed(() => props.listing.closes.at(-1) ?? null);
-// Since the previous close, over the whole history rather than the plotted period.
-const day = computed(() => {
-  const c = props.listing.closes;
-  return c.length < 2 ? null : change(c[c.length - 2]![1], c[c.length - 1]![1]);
-});
 type Chg = { units: number; bp: number };
 const amount = (c: Chg) =>
   `${c.units < 0 ? '-' : c.units > 0 ? '+' : ''}${price(Math.abs(c.units))}`;
@@ -43,10 +37,9 @@ const label = computed(() => {
 </script>
 
 <template>
-  <li class="desk-stock-row" :class="{ surface: panel, 'desk-stock-row--panel': panel }">
+  <li class="desk-stock-row surface">
     <div class="desk-stock-top">
-      <h2 v-if="panel" class="desk-stock-name">{{ listing.name }}</h2>
-      <strong v-else class="desk-stock-name">{{ listing.name }}</strong>
+      <h2 class="desk-stock-name">{{ listing.name }}</h2>
       <span class="desk-stock-ticker">{{ listing.ticker }} · {{ listing.exchange }}</span>
       <span class="desk-stock-actions"><slot name="actions" /></span>
     </div>
@@ -59,17 +52,9 @@ const label = computed(() => {
       <div class="desk-stock-quote">
         <span class="desk-stock-close">{{ price(latest[1]) }}</span>
         <span class="desk-stock-date">{{ listing.asOf }}</span>
-        <span v-if="day && !panel" class="desk-stock-change" :data-direction="day.direction">
-          <span class="desk-stock-nw">
-            <DirectionIcon :direction="day.direction" />
-            {{ day.direction }} {{ amount(day) }}
-          </span>
-          {{ ' ' }}
-          <span class="desk-stock-nw">{{ pct(day) }}</span>
-        </span>
       </div>
-      <!-- Panels carry one headline change, over the chosen period, under the close. -->
-      <p v-if="panel && stats?.change" class="desk-stock-headline">
+      <!-- One headline change, over the chosen period, under the close. -->
+      <p v-if="stats?.change" class="desk-stock-headline">
         <span class="desk-stock-plabel">{{ period }}</span>
         <span class="desk-stock-period" :data-direction="stats.change.direction">
           <span class="desk-stock-nw">
@@ -88,19 +73,6 @@ const label = computed(() => {
         <dd>{{ price(stats.high) }}</dd>
         <dt>Low</dt>
         <dd>{{ price(stats.low) }}</dd>
-        <template v-if="stats.change && !panel">
-          <dt>{{ period }}</dt>
-          <dd class="desk-stock-period" :data-direction="stats.change.direction">
-            <span class="desk-stock-nw">
-              <DirectionIcon :direction="stats.change.direction" />
-              {{ stats.change.direction }} {{ amount(stats.change) }}
-            </span>
-            {{ ' ' }}
-            <span class="desk-stock-nw">{{ pct(stats.change) }}</span>
-            {{ ' ' }}
-            <span v-if="since" class="desk-stock-since">since {{ since }}</span>
-          </dd>
-        </template>
       </dl>
       <details class="desk-stock-table">
         <summary>Table of {{ listing.ticker }} closes</summary>
@@ -131,41 +103,42 @@ const label = computed(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-field);
-  background: color-mix(in srgb, var(--color-fg) 5%, transparent);
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+  background: none; /* as before: this scoped rule outranks .surface's fill */
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   list-style: none;
 }
-.desk-stock-row--panel {
-  padding: var(--space-4);
-  border-radius: var(--radius-xl);
-  background: none;
-}
-/* Panel header: name and Remove on row one at every width, the ticker under the name. */
-.desk-stock-row--panel .desk-stock-top {
+/* Header: name and Remove on row one at every width, the ticker under the name. */
+.desk-stock-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 0 var(--space-2);
 }
-.desk-stock-row--panel .desk-stock-name {
+.desk-stock-name {
   margin: 0;
   font-size: inherit;
   line-height: inherit;
   font-weight: 700;
 }
-.desk-stock-row--panel .desk-stock-actions {
+.desk-stock-actions {
   grid-column: 2;
   grid-row: 1;
   justify-self: end;
   /* The ghost button's own side padding would otherwise float it in from the panel edge. */
   margin-inline-end: calc(var(--space-3) * -1);
 }
-.desk-stock-row--panel .desk-stock-ticker {
+.desk-stock-actions:empty {
+  display: none;
+}
+.desk-stock-ticker {
   grid-column: 1 / -1;
-  margin-inline-start: 0;
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-fg-muted);
   white-space: nowrap;
 }
 .desk-stock-nw {
@@ -187,24 +160,6 @@ const label = computed(() => {
   text-transform: uppercase;
   color: var(--color-fg-muted);
 }
-.desk-stock-actions {
-  flex: none;
-}
-.desk-stock-actions:empty {
-  display: none;
-}
-.desk-stock-top {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-.desk-stock-ticker {
-  margin-inline-start: auto;
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  color: var(--color-fg-muted);
-}
 .desk-stock-note {
   margin: 0;
   color: var(--color-fg-muted);
@@ -219,21 +174,12 @@ const label = computed(() => {
   font-size: var(--text-lg);
   font-weight: 600;
 }
-.desk-stock-date,
-.desk-stock-change {
-  font-size: var(--text-xs);
-}
-.desk-stock-change {
-  padding-inline: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-}
 .desk-stock-date {
+  font-size: var(--text-xs);
   color: var(--color-fg-muted);
 }
 .desk-stock-close,
 .desk-stock-date,
-.desk-stock-change,
 .desk-stock-range,
 .desk-stock-table td {
   font-family: var(--font-mono);
@@ -253,10 +199,6 @@ const label = computed(() => {
 }
 .desk-stock-range dd {
   margin: 0;
-}
-/* The period change runs to the end of the line, so a start date never squeezes the figures. */
-.desk-stock-period {
-  grid-column: 2 / -1;
 }
 .desk-stock-since {
   color: var(--color-fg-muted);

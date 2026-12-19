@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The Stocks tab (spec 008): one glass panel per company on the person's list, four to a row at most. */
-import { computed, onMounted, ref, useId } from 'vue';
+import { computed, nextTick, onMounted, ref, useId } from 'vue';
 import { Button, Dialog, EmptyState, PanelFrame } from '@desk/ui';
 import type { ListingResultT, StocksBoardT, StocksPeriodT } from '@desk/contracts';
 import { ApiError } from '../api/client.js';
@@ -22,6 +22,7 @@ const period = ref<StocksPeriodT>('1M');
 const writeError = ref('');
 const busy = ref(false);
 const pickerOpen = ref(false);
+const viewEl = ref<HTMLElement | null>(null);
 // Writes in flight. When the last one settles the view must equal the server's list: one write that
 // succeeded already tells us how (an add returns the board, a remove was applied optimistically);
 // anything else (overlap, or a failure) is settled by reading the list once. GET /stocks/list reads
@@ -77,7 +78,10 @@ async function settle(onlyWrite: () => void) {
   writes = 0;
   if (solo) return onlyWrite();
   try {
-    board.value = await getStockList();
+    const fresh = await getStockList();
+    // A write that started meanwhile is not in this read yet: keep the view, and let the next settle re-read.
+    if (inflight === 0) board.value = fresh;
+    else writes++;
   } catch {
     writeError.value = "Couldn't refresh the list. Reload to see it.";
   }
@@ -102,17 +106,33 @@ async function add(picked: ListingResultT[]) {
   });
 }
 
+/** The removed panel's Remove button is gone: focus the next panel's, else the previous one's, else Add company. */
+async function moveFocus(index: number) {
+  await nextTick();
+  const removes = viewEl.value?.querySelectorAll<HTMLElement>('.desk-stocks-grid li button') ?? [];
+  const target =
+    removes[index] ??
+    removes[index - 1] ??
+    viewEl.value?.querySelector<HTMLElement>('.desk-stocks-add-btn');
+  target?.focus();
+}
+
 async function remove(id: string) {
   writeError.value = '';
   const before = board.value;
+  const index = before?.listings.findIndex((l) => l.id === id) ?? -1;
   if (before) board.value = { ...before, listings: before.listings.filter((l) => l.id !== id) };
+  void moveFocus(index);
   begin();
   let failed = false;
   try {
     await removeFromStockList(id);
   } catch (err) {
-    failed = true;
-    writeError.value = errorCopy(err, 'Failed to remove company.');
+    // 404: already removed elsewhere, so the panel stays gone.
+    if (!(err instanceof ApiError && err.code === 'not_found')) {
+      failed = true;
+      writeError.value = errorCopy(err, 'Failed to remove company.');
+    }
   }
   await settle(() => {
     if (failed && before) board.value = before;
@@ -121,7 +141,7 @@ async function remove(id: string) {
 </script>
 
 <template>
-  <main class="desk-stocks-view">
+  <main ref="viewEl" class="desk-stocks-view">
     <PanelFrame v-if="loadError" kind="error" :code="loadError" title="Stocks" />
     <PanelFrame v-else-if="!board" kind="loading" title="Stocks" />
     <template v-else>
@@ -152,7 +172,7 @@ async function remove(id: string) {
       />
       <template v-else>
         <ul class="desk-stocks-grid">
-          <StockRow v-for="l in board.listings" :key="l.id" :listing="l" :period="period" panel>
+          <StockRow v-for="l in board.listings" :key="l.id" :listing="l" :period="period">
             <template #actions>
               <Button
                 type="button"

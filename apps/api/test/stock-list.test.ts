@@ -122,6 +122,31 @@ describe('the stock list routes', () => {
     expect((await j(await b.get('/stocks/list'))).period).toBe('1M');
   });
 
+  it('audits each write for the caller only, and a no-op add leaves no row (FR-020)', async () => {
+    const u = await flagged('sl-audit@example.com');
+    const other = await flagged('sl-audit-other@example.com');
+    await searched(u);
+    const rows = async (userId: string) =>
+      (await h.db.execute(
+        sql`SELECT action, subject, details FROM audit_log WHERE user_id = ${userId} AND action LIKE 'stocks.%' ORDER BY created_at`,
+      )) as unknown as { action: string; subject: string; details: Record<string, unknown> }[];
+    await u.post('/stocks/list', { ids: ['AAPL.US', 'VOD.LSE'] });
+    await u.post('/stocks/list', { ids: ['AAPL.US'] });
+    await u.delete('/stocks/list/AAPL.US');
+    await u.delete('/stocks/list/AAPL.US');
+    await u.patch('/stocks/list', { period: '6M' });
+    const got = await rows(u.userId);
+    expect(got.map((r) => r.action)).toEqual([
+      'stocks.list.add',
+      'stocks.list.remove',
+      'stocks.period.set',
+    ]);
+    expect(got[0]!.details).toEqual({ ids: ['AAPL.US', 'VOD.LSE'] });
+    expect(got[1]!.details).toEqual({ id: 'AAPL.US' });
+    expect(got[2]!.details).toEqual({ period: '6M' });
+    expect(await rows(other.userId)).toEqual([]);
+  });
+
   it('answers 401 to every route without a session', async () => {
     for (const [method, path] of [
       ['GET', '/stocks/list'],
@@ -176,6 +201,17 @@ describe('the stock list cap', () => {
     expect(body.error!.code).toBe('list_full');
     expect(body.error!.details!.cap).toBe(2);
     expect(h.stocksFake.calls).toEqual({ search: 0, history: 0 });
+  });
+
+  it('at exactly the cap: a new id is list_full, an id already held is a 200', async () => {
+    const u = await h.asUser('sl-atcap@example.com');
+    await seed(h, u.userId, ['AAPL.US', 'VOD.LSE']);
+    const full = await u.post('/stocks/list', { ids: ['MSFT.US'] });
+    expect(full.status).toBe(409);
+    expect((await j(full)).error!.code).toBe('list_full');
+    const held = await u.post('/stocks/list', { ids: ['AAPL.US'] });
+    expect(held.status).toBe(200);
+    expect(ids(await j(held))).toEqual(['AAPL.US', 'VOD.LSE']);
   });
 });
 
