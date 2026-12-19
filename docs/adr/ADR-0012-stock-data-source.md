@@ -1,6 +1,6 @@
 # ADR-0012: EODHD as the stock price source, owner-only until licensed
 
-**Status:** Accepted 2026-12-05.
+**Status:** Accepted 2026-12-05. Amended 2026-12-19 (on for everyone).
 **Date:** 2026-12-04
 **Deciders:** Rostom (owner).
 **Relates to:** ADR-0002 (providers), ADR-0005 (weather source, same shape), ADR-0010 (in-process cache), `specs/008-stock-charts/spec.md`, `specs/008-stock-charts/research.md` R1–R2
@@ -28,6 +28,12 @@ One of these must be true, and recorded here, before `widgets.stocks` is switche
 1. EODHD confirms in writing that a free-tier key may serve a public multi-user app with server-side daily caching (support@eodhistoricaldata.com), or
 2. a paid EODHD plan is bought (about $20 a month per the research), and `STOCKS_DAILY_CALLS` is raised to its limit, or
 3. the source is swapped behind `StockSource` (Twelve Data Grow, about $29 a month, is the runner-up, but its London coverage is unconfirmed), with a new ADR.
+
+## Amendment 2026-12-19: on for everyone
+
+Rostom decided on 2026-12-19 to switch `widgets.stocks` on for every user in preview, staging and production, before any of the three conditions above held, accepting that EODHD has not confirmed a free-tier key may serve a multi-user app. Migration 0020 sets the flag's `default_on` to true; a per-user override can still switch it off. Condition 1, an email to EODHD support, costs nothing and would settle the licensing question.
+
+The budget is unchanged: each environment counts its own 20 calls a day, shared by all its users, so together they track about 14 listings plus searches. Once that share is used, adding a listing nobody tracks yet is refused (FR-016). EODHD counts calls per key, so each environment needs its own key, or `STOCKS_DAILY_CALLS` values that add up to 20 if they share one.
 
 ## Consequences
 

@@ -24,6 +24,11 @@ jobs:
       - run: for f in currency weather sunrise spend_pace fixed_costs; do pnpm flags set "widgets.$f" --global on; done
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # widgets.stocks is on by default since migration 0020; the add-widget sheet baseline lists the
+      # five kinds above, so the stack keeps it off here.
+      - run: pnpm flags set "widgets.stocks" --global off
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       # Spec 007 T038: the Event horizon still frame and its Settings option are in the baselines.
       - run: pnpm flags set "appearance.event_horizon" --global on
         env:
