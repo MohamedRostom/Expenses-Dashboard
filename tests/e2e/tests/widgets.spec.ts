@@ -356,7 +356,6 @@ test('settings refuse the default currency and a seventh code with a message', a
   await expect(dialog.getByRole('checkbox', { name: /^GBP/ })).toBeDisabled();
   await expect(dialog.getByRole('checkbox', { name: /^NZD/ })).toBeDisabled();
   await expect(dialog.getByText(/up to six currencies/i)).toBeVisible();
-  await expect(dialog.getByRole('button', { name: /add a second currency widget/i })).toBeVisible();
 });
 
 for (const [name, size] of [
@@ -820,16 +819,12 @@ test.describe('arrange (US3)', () => {
     );
     await expect.poll(() => titles(page)).toEqual(['Fixed costs', 'Spend pace', 'Currency']);
 
-    // Duplicate appends a copy with the same settings.
-    const before = await widgetsOf(page);
+    // One widget per kind: only weather offers Duplicate (the API refuses a copy of any other kind).
+    await expect(page.getByTestId('widget-frame')).toHaveCount(3);
     await frame(page, 'Currency').getByLabel('Currency menu').click();
-    await frame(page, 'Currency').getByRole('button', { name: 'Duplicate' }).click();
-    await expect(page.getByTestId('widget-frame')).toHaveCount(4);
-    const src = before.find((w) => w.kind === 'currency')!;
-    expect((await widgetsOf(page)).at(-1)).toMatchObject({
-      kind: 'currency',
-      settings: src.settings,
-    });
+    await expect(frame(page, 'Currency').getByRole('button', { name: 'Settings' })).toBeVisible();
+    await expect(frame(page, 'Currency').getByRole('button', { name: 'Duplicate' })).toHaveCount(0);
+    await frame(page, 'Currency').getByLabel('Currency menu').click();
 
     // Settings show only the widget's own options.
     let dialog = await openSettings(page, 'Currency');
@@ -839,6 +834,16 @@ test.describe('arrange (US3)', () => {
     await page.keyboard.press('Escape');
 
     await addWeatherAt(page, uniquePlace());
+    // Weather is the one kind that duplicates: the copy carries the same settings.
+    const beforeCopy = await widgetsOf(page);
+    await frame(page, 'Weather').getByLabel('Weather menu').click();
+    await frame(page, 'Weather').getByRole('button', { name: 'Duplicate' }).click();
+    await expect(page.getByRole('article', { name: 'Weather' })).toHaveCount(2);
+    const src = beforeCopy.find((w) => w.kind === 'weather')!;
+    expect((await widgetsOf(page)).at(-1)).toMatchObject({
+      kind: 'weather',
+      settings: src.settings,
+    });
     dialog = await openSettings(page, 'Weather');
     await expect(dialog.getByLabel('Search for a place')).toBeVisible();
     await expect(dialog.getByText('Temperature unit')).toBeVisible();
@@ -847,7 +852,18 @@ test.describe('arrange (US3)', () => {
 
   test('at eight widgets the add control is disabled and shows the limit', async ({ page }) => {
     await signedIn(page, 'arr-limit');
-    for (let i = 0; i < 8; i++) await apiJson(page, 'post', '/widgets', { kind: 'spend_pace' });
+    // One widget per kind except weather: three distinct kinds, then weather at five places.
+    await apiJson(page, 'post', '/widgets', { kind: 'spend_pace' });
+    await apiJson(page, 'post', '/widgets', { kind: 'fixed_costs' });
+    await apiJson(page, 'post', '/widgets', {
+      kind: 'currency',
+      settings: { currencies: ['EUR'] },
+    });
+    for (let i = 0; i < 5; i++) {
+      const place = uniquePlace();
+      await mockOpenMeteo().addPlace(place);
+      await apiJson(page, 'post', '/widgets', { kind: 'weather', place });
+    }
     await page.reload();
     const add = page.getByTestId('add-widget');
     await expect(add).toBeDisabled();

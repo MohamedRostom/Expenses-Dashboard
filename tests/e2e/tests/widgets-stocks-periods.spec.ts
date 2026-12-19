@@ -74,20 +74,20 @@ const row = (page: Page, l: Listing) =>
   page.locator('.desk-stock-row').filter({ hasText: `${l.ticker} · ` });
 const chart = (r: Locator) => r.locator('svg.desk-price-line');
 
-/** A signed-in user with one stocks widget holding both fixture listings at 1M, on a desktop. */
-async function withStocksWidget(page: Page, tag: string) {
+/** A signed-in user whose list holds both fixture listings at 1M, on the Stocks tab, on a desktop. */
+async function withList(page: Page, tag: string) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await signUpAndVerify(page, uniqueEmail(tag), PASSWORD);
   await expect(page).toHaveURL('/');
   // The API adds only a listing it tracks or has seen in a search, so search for each first.
   for (const l of LISTINGS) await page.request.get(`/stocks/search?q=${l.ticker}`);
-  const res = await page.request.post('/widgets', {
-    data: { kind: 'stocks', settings: { listings: LISTINGS.map((l) => l.id), period: '1M' } },
+  const res = await page.request.post('/stocks/list', {
+    data: { ids: LISTINGS.map((l) => l.id) },
     headers: await csrfHeaders(page),
   });
   expect(res.ok(), await res.text()).toBe(true);
-  await page.reload();
-  await expect(page.locator('[data-widget-id] [role="img"][aria-label]')).toHaveCount(2);
+  await page.goto('/stocks');
+  await expect(page.locator('li.desk-stock-row--panel [role="img"][aria-label]')).toHaveCount(2);
 }
 
 async function expectPeriod(page: Page, period: Period) {
@@ -110,12 +110,18 @@ async function expectPeriod(page: Page, period: Period) {
     ]) {
       expect(await label.getAttribute('aria-label')).toContain(part);
     }
-    await expect(r.locator('.desk-stock-range dt').nth(2)).toHaveText(period);
+    // A panel's headline is the change over the chosen period; there is no daily pill.
+    const headline = r.locator('.desk-stock-headline');
+    await expect(headline.locator('.desk-stock-plabel')).toHaveText(period);
     await expect(r.locator('.desk-stock-since')).toHaveCount(e.since ? 1 : 0);
+    await expect(headline.locator('.desk-stock-period')).toHaveText(
+      e.since ? `${e.change} since ${e.since}` : e.change,
+    );
+    await expect(r.locator('.desk-stock-change')).toHaveCount(0);
     const dd = r.locator('.desk-stock-range dd');
+    await expect(dd).toHaveCount(2);
     await expect(dd.nth(0)).toHaveText(e.high);
     await expect(dd.nth(1)).toHaveText(e.low);
-    await expect(dd.nth(2)).toHaveText(e.since ? `${e.change} since ${e.since}` : e.change);
     // The table lists exactly the plotted closes, oldest first, one per point of the line.
     const cells = await r
       .locator('tbody tr')
@@ -129,7 +135,7 @@ async function expectPeriod(page: Page, period: Period) {
 test('every period shows the change, high, low and table worked out from the fixture to the cent', async ({
   page,
 }) => {
-  await withStocksWidget(page, 'stk-periods');
+  await withList(page, 'stk-periods');
   for (const l of LISTINGS) await row(page, l).getByText(`Table of ${l.ticker} closes`).click();
   for (const period of ['1M', '1W', '6M', '1Y'] as const) {
     await page.getByRole('radio', { name: period }).check();
@@ -138,12 +144,12 @@ test('every period shows the change, high, low and table worked out from the fix
 });
 
 test('1M → 6M redraws every chart and the choice survives a reload', async ({ page }) => {
-  await withStocksWidget(page, 'stk-reload');
+  await withList(page, 'stk-reload');
   const before = await Promise.all(
     LISTINGS.map(async (l) => (await chart(row(page, l)).getAttribute('aria-label')) ?? ''),
   );
   const saved = page.waitForResponse(
-    (r) => r.request().method() === 'PATCH' && /\/widgets\//.test(r.url()),
+    (r) => r.request().method() === 'PATCH' && /\/stocks\/list$/.test(r.url()),
   );
   await page.getByRole('radio', { name: '6M' }).check();
   expect((await saved).ok()).toBe(true);
@@ -167,7 +173,7 @@ test('1M → 6M redraws every chart and the choice survives a reload', async ({ 
 test('keyboard only: Tab to the period, arrows change it, Enter opens the table', async ({
   page,
 }) => {
-  await withStocksWidget(page, 'stk-keys');
+  await withList(page, 'stk-keys');
   const focused = (selector: string) =>
     page.evaluate((s) => document.activeElement?.matches(s) ?? false, selector);
 
@@ -183,7 +189,12 @@ test('keyboard only: Tab to the period, arrows change it, Enter opens the table'
   expect(await focused('input[type="radio"][value="6M"]')).toBe(true);
   await expectPeriod(page, '6M');
 
-  // The next stop after the period is the first listing's table.
+  // After the period: Add company, then the first panel's Remove (top right, before its table),
+  // then that panel's table.
+  await page.keyboard.press('Tab');
+  await expect(page.locator(':focus')).toHaveText('Add company');
+  await page.keyboard.press('Tab');
+  await expect(page.locator(':focus')).toHaveAccessibleName('Remove Apple Inc');
   await page.keyboard.press('Tab');
   expect(await focused('summary')).toBe(true);
   const aapl = row(page, LISTINGS[0]);

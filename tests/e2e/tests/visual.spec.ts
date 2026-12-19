@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { axeCheck, csrfHeaders, signUpAndVerify } from '../fixtures/index.js';
@@ -1051,6 +1052,20 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    // T053: the Stocks tab with two companies; the flag and the board are mocked in the browser.
+    name: 'stocks',
+    route: '/stocks',
+    signedIn: true,
+    mock: (page) => mockStocks(page),
+    panels: ['.desk-stocks-grid'],
+    states: ['loading', 'empty', 'error'],
+    force: {
+      empty: { setup: (page) => mockStocks(page, false) },
+      // Registered after the mock, so it wins for GET /stocks/list; the mocked /flags stays.
+      error: { setup: (page) => failGet(page, '**/stocks/list') },
+    },
+  },
+  {
     // T039: the account screens. Anonymous; forced errors mock the screen's own POST.
     name: 'register',
     route: '/register',
@@ -1277,6 +1292,75 @@ const failGet = (page: Page, glob: string) =>
 // Fallback for screens without their own setup: every GET fails, so /me does too and the app shows
 // its boot error (BootError) instead of the screen.
 const failFetches = (page: Page) => failGet(page, '**/*');
+
+// T053: the Stocks tab. The visual job pins widgets.stocks off (the add-sheet baseline predates it)
+// and the harness has no per-screen server flag, so the screen turns it on in the browser: the real
+// GET /flags answer with one key merged in (the nav item and the router guard read it), and a fixed
+// two-listing board for GET /stocks/list, built from the fixtures' closes, which the flag-off API
+// would answer 404. Everything else (POST, PATCH, DELETE) falls through.
+const stocksCloses = (fixture: string): [string, number][] => {
+  const url = new URL(
+    `../../../packages/connectors/src/stocks/fixtures/${fixture}.json`,
+    import.meta.url,
+  );
+  const body = JSON.parse(readFileSync(fileURLToPath(url), 'utf8')).response.body as {
+    date: string;
+    close: number;
+  }[];
+  return body
+    .map((r): [string, number] => [r.date, Math.round(r.close * 10_000)])
+    .sort((a, b) => a[0].localeCompare(b[0]));
+};
+const stocksBoard = (listings: boolean) => {
+  const one = (
+    id: string,
+    ticker: string,
+    exchange: 'US' | 'LSE',
+    name: string,
+    unit: string,
+    fixture: string,
+  ) => {
+    const closes = stocksCloses(fixture);
+    return {
+      id,
+      ticker,
+      exchange,
+      name,
+      unit,
+      status: 'ok',
+      asOf: closes.at(-1)![0],
+      fetchedAt: '2026-11-13T21:00:00.000Z',
+      closes,
+    };
+  };
+  return {
+    period: '1M',
+    cap: 4,
+    attribution: 'EODHD',
+    listings: listings
+      ? [
+          one('AAPL.US', 'AAPL', 'US', 'Apple Inc', 'USD', 'history-aapl'),
+          one('VOD.LSE', 'VOD', 'LSE', 'Vodafone Group', 'GBX', 'history-vod-lse'),
+        ]
+      : [],
+  };
+};
+const mockStocks = async (page: Page, listings = true) => {
+  await page.route('**/flags', async (route) => {
+    if (route.request().resourceType() !== 'fetch') return route.fallback();
+    const res = await route.fetch();
+    const body = (await res.json()) as { flags: Record<string, boolean> };
+    await route.fulfill({
+      response: res,
+      json: { ...body, flags: { ...body.flags, 'widgets.stocks': true } },
+    });
+  });
+  await page.route('**/stocks/list', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: stocksBoard(listings) })
+      : route.fallback(),
+  );
+};
 
 // Ready = the app has mounted something, no skeleton is showing and the DOM has been quiet for 500 ms
 // (data arriving re-renders it). networkidle is not used: it also counts sockets, fonts and the
