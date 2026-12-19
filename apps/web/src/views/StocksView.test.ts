@@ -1,0 +1,222 @@
+import { createApp, defineComponent, h } from 'vue';
+import { createPinia } from 'pinia';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StocksBoardT, StocksListingFiguresT } from '@desk/contracts';
+import { ApiError } from '../api/client.js';
+import { CAUSE_COPY } from '../components/widgets/cause-copy.js';
+import * as api from '../api/stocks.js';
+
+vi.mock('../api/stocks.js', () => ({
+  getStockList: vi.fn(),
+  addToStockList: vi.fn(),
+  removeFromStockList: vi.fn(),
+  setStocksPeriod: vi.fn(),
+  searchStocks: vi.fn(),
+}));
+// The picker has its own tests: a stub that reports its props and adds MSFT.US on click.
+vi.mock('../components/widgets/ListingPicker.vue', async (orig) => ({
+  ...(await orig<object>()),
+  default: defineComponent({
+    props: ['exclude', 'cap', 'max', 'busy'],
+    emits: ['add'],
+    setup:
+      (p, { emit }) =>
+      () =>
+        h('div', { 'data-testid': 'picker', 'data-cap': p.cap, 'data-max': p.max }, [
+          h('button', { 'data-testid': 'pick', onClick: () => emit('add', [{ id: 'MSFT.US' }]) }),
+        ]),
+  }),
+}));
+
+const L = (ticker: string, exchange: 'US' | 'LSE' = 'US'): StocksListingFiguresT => ({
+  id: `${ticker}.${exchange}`,
+  ticker,
+  exchange,
+  name: `${ticker} Inc`,
+  unit: 'USD',
+  status: 'ok',
+  asOf: '2026-12-04',
+  fetchedAt: '2026-12-04T21:00:00Z',
+  closes: [
+    ['2026-12-03', 1_000_000],
+    ['2026-12-04', 1_100_000],
+  ],
+});
+const board = (over: Partial<StocksBoardT> = {}): StocksBoardT => ({
+  period: '1M',
+  cap: 4,
+  attribution: 'EODHD',
+  listings: [L('AAPL'), L('VOD', 'LSE')],
+  ...over,
+});
+
+const flush = async () => {
+  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+};
+
+let app: ReturnType<typeof createApp> | undefined;
+async function mount() {
+  const { default: StocksView } = await import('./StocksView.vue');
+  const el = document.createElement('div');
+  document.body.appendChild(el);
+  app = createApp(StocksView).use(createPinia());
+  app.mount(el);
+  await flush();
+  return el;
+}
+const q = <T extends Element>(sel: string) => document.body.querySelector<T>(sel);
+const text = () => document.body.textContent ?? '';
+const button = (re: RegExp) =>
+  [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+    re.test(`${b.textContent ?? ''} ${b.getAttribute('aria-label') ?? ''}`),
+  );
+const addButton = () => button(/Add company/);
+
+describe('StocksView', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    app?.unmount();
+    document.body.innerHTML = '';
+  });
+
+  it('shows a skeleton while loading', async () => {
+    vi.mocked(api.getStockList).mockReturnValue(new Promise(() => {}));
+    await mount();
+    expect(q('[aria-busy="true"], .desk-skeleton, [data-kind="loading"]')).not.toBeNull();
+    expect(q('ul.desk-stocks-grid')).toBeNull();
+  });
+
+  it('shows the empty state and Add company when the list is empty', async () => {
+    vi.mocked(api.getStockList).mockResolvedValue(board({ listings: [] }));
+    await mount();
+    expect(text()).toContain('No companies yet');
+    expect(addButton()).toBeTruthy();
+    expect(text()).not.toContain('Data by EODHD');
+  });
+
+  it('renders one panel per company in board order', async () => {
+    vi.mocked(api.getStockList).mockResolvedValue(board());
+    await mount();
+    const ul = q<HTMLUListElement>('ul.desk-stocks-grid')!;
+    const items = [...ul.children];
+    expect(items).toHaveLength(2);
+    expect(items.every((li) => li.classList.contains('surface'))).toBe(true);
+    expect(items[0]!.textContent).toContain('AAPL Inc');
+    expect(items[1]!.textContent).toContain('VOD Inc');
+    expect(text()).toContain('End-of-day closes, for information only.');
+    expect(text()).toContain('Data by EODHD');
+    expect(button(/Remove AAPL Inc/)).toBeTruthy();
+    expect(q('[aria-label="Remove AAPL Inc"]')).not.toBeNull();
+  });
+
+  it('choosing 6M redraws all panels then saves', async () => {
+    vi.mocked(api.getStockList).mockResolvedValue(board());
+    let done!: () => void;
+    vi.mocked(api.setStocksPeriod).mockReturnValue(new Promise<void>((r) => (done = r)));
+    await mount();
+    const radio = [...document.body.querySelectorAll<HTMLInputElement>('input[type=radio]')].find(
+      (i) => i.value === '6M',
+    )!;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change'));
+    await flush();
+    // State moved before the save resolved: every panel shows 6M.
+    const labels = [...document.body.querySelectorAll('.desk-stock-period')].map(
+      (d) => d.previousElementSibling?.textContent,
+    );
+    expect(labels).toEqual(['6M', '6M']);
+    expect(api.setStocksPeriod).toHaveBeenCalledWith('6M');
+    done();
+  });
+
+  it('keeps the period and shows the error when the save fails', async () => {
+    vi.mocked(api.getStockList).mockResolvedValue(board());
+    vi.mocked(api.setStocksPeriod).mockRejectedValue(
+      new ApiError('feature_unavailable', 'nope', 503),
+    );
+    await mount();
+    const radio = [...document.body.querySelectorAll<HTMLInputElement>('input[type=radio]')].find(
+      (i) => i.value === '6M',
+    )!;
+    radio.dispatchEvent(new Event('change'));
+    await flush();
+    expect(q('[role="alert"]')?.textContent).toContain("isn't available on this server");
+    expect(
+      document.body.querySelector('.desk-stock-period')?.previousElementSibling?.textContent,
+    ).toBe('6M');
+  });
+
+  it('adds picked companies and replaces the board', async () => {
+    vi.mocked(api.getStockList).mockResolvedValue(board());
+    vi.mocked(api.addToStockList).mockResolvedValue(
+      board({ listings: [L('AAPL'), L('VOD', 'LSE'), L('MSFT')] }),
+    );
+    await mount();
+    addButton()!.click();
+    await flush();
+    expect(q('[data-testid="picker"]')!.getAttribute('data-cap')).toBe('4');
+    expect(q('[data-testid="picker"]')!.getAttribute('data-max')).toBe('2');
+    q<HTMLButtonElement>('[data-testid="pick"]')!.click();
+    await flush();
+    expect(api.addToStockList).toHaveBeenCalledWith(['MSFT.US']);
+    expect(document.body.querySelectorAll('ul.desk-stocks-grid > li')).toHaveLength(3);
+  });
+
+  it('removes a company', async () => {
+    vi.mocked(api.getStockList).mockResolvedValue(board());
+    vi.mocked(api.removeFromStockList).mockResolvedValue();
+    await mount();
+    q<HTMLButtonElement>('[aria-label="Remove AAPL Inc"]')!.click();
+    await flush();
+    expect(api.removeFromStockList).toHaveBeenCalledWith('AAPL.US');
+    const items = document.body.querySelectorAll('ul.desk-stocks-grid > li');
+    expect(items).toHaveLength(1);
+    expect(items[0]!.textContent).toContain('VOD Inc');
+  });
+
+  it('disables Add at the cap with the reason', async () => {
+    vi.mocked(api.getStockList).mockResolvedValue(
+      board({ cap: 2, listings: [L('AAPL'), L('VOD', 'LSE')] }),
+    );
+    await mount();
+    expect(addButton()!.disabled).toBe(true);
+    expect(text()).toContain('Your list is full: 2 companies. Remove one to add another.');
+  });
+
+  it.each([
+    ['list_full', {}, 409, 'Your list is full'],
+    ['limit_reached', { reason: 'stocks_capacity' }, 429, "can't be added right now"],
+    ['source_paused', {}, 503, 'paused-msg'],
+    ['source_unreachable', {}, 503, 'unreach-msg'],
+    ['feature_unavailable', {}, 503, "isn't available on this server"],
+    ['not_found', {}, 404, 'notfound-msg'],
+  ] as const)('shows copy per add error code: %s', async (code, details, status, expected) => {
+    vi.mocked(api.getStockList).mockResolvedValue(board());
+    const msg =
+      code === 'source_paused'
+        ? 'paused-msg'
+        : code === 'source_unreachable'
+          ? 'unreach-msg'
+          : code === 'not_found'
+            ? 'notfound-msg'
+            : 'server words';
+    vi.mocked(api.addToStockList).mockRejectedValue(
+      new ApiError(code, msg, status, details as Record<string, unknown>),
+    );
+    await mount();
+    addButton()!.click();
+    await flush();
+    q<HTMLButtonElement>('[data-testid="pick"]')!.click();
+    await flush();
+    expect(q('[role="alert"]')?.textContent).toContain(expected);
+  });
+
+  it('shows the source cause as a status line', async () => {
+    vi.mocked(api.getStockList).mockResolvedValue(board({ cause: 'source_unreachable' }));
+    await mount();
+    const line = [...document.body.querySelectorAll('[role="status"]')].find((s) =>
+      s.textContent?.includes(CAUSE_COPY.source_unreachable),
+    );
+    expect(line).toBeTruthy();
+  });
+});

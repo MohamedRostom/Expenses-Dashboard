@@ -153,10 +153,22 @@ describe('ListingPicker', () => {
     await flush();
     expect(rows().filter((r) => r.getAttribute('aria-pressed') === 'true')).toHaveLength(4);
     expect(rows()[4]!.disabled).toBe(true);
-    expect(el.textContent).toContain('A stocks widget holds up to 4 listings.');
+    expect(el.textContent).toContain('Your list holds up to 4 companies.');
     rows()[0]!.click(); // untoggle frees a slot
     await flush();
     expect(rows()[4]!.disabled).toBe(false);
+  });
+
+  it('shows the list cap copy and refuses a pick when cap is 4 and max is 0', async () => {
+    const api = await import('../../api/stocks.js');
+    vi.mocked(api.searchStocks).mockResolvedValue({ results: [AAPL] });
+    const { search, rows, el, addBtn } = await mount({ cap: 4, max: 0 });
+    await search('a');
+    expect(el.textContent).toContain('Your list holds up to 4 companies.');
+    expect(rows()[0]!.disabled).toBe(true);
+    rows()[0]!.click();
+    await flush();
+    expect(addBtn().disabled).toBe(true);
   });
 
   it('Add is disabled with no pick or while busy, then emits the picks', async () => {

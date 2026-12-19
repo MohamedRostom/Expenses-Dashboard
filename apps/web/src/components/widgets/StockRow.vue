@@ -5,7 +5,11 @@ import { change, formatPercent, formatPrice, periodStats, slicePeriod } from '@d
 import { PriceLine } from '@desk/ui';
 import DirectionIcon from './DirectionIcon.vue';
 
-const props = defineProps<{ listing: StocksListingFiguresT; period: StocksPeriodT }>();
+const props = defineProps<{
+  listing: StocksListingFiguresT;
+  period: StocksPeriodT;
+  panel?: boolean;
+}>();
 
 const price = (u: number) => formatPrice(u, props.listing.unit);
 // Anchored on the latest trade date, so a stale listing still shows its last window.
@@ -36,10 +40,11 @@ const label = computed(() => {
 </script>
 
 <template>
-  <li class="desk-stock-row">
+  <li class="desk-stock-row" :class="{ surface: panel, 'desk-stock-row--panel': panel }">
     <div class="desk-stock-top">
       <strong class="desk-stock-name">{{ listing.name }}</strong>
       <span class="desk-stock-ticker">{{ listing.ticker }} · {{ listing.exchange }}</span>
+      <span class="desk-stock-actions"><slot name="actions" /></span>
     </div>
     <p v-if="listing.status === 'gone'" class="desk-stock-note">no longer available</p>
     <p v-else-if="listing.status === 'stale'" class="desk-stock-note">
@@ -105,6 +110,28 @@ const label = computed(() => {
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   list-style: none;
+}
+.desk-stock-row--panel {
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+  background: none;
+}
+.desk-stock-row--panel .desk-stock-top {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.desk-stock-row--panel .desk-stock-ticker {
+  white-space: nowrap;
+}
+/* Four to a row leaves about 200 px: a long change wraps inside a rounded box, not a clipped pill. */
+.desk-stock-row--panel .desk-stock-change {
+  border-radius: var(--radius-field);
+}
+.desk-stock-actions {
+  flex: none;
+}
+.desk-stock-actions:empty {
+  display: none;
 }
 .desk-stock-top {
   display: flex;

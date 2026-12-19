@@ -139,7 +139,7 @@ test('a fifth listing is refused in the picker with the limit visible', async ({
   const rows = dialog.getByTestId('listing-option');
   await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(5);
   for (let i = 0; i < 4; i++) await rows.nth(i).click();
-  await expect(dialog.getByText('A stocks widget holds up to 4 listings.')).toBeVisible();
+  await expect(dialog.getByText('Your list holds up to 4 companies.')).toBeVisible();
   await expect(rows.nth(4)).toBeDisabled();
 });
 

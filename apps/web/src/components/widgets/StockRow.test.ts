@@ -1,4 +1,4 @@
-import { createApp, nextTick } from 'vue';
+import { createApp, h, nextTick } from 'vue';
 import { describe, expect, it } from 'vitest';
 import type { StocksListingFiguresT } from '@desk/contracts';
 import StockRow from './StockRow.vue';
@@ -213,6 +213,37 @@ describe('StockRow', () => {
       }),
     );
     expect(el.textContent).toContain('72.00p');
+    app.unmount();
+  });
+
+  it('panel prop puts the glass class on the root', async () => {
+    const el = document.createElement('div');
+    const app = createApp(StockRow, { listing: listing(), period: '1M', panel: true });
+    app.mount(el);
+    await nextTick();
+    expect(el.firstElementChild!.classList.contains('surface')).toBe(true);
+    app.unmount();
+  });
+
+  it('without panel the root carries no glass class', async () => {
+    const { el, app } = await mount(listing());
+    expect(el.firstElementChild!.classList.contains('surface')).toBe(false);
+    app.unmount();
+  });
+
+  it('renders the actions slot in the top row', async () => {
+    const el = document.createElement('div');
+    const app = createApp({
+      render: () =>
+        h(
+          StockRow,
+          { listing: listing(), period: '1M' },
+          { actions: () => h('button', { id: 'act' }, 'Remove') },
+        ),
+    });
+    app.mount(el);
+    await nextTick();
+    expect(el.querySelector('.desk-stock-top #act')).not.toBeNull();
     app.unmount();
   });
 

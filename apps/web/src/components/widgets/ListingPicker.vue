@@ -20,6 +20,7 @@ export function stocksWriteError(err: unknown): string {
       ? "This stock can't be added right now. Try another or come back later."
       : err.message;
   }
+  if (err.code === 'list_full') return 'Your list is full. Remove a company to add another.';
   if (err.code === 'validation_failed') return 'Search for the stock before adding it.';
   // not_found, source_paused and source_unreachable: the API's message names the stock and the cause.
   return err.message;
@@ -39,10 +40,12 @@ const props = withDefaults(
     exclude?: string[];
     /** How many more may be picked (the cap less what is held). */
     max?: number;
+    /** The list's size limit, named in the at-cap copy. */
+    cap?: number;
     /** True while the add request is in flight. */
     busy?: boolean;
   }>(),
-  { exclude: () => [], max: STOCKS_CAP, busy: false },
+  { exclude: () => [], max: STOCKS_CAP, cap: STOCKS_CAP, busy: false },
 );
 const emit = defineEmits<{ add: [listings: ListingResultT[]] }>();
 
@@ -137,7 +140,7 @@ function toggle(l: ListingResultT) {
         </button>
       </li>
     </ul>
-    <p v-if="atCap" role="status">A stocks widget holds up to {{ STOCKS_CAP }} listings.</p>
+    <p v-if="atCap" role="status">Your list holds up to {{ cap }} companies.</p>
     <Button
       type="button"
       data-testid="listing-add"

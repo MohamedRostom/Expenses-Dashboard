@@ -5,6 +5,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { PanelFrame } from '@desk/ui';
 import type { WidgetT } from '@desk/contracts';
+import { CAUSE_COPY } from './cause-copy.js';
 
 const props = defineProps<{
   widget: Pick<WidgetT, 'id' | 'kind' | 'state' | 'cause' | 'asOf' | 'figures' | 'settings'>;
@@ -89,7 +90,6 @@ function onHandleClick(e: MouseEvent) {
 }
 onUnmounted(() => press && clearTimeout(press.timer));
 
-type Cause = NonNullable<WidgetT['cause']>;
 const TITLES: Record<WidgetT['kind'], string> = {
   currency: 'Currency',
   weather: 'Weather',
@@ -97,13 +97,6 @@ const TITLES: Record<WidgetT['kind'], string> = {
   spend_pace: 'Spend pace',
   fixed_costs: 'Fixed costs',
   stocks: 'Stocks',
-};
-
-const CAUSE_COPY: Record<Cause, string> = {
-  rate_unavailable: 'No rate has been published for this date yet.',
-  source_unreachable: 'Data source unreachable. Showing the last reading.',
-  source_limit_reached: 'Data source limit reached. Showing the last reading.',
-  place_not_found: "This widget's place can't be found. Choose it again in settings.",
 };
 
 // Stocks frames are sized from the settings, known before figures arrive, so they never jump.
