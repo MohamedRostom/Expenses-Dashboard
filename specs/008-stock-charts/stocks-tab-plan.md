@@ -391,7 +391,7 @@ UPDATE widgets SET settings = settings - 'listings' - 'period' WHERE kind = 'sto
 
 ### Task T055: Validate locally
 
-- [ ] **Step 1: Run the full suite.**
+- [x] **Step 1: Run the full suite.**
   - Run: `pnpm lint`, `pnpm typecheck`, `pnpm test:unit`, `pnpm test:api` (coverage at or above 85 % on core and api), `pnpm worker:build`, the OpenAPI staleness check, `pnpm test:e2e --project=ci --workers=2`, `pnpm test:e2e --project=ci-stocks-failures`, and the session Lighthouse run on `/`, `/settings` and `/stocks`.
   - Expected: all pass. On `/`, CLS stays 0 with and without a four-listing widget (T048), and accessibility is at least 95.
   - Record the numbers under "Results" below.
@@ -413,4 +413,18 @@ UPDATE widgets SET settings = settings - 'listings' - 'period' WHERE kind = 'sto
 
 ## Results
 
-_Filled in by T055._
+### Task T055 results (2026-12-19, HEAD 26b3e00, local)
+
+- `pnpm lint`: 0 errors, 42 warnings (all pre-existing `vue/*` warnings).
+- `pnpm typecheck`: clean in all 9 packages.
+- `pnpm test:unit`: exit 0. contracts 29, core 191, connectors 269, ui 2410, landing 3, web 913 tests, all passing; the e2e unit step also passed.
+- `pnpm test:api` with coverage: 73 files, 776 tests pass; lines 92.75 %, statements 90.94 %, branches 82.13 %, functions 90.75 %. Core: 191 tests, lines 96.32 %. Both at or above the 85 % floor. The first run at default workers failed 7 tests in 9 files with Testcontainers `CONNECT_TIMEOUT` under load; all 9 files pass (244 tests) at `--maxWorkers=2`, and the full suite passed at 2 workers.
+- `pnpm worker:build`: dry run succeeds.
+- OpenAPI staleness: `generate:openapi` leaves `openapi.json` unchanged.
+- `pnpm test:e2e --project=ci --workers=2` (stack rebuilt to HEAD): 253 passed, 2 skipped, 2 failed, both `today.spec.ts` (reconnect notice at :381, T058 idle purge at :415; 75 s polling timeouts under load). Rerun at `--workers=1`: all 9 `today.spec.ts` tests pass.
+- `pnpm test:e2e --project=ci-stocks-failures`: 6 passed.
+- Lighthouse, session run (3 runs per URL, production build on 4173, particles preset), performance / accessibility / CLS:
+  - `/`: 0.71, 0.74, 0.74 (median 0.74) / 0.99 / 0 (no Stocks widget, two seeded listings). Passes the 0.69 error assertion.
+  - `/` with a Stocks widget over four listings (AAPL.US, VOD.LSE, MSFT.US, VWRL.LSE): 0.73, 0.75, 0.74 (median 0.74) / 0.99 / CLS 0. T048 holds: CLS 0 with and without.
+  - `/settings`: 0.82, 0.80, 0.80 (median 0.80) / 1.00 / 0. Fails the pre-existing 0.86 error assertion, as in two earlier runs; threshold not changed.
+  - `/stocks`: 0.82, 0.83, 0.83 (median 0.83) / 1.00 / 0. Below its 0.86 warn assertion (warning only).
