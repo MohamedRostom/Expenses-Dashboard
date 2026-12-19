@@ -99,3 +99,43 @@ describe('DataTable phone rows (finish review)', () => {
     expect(phone).toMatch(/\.desk-item--meta > \.desk-item-cat\) \{[^}]*text-overflow: ellipsis/);
   });
 });
+
+describe('DataTable column-mode sorting (BUG-010)', () => {
+  const columns = [
+    { key: 'date', label: 'Date', sortable: true },
+    { key: 'item', label: 'Item' },
+    { key: 'amount', label: 'Amount', sortable: true },
+  ];
+  async function mountCols(sort: { key: string; dir: 'asc' | 'desc' } | null) {
+    const el = document.createElement('div');
+    const calls: unknown[] = [];
+    createApp({
+      render: () =>
+        h(DataTable, { columns, sort, 'onUpdate:sort': (v: unknown) => calls.push(v) }, () => []),
+    }).mount(el);
+    await nextTick();
+    return { el, calls };
+  }
+
+  it('sortable heads are buttons with aria-sort; others are plain', async () => {
+    const { el } = await mountCols({ key: 'date', dir: 'desc' });
+    const ths = [...el.querySelectorAll('thead th')];
+    expect(ths.map((t) => t.getAttribute('aria-sort'))).toEqual(['descending', null, 'none']);
+    expect(ths.map((t) => !!t.querySelector('button'))).toEqual([true, false, true]);
+  });
+
+  it('shows ascending on the current column', async () => {
+    const { el } = await mountCols({ key: 'amount', dir: 'asc' });
+    expect(el.querySelectorAll('thead th')[2]!.getAttribute('aria-sort')).toBe('ascending');
+  });
+
+  it('a new column emits desc; the current one flips', async () => {
+    const { el, calls } = await mountCols({ key: 'date', dir: 'desc' });
+    el.querySelectorAll('thead th')[2]!.querySelector('button')!.click();
+    el.querySelectorAll('thead th')[0]!.querySelector('button')!.click();
+    expect(calls).toEqual([
+      { key: 'amount', dir: 'desc' },
+      { key: 'date', dir: 'asc' },
+    ]);
+  });
+});

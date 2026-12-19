@@ -119,6 +119,12 @@ export class FakeNotion {
     }
   }
 
+  /** Test helper: overrides a page's last_edited_time (create/update stamp "now"). */
+  setEditTime(pageId: string, iso: string): void {
+    const p = this.pages.get(pageId);
+    if (p) this.pages.set(pageId, { ...p, last_edited_time: iso });
+  }
+
   async hasSharedContent(): Promise<boolean> {
     this.maybeFail();
     return this.sharedContent;

@@ -349,8 +349,16 @@ onMounted(() => {
             <dd :class="`desk-status-${connection?.status}`">{{ connection?.status }}</dd>
             <dt>Last sync</dt>
             <dd>{{ connection?.lastSyncAt ?? 'never' }}</dd>
-            <dt v-if="connection?.lastError">Last error</dt>
-            <dd v-if="connection?.lastError" role="alert">{{ connection?.lastError }}</dd>
+            <!-- Still connected with a lastError: rows waiting for the next pass (BUG-009), not a failure. -->
+            <dt v-if="connection?.lastError">
+              {{ connection.status === 'connected' ? 'Retrying' : 'Last error' }}
+            </dt>
+            <dd
+              v-if="connection?.lastError"
+              :role="connection.status === 'connected' ? 'status' : 'alert'"
+            >
+              {{ connection?.lastError }}
+            </dd>
           </dl>
         </PanelFrame>
 

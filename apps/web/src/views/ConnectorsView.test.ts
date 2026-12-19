@@ -75,6 +75,44 @@ describe('ConnectorsView board look (spec 006 T050c)', () => {
   });
 });
 
+// PR #59 review: a connected sync whose lastError counts rows waiting for the next pass (BUG-009)
+// is a polite status, not an alert; a failed sync stays an alert.
+describe('ConnectorsView last error', () => {
+  const shown = async (status: 'connected' | 'error', lastError: string) => {
+    apiFetch.mockImplementation(async (url: string) =>
+      url === '/notion/connection'
+        ? {
+            connection: {
+              status,
+              direction: 'both',
+              workspaceName: 'W',
+              lastSyncAt: null,
+              lastError,
+            },
+          }
+        : { databases: [] },
+    );
+    const el = await mount();
+    const dd = await vi.waitFor(() => {
+      const d = [...el.querySelectorAll('.desk-connectors-status dd')].find(
+        (x) => x.textContent === lastError,
+      );
+      if (!d) throw new Error('no lastError yet');
+      return d;
+    });
+    return { role: dd.getAttribute('role'), label: dd.previousElementSibling?.textContent };
+  };
+
+  it('rows waiting for a retry are a status labelled Retrying', async () => {
+    const text = '2 rows could not be applied and will be retried on the next sync.';
+    expect(await shown('connected', text)).toEqual({ role: 'status', label: 'Retrying' });
+  });
+
+  it('a failed sync stays an alert labelled Last error', async () => {
+    expect(await shown('error', 'Sync failed.')).toEqual({ role: 'alert', label: 'Last error' });
+  });
+});
+
 describe('ConnectorsView load states (spec 005 T012)', () => {
   it('shows a skeleton while the request is pending', async () => {
     apiFetch.mockReturnValue(new Promise(() => {}));

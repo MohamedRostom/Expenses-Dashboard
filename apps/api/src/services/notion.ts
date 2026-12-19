@@ -123,6 +123,8 @@ export function createNotionService(
   // "last requested at" column, since timers don't survive across isolates.
   const lastSyncRequestAt = new Map<string, number>();
   const DEBOUNCE_MS = 10_000;
+  /** The cursor trails the pass start by this much (BUG-009). */
+  const CURSOR_OVERLAP_MS = 2 * 60_000;
   const pendingWriteTriggers = new Map<string, ReturnType<typeof setTimeout>>();
 
   /** T080 R8: called from an expense-write route (fire-and-forget) to debounce-in a sync
@@ -645,6 +647,9 @@ export function createNotionService(
     {
       const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
       const defaultCurrency = user?.defaultCurrency ?? 'GBP';
+      // Read before the first query: the stored cursor is this minus two minutes, so a row
+      // Notion stamped while this pass was running is still seen by the next one.
+      const passStart = clock.now();
 
       const remotePages: NotionPageResult[] = [];
       let cursor: string | undefined;
@@ -656,18 +661,57 @@ export function createNotionService(
 
       const remoteRows = remotePages
         .filter((p) => !p.archived)
-        .map((p) => fromNotionProperties(p as unknown as NotionPage))
-        .map((r) => (r.ok ? r.row : { invalid: true as const, reason: r.reason, raw: r }));
+        .map((p) => {
+          const r = fromNotionProperties(p as unknown as NotionPage);
+          // pageId lets diff() keep a linked expense whose page is unreadable, not delete it.
+          return r.ok ? r.row : { invalid: true as const, reason: r.reason, raw: r, pageId: p.id };
+        });
 
       const localRows = await loadLocalRows(userId);
+      // One category load for the whole pass (not a select per row).
+      const categoryIdByName = new Map<string, string>();
+      const cats = await db
+        .select({ id: categoriesTable.id, name: categoriesTable.name })
+        .from(categoriesTable)
+        .where(eq(categoriesTable.userId, userId));
+      for (const c of cats) categoryIdByName.set(c.name, c.id);
+      // A Notion category Desk doesn't have can't be stored on the Desk side, so the pair would
+      // never compare equal and diff() would write it on every other pass. It is compared as the
+      // Desk row's own category instead: Desk keeps its category, and Notion keeps its name until
+      // Desk's side is edited (then Desk's row, category included, is pushed).
+      const localByPage = new Map(localRows.map((l) => [l.notionPageId, l]));
+      const unlinkedById = new Map(localRows.filter((l) => !l.notionPageId).map((l) => [l.id, l]));
+      const comparable = remoteRows.map((r) => {
+        if ('invalid' in r || !r.categoryName || categoryIdByName.has(r.categoryName)) return r;
+        const l =
+          localByPage.get(r.pageId) ?? (r.expenseId ? unlinkedById.get(r.expenseId) : undefined);
+        return l ? { ...r, categoryName: l.categoryName } : r;
+      });
       const result = diff(
         localRows,
-        remoteRows,
+        comparable,
         conn.cursor ? { lastSyncAt: conn.cursor.toISOString() } : null,
         conn.direction as 'to_notion' | 'from_notion' | 'both',
       );
 
       let applied = 0;
+
+      // Re-link first: a row that lost its page id gets it back from the page's Expense ID,
+      // scoped to the syncing user's own rows. Must stay first: diff() compares a relinked pair
+      // in this same pass, and the toLocal update below finds its row by the page id written here.
+      for (const link of result.toLink) {
+        await db
+          .update(expensesTable)
+          .set({ notionPageId: link.pageId, notionLastEditedAt: new Date(link.lastEditedTime) })
+          .where(and(eq(expensesTable.userId, userId), eq(expensesTable.id, link.localId)));
+        await writeVersion(
+          link.localId,
+          userId,
+          'notion',
+          { relinkedPageId: link.pageId },
+          link.lastEditedTime,
+        );
+      }
 
       for (const entry of result.toNotion) {
         const props = toNotionProperties({
@@ -694,86 +738,89 @@ export function createNotionService(
         applied += 1;
       }
 
-      // One category load for the whole pass (not a select per row), only if a row names one.
-      const categoryIdByName = new Map<string, string>();
-      if (result.toLocal.some((e) => e.row.categoryName)) {
-        const cats = await db
-          .select({ id: categoriesTable.id, name: categoriesTable.name })
-          .from(categoriesTable)
-          .where(eq(categoriesTable.userId, userId));
-        for (const c of cats) categoryIdByName.set(c.name, c.id);
-      }
-
+      // One bad row must not stop the pass (it would block every later row on every pass). Safe
+      // because a failed import leaves nothing behind (the link is written with the row) and is
+      // imported again next pass whatever the cursor, and a failed update stays different and is
+      // settled by diff()'s stale branch.
+      let failed = 0;
       for (const entry of result.toLocal) {
-        if (entry.op === 'create') {
-          const categoryId = entry.row.categoryName
-            ? categoryIdByName.get(entry.row.categoryName)
-            : undefined;
-          const { expense } = await expensesService.create(
-            userId,
-            defaultCurrency,
-            {
-              description: entry.row.description,
-              amount: { minor: entry.row.amountOriginal, currency: entry.row.currencyOriginal },
-              date: entry.row.expenseDate,
-              categoryId: categoryId ?? null,
-              paidWith: entry.row.paidWith as 'card' | 'cash' | 'bank_transfer' | 'other',
-              kind: entry.row.kind as 'fixed' | 'variable' | 'one_off',
-              notes: entry.row.notes ?? undefined,
-            },
-            'notion',
-          );
-          await db
-            .update(expensesTable)
-            .set({
-              notionPageId: entry.row.pageId,
-              notionLastEditedAt: new Date(entry.row.lastEditedTime),
-            })
-            .where(eq(expensesTable.id, expense.id));
-          await writeVersion(expense.id, userId, 'notion', entry.row, entry.row.lastEditedTime);
-        } else {
-          const [local] = await db
-            .select()
-            .from(expensesTable)
-            .where(
-              and(
-                eq(expensesTable.userId, userId),
-                eq(expensesTable.notionPageId, entry.row.pageId),
-              ),
-            )
-            .limit(1);
-          if (!local) continue;
-          if (entry.op === 'delete') {
-            await db
-              .update(expensesTable)
-              .set({ deletedAt: clock.now() })
-              .where(eq(expensesTable.id, local.id));
-          } else {
-            // Route through the expenses service's own patch() instead of a raw column update:
-            // that's what recomputes amountDefault against the new amount/currency/date — a
-            // direct db.update() left it stale, so an edit made in Notion silently corrupted
-            // the default-currency total until the next unrelated re-save. Also resolves the
-            // category name (previously ignored entirely on a Notion-side edit).
+        try {
+          if (entry.op === 'create') {
             const categoryId = entry.row.categoryName
               ? categoryIdByName.get(entry.row.categoryName)
               : undefined;
-            await expensesService.patch(userId, defaultCurrency, local.id, {
-              description: entry.row.description,
-              amount: { minor: entry.row.amountOriginal, currency: entry.row.currencyOriginal },
-              date: entry.row.expenseDate,
-              categoryId: entry.row.categoryName ? (categoryId ?? null) : undefined,
-              paidWith: entry.row.paidWith as 'card' | 'cash' | 'bank_transfer' | 'other',
-              kind: entry.row.kind as 'fixed' | 'variable' | 'one_off',
-              notes: entry.row.notes,
-            });
-            await db
-              .update(expensesTable)
-              .set({ notionLastEditedAt: new Date(entry.row.lastEditedTime) })
-              .where(eq(expensesTable.id, local.id));
+            const { expense } = await expensesService.create(
+              userId,
+              defaultCurrency,
+              {
+                description: entry.row.description,
+                amount: { minor: entry.row.amountOriginal, currency: entry.row.currencyOriginal },
+                date: entry.row.expenseDate,
+                categoryId: categoryId ?? null,
+                paidWith: entry.row.paidWith as 'card' | 'cash' | 'bank_transfer' | 'other',
+                kind: entry.row.kind as 'fixed' | 'variable' | 'one_off',
+                notes: entry.row.notes ?? undefined,
+              },
+              'notion',
+              {
+                notionPageId: entry.row.pageId,
+                notionLastEditedAt: new Date(entry.row.lastEditedTime),
+              },
+            );
+            await writeVersion(expense.id, userId, 'notion', entry.row, entry.row.lastEditedTime);
+          } else {
+            const [local] = await db
+              .select()
+              .from(expensesTable)
+              .where(
+                and(
+                  eq(expensesTable.userId, userId),
+                  eq(expensesTable.notionPageId, entry.row.pageId),
+                ),
+              )
+              .limit(1);
+            if (!local) continue;
+            if (entry.op === 'delete') {
+              await db
+                .update(expensesTable)
+                .set({ deletedAt: clock.now() })
+                .where(eq(expensesTable.id, local.id));
+            } else {
+              // Route through the expenses service's own patch() instead of a raw column update:
+              // that's what recomputes amountDefault against the new amount/currency/date — a
+              // direct db.update() left it stale, so an edit made in Notion silently corrupted
+              // the default-currency total until the next unrelated re-save. Also resolves the
+              // category name (previously ignored entirely on a Notion-side edit).
+              const categoryId = entry.row.categoryName
+                ? categoryIdByName.get(entry.row.categoryName)
+                : undefined;
+              await expensesService.patch(userId, defaultCurrency, local.id, {
+                description: entry.row.description,
+                amount: { minor: entry.row.amountOriginal, currency: entry.row.currencyOriginal },
+                date: entry.row.expenseDate,
+                categoryId: entry.row.categoryName ? (categoryId ?? null) : undefined,
+                paidWith: entry.row.paidWith as 'card' | 'cash' | 'bank_transfer' | 'other',
+                kind: entry.row.kind as 'fixed' | 'variable' | 'one_off',
+                notes: entry.row.notes,
+              });
+              await db
+                .update(expensesTable)
+                .set({ notionLastEditedAt: new Date(entry.row.lastEditedTime) })
+                .where(eq(expensesTable.id, local.id));
+            }
+            await writeVersion(local.id, userId, 'notion', entry.row, entry.row.lastEditedTime);
           }
-          await writeVersion(local.id, userId, 'notion', entry.row, entry.row.lastEditedTime);
+          applied += 1;
+        } catch (err) {
+          if (err instanceof NotionAuthError || err instanceof NotionApiError) throw err;
+          failed += 1;
+          // Kind only: the message can carry SQL and ids (BUG-007).
+          await logFailure('notion.sync', 'row_failed', userId, 'sync_row_failed', {
+            errorKind: errorKind(err),
+            pageId: entry.row.pageId,
+            op: entry.op,
+          });
         }
-        applied += 1;
       }
 
       if (result.conflicts.length > 0) {
@@ -800,13 +847,21 @@ export function createNotionService(
 
       await db
         .update(notionConnections)
-        .set({ status: 'connected', lastError: null, lastSyncAt: clock.now(), cursor: clock.now() })
+        .set({
+          status: 'connected',
+          lastError:
+            failed > 0
+              ? `${failed === 1 ? '1 row' : `${failed} rows`} could not be applied and will be retried on the next sync.`
+              : null,
+          lastSyncAt: clock.now(),
+          cursor: new Date(passStart.getTime() - CURSOR_OVERLAP_MS),
+        })
         .where(eq(notionConnections.userId, userId));
 
       return {
         status: 'connected' as const,
         applied,
-        skipped: result.skipped.length,
+        skipped: result.skipped.length + failed,
         conflicts: result.conflicts.length,
       };
     }

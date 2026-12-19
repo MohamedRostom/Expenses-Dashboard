@@ -28,6 +28,12 @@ import { useSessionStore } from '../stores/session.js';
 import { useWidgetsStore } from '../stores/widgets.js';
 import { useShortcuts } from '../composables/useShortcuts.js';
 import { formatMoney, formatMonth } from '../utils/format.js';
+import {
+  ENTRIES_ORDER_KEY,
+  parseOrder,
+  sortExpenses,
+  type ExpenseOrder,
+} from '../utils/sort-expenses.js';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import ExpenseForm from '../components/ExpenseForm.vue';
 import ForecastTile from '../components/ForecastTile.vue';
@@ -136,13 +142,18 @@ async function loadTrend() {
 // colspan wider than what shows would add phantom columns, so the rate row counts what is visible.
 const visibleCols = ref(5); // all five columns until the queries are read
 const colQueries: MediaQueryList[] = [];
+// Must match the date column's breakpoint in packages/ui DataTable.vue's CSS.
+const DATE_MIN_WIDTH = 480;
+// Below 480 the date head is hidden (and with it its sort button), so a native select takes over.
+const narrow = ref(false);
 function syncCols() {
   visibleCols.value = 3 + colQueries.filter((q) => q.matches).length;
+  narrow.value = !(colQueries[0]?.matches ?? true);
 }
 
 onMounted(() => {
   if (typeof matchMedia === 'function')
-    for (const w of [480, 768]) {
+    for (const w of [DATE_MIN_WIDTH, 768]) {
       const q = matchMedia(`(min-width: ${w}px)`);
       q.addEventListener('change', syncCols);
       colQueries.push(q);
@@ -380,12 +391,48 @@ const filterCategoryOptions = computed(() => [
   { value: '', label: 'All categories' },
   ...Object.entries(categoryNames.value).map(([value, label]) => ({ value, label })),
 ]);
+// The chosen order survives reloads; a missing, invalid or unreadable value means newest first.
+const readOrder = () => {
+  try {
+    return parseOrder(localStorage.getItem(ENTRIES_ORDER_KEY));
+  } catch {
+    return parseOrder(null);
+  }
+};
+const order = ref<ExpenseOrder>(readOrder());
+watch(order, (v) => {
+  try {
+    localStorage.setItem(ENTRIES_ORDER_KEY, v);
+  } catch {
+    // storage blocked: the order still applies for this visit
+  }
+});
+const sortState = computed(() => {
+  const [key, dir] = order.value.split('-') as ['date' | 'amount', 'asc' | 'desc'];
+  return { key, dir };
+});
+function onSort(s: { key: string; dir: 'asc' | 'desc' }) {
+  order.value = parseOrder(`${s.key}-${s.dir}`);
+}
+const orderLabels: Record<ExpenseOrder, string> = {
+  'date-desc': 'Newest first',
+  'date-asc': 'Oldest first',
+  'amount-desc': 'Largest first',
+  'amount-asc': 'Smallest first',
+};
+const orderOptions = (Object.keys(orderLabels) as ExpenseOrder[]).map((value) => ({
+  value,
+  label: orderLabels[value],
+}));
 const filteredExpenses = computed(() => {
   const q = filterText.value.trim().toLowerCase();
-  return store.expenses.filter(
-    (e) =>
-      (!q || e.description.toLowerCase().includes(q)) &&
-      (!filterCategory.value || e.categoryId === filterCategory.value),
+  return sortExpenses(
+    store.expenses.filter(
+      (e) =>
+        (!q || e.description.toLowerCase().includes(q)) &&
+        (!filterCategory.value || e.categoryId === filterCategory.value),
+    ),
+    order.value,
   );
 });
 const shownExpenses = computed(() =>
@@ -421,10 +468,10 @@ const trendColumns: BoardColumn[] = [
 ];
 
 const entryColumns: BoardColumn[] = [
-  { key: 'date', label: 'Date', width: 'date' },
+  { key: 'date', label: 'Date', width: 'date', sortable: true },
   { key: 'item', label: 'Item' },
   { key: 'category', label: 'Category', hideBelow: 'md' },
-  { key: 'amount', label: 'Amount', align: 'end', width: 'amount' },
+  { key: 'amount', label: 'Amount', align: 'end', width: 'amount', sortable: true },
   { key: 'actions', label: 'Actions', srOnly: true, width: 'action' },
 ];
 </script>
@@ -574,6 +621,13 @@ const entryColumns: BoardColumn[] = [
           <div class="desk-entries-tools">
             <Input v-model="filterText" variant="search" label="Filter entries" />
             <Select v-model="filterCategory" label="Category" :options="filterCategoryOptions" />
+            <Select
+              v-if="narrow"
+              v-model="order"
+              label="Sort"
+              :options="orderOptions"
+              class="desk-entries-sort"
+            />
             <Button
               v-if="selected.length > 0"
               variant="danger"
@@ -584,8 +638,10 @@ const entryColumns: BoardColumn[] = [
           </div>
           <DataTable
             class="desk-entries-table"
-            caption="Entries, newest first"
+            caption="Entries"
             :columns="entryColumns"
+            :sort="sortState"
+            @update:sort="onSort"
           >
             <tr
               v-for="q in pendingQueued"

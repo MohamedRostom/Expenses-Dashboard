@@ -36,7 +36,8 @@ vi.mock('../api/client.js', () => ({
           Array.from({ length: money.many ? 10 : 1 }, (_, i) => ({
             id: `e${i + 1}`,
             description: i === 0 ? 'Shop' : `Item ${i + 1}`,
-            date: '2026-10-02',
+            // newest first by index, so the sorted list keeps the insertion order tests assume
+            date: i === 0 ? '2026-10-02' : `2026-09-${30 - i}`,
             categoryId: 'c1',
             amountOriginal: 1234,
             currencyOriginal: 'GBP',
@@ -469,6 +470,154 @@ describe('MonthView category rows (T032)', () => {
     ]);
   });
 
+  describe('BUG-010 entries order', () => {
+    const row = (n: number, date: string, amount = 1000 + n) => ({
+      id: `s${String(n).padStart(2, '0')}`,
+      description: `Row ${n}`,
+      date,
+      categoryId: 'c1',
+      amountOriginal: amount,
+      amountDefault: amount,
+      currencyOriginal: 'GBP',
+    });
+    const names = (el: Element) =>
+      [...el.querySelectorAll('[data-panel="entries"] tbody .desk-item-name')].map(
+        (n) => n.textContent,
+      );
+    beforeEach(() => localStorage.removeItem('desk.entries.order'));
+    afterEach(() => {
+      localStorage.removeItem('desk.entries.order');
+      vi.unstubAllGlobals();
+    });
+
+    it('lists entries added out of date order newest date first (FR-010.1)', async () => {
+      money.rows = [row(1, '2026-10-05'), row(2, '2026-10-20'), row(3, '2026-10-12')];
+      expect(names(await mount())).toEqual(['Row 2', 'Row 3', 'Row 1']);
+    });
+
+    it('orders after the filters and before the shown slice (FR-010.5)', async () => {
+      // Row n is dated day n, inserted oldest first: the 8 shown must be the newest 8.
+      money.rows = Array.from({ length: 10 }, (_, i) =>
+        row(i + 1, `2026-10-${String(i + 1).padStart(2, '0')}`),
+      );
+      const el = await mount();
+      expect(names(el)).toEqual([10, 9, 8, 7, 6, 5, 4, 3].map((n) => `Row ${n}`));
+      [...el.querySelectorAll('[data-panel="entries"] button')]
+        .find((b) => /View all 10 entries/.test(b.textContent ?? ''))!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await flush();
+      expect(names(el)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => `Row ${n}`));
+    });
+
+    it('reads a stored order on mount, writes it on change, and ignores an invalid value (FR-010.4)', async () => {
+      money.rows = [
+        row(1, '2026-10-05', 300),
+        row(2, '2026-10-20', 100),
+        row(3, '2026-10-12', 200),
+      ];
+      localStorage.setItem('desk.entries.order', 'amount-asc');
+      let el = await mount();
+      expect(names(el)).toEqual(['Row 2', 'Row 3', 'Row 1']);
+      const amountHead = [...el.querySelectorAll<HTMLElement>('th[aria-sort]')].find((t) =>
+        /Amount/.test(t.textContent ?? ''),
+      )!;
+      expect(amountHead.getAttribute('aria-sort')).toBe('ascending');
+      amountHead.querySelector('button')!.click(); // current column flips to descending
+      await flush();
+      expect(localStorage.getItem('desk.entries.order')).toBe('amount-desc');
+      expect(names(el)).toEqual(['Row 1', 'Row 3', 'Row 2']);
+      app?.unmount();
+      localStorage.setItem('desk.entries.order', 'sideways');
+      el = await mount();
+      expect(names(el)).toEqual(['Row 2', 'Row 3', 'Row 1']);
+    });
+
+    it('below 480 px a labelled Sort select drives the same order; from 480 there is none (FR-010.3)', async () => {
+      money.rows = [
+        row(1, '2026-10-05', 300),
+        row(2, '2026-10-20', 100),
+        row(3, '2026-10-12', 200),
+      ];
+      const at = (width: number) =>
+        vi.stubGlobal('matchMedia', (q: string) => ({
+          matches: Number(/min-width: (\d+)px/.exec(q)?.[1]) <= width,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }));
+      at(360);
+      let el = await mount();
+      const sort = [...el.querySelectorAll('label')]
+        .find((l) => l.querySelector('.desk-field-label')?.textContent === 'Sort')!
+        .querySelector('select')!;
+      expect([...sort.options].map((o) => o.textContent?.trim())).toEqual([
+        'Newest first',
+        'Oldest first',
+        'Largest first',
+        'Smallest first',
+      ]);
+      sort.value = 'amount-desc';
+      sort.dispatchEvent(new Event('change'));
+      await flush();
+      expect(names(el)).toEqual(['Row 1', 'Row 3', 'Row 2']);
+      expect(localStorage.getItem('desk.entries.order')).toBe('amount-desc');
+      app?.unmount();
+      at(600);
+      el = await mount();
+      expect(el.textContent).not.toContain('Newest first');
+    });
+
+    it('the Sort select follows the 480 px query alone, whatever the 768 px one says', async () => {
+      const only = (matching: number[]) =>
+        vi.stubGlobal('matchMedia', (q: string) => ({
+          matches: matching.includes(Number(/min-width: (\d+)px/.exec(q)?.[1])),
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }));
+      only([768]); // 480 does not match: date column hidden, so the select shows
+      let el = await mount();
+      expect(el.textContent).toContain('Newest first');
+      app?.unmount();
+      only([480]); // 480 matches, 768 does not: date column shown, no select
+      el = await mount();
+      expect(el.textContent).not.toContain('Newest first');
+    });
+
+    it('blocked storage on read: mounts newest first', async () => {
+      money.rows = [row(1, '2026-10-05'), row(2, '2026-10-20'), row(3, '2026-10-12')];
+      const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      try {
+        expect(names(await mount())).toEqual(['Row 2', 'Row 3', 'Row 1']);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('blocked storage on write: changing the order still re-sorts and nothing throws', async () => {
+      money.rows = [
+        row(1, '2026-10-05', 300),
+        row(2, '2026-10-20', 100),
+        row(3, '2026-10-12', 200),
+      ];
+      const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      try {
+        const el = await mount();
+        const amountHead = [...el.querySelectorAll<HTMLElement>('th[aria-sort]')].find((t) =>
+          /Amount/.test(t.textContent ?? ''),
+        )!;
+        amountHead.querySelector('button')!.click();
+        await flush();
+        expect(names(el)).toHaveLength(3);
+        expect(names(el)).not.toEqual(['Row 2', 'Row 3', 'Row 1']);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
   describe('spec 005 month view', () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'] });
@@ -550,6 +699,7 @@ describe('MonthView category rows (T032)', () => {
       id: 'g1',
       description: 'Tea',
       currencyOriginal: 'GBP',
+      date: '2026-10-11',
       amountDefault: 2000,
     };
 
@@ -612,7 +762,13 @@ describe('MonthView category rows (T032)', () => {
     it('C2 says manual rate when overridden; a pending rate keeps its word, with no rate row', async () => {
       money.rows = [
         eur({ rateOverridden: true, rateSource: 'manual' }),
-        eur({ id: 'f2', description: 'Pending', amountDefault: null, rateToDefault: null }),
+        eur({
+          id: 'f2',
+          description: 'Pending',
+          date: '2026-10-11',
+          amountDefault: null,
+          rateToDefault: null,
+        }),
       ];
       const el = await mount();
       const [manual, pending] = rows(el);

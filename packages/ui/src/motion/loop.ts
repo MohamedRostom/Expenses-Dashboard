@@ -80,6 +80,7 @@ export function createLoop(opts: LoopOptions): Loop {
         if (scale > 0.35) {
           scale = 0.35;
           opts.setScale(scale);
+          draw(t); // resizing the buffer cleared it: this frame again, at the new size
         } else {
           dead = true;
           moving = false;

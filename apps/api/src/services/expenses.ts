@@ -125,6 +125,8 @@ export function createExpensesService(db: Db, rates: RatesService, clock: Clock)
     defaultCurrency: string,
     input: CreateExpenseRequestT,
     addedVia: ExpenseResponseT['addedVia'] = 'dashboard',
+    // Written in the same INSERT, so an import is never left half-linked (BUG-009).
+    link?: { notionPageId: string; notionLastEditedAt: Date },
   ): Promise<{ expense: ExpenseResponseT; created: boolean }> {
     // Server-generated ids must also be v7 (time-ordered), not v4 — list()'s pagination cursor
     // sorts by id descending as a proxy for creation order (research.md R13).
@@ -168,6 +170,7 @@ export function createExpensesService(db: Db, rates: RatesService, clock: Clock)
       rateSource: conv.rateSource,
       amountDefault: conv.amountDefault,
       addedVia,
+      ...link,
     };
     await db.insert(expensesTable).values(values).onConflictDoNothing();
 

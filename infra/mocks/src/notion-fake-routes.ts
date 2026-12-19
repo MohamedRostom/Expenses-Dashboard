@@ -14,6 +14,7 @@
 // BUG-002 table scripting: __control also takes
 //   tables?: Array<{ title, kind: 'ready'|'fixable'|'none'|'trashed' }>  (replaces the shared tables)
 //   fail?: 'forbidden'|'not_found'|'server_error'|null  (the next Notion call fails once with 403/404/500)
+// BUG-009: `addPage: { description, date, editedAt }` adds a page with that edit time.
 // POST /search lists each table with typed properties, parent and in_trash; GET /data_sources/:id
 // returns that table's columns; PATCH /data_sources/:id adds the missing ones (400 for a table that
 // cannot match); POST /databases records its parent. GET /__state returns { patches, createParent,
@@ -47,6 +48,7 @@ export function createNotionMockApp(fake: FakeNotion = new FakeNotion()) {
       reset?: boolean;
       tables?: Array<{ title: string; kind: 'ready' | 'fixable' | 'none' | 'trashed' }>;
       fail?: 'forbidden' | 'not_found' | 'server_error' | null;
+      addPage?: { description: string; date: string; editedAt: string };
     };
     if (b.reset) {
       Object.assign(sw, { authorize: 'ok', refresh: 'ok', revoke: 'ok' });
@@ -57,6 +59,21 @@ export function createNotionMockApp(fake: FakeNotion = new FakeNotion()) {
     if (b.tables) {
       fake.clearTables();
       for (const t of b.tables) fake.addTable(t.title, t.kind);
+    }
+    if (b.addPage) {
+      // BUG-009: a page Notion edited at `editedAt` (an ISO time, usually in the past).
+      const { description, date, editedAt } = b.addPage;
+      const text = (content: string) => [{ plain_text: content, text: { content } }];
+      const p = await fake.createPage('ds', {
+        Expense: { title: text(description) },
+        Amount: { number: 5 },
+        Currency: { select: { name: 'GBP' } },
+        Date: { date: { start: date } },
+        'Paid with': { select: { name: 'Card' } },
+        Kind: { select: { name: 'Variable' } },
+        'Added via': { select: { name: 'Notion' } },
+      });
+      fake.setEditTime(p.id, editedAt);
     }
     if (b.fail) fake.failNextWith(b.fail);
     if (b.authorize) sw.authorize = b.authorize;

@@ -252,6 +252,58 @@ test.describe('Notion table picker and create', () => {
   });
 });
 
+test.describe('Notion late rows (BUG-009)', () => {
+  test.describe.configure({ mode: 'serial' });
+  test.beforeEach(async ({ request }) => {
+    await request.post(`${MOCKS_URL}/notion/__control`, { data: { reset: true } });
+  });
+  test.afterEach(async ({ request }) => {
+    await request.post(`${MOCKS_URL}/notion/__control`, { data: { reset: true } });
+  });
+
+  test('a row edited a minute before the last sync finished still reaches the month view (FR-009.5)', async ({
+    page,
+    request,
+  }) => {
+    await request.post(`${MOCKS_URL}/notion/__control`, { data: { tables: [] } });
+    await signUpAndVerify(page, uniqueEmail('notion-late'), PASSWORD);
+    await page.goto('/settings/connectors');
+    await page.getByRole('button', { name: /^connect notion$/i }).click();
+    await page.getByRole('button', { name: /^create expenses table in notion$/i }).click();
+    const syncNow = () =>
+      Promise.all([
+        page.waitForResponse(
+          (r) =>
+            new URL(r.url()).pathname.endsWith('/notion/sync') && r.request().method() === 'POST',
+        ),
+        page.getByRole('button', { name: /^sync now$/i }).click(),
+      ]);
+    const [first] = await syncNow();
+    expect(first.ok()).toBe(true);
+
+    const description = `Late row ${Date.now()}`;
+    const now = Date.now();
+    await request.post(`${MOCKS_URL}/notion/__control`, {
+      data: {
+        addPage: {
+          description,
+          date: new Date(now).toISOString().slice(0, 10),
+          editedAt: new Date(now - 60_000).toISOString(),
+        },
+      },
+    });
+    // Sync now is debounced for 10 s per user.
+    await page.waitForTimeout(11_000);
+    const [second] = await syncNow();
+    expect(second.ok()).toBe(true);
+    // A debounced call returns applied 0, so this also proves the sync ran.
+    expect((await second.json()).applied).toBeGreaterThanOrEqual(1);
+
+    await page.goto('/');
+    await expect(page.getByText(description).first()).toBeVisible();
+  });
+});
+
 /**
  * Spec 005 T018: runs only in the `ci-no-notion` project, against a stack started with
  * infra/docker-compose.no-notion.yml (api without Notion credentials, like a preview).

@@ -30,6 +30,8 @@ A bug belongs here when it was found on a deployed environment (preview, staging
 | BUG-006 | Staging health check fails when the machine wakes from auto-stop | 2026-11-29, staging Fly logs | Staging (production shares `infra/fly/fly.toml`) | Low — a failed check and a slow first request after idle; in-process jobs pause while stopped | Open |
 | BUG-007 | A failed Notion sync shows the raw database error, with its SQL and the user's id, under Connectors "Last error" | 2026-11-29, while testing the BUG-002 fix locally | Every environment with Notion configured | Medium — internal query text and ids reach the screen | Open |
 | BUG-008 | The app takes about 12 s to show the month after an idle spell, and about 3.6 s when warm; widget weather can be hours old when the page opens | 2026-11-29, measured on the PR #52 preview | Every Fly environment (staging, production, previews) | Medium — slow first paint on every visit, stale widgets | Open |
+| BUG-009 | Rows added in Notion after the first sync never reach Desk unless someone edits them later | 2026-12-16, on production | Every environment with Notion configured | High — expenses go missing from Desk's totals with no warning | Open (promoted urgent 2026-12-16) |
+| BUG-010 | The month view lists entries in the order they were added, not by date, and the order can't be changed | 2026-12-16, on production | Every environment | Medium — the list reads as unordered: an expense dated 28 Dec sits below one dated 15 Dec | Open (promoted urgent 2026-12-16) |
 
 ### BUG-001 diagnosis (recorded 2026-09-26)
 
@@ -67,6 +69,16 @@ Staging runs one machine with `auto_stop_machines = "stop"` and `min_machines_ru
 
 Measured on the PR #52 preview with Chrome's performance trace, `fly logs` and `fly ssh`. Waking a stopped machine takes 8.3 s: 0.7 s for the VM, about 4 s for Node to start and connect, about 3 s for migrations and 0.8 s for the first query. The database is Neon in us-east-2 and the app runs in Fly's lhr, so each query costs about 85 ms (`/healthz`, one `SELECT 1`, takes 88 ms), and requests that run 6 to 12 queries in series take 0.5 to 1.1 s. Every signed-in request spends three of them in the session middleware (read the session, update it, read the user). The web app loads in four rounds, each waiting for the last: `/me`, then `/flags`, then the month view's chunk and data, then the widget strip's chunk and data. Weather readings are refreshed by an hourly in-process job that stops with the machine, and the web app asks for a refresh only when a hidden tab returns, although spec 003 R7 says it should on open. Hashed assets are served with no `Cache-Control` and no compression.
 
+### BUG-009 diagnosis (recorded 2026-12-16)
+
+Rostom's production Desk is linked to the Notion table "💷 Expenses-updated". On 2026-12-16 at 21:07 UTC, 21 December rows worth £293.00 were copied into that table. After Sync now ("Synced (8 applied, 0 skipped)"), Desk's December showed 9 entries totalling £1,417.77. That is exactly what the table held before 21:07: 6 rows added in Notion on 6 Dec, the rent added in Desk on 15 Dec and 2 phone captures. None of the 21 came in, and none was counted as skipped. Changing a field on one of them ("Mosque") and syncing again brought it in.
+
+Three things combine. After the first sync, `diff()` in `packages/core/src/sync/diff.ts` imports an unlinked Notion row only when its `last_edited_time` is later than the connection's cursor. `syncWith` in `apps/api/src/services/notion.ts` sets that cursor to the time the pass finishes. And Notion rounds `created_time` and `last_edited_time` down to the minute ([changelog](https://developers.notion.com/changelog/last-edited-time-is-now-rounded-to-the-nearest-minute)). So a row added in the minute a sync finishes, or added after a pass has read the table but before it finishes, carries an edit time at or before the new cursor. Every later pass treats it as old and leaves it out until someone edits it. The same window drops a Notion edit to a row Desk already has. Ruled out: paging (the client passes `start_cursor`), the row layout (all 117 rows in the table are readable) and the sync direction (rows added in Notion before the table was linked were imported).
+
+### BUG-010 diagnosis (recorded 2026-12-16)
+
+`GET /expenses` orders by `desc(expenses.id)` (`apps/api/src/services/expenses.ts`), and ids sort in roughly the order rows were added, so the month view's "Recent entries" shows the most recently added first. On production on 16 Dec, "Edinburgh flights" (28 Dec) sat below the rent (15 Dec), and rows imported from Notion appeared in import order. The month view sorts nothing itself: `shownExpenses` in `apps/web/src/views/MonthView.vue` filters and then slices `store.expenses`. The month arrives in one request of up to 500 rows and the view never follows the paging cursor, so ordering in the view covers the whole month. The board's `DataTable` (`packages/ui/src/components/DataTable.vue`) already has sortable headers, buttons carrying `aria-sort`, but only in its category mode, not for the `columns` the entries table passes. Below 480 px wide the board hides the Date column.
+
 ## Clarifications
 
 ### Session 2026-09-26
@@ -92,6 +104,27 @@ Answers chosen by the agent while planning BUG-002, open to Rostom's veto, check
 - Q: Where does a table Desk creates go? → A: At the top level of the user's Notion workspace, private to them, named "Expenses". The user can move or rename it in Notion afterwards without breaking sync.
 - Q: Does creating a table also link it? → A: Yes, in one action, with the sync direction the user chose.
 - Q: Will Desk ever rename, retype or remove a column in the user's table? → A: No. Fixing a table only adds the missing columns.
+
+### Session 2026-12-16 (BUG-009)
+
+Decided with Rostom while diagnosing BUG-009 on production, except where marked as the agent's call.
+
+- Q: Which fix: import every unlinked Notion row on each sync, move the sync marker back, or both? → A: Both (Rostom). The first brings in the rows already lost without anyone editing them; the second closes the same gap for edits.
+- Q: Does BUG-009 wait for specs 001–004? → A: No. Rostom promoted it as urgent, because expenses go missing without warning.
+- Q: How far back does the marker go? → A: Two minutes before the pass started (agent's call). Notion's minute rounding needs one; the second covers clock drift between Fly and Notion. A wider window costs only a re-comparison, because a pair whose content already matches is left alone (FR-009.4).
+- Q: Which Desk expense can a Notion row's Expense ID claim? → A: Only one that isn't deleted and has no Notion link (agent's call). Deleted expenses keep today's behaviour, and a row duplicated in Notion, which copies the Expense ID, is a new expense rather than a second link to the first.
+- Q: What about the rows copied into Notion twice on 16 Dec? → A: Rostom deletes the duplicates in Notion before the fix reaches production; otherwise the first sync imports them too. Desk does not look for duplicates by content.
+
+### Session 2026-12-16 (BUG-010)
+
+Defaults proposed by the agent and accepted by Rostom ("okay"), except where marked as the agent's call.
+
+- Q: What order does the list open in? → A: Expense date, newest first; entries on the same date show the one added last first.
+- Q: How does the user change it? → A: The Date and Amount headers are buttons. Activating a column that isn't the current sort sorts it descending (newest or largest first); activating the current one flips it. The sorted header announces its direction.
+- Q: Where is the choice kept? → A: On the device, not the account.
+- Q: Does it need a feature flag? → A: No; it changes an existing screen (constitution 1.1.1).
+- Q: Below 480 px the Date column is hidden. How does the user sort there? → A: A native Sort select (Newest first, Oldest first, Largest first, Smallest first) appears beside the Category filter at that width and drives the same choice (agent's call).
+- Q: Does the API's order change? → A: No (agent's call). The view sorts the month it already holds; the API's id order and paging stay as they are.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -286,6 +319,44 @@ A signed-in user opens Desk. The month's figures appear without waiting on one r
 
 ---
 
+### User Story 13 - Every row added in Notion reaches Desk (BUG-009, Priority: P1)
+
+A user adds expenses in Notion, one at a time or many at once, while Desk syncs in the background. Every readable row appears in Desk after the next sync, whenever it was added, and edits made in Notion come through the same way.
+
+**Why this priority**: Missing rows make Desk's totals, budgets and forecast wrong, and nothing on screen says anything is missing.
+
+**Independent Test**: In the API suite with the mocked Notion, run a sync, add a page whose edit time is a minute before that sync finished, sync again and list the month's expenses.
+
+**Acceptance Scenarios**:
+
+1. **Given** a linked table and a finished sync, **When** a row appears in Notion with an edit time at or before that sync's finish, **Then** the next sync imports it.
+2. **Given** a finished sync and an expense Desk hasn't changed since, **When** its Notion row is edited in the minute that sync finished, **Then** the next sync applies the edit.
+3. **Given** an expense Desk created whose Notion link was never saved, **When** the next sync finds the Notion row carrying its Expense ID, **Then** Desk links the two and neither side gets a copy.
+4. **Given** two syncs in a row with no change on either side, **When** the second runs, **Then** it writes nothing to Notion or Desk and records no conflict.
+5. **Given** rows lost before the fix, **When** the first sync on the fixed release runs, **Then** they appear in Desk without anyone editing them.
+
+---
+
+### User Story 14 - Entries read in date order, and the user can change it (BUG-010, Priority: P2)
+
+A user opens the month view and reads the entries newest date first, however they were added. They can sort by date or amount either way, and the list keeps that order the next time they come back.
+
+**Why this priority**: The list is the main way to check a month; out of order, a missing or doubled expense is hard to spot. Nothing is lost, so it ranks below BUG-009.
+
+**Independent Test**: Seed a month with expenses added out of date order, open the month view and read the rows; activate the headers and reload.
+
+**Acceptance Scenarios**:
+
+1. **Given** entries dated 28, 15 and 3 Dec added in another order, **When** the month view opens, **Then** they read 28, 15, 3 Dec.
+2. **Given** two entries on the same date, **When** the list shows them, **Then** the one added later comes first.
+3. **Given** the default order, **When** the user activates the Date header, **Then** the list reads oldest first and the header announces ascending; activating it again restores newest first.
+4. **Given** any order, **When** the user activates the Amount header, **Then** the list reads largest first by default-currency amount; activating it again reads smallest first.
+5. **Given** a chosen order, **When** the user reloads or moves to another month, **Then** the same order applies.
+6. **Given** a search, a category filter and the shown-rows limit, **When** the list shows, **Then** it is the first rows of the filtered list in the chosen order.
+7. **Given** a screen narrower than 480 px, **When** the user picks from the Sort select, **Then** the list takes that order and the select and headers agree.
+
+---
+
 ### Edge Cases
 
 - A connect attempt returns to the dashboard after the user signed out, or signed in as a different account, in between: nothing is stored and the user sees the expired-attempt message.
@@ -300,6 +371,8 @@ A signed-in user opens Desk. The month's figures appear without waiting on one r
 - Tables in Notion's trash are never offered.
 - Choosing Create twice: the action is disabled while it runs, so a second table is made only if the user asks again after the first finishes.
 - An account already connected through a provider whose credentials were later removed: the account stays listed, and its Reconnect answers with a readable "not available on this server" error instead of starting a flow that can't finish.
+- A row duplicated in Notion copies its Expense ID. The copy is imported as a new expense, and the original stays linked to its Desk expense (BUG-009).
+- A Notion edit made within a minute after a sync pulled an earlier edit of the same row can still lose the tie-break to Desk's copy, because Notion's rounded edit time sorts before Desk's. The overwritten version is kept as a sync conflict in the expense's history. The conflict rules come from spec 001 and are unchanged here (BUG-009).
 
 ## Requirements *(mandatory)*
 
@@ -344,6 +417,17 @@ A signed-in user opens Desk. The month's figures appear without waiting on one r
 - **FR-008.3**: Opening the month view MUST ask for a widget refresh when any reading is older than an hour, and `POST /widgets/refresh` MUST fetch the caller's due readings before it answers.
 - **FR-008.4**: Hashed assets MUST be served compressed with a one-year immutable cache; every other file MUST be `no-cache`.
 - **FR-008.5**: Putting the app and the database in one region, and suspending instead of stopping idle machines, are Rostom's decisions (region move, cost); see T099 and T100.
+- **FR-009.1**: When the sync direction includes Notion to Desk, every sync MUST import each readable Notion row that isn't linked to a Desk expense, whatever its edit time.
+- **FR-009.2**: A Notion row whose Expense ID names a Desk expense that isn't deleted and has no Notion link MUST be linked to that expense instead of imported, and that expense MUST NOT be created again in Notion.
+- **FR-009.3**: A successful pass MUST set the connection's sync marker to two minutes before the pass started, not to the time it finished.
+- **FR-009.4**: A linked pair whose expense content already matches MUST produce no write on either side and no conflict, whatever their timestamps.
+- **FR-010.1**: The month view's entries MUST be ordered by expense date, newest first, by default, and entries on the same date MUST show the one added last first.
+- **FR-010.2**: The entries table's Date and Amount headers MUST be buttons. Activating a column that isn't the current sort sorts it descending; activating the current one flips it. The sorted header carries `aria-sort` with its direction and the other sortable header carries `none`. Amount sorts by the default-currency amount, with ties by date and then order added.
+- **FR-010.3**: Below 480 px, a native Sort select with the four orders MUST appear beside the Category filter and share the headers' state.
+- **FR-010.4**: The chosen order MUST persist on the device across reloads and month changes; a missing or unreadable stored value falls back to the default.
+- **FR-010.5**: Sorting MUST apply after the search and category filters and before the shown-rows limit.
+- **FR-010.6**: Each scenario in Story 14 MUST be covered by an automated test, and FR-010.1 MUST have a test that fails against today's code before the fix is written. The change follows the project's design-tool steps for UI work.
+- **FR-009.5**: Each scenario in Story 13 MUST be covered by an automated test. FR-009.1 and FR-009.3 MUST each have a test that fails against today's code before the fix is written, and an e2e `ci` scenario MUST cover scenario 1 through the month view.
 
 ### Key Entities
 
@@ -375,6 +459,12 @@ A signed-in user opens Desk. The month's figures appear without waiting on one r
 - **SC-007.1**: After a sync fails on a database write, Connectors' Last error and the API's `lastError` contain no SQL text and no user id.
 - **SC-008.1**: On the preview with a warm machine, every request the month view needs has started within one round trip of `/me` returning (two rounds instead of four).
 - **SC-008.2**: A weather reading two hours old is replaced within a few seconds of opening the month view.
+- **SC-009.1**: In the API suite, 10 of 10 Notion rows given an edit time at or before the last sync's finish appear in Desk after the next sync.
+- **SC-009.2**: Of two syncs in a row with no change, the second writes 0 Notion pages, 0 expense updates and 0 versions.
+- **SC-009.3**: On production, after the 16 Dec duplicates are removed, the first sync on the fixed release brings Desk's total for every month level with the Notion table's, with no row edited by hand.
+- **SC-010.1**: With a month seeded out of date order, 0 entries appear above an entry with a later date under the default order.
+- **SC-010.2**: Each of the four orders is reachable from the keyboard in at most two activations at 1280 px and one selection at 360 px, and axe reports no violations on the sorted table.
+- **SC-010.3**: After choosing an order, 10 of 10 reloads show that order.
 
 ## Assumptions
 
@@ -386,3 +476,5 @@ A signed-in user opens Desk. The month's figures appear without waiting on one r
 - BUG-002 changes only how a table is found, fixed, created and linked. The expense layout, sync and conflict handling are unchanged. The Notion integration already has the insert-content capability that creating a table needs (`docs/runbooks/notion-integration.md`).
 - BUG-003 needs an owner step outside code: create the Google panels OAuth client (Calendar API enabled, `calendar.readonly` on the consent screen, redirect URIs `https://ros-desk-staging.fly.dev/connections/google/callback` and the production equivalent), and likewise the Microsoft app registration, then add `STAGING_`/`PRODUCTION_` repository secrets for each pair. Google keeps an unverified app in testing mode with up to 100 named test users until its verification is done; Gmail stays behind `panels.google_mail` and the CASA assessment (ADR-0004).
 - Work on this spec starts after specs 001–004 are finished, per Rostom's instruction of 2026-09-26.
+- BUG-009 changes only which rows a sync reads and where its marker goes. How a row maps to an expense, the conflict rules and when syncs run (every 5 minutes, and 10 seconds after a write) are unchanged. Notion rounds edit and creation times down to the minute, per its changelog as checked on 2026-12-16.
+- BUG-010 changes only the month view's entries panel and the board table's column mode. The API's list order and paging, and every other list, are unchanged.
