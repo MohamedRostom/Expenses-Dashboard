@@ -29,6 +29,16 @@ const PARIS = {
 
 describe('widgets', () => {
   let h: Harness;
+  const seedSpendPace = async (userId: string, n: number) => {
+    const ids: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const [row] = (await h.db.execute(sql`INSERT INTO widgets (user_id, kind, position, settings)
+        SELECT ${userId}, 'spend_pace', coalesce(max(position) + 1, 0), '{}'::jsonb
+        FROM widgets WHERE user_id = ${userId} RETURNING id`)) as unknown as { id: string }[];
+      ids.push(row!.id);
+    }
+    return ids;
+  };
 
   beforeAll(async () => {
     h = await startHarness();
@@ -103,12 +113,18 @@ describe('widgets', () => {
 
   it('the ninth widget answers 409 limit_reached', async () => {
     const u = await h.asUser('w-limit@example.com');
-    for (let i = 0; i < 8; i++) {
-      expect((await u.post('/widgets', { kind: 'spend_pace' })).status).toBe(201);
-    }
-    const res = await u.post('/widgets', { kind: 'spend_pace' });
+    await seedSpendPace(u.userId, 8);
+    const res = await u.post('/widgets', { kind: 'weather', place: LONDON });
     expect(res.status).toBe(409);
     expect((await j(res)).error.code).toBe('limit_reached');
+  });
+
+  it('a second widget of a kind other than weather answers 409 kind_taken', async () => {
+    const u = await h.asUser('w-taken@example.com');
+    expect((await u.post('/widgets', { kind: 'spend_pace' })).status).toBe(201);
+    const res = await u.post('/widgets', { kind: 'spend_pace' });
+    expect(res.status).toBe(409);
+    expect((await j(res)).error.code).toBe('kind_taken');
   });
 
   it('bad settings answer 422 validation_failed', async () => {
@@ -237,13 +253,8 @@ describe('widgets', () => {
 
   describe('arrange (T049, T068, T070)', () => {
     type U = Awaited<ReturnType<Harness['asUser']>>;
-    const seed = async (u: U, n: number) => {
-      const ids: string[] = [];
-      for (let i = 0; i < n; i++) {
-        ids.push((await j(await u.post('/widgets', { kind: 'spend_pace' }))).widget.id);
-      }
-      return ids;
-    };
+    // Direct inserts: the API allows one spend_pace per person (T050), tests here need several rows.
+    const seed = async (u: U, n: number) => seedSpendPace(u.userId, n);
     const order = async (u: U) =>
       (await j(await u.get('/widgets'))).widgets.map((w: { id: string }) => w.id);
 
@@ -311,7 +322,9 @@ describe('widgets', () => {
       expect((await u.post('/widgets', { kind: 'weather', duplicateOf: w.id })).status).toBe(409);
     });
 
-    it('duplicating a currency widget whose code became the default succeeds (T070)', async () => {
+    it('duplicating a currency widget answers kind_taken, even when its code became the default (T070, T050)', async () => {
+      // T070's exemption (a stored default code survives a duplicate) is unreachable through the API
+      // now that a person has one currency widget; the duplicate is refused before settings are checked.
       const u = await h.asUser('w-dup-cur@example.com');
       const w = (
         await j(await u.post('/widgets', { kind: 'currency', settings: { currencies: ['USD'] } }))
@@ -320,8 +333,8 @@ describe('widgets', () => {
         sql`UPDATE widgets SET settings = '{"currencies":["GBP"]}'::jsonb WHERE id = ${w.id}`,
       );
       const res = await u.post('/widgets', { kind: 'currency', duplicateOf: w.id });
-      expect(res.status).toBe(201);
-      expect((await j(res)).widget.settings).toEqual({ currencies: ['GBP'] });
+      expect(res.status).toBe(409);
+      expect((await j(res)).error.code).toBe('kind_taken');
     });
 
     it('a sunrise widget without a place takes the first weather widget place and keeps it (T068)', async () => {

@@ -31,21 +31,15 @@ describe('constants', () => {
 
 describe('stocks settings', () => {
   const stk = (s: unknown) => validateSettings('stocks', s, { ...ctx, placeId: null });
-  it('accepts listings and a period, zero listings, or no period', () => {
-    expect(stk({ listings: ['AAPL.US', 'VOD.LSE'], period: '1M' })).toEqual([]);
-    expect(stk({ listings: [], period: '1W' })).toEqual([]);
-    expect(stk({ listings: ['BRK-B.US'] })).toEqual([]);
+  it('accepts no settings', () => {
+    expect(stk({})).toEqual([]);
   });
   it.each([
-    ['duplicates', { listings: ['AAPL.US', 'AAPL.US'], period: '1M' }],
-    ['a fifth listing', { listings: ['A.US', 'B.US', 'C.US', 'D.US', 'E.US'], period: '1M' }],
-    ['lowercase id', { listings: ['aapl.us'], period: '1M' }],
-    ['unknown exchange', { listings: ['AAPL.NYSE'], period: '1M' }],
-    ['bad period', { listings: [], period: '2Y' }],
-    ['non-array listings', { listings: 'AAPL.US', period: '1M' }],
-    ['other key', { listings: [], period: '1M', place: 'p1' }],
-  ])('refuses %s', (_n, s) => {
-    expect(stk(s)).not.toEqual([]);
+    ['listings', { listings: [] }],
+    ['period', { period: '1M' }],
+    ['place', { place: 'p1' }],
+  ])('refuses the key %s as an unknown setting', (_n, s) => {
+    expect(stk(s).map((i) => i.message)).toEqual([expect.stringContaining('unknown setting')]);
   });
   it('needs no place', () => {
     expect(settingsDescriptor('stocks').requiresPlace).toBe(false);

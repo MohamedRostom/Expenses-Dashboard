@@ -11,7 +11,6 @@ export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export const WIDGET_LIMIT = 8;
 export const CURRENCY_CAP = 6;
 export const STOCKS_CAP = 4;
-const PERIODS = ['1W', '1M', '6M', '1Y'];
 const LISTING_ID = /^[A-Z0-9.-]{1,20}\.(US|LSE)$/;
 export const isListingId = (id: string): boolean => LISTING_ID.test(id);
 
@@ -53,8 +52,7 @@ export function validateSettings(
   if (typeof settings !== 'object' || settings === null || Array.isArray(settings)) {
     return [{ path: '', message: 'settings must be an object' }];
   }
-  const allowed =
-    kind === 'currency' ? ['currencies'] : kind === 'stocks' ? ['listings', 'period'] : [];
+  const allowed = kind === 'currency' ? ['currencies'] : [];
   const issues: SettingsIssue[] = Object.keys(settings)
     .filter((k) => !allowed.includes(k))
     .map((k) => ({ path: k, message: `unknown setting "${k}"` }));
@@ -78,25 +76,6 @@ export function validateSettings(
         }
         seen.add(code);
       }
-    }
-  } else if (kind === 'stocks') {
-    const { listings, period } = settings as { listings?: unknown; period?: unknown };
-    if (!Array.isArray(listings) || listings.some((l) => typeof l !== 'string')) {
-      issues.push({ path: 'listings', message: 'listings must be an array of listing ids' });
-    } else {
-      if (listings.length > STOCKS_CAP) {
-        issues.push({ path: 'listings', message: `choose at most ${STOCKS_CAP} listings` });
-      }
-      const seen = new Set<string>();
-      for (const id of listings as string[]) {
-        if (!isListingId(id))
-          issues.push({ path: 'listings', message: `${id} is not a valid listing` });
-        else if (seen.has(id)) issues.push({ path: 'listings', message: `${id} is listed twice` });
-        seen.add(id);
-      }
-    }
-    if (period !== undefined && !PERIODS.includes(period as string)) {
-      issues.push({ path: 'period', message: 'period must be 1W, 1M, 6M or 1Y' });
     }
   } else if ((kind === 'weather' || kind === 'sunrise') && !ctx.placeId) {
     issues.push({ path: 'place_id', message: `${kind} needs a place` });

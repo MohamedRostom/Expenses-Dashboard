@@ -53,7 +53,10 @@ const TYPE_INFO: Record<WidgetKindT, { name: string; description: string }> = {
     name: 'Fixed costs left',
     description: 'Fixed costs not yet recorded this month.',
   },
-  stocks: { name: 'Stocks', description: 'Prices and change for up to four stocks.' },
+  stocks: {
+    name: 'Stocks',
+    description: 'Last close and daily change for the companies on your Stocks tab.',
+  },
 };
 
 const convertible: ReadonlySet<string> = new Set(CURRENCIES.map((c) => c.code));
@@ -175,11 +178,6 @@ const codesOf = (settings: unknown): string[] => {
   return Array.isArray(c) ? c.filter((x): x is string => typeof x === 'string') : [];
 };
 
-const listingsOf = (settings: unknown): string[] => {
-  const l = (settings as { listings?: unknown } | null)?.listings;
-  return Array.isArray(l) ? l.filter((x): x is string => typeof x === 'string') : [];
-};
-
 /** Keys whose value differs, for the widget.updated audit row. Values are never logged. */
 const changedKeys = (before: Record<string, unknown>, after: Record<string, unknown>) =>
   [...new Set([...Object.keys(before), ...Object.keys(after)])]
@@ -250,31 +248,14 @@ export function createWidgetsService(
       if (!flags[`widgets.${body.kind}`] || (body.kind === 'stocks' && !stocks)) {
         throw new ApiError('not_found', 'This feature is not available', 404);
       }
-      // The source fetch runs before the transaction; a refused listing aborts the add.
-      // Ownership and the cap are checked first, so a refused request never spends a source call.
-      if (body.kind === 'stocks') {
-        let src: Awaited<ReturnType<typeof load>> | undefined;
-        if (body.duplicateOf) {
-          src = await load(db, user.id, body.duplicateOf);
-          if (src.w.kind !== body.kind) {
-            throw new ApiError('validation_failed', 'duplicateOf has a different kind', 422);
-          }
-        }
-        if ((await select(db, user.id)).length >= WIDGET_LIMIT) {
-          throw new ApiError('limit_reached', `At most ${WIDGET_LIMIT} widgets`, 409);
-        }
-        await stocks!.ensureListings(listingsOf(body.settings ?? src?.w.settings));
-      }
       // ponytail: count-then-insert can race two concurrent adds past the cap; the deferred
       // unique (user_id, position) catches a position clash. Lock the user row if it matters.
       const row = await db.transaction(async (tx) => {
         const rows = await select(tx, user.id);
-        if (rows.length >= WIDGET_LIMIT) {
-          throw new ApiError('limit_reached', `At most ${WIDGET_LIMIT} widgets`, 409);
-        }
         let settings = body.settings;
         let placeId: string | null = null;
         let previous: string[] = [];
+        // Order: a foreign duplicateOf (404), a kind mismatch (422), kind_taken (409), then the limit.
         if (body.duplicateOf) {
           const src = await load(tx, user.id, body.duplicateOf);
           if (src.w.kind !== body.kind) {
@@ -283,6 +264,12 @@ export function createWidgetsService(
           settings ??= src.w.settings as Record<string, unknown>;
           placeId = src.w.placeId;
           previous = codesOf(src.w.settings);
+        }
+        if (body.kind !== 'weather' && rows.some((r) => r.w.kind === body.kind)) {
+          throw new ApiError('kind_taken', `You already have a ${body.kind} widget`, 409);
+        }
+        if (rows.length >= WIDGET_LIMIT) {
+          throw new ApiError('limit_reached', `At most ${WIDGET_LIMIT} widgets`, 409);
         }
         if (body.place) placeId = await ensurePlace(tx, user.id, body.place);
         else if (body.placeId) placeId = await ownedPlaceId(tx, user.id, body.placeId);
@@ -299,7 +286,6 @@ export function createWidgetsService(
         }
 
         settings ??= {};
-        if (body.kind === 'stocks') settings = { listings: [], period: '1M', ...settings };
         check(user, body.kind, settings, previous, placeId);
 
         const position = rows.reduce((m, r) => Math.max(m, r.w.position + 1), 0);
@@ -319,15 +305,6 @@ export function createWidgetsService(
     },
 
     async patch(user: SessionUser, id: string, body: WidgetPatchT): Promise<WidgetRow> {
-      const current = (await load(db, user.id, id)).w;
-      if (current.kind === 'stocks' && body.settings) {
-        const had = new Set(listingsOf(current.settings));
-        const added = listingsOf(body.settings).filter((l) => !had.has(l));
-        if (added.length > 0) {
-          if (!stocks) throw new ApiError('not_found', 'This feature is not available', 404);
-          await stocks.ensureListings(added);
-        }
-      }
       const row = await db.transaction(async (tx) => {
         const { w } = await load(tx, user.id, id);
         const kind = w.kind as WidgetKindT;
@@ -335,10 +312,7 @@ export function createWidgetsService(
         if (body.place) placeId = await ensurePlace(tx, user.id, body.place);
         else if (body.placeId) placeId = await ownedPlaceId(tx, user.id, body.placeId);
 
-        const settings =
-          kind === 'stocks' && body.settings
-            ? { ...(w.settings as object), ...body.settings }
-            : (body.settings ?? w.settings);
+        const settings = body.settings ?? w.settings;
         check(user, kind, settings, codesOf(w.settings), placeId);
 
         await tx

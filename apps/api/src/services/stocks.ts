@@ -285,7 +285,7 @@ export function createStocksService(deps: {
   }
 
   /**
-   * Ids referenced by a stocks widget with no stored close since the exchange's latest refresh
+   * Ids on someone's Stocks list with no stored close since the exchange's latest refresh
    * instant and no attempt since it either, or whose last attempt failed 6 h or more ago.
    * Least recently attempted first, so one listing that always fails cannot starve the rest.
    */
@@ -294,7 +294,7 @@ export function createStocksService(deps: {
       SELECT l.id, l.exchange, l.last_ok_at AS "lastOkAt", l.last_attempt_at AS "lastAttemptAt"
       FROM stock_listings l
       WHERE l.gone_at IS NULL AND EXISTS (
-        SELECT 1 FROM widgets w WHERE w.kind = 'stocks' AND w.settings->'listings' ? l.id)
+        SELECT 1 FROM stock_list_entries s WHERE s.listing_id = l.id)
       ORDER BY l.last_attempt_at ASC NULLS FIRST, l.id`)) as unknown as {
       id: string;
       exchange: Exchange;

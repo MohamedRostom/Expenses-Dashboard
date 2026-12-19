@@ -25,10 +25,22 @@ describe('stocks figures', () => {
 
   async function withWidget(email: string, listings: string[] = [AAPL, VOD], period?: string) {
     const u = await h.asUser(email);
-    const res = await u.post('/widgets', {
-      kind: 'stocks',
-      settings: { listings, ...(period && { period }) },
-    });
+    // What an add does: fetch and store the history (the searches in beforeEach made the ids known).
+    await createStocksService({
+      db: h.db,
+      source: h.stocksFake,
+      clock: h.clock,
+      logger: { log: () => undefined } as never,
+      dailyCalls: 20,
+    }).ensureListings(listings);
+    for (const [i, id] of listings.entries()) {
+      await h.db.execute(sql`INSERT INTO stock_list_entries (user_id, listing_id, position)
+        VALUES (${u.userId}, ${id}, ${i})`);
+    }
+    if (period) {
+      await h.db.execute(sql`UPDATE users SET stocks_period = ${period} WHERE id = ${u.userId}`);
+    }
+    const res = await u.post('/widgets', { kind: 'stocks' });
     expect(res.status).toBe(201);
     return u;
   }
@@ -48,6 +60,7 @@ describe('stocks figures', () => {
   beforeEach(async () => {
     h.clock.set(NOW);
     await h.db.execute(sql`DELETE FROM widgets`);
+    await h.db.execute(sql`DELETE FROM stock_list_entries`);
     await h.db.execute(sql`DELETE FROM stock_listings`);
     await h.db.execute(sql`DELETE FROM stock_search_cache`);
     await h.db.execute(sql`TRUNCATE widget_source_usage, widget_source_state`);
@@ -102,12 +115,19 @@ describe('stocks figures', () => {
     expect(w.asOf).toBe('2026-12-03');
   });
 
-  it('keeps the order of the widget settings', async () => {
+  it('follows the order of the person’s list', async () => {
     const w = await stocksOf(await withWidget('sf-order@example.com', [VOD, AAPL]));
     expect(w.figures.listings.map((l: { id: string }) => l.id)).toEqual([VOD, AAPL]);
   });
 
-  it('is empty with no listings', async () => {
+  it('carries the person’s period and at most two closes per listing', async () => {
+    const w = await stocksOf(await withWidget('sf-two@example.com', [AAPL, VOD], '6M'));
+    expect(w.figures.period).toBe('6M');
+    for (const l of w.figures.listings) expect(l.closes.length).toBeLessThanOrEqual(2);
+    expect(w.figures.listings[0].closes).toHaveLength(2);
+  });
+
+  it('is empty with an empty list', async () => {
     const w = await stocksOf(await withWidget('sf-empty@example.com', []));
     expect(w.state).toBe('empty');
     expect(w.figures.listings).toEqual([]);
@@ -219,7 +239,7 @@ describe('stocks figures without a source key', () => {
   it('a stocks widget that already exists shows unavailable', async () => {
     const u = await h.asUser('sf-nokey@example.com');
     await h.db.execute(sql`INSERT INTO widgets (user_id, kind, position, settings)
-      VALUES (${u.userId}, 'stocks', 0, '{"listings":[],"period":"1M"}'::jsonb)`);
+      VALUES (${u.userId}, 'stocks', 0, '{}'::jsonb)`);
     const w = (await j(await u.get('/widgets'))).widgets[0];
     expect(w.kind).toBe('stocks');
     expect(w.state).toBe('unavailable');

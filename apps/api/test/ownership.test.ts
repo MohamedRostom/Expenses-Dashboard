@@ -193,7 +193,7 @@ const routes: Row[] = [
   {
     method: 'PATCH',
     path: '/widgets/:id',
-    body: { settings: { listings: [] } },
+    body: { settings: {} },
     async createForeignId(userB) {
       return await createStocksWidget(userB);
     },
@@ -255,6 +255,12 @@ async function createWidget(
   user: ApiClient,
   body: unknown,
 ): Promise<{ id: string; place?: { name: string } }> {
+  // One widget per kind but weather (T050): clear this user's earlier one so fixtures can repeat.
+  const { userId } = user as ApiClient & { userId: string };
+  const kind = (body as { kind: string }).kind;
+  if (kind !== 'weather') {
+    await db.execute(sql`DELETE FROM widgets WHERE user_id = ${userId} AND kind = ${kind}`);
+  }
   const res = await user.post('/widgets', body);
   const { widget } = (await res.json()) as { widget?: { id: string } };
   if (!widget) throw new Error('expected the user to create a widget');
@@ -265,10 +271,10 @@ async function createWidget(
 async function createStocksWidget(userB: ApiClient): Promise<string> {
   await db.execute(sql`INSERT INTO stock_listings (id, ticker, exchange, name, unit, last_ok_at)
     VALUES ('AAPL.US', 'AAPL', 'US', 'Apple', 'USD', now()) ON CONFLICT (id) DO NOTHING`);
-  // Keep user B well under the 8-widget cap for the suites below.
   const { userId } = userB as ApiClient & { userId: string };
-  await db.execute(sql`DELETE FROM widgets WHERE user_id = ${userId} AND kind = 'stocks'`);
-  return (await createWidget(userB, { kind: 'stocks', settings: { listings: ['AAPL.US'] } })).id;
+  await db.execute(sql`INSERT INTO stock_list_entries (user_id, listing_id, position)
+    VALUES (${userId}, 'AAPL.US', 0) ON CONFLICT DO NOTHING`);
+  return (await createWidget(userB, { kind: 'stocks' })).id;
 }
 
 /** Set in beforeAll; panels fixtures insert rows directly because connecting an account needs a

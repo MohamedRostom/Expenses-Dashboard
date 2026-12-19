@@ -43,7 +43,7 @@ export function widgetsStocksRefreshJob(deps: {
       await deps.db.execute(sql`
         UPDATE stock_listings l SET last_used_at = ${now.toISOString()}::timestamptz
         WHERE EXISTS (
-          SELECT 1 FROM widgets w WHERE w.kind = 'stocks' AND w.settings->'listings' ? l.id)`);
+          SELECT 1 FROM stock_list_entries s WHERE s.listing_id = l.id)`);
       // An outage backs off: while the streak is failing, one probe per 6 hours instead of every listing hourly.
       const [state] = (await deps.db.execute(sql`
         SELECT consecutive_failures AS n, last_failure_at AS at FROM widget_source_state

@@ -42,10 +42,14 @@ describe('widgets stocks refresh job', () => {
       INSERT INTO stock_listings (id, ticker, exchange, name, unit, last_attempt_at, last_ok_at, last_used_at)
       VALUES (${id}, ${id.split('.')[0]}, ${exchange}, ${id}, ${exchange === 'US' ? 'USD' : 'GBX'},
               ${attempt.toISOString()}::timestamptz, ${attempt.toISOString()}::timestamptz, ${used.toISOString()}::timestamptz)`);
-  const widget = (userId: string, ids: string[], position = 0) =>
-    h.db.execute(sql`
-      INSERT INTO widgets (user_id, kind, position, settings)
-      VALUES (${userId}, 'stocks', ${position}, ${JSON.stringify({ listings: ids, period: '1M' })}::jsonb)`);
+  // Puts the ids on a person's Stocks list (T050: the list, not a widget, makes a listing wanted).
+  const widget = async (userId: string, ids: string[]) => {
+    for (const [i, id] of ids.entries()) {
+      await h.db.execute(sql`
+        INSERT INTO stock_list_entries (user_id, listing_id, position)
+        VALUES (${userId}, ${id}, ${i}) ON CONFLICT DO NOTHING`);
+    }
+  };
   const close = (id: string, date: string) =>
     h.db.execute(
       sql`INSERT INTO stock_closes (listing_id, trade_date, close_units) VALUES (${id}, ${date}::date, 100)`,
@@ -66,6 +70,7 @@ describe('widgets stocks refresh job', () => {
     h.stocksFake.pauseSource(0);
     enqueued.length = 0;
     await h.db.execute(sql`DELETE FROM widgets`);
+    await h.db.execute(sql`DELETE FROM stock_list_entries`);
     await h.db.execute(sql`DELETE FROM stock_listings`);
     await h.db.execute(sql`TRUNCATE widget_source_usage`);
     await h.db.execute(sql`DELETE FROM flags WHERE key = 'widgets.stocks_paused_until'`);
@@ -86,11 +91,8 @@ describe('widgets stocks refresh job', () => {
         expect((await clients[0]!.get(`/stocks/search?q=${q}`)).status).toBe(200);
       }
       for (const c of clients) {
-        const res = await c.post('/widgets', {
-          kind: 'stocks',
-          settings: { listings: [AAPL, VOD, 'VWRL.LSE'] },
-        });
-        expect(res.status).toBe(201);
+        const res = await c.post('/stocks/list', { ids: [AAPL, VOD, 'VWRL.LSE'] });
+        expect(res.status).toBe(200);
       }
       expect(h.stocksFake.calls.history).toBe(3); // the first add only; the other 49 reuse the rows
       h.stocksFake.calls.history = 0;
@@ -157,6 +159,33 @@ describe('widgets stocks refresh job', () => {
       { id: AAPL, bumped: true },
       { id: VOD, bumped: false },
     ]);
+  });
+
+  it('a listed listing 40 days old survives the purge and is bumped; an unlisted one is purged', async () => {
+    const old = new Date(h.clock.now().getTime() - 40 * DAY);
+    await listing(AAPL, 'US', old, old);
+    await listing(VOD, 'LSE', old, old);
+    const u = await h.asUser('listed@example.com');
+    await widget(u.userId, [AAPL]);
+    await run();
+    const bumped = await rows(
+      sql`SELECT last_used_at = ${h.clock.now().toISOString()}::timestamptz AS b FROM stock_listings WHERE id = ${AAPL}`,
+    );
+    expect(bumped).toEqual([{ b: true }]);
+    await widgetsPurgeJob({ db: h.db, clock: h.clock, enqueue })({}, ctx);
+    expect((await rows(sql`SELECT id FROM stock_listings`)).map((r) => r['id'])).toEqual([AAPL]);
+  });
+
+  it('dueListings returns list entries and ignores widget settings', async () => {
+    const t = new Date('2026-12-05T10:00:00Z');
+    await listing(AAPL, 'US', t);
+    await listing(SNDL, 'US', t);
+    const u = await h.asUser('due-list@example.com');
+    // A widget naming SNDL (as old rows did) adds nothing; only the list entry counts.
+    await h.db.execute(sql`INSERT INTO widgets (user_id, kind, position, settings)
+      VALUES (${u.userId}, 'stocks', 0, '{"listings":["SNDL.US"]}'::jsonb)`);
+    await widget(u.userId, [AAPL]);
+    expect(await service().dueListings(new Date('2026-12-06T12:00:00Z'))).toEqual([AAPL]);
   });
 
   it('re-enqueues itself one hour later, even when a pass throws', async () => {
@@ -311,6 +340,9 @@ describe('widgets stocks refresh job', () => {
         u.userId,
         ids.map(([id]) => id),
       );
+      // causeOf reads the person's Stocks widget; the list alone shows nothing on GET /widgets.
+      await h.db.execute(sql`INSERT INTO widgets (user_id, kind, position, settings)
+        VALUES (${u.userId}, 'stocks', 0, '{}'::jsonb)`);
       return u;
     };
     const three: [string, 'US' | 'LSE'][] = [

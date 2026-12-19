@@ -275,13 +275,15 @@ describe('stocks service (T010)', () => {
       sql`INSERT INTO users (email, default_currency, password_hash) VALUES ('stocks-due@test', 'GBP', 'x')
           ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING id`,
     )) as unknown as { id: string }[];
-    await h.db.execute(sql`DELETE FROM widgets WHERE user_id = ${u!.id}`);
-    await h.db.execute(sql`INSERT INTO widgets (user_id, kind, position, settings)
-      VALUES (${u!.id}, 'stocks', 0, ${JSON.stringify({ listings: ['AAPL.US', 'VOD.LSE'], period: '1M' })}::jsonb)`);
+    await h.db.execute(sql`DELETE FROM stock_list_entries WHERE user_id = ${u!.id}`);
     // Both attempted after their latest instant before t0 (US 2026-12-05T00:00Z, LSE 2026-12-04T19:30Z).
     await track('AAPL.US', 'US', '2026-12-05T00:30:00Z');
     await track('VOD.LSE', 'LSE', '2026-12-04T19:40:00Z');
-    await track('ORPH.US', 'US'); // no widget references it
+    await track('ORPH.US', 'US'); // on nobody's list
+    for (const [i, id] of ['AAPL.US', 'VOD.LSE'].entries()) {
+      await h.db.execute(sql`INSERT INTO stock_list_entries (user_id, listing_id, position)
+        VALUES (${u!.id}, ${id}, ${i})`);
+    }
     // Saturday 10:00Z: neither exchange has a newer instant than its last attempt
     expect(await s.dueListings(t0)).toEqual([]);
     // Saturday 19:45Z: LSE instant (19:30Z) passed, last attempt yesterday -> due; US not yet
@@ -293,6 +295,6 @@ describe('stocks service (T010)', () => {
     expect(await s.dueListings(new Date('2026-12-05T21:00:00Z'))).toEqual([]);
     // Sunday 00:05Z (Saturday 19:05 in New York): US instant passed, last attempt before it -> due
     expect(await s.dueListings(new Date('2026-12-06T00:05:00Z'))).toEqual(['AAPL.US']);
-    await h.db.execute(sql`DELETE FROM widgets WHERE user_id = ${u!.id}`);
+    await h.db.execute(sql`DELETE FROM stock_list_entries WHERE user_id = ${u!.id}`);
   });
 });

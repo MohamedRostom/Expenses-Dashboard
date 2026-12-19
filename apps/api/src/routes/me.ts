@@ -40,6 +40,7 @@ import { ApiError } from '../lib/api-error.js';
 import { emailChangeMail } from '../mail/email-change.js';
 import type { ConnectionsService } from '../services/connections.js';
 import { createWidgetsService } from '../services/widgets.js';
+import { stockListOf } from '../services/stock-list.js';
 
 export type MeRoutesDeps = {
   db: Db;
@@ -216,7 +217,7 @@ export function createMeRoutes(deps: MeRoutesDeps) {
   app.get('/me/export', async (c) => {
     const user = requireAuth(c);
 
-    const [categories, expenses, importBatches, [notion], connectedAccountRows, widgets] =
+    const [categories, expenses, importBatches, [notion], connectedAccountRows, widgets, stocks] =
       await Promise.all([
         db.select().from(categoriesTable).where(eq(categoriesTable.userId, user.id)),
         db.select().from(expensesTable).where(eq(expensesTable.userId, user.id)),
@@ -234,10 +235,11 @@ export function createMeRoutes(deps: MeRoutesDeps) {
           .from(connectedAccountsTable)
           .where(eq(connectedAccountsTable.userId, user.id)),
         widgetsService.exportFor(user),
+        stockListOf(db, user.id),
       ]);
 
     // ExportDocument (contracts) has no widgets field yet; the document is not re-parsed.
-    const doc: ExportDocumentT & { widgets: typeof widgets } = {
+    const doc: ExportDocumentT & { widgets: typeof widgets; stocks: typeof stocks } = {
       exportedAt: clock.now().toISOString(),
       user: toUserResponse(user),
       categories,
@@ -256,6 +258,7 @@ export function createMeRoutes(deps: MeRoutesDeps) {
           : (row.status as 'connected' | 'reconnect_needed' | 'error'),
       })),
       widgets,
+      stocks,
       version: 1,
     };
 

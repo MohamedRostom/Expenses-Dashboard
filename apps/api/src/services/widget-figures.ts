@@ -13,7 +13,6 @@ import {
   type CurrencyRowT,
   type WidgetCauseT,
   type WidgetKindT,
-  type StocksFiguresT,
   type StocksListingFiguresT,
   type WidgetStateT,
 } from '@desk/contracts';
@@ -30,6 +29,7 @@ import { wmo } from '@desk/connectors/open-meteo/wmo';
 import type { SessionUser } from '../middleware/session.js';
 import { toCategoryRow, toExpenseRow } from '../routes/summary.js';
 import { todayInTimeZone } from './capture.js';
+import { stockListOf } from './stock-list.js';
 import type { StocksService } from './stocks.js';
 import { FAILING_AFTER, pausedUntil, weatherPausedUntil } from './source-usage.js';
 
@@ -319,7 +319,7 @@ export async function listingFigures(
   const byId = new Map(rows.map((r) => [r.id, r]));
   const listings = ids.flatMap((id): StocksListingFiguresT[] => {
     const l = byId.get(id);
-    if (!l) return []; // purged under the widget; the next edit drops it
+    if (!l) return []; // a purged listing is skipped
     const closes = closeRows
       .filter((c) => c.listingId === id)
       .map((c): [string, number] => [c.tradeDate, c.closeUnits]);
@@ -342,15 +342,16 @@ export async function listingFigures(
 }
 
 /** Spec 008: reads stock_listings and stock_closes only; never calls the source. */
-const stocks: Builder = async (db, _user, widget, ctx) => {
-  const { listings: ids = [], period = '1M' } = widget.settings as {
-    listings?: string[];
-    period?: StocksFiguresT['period'];
-  };
+const stocks: Builder = async (db, user, _widget, ctx) => {
+  const { period, listings: ids } = await stockListOf(db, user.id);
   if (ids.length === 0) {
     return { state: 'empty', figures: { period, attribution: 'EODHD', listings: [] } };
   }
-  const listings = await listingFigures(db, ids, ctx.now);
+  // The widget shows the last two closes; the Stocks tab reads the whole history.
+  const listings = (await listingFigures(db, ids, ctx.now)).map((l) => ({
+    ...l,
+    closes: l.closes.slice(-2),
+  }));
   const cause = await ctx.stocksCause();
   const newest = listings.reduce((m, l) => (l.asOf && l.asOf > m ? l.asOf : m), '');
   return {
