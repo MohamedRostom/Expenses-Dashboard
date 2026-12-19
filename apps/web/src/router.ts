@@ -37,6 +37,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, panelsTodayRequired: true },
   },
   {
+    path: '/stocks',
+    name: 'stocks',
+    component: () => import('./views/StocksView.vue'),
+    meta: { requiresAuth: true, requiresFlag: 'widgets.stocks' },
+  },
+  {
     path: '/settings/connections',
     name: 'settings-connections',
     component: () => import('./views/ConnectionsView.vue'),
@@ -177,6 +183,10 @@ router.beforeEach(async (to) => {
     if (!flags.isOn('panels.today')) {
       return { name: 'home' };
     }
+  }
+
+  if (typeof to.meta.requiresFlag === 'string' && !useFlagsStore().isOn(to.meta.requiresFlag)) {
+    return { name: 'home' };
   }
 
   if (!session.user.onboardingCompletedAt && to.name !== 'onboarding') {

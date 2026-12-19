@@ -115,6 +115,19 @@ jobs:
           MICROSOFT_CLIENT_ID: ${{ secrets.STAGING_MICROSOFT_CLIENT_ID }}
           MICROSOFT_CLIENT_SECRET: ${{ secrets.STAGING_MICROSOFT_CLIENT_SECRET }}
       - if: steps.gate.outputs.skip != 'true'
+        name: Stocks key (EODHD), only when STAGING_STOCKS_API_KEY is set
+        # Unset: the API registers no stocks kind (spec 008 FR-017), and a key already on the app stays.
+        run: |
+          if [ -n "$STOCKS_API_KEY" ]; then
+            flyctl secrets set --config infra/fly/fly.toml --stage STOCKS_API_KEY="$STOCKS_API_KEY"
+          fi
+          if [ -n "$STOCKS_MAX_LISTINGS" ]; then
+            flyctl secrets set --config infra/fly/fly.toml --stage STOCKS_MAX_LISTINGS="$STOCKS_MAX_LISTINGS"
+          fi
+        env:
+          STOCKS_API_KEY: ${{ secrets.STAGING_STOCKS_API_KEY }}
+          STOCKS_MAX_LISTINGS: ${{ vars.STOCKS_MAX_LISTINGS }}
+      - if: steps.gate.outputs.skip != 'true'
         run: >-
           flyctl deploy . --config infra/fly/fly.toml --dockerfile infra/fly/Dockerfile
           --build-arg GIT_SHA=${{ github.sha }} --remote-only --ha=false

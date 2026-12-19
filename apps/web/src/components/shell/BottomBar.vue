@@ -37,6 +37,15 @@ import NavItems from './NavItems.vue';
     box-shadow: var(--shadow-overlay);
   }
 }
+/* At 320 px six cells share 272 px; the bar's padding and the gaps are what give them the 44 px target. */
+@media (max-width: 359px) {
+  .desk-bottom-bar {
+    padding: var(--space-1);
+  }
+  .desk-bottom-bar .nav-items {
+    gap: 0;
+  }
+}
 @media (min-width: 1024px) {
   .desk-bottom-bar {
     display: none;

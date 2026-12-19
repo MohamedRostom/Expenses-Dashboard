@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import type { FunctionalComponent, SetupContext } from 'vue';
 import { createApp, nextTick } from 'vue';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type { WidgetT } from '@desk/contracts';
 
@@ -50,5 +51,40 @@ describe('WidgetSettingsSheet errors', () => {
     await nextTick();
     expect(document.body.textContent).toContain('Session expired');
     expect(document.body.textContent).not.toContain("Couldn't save");
+  });
+
+  it('the stocks branch links to the Stocks tab and has no picker', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/stocks', component: {} }],
+    });
+    const { default: Sheet } = await import('./WidgetSettingsSheet.vue');
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    createApp(Sheet, { open: true, widget: { ...widget, kind: 'stocks', settings: {} } })
+      .use(pinia)
+      .use(router)
+      .mount(el);
+    await nextTick();
+    const a = [...document.querySelectorAll('a')].find((x) =>
+      x.textContent?.includes('Manage companies on the Stocks tab'),
+    )!;
+    expect(a.getAttribute('href')).toBe('/stocks');
+    expect(document.querySelector('input')).toBeNull();
+  });
+
+  it('a full currency widget offers no second-widget button', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const { default: Sheet } = await import('./WidgetSettingsSheet.vue');
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const full = { ...widget, settings: { currencies: ['A', 'B', 'C', 'D', 'E', 'F'] } };
+    createApp(Sheet, { open: true, widget: full }).use(pinia).mount(el);
+    await nextTick();
+    expect(document.body.textContent).toContain('A currency widget shows up to six currencies.');
+    expect(document.body.textContent).not.toContain('Add a second currency widget');
   });
 });

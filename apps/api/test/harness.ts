@@ -7,6 +7,7 @@ import { FakeRates } from '@desk/connectors/rates';
 import type { RatesProvider } from '@desk/connectors/rates';
 import { FakeNotion } from '@desk/connectors/notion';
 import { OpenMeteoFake } from '@desk/connectors/open-meteo/fake';
+import { StocksFake } from '@desk/connectors/stocks/fake';
 import { createNotionMockApp } from '../../../infra/mocks/src/notion-fake-routes.js';
 import type { CalendarSource, MailSource } from '@desk/connectors/panels';
 import { createApp, type AppDeps, type Clock } from '../src/app.js';
@@ -60,6 +61,8 @@ export type Harness = {
   notionFake: FakeNotion;
   /** The OpenMeteoFake backing `weather` � addPlace / pauseSource / failAll, and `.calls` counters. */
   weatherFake: OpenMeteoFake;
+  /** The StocksFake behind `stocks` (spec 008); undefined-wired when `omitStocks` is set. */
+  stocksFake: StocksFake;
   /** Statements sent through `db` so far. N+1 tests compare the delta for 1 row vs many: it
    * must not grow with the row count. */
   queries(): number;
@@ -116,6 +119,10 @@ export async function startHarness(
     logger?: Logger;
     /** BUG-003: leaves googlePanels and microsoft unset, like a deploy without those secrets. */
     omitPanelProviders?: boolean;
+    /** Spec 008 FR-017: leaves AppDeps.stocks unset, like a deploy without STOCKS_API_KEY. */
+    omitStocks?: boolean;
+    /** Spec 008 Stocks tab: the per-person list cap (STOCKS_MAX_LISTINGS); defaults to 15. */
+    stocksMaxListings?: number;
   } = {},
 ): Promise<Harness> {
   if (opts.runJobsNow && !opts.withJobs) {
@@ -145,6 +152,7 @@ export async function startHarness(
   const sessions = new PgSessionStore(queryDb);
 
   const weatherFake = new OpenMeteoFake();
+  const stocksFake = new StocksFake();
   const notionFake = new FakeNotion([]);
   const notionMockApp = createNotionMockApp(notionFake);
   const notionFetch: typeof fetch = async (input, init) => {
@@ -165,6 +173,13 @@ export async function startHarness(
     breachChecker: new FakeBreachChecker(),
     rates: ratesProvider,
     weather: weatherFake,
+    ...(!opts.omitStocks && {
+      stocks: {
+        source: stocksFake,
+        dailyCalls: 20,
+        maxListings: opts.stocksMaxListings ?? 15,
+      },
+    }),
     ...(opts.logger && { logger: opts.logger }),
     jobs: jobRunner,
     runJobsNow: opts.runJobsNow ? () => jobRunner!.runDueJobs() : undefined,
@@ -233,6 +248,7 @@ export async function startHarness(
     asUser,
     notionFake,
     weatherFake,
+    stocksFake,
     queries: () => queryCount,
     async close() {
       await rawClient.end();

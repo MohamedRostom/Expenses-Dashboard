@@ -3,6 +3,7 @@ import {
   CURRENCY_CAP,
   WIDGET_KINDS,
   WIDGET_LIMIT,
+  isListingId,
   settingsDescriptor,
   validateSettings,
 } from './settings.js';
@@ -21,7 +22,34 @@ describe('constants', () => {
       'sunrise',
       'spend_pace',
       'fixed_costs',
+      'stocks',
     ]);
+  });
+});
+
+describe('stocks settings', () => {
+  const stk = (s: unknown) => validateSettings('stocks', s, { ...ctx, placeId: null });
+  it('accepts no settings', () => {
+    expect(stk({})).toEqual([]);
+  });
+  it.each([
+    ['listings', { listings: [] }],
+    ['period', { period: '1M' }],
+    ['place', { place: 'p1' }],
+  ])('refuses the key %s as an unknown setting', (_n, s) => {
+    expect(stk(s).map((i) => i.message)).toEqual([expect.stringContaining('unknown setting')]);
+  });
+  it('needs no place', () => {
+    expect(settingsDescriptor('stocks').requiresPlace).toBe(false);
+  });
+});
+
+describe('isListingId', () => {
+  it('accepts a US or LSE listing id and nothing else', () => {
+    expect(isListingId('AAPL.US')).toBe(true);
+    expect(isListingId('VOD.LSE')).toBe(true);
+    expect(isListingId('AAPL')).toBe(false);
+    expect(isListingId('aapl.us')).toBe(false);
   });
 });
 

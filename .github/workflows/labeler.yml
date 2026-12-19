@@ -1,8 +1,10 @@
 name: labeler
 
 # Applies area:* labels from changed paths and phase-N from the branch name (.github/labeler.yml).
+# pull_request, not pull_request_target: GitHub restricts pull_request_target on public repos by
+# default, and every run since 2026-12-04 ended in startup_failure.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -11,6 +13,8 @@ permissions:
 
 jobs:
   label:
+    # Dependabot PRs get a read-only token, so labelling them would fail.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -6,6 +6,7 @@ import { createGoogleMockApp } from './google.js';
 import { createGraphMockApp } from './graph.js';
 import { createCalDavMockApp } from './caldav.js';
 import { createOpenMeteoMockApp } from './open-meteo.js';
+import { createStocksMockApp } from './stocks.js';
 import { createImapMockApp, createImapStore, startImapMockServer } from './imap.js';
 
 const app = new Hono();
@@ -19,6 +20,8 @@ app.route('/graph', createGraphMockApp());
 app.route('/caldav', createCalDavMockApp('/caldav'));
 // Spec 003: OPEN_METEO_API_BASE points here at /open-meteo.
 app.route('/open-meteo', createOpenMeteoMockApp());
+// Spec 008: STOCKS_API_BASE points here at /stocks.
+app.route('/stocks', createStocksMockApp());
 
 // T052: the IMAP control route lives at the mocks app's root (POST /__control/imap/messages),
 // sharing an ImapStore with the real TCP server below so an added message is visible immediately.

@@ -6,6 +6,8 @@ export interface ToastMessage {
   variant?: 'info' | 'success' | 'warn' | 'critical';
   /** Opt-in: shows an Undo button. */
   undo?: () => void;
+  /** Runs once when the toast closes; `undone` is true only when Undo was pressed. */
+  onClose?: (undone: boolean) => void;
 }
 
 let nextId = 1;
@@ -20,12 +22,14 @@ function schedule(id: number, ms: number) {
   const handle = setTimeout(() => dismiss(id), ms);
   timers.set(id, { handle, end: Date.now() + ms, left: ms });
 }
-function dismiss(id: number) {
+function dismiss(id: number, undone = false) {
   const t = timers.get(id);
   if (t) clearTimeout(t.handle);
   timers.delete(id);
   const i = toasts.findIndex((m) => m.id === id);
-  if (i !== -1) toasts.splice(i, 1);
+  if (i === -1) return;
+  const [gone] = toasts.splice(i, 1);
+  gone?.onClose?.(undone);
 }
 function pause(id: number) {
   const t = timers.get(id);
@@ -46,9 +50,10 @@ export function useToast() {
     variant: ToastMessage['variant'] = 'info',
     ttlMs?: number,
     undo?: () => void,
+    onClose?: (undone: boolean) => void,
   ) {
     const id = nextId++;
-    toasts.push(undo ? { id, text, variant, undo } : { id, text, variant });
+    toasts.push({ id, text, variant, ...(undo && { undo }), ...(onClose && { onClose }) });
     schedule(id, ttlMs ?? (undo ? 6000 : 4000));
     return id;
   }

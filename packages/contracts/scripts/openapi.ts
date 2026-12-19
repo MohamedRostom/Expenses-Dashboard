@@ -139,6 +139,12 @@ const routes: [string, string, string, string | null, string | null][] = [
   ['POST', '/widgets/refresh', 'Mark places due for refresh', null, 'WidgetsRefreshResponse'],
   ['GET', '/places/search', 'Search places', 'SearchQuery', 'CandidatesResponse'],
   ['POST', '/places/resolve', 'Resolve device coordinates', 'ResolveBody', 'CandidatesResponse'],
+  // spec 008 (specs/008-stock-charts/data-model.md)
+  ['GET', '/stocks/search', 'Search stock listings', 'StocksSearchQuery', 'StocksSearchResponse'],
+  ['GET', '/stocks/list', 'Read my stock list', null, 'StocksBoard'],
+  ['POST', '/stocks/list', 'Add listings to my stock list', 'StocksListAdd', 'StocksBoard'],
+  ['DELETE', '/stocks/list/:id', 'Remove a listing from my stock list', null, null],
+  ['PATCH', '/stocks/list', 'Set my stocks period', 'StocksListPatch', null],
   ['GET', '/healthz/widgets', 'Widget source health probe', null, 'HealthWidgetsResponse'],
 ];
 

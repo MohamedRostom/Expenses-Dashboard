@@ -60,13 +60,15 @@ describe('widgets load (SC-003)', () => {
     const a = await h.asUser('wl-a@example.com');
     const make = async (body: object) => expect((await a.post('/widgets', body)).status).toBe(201);
     await make({ kind: 'currency', settings: { currencies: CODES } });
-    await make({ kind: 'currency', settings: { currencies: CODES } });
     await make({ kind: 'weather', settings: {}, place: PLACE });
     await make({ kind: 'sunrise', settings: {}, place: PLACE });
     await make({ kind: 'spend_pace' });
     await make({ kind: 'fixed_costs' });
-    await make({ kind: 'currency', settings: { currencies: ['EUR', 'USD'] } });
-    await make({ kind: 'currency', settings: { currencies: ['JPY'] } });
+    // One currency widget per person through the API (T050); the other three are seeded directly.
+    for (const [i, codes] of [CODES, ['EUR', 'USD'], ['JPY']].entries()) {
+      await h.db.execute(sql`INSERT INTO widgets (user_id, kind, position, settings)
+        VALUES (${a.userId}, 'currency', ${5 + i}, ${JSON.stringify({ currencies: codes })}::jsonb)`);
+    }
 
     await a.get('/widgets'); // warm up
     const times: number[] = [];

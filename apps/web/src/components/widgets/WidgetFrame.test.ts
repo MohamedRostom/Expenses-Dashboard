@@ -2,6 +2,7 @@
 import { createApp, h, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 type WidgetT = { kind: string } & Record<string, unknown>;
+import { WidgetCause } from '@desk/contracts';
 import PanelFrame from './WidgetFrame.vue';
 import source from './WidgetFrame.vue?raw';
 
@@ -56,11 +57,32 @@ const btn = (el: HTMLElement, label: string) =>
     (b) => b.textContent?.trim() === label,
   );
 
+describe('WidgetFrame as-of chip (FR-013)', () => {
+  afterEach(() => (document.body.innerHTML = ''));
+  const chip = (el: HTMLElement) => el.querySelector('.desk-widget-asof')?.textContent ?? null;
+
+  it('a date-only asOf reads as a day, not a clock time', async () => {
+    const { el } = await mount({ widget: widget({ asOf: '2026-12-05' }) });
+    expect(chip(el)).toContain('5');
+    expect(chip(el)).not.toContain(':');
+  });
+
+  it('a full timestamp still reads as a time', async () => {
+    const { el } = await mount({ widget: widget() });
+    expect(chip(el)).toMatch(/\d:\d\d/);
+  });
+
+  it('no asOf means no chip', async () => {
+    const { el } = await mount({ widget: widget({ asOf: undefined }) });
+    expect(chip(el)).toBeNull();
+  });
+});
+
 describe('WidgetFrame menu (T052)', () => {
   afterEach(() => (document.body.innerHTML = ''));
 
   it('Move up, Move down and Duplicate emit', async () => {
-    const { el, events } = await mount({});
+    const { el, events } = await mount({ widget: widget({ kind: 'weather' }) });
     btn(el, 'Move up')?.click();
     btn(el, 'Move down')?.click();
     btn(el, 'Duplicate')?.click();
@@ -79,8 +101,18 @@ describe('WidgetFrame menu (T052)', () => {
   });
 
   it('disables Duplicate at the limit', async () => {
-    const { el } = await mount({ atLimit: true });
+    const { el } = await mount({ widget: widget({ kind: 'weather' }), atLimit: true });
     expect(btn(el, 'Duplicate')?.disabled).toBe(true);
+  });
+
+  it('offers Duplicate on a weather widget only', async () => {
+    for (const kind of ['currency', 'sunrise', 'spend_pace', 'fixed_costs', 'stocks']) {
+      const { el } = await mount({ widget: widget({ kind }) });
+      expect(btn(el, 'Duplicate'), kind).toBeUndefined();
+      document.body.innerHTML = '';
+    }
+    const { el } = await mount({ widget: widget({ kind: 'weather' }) });
+    expect(btn(el, 'Duplicate')).toBeTruthy();
   });
 });
 
@@ -164,7 +196,7 @@ describe('WidgetFrame menu closes', () => {
   };
 
   it('after an item is chosen, with focus back on the summary', async () => {
-    const { el, events } = await mount({});
+    const { el, events } = await mount({ widget: widget({ kind: 'weather' }) });
     const d = open(el);
     btn(el, 'Duplicate')?.click();
     expect(d.open).toBe(false);
@@ -285,7 +317,37 @@ describe('WidgetFrame header: no repeated lines (review 2026-11-25)', () => {
   });
   it('a stale reading with a specific cause keeps its banner', async () => {
     const { el } = await mount({ widget: widget({ state: 'stale', cause: 'source_unreachable' }) });
-    expect(el.querySelector('.desk-widget-banner')?.textContent).toContain("Couldn't reach");
+    expect(el.querySelector('.desk-widget-banner')?.textContent).toContain(
+      'Data source unreachable. Showing the last reading.',
+    );
+  });
+  it('a stale weather reading names a reached limit', async () => {
+    const { el } = await mount({
+      widget: widget({ kind: 'weather', state: 'stale', cause: 'source_limit_reached' }),
+    });
+    expect(el.querySelector('.desk-widget-banner')?.textContent).toContain(
+      'Data source limit reached. Showing the last reading.',
+    );
+  });
+  it.each([
+    ['source_unreachable', 'source unreachable'],
+    ['source_limit_reached', 'source limit reached'],
+  ])(
+    'a ready stocks widget with cause %s names it and shows no stale chip',
+    async (cause, text) => {
+      const { el } = await mount({ widget: widget({ kind: 'stocks', state: 'ready', cause }) });
+      expect(el.querySelector('.desk-widget-banner')?.textContent?.toLowerCase()).toContain(text);
+      expect(el.querySelector('.desk-widget-asof')?.getAttribute('data-stale')).toBeNull();
+    },
+  );
+  // FR-014: whatever the cause, a ready widget that has one says it in words.
+  it.each(WidgetCause.options)('a ready widget with cause %s shows a banner', async (cause) => {
+    const { el } = await mount({ widget: widget({ kind: 'stocks', state: 'ready', cause }) });
+    expect(el.querySelector('.desk-widget-banner')?.textContent?.trim()).toBeTruthy();
+  });
+  it('a ready stocks widget with no cause has no banner', async () => {
+    const { el } = await mount({ widget: widget({ kind: 'stocks', state: 'ready' }) });
+    expect(el.querySelector('.desk-widget-banner')).toBeNull();
   });
   it('sunrise times do not go out of date: no as-of chip and no stale note', async () => {
     const { el } = await mount({ widget: widget({ kind: 'sunrise', state: 'stale' }) });
@@ -361,5 +423,45 @@ describe('WidgetFrame compact header stays one line', () => {
   it('the as-of chip never wraps', () => {
     const start = source.indexOf('\n.desk-widget-asof {');
     expect(source.slice(start, source.indexOf('}', start))).toContain('white-space: nowrap');
+  });
+});
+
+describe('WidgetFrame stocks frame', () => {
+  afterEach(() => (document.body.innerHTML = ''));
+  const frame = async (over: Partial<WidgetT>) =>
+    (await mount({ widget: widget(over) })).el.querySelector<HTMLElement>(
+      '[data-testid="widget-frame"]',
+    )!;
+  it('a stocks frame carries its class from the kind alone, before figures arrive', async () => {
+    const f = await frame({ kind: 'stocks', settings: {}, figures: undefined });
+    expect(f.classList.contains('desk-widget-frame--stocks')).toBe(true);
+    expect(f.getAttribute('style')).toBeNull();
+  });
+  it('other kinds do not carry it', async () => {
+    expect(
+      (await frame({ kind: 'currency' })).classList.contains('desk-widget-frame--stocks'),
+    ).toBe(false);
+  });
+  it('the class gives auto height and, from 1024 px, the whole grid row', () => {
+    const rule = source.slice(source.indexOf('.desk-widget-frame--stocks {'));
+    expect(rule.slice(0, rule.indexOf('}'))).toContain('height: auto');
+    const media = source.slice(source.indexOf('@media (min-width: 1024px)'));
+    expect(media.slice(0, 120)).toContain('grid-column: 1 / -1');
+    expect(source).not.toContain('--stocks-rows');
+  });
+});
+
+describe('WidgetFrame stocks as-of chip', () => {
+  afterEach(() => (document.body.innerHTML = ''));
+  it('is hidden while the list is empty, shown once there are companies', async () => {
+    const empty = await mount({
+      widget: widget({ kind: 'stocks', figures: { attribution: 'EODHD', listings: [] } }),
+    });
+    expect(empty.el.querySelector('.desk-widget-asof')).toBeNull();
+    document.body.innerHTML = '';
+    const full = await mount({
+      widget: widget({ kind: 'stocks', figures: { attribution: 'EODHD', listings: [{}] } }),
+    });
+    expect(full.el.querySelector('.desk-widget-asof')).toBeTruthy();
   });
 });

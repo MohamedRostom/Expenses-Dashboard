@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import source from './NavItems.vue?raw';
+import { NAV_ITEMS, isCurrent, titleFor } from './navItems.js';
 
 describe('NavItems selected item', () => {
   it('keeps a visible marker under forced colours, where the background is removed', () => {
@@ -41,5 +42,27 @@ describe('NavItems middle slot (the bottom bar Add)', () => {
     const order = [...el.querySelector('nav')!.children].map((c) => c.id || c.textContent!.trim());
     expect(order[order.indexOf('Year') + 1]).toBe('add');
     app.unmount();
+  });
+});
+
+describe('navItems list', () => {
+  it('lists Month, Year, Today, Stocks, Settings in order', () => {
+    expect(NAV_ITEMS.map((i) => i.label)).toEqual(['Month', 'Year', 'Today', 'Stocks', 'Settings']);
+  });
+
+  it('gates Stocks on widgets.stocks', () => {
+    const s = NAV_ITEMS.find((i) => i.id === 'stocks');
+    expect(s?.flag).toBe('widgets.stocks');
+    expect(s?.to).toBe('/stocks');
+  });
+
+  it('marks Stocks current only on /stocks', () => {
+    expect(isCurrent('stocks', '/stocks')).toBe(true);
+    expect(isCurrent('month', '/stocks')).toBe(false);
+    expect(isCurrent('stocks', '/')).toBe(false);
+  });
+
+  it('titles /stocks', () => {
+    expect(titleFor('/stocks')).toBe('Stocks');
   });
 });

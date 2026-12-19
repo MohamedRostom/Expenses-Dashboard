@@ -8,6 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
     "generate:openapi": "tsx scripts/openapi.ts"
   },
   "devDependencies": {

@@ -26,6 +26,7 @@ import { validationError } from '../lib/parse.js';
 import type { SessionUser } from '../middleware/session.js';
 import { enqueueIfShort } from '../jobs/widgets-rates-backfill.js';
 import { todayInTimeZone } from './capture.js';
+import type { StocksService } from './stocks.js';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Q = Db | Tx;
@@ -51,6 +52,10 @@ const TYPE_INFO: Record<WidgetKindT, { name: string; description: string }> = {
   fixed_costs: {
     name: 'Fixed costs left',
     description: 'Fixed costs not yet recorded this month.',
+  },
+  stocks: {
+    name: 'Stocks',
+    description: 'Last close and daily change for the companies on your Stocks tab.',
   },
 };
 
@@ -173,7 +178,18 @@ const codesOf = (settings: unknown): string[] => {
   return Array.isArray(c) ? c.filter((x): x is string => typeof x === 'string') : [];
 };
 
-export function createWidgetsService(db: Db, clock: { now(): Date } = { now: () => new Date() }) {
+/** Keys whose value differs, for the widget.updated audit row. Values are never logged. */
+const changedKeys = (before: Record<string, unknown>, after: Record<string, unknown>) =>
+  [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]))
+    .sort();
+
+export function createWidgetsService(
+  db: Db,
+  clock: { now(): Date } = { now: () => new Date() },
+  /** Undefined without STOCKS_API_KEY: the stocks kind is then unavailable (spec 008 FR-017). */
+  stocks?: StocksService,
+) {
   /** T029: queue a rates backfill for each code whose fx_rates history is short. */
   const backfill = (user: SessionUser, settings: unknown) =>
     enqueueIfShort(
@@ -213,15 +229,15 @@ export function createWidgetsService(db: Db, clock: { now(): Date } = { now: () 
             .where(eq(widgetsTable.userId, user.id))
         ).map((r) => r.k),
       );
-      return WIDGET_KINDS.filter((kind) => flags[`widgets.${kind}`] || owned.has(kind)).map(
-        (kind) => ({
-          kind,
-          ...TYPE_INFO[kind],
-          enabled: !!flags[`widgets.${kind}`],
-          needsPlace: settingsDescriptor(kind).requiresPlace,
-          settingsSchema: { ...settingsDescriptor(kind) },
-        }),
-      );
+      return WIDGET_KINDS.filter(
+        (kind) => (kind !== 'stocks' || stocks) && (flags[`widgets.${kind}`] || owned.has(kind)),
+      ).map((kind) => ({
+        kind,
+        ...TYPE_INFO[kind],
+        enabled: !!flags[`widgets.${kind}`],
+        needsPlace: settingsDescriptor(kind).requiresPlace,
+        settingsSchema: { ...settingsDescriptor(kind) },
+      }));
     },
 
     async create(
@@ -229,19 +245,17 @@ export function createWidgetsService(db: Db, clock: { now(): Date } = { now: () 
       body: WidgetCreateT,
       flags: Record<string, boolean>,
     ): Promise<WidgetRow> {
-      if (!flags[`widgets.${body.kind}`]) {
+      if (!flags[`widgets.${body.kind}`] || (body.kind === 'stocks' && !stocks)) {
         throw new ApiError('not_found', 'This feature is not available', 404);
       }
-      // ponytail: count-then-insert can race two concurrent adds past the cap; the deferred
-      // unique (user_id, position) catches a position clash. Lock the user row if it matters.
+      // ponytail: count-then-insert can race two concurrent adds past the cap (or past kind_taken); the
+      // deferred unique (user_id, position) fails the second insert. Lock the user row if it matters.
       const row = await db.transaction(async (tx) => {
         const rows = await select(tx, user.id);
-        if (rows.length >= WIDGET_LIMIT) {
-          throw new ApiError('limit_reached', `At most ${WIDGET_LIMIT} widgets`, 409);
-        }
         let settings = body.settings;
         let placeId: string | null = null;
         let previous: string[] = [];
+        // Order: a foreign duplicateOf (404), a kind mismatch (422), kind_taken (409), then the limit.
         if (body.duplicateOf) {
           const src = await load(tx, user.id, body.duplicateOf);
           if (src.w.kind !== body.kind) {
@@ -250,6 +264,12 @@ export function createWidgetsService(db: Db, clock: { now(): Date } = { now: () 
           settings ??= src.w.settings as Record<string, unknown>;
           placeId = src.w.placeId;
           previous = codesOf(src.w.settings);
+        }
+        if (body.kind !== 'weather' && rows.some((r) => r.w.kind === body.kind)) {
+          throw new ApiError('kind_taken', `You already have a ${body.kind} widget`, 409);
+        }
+        if (rows.length >= WIDGET_LIMIT) {
+          throw new ApiError('limit_reached', `At most ${WIDGET_LIMIT} widgets`, 409);
         }
         if (body.place) placeId = await ensurePlace(tx, user.id, body.place);
         else if (body.placeId) placeId = await ownedPlaceId(tx, user.id, body.placeId);
@@ -300,6 +320,12 @@ export function createWidgetsService(db: Db, clock: { now(): Date } = { now: () 
           .set({ settings, placeId, updatedAt: new Date() })
           .where(eq(widgetsTable.id, w.id));
         if (placeId !== w.placeId) await dropIfUnreferenced(tx, user.id, w.placeId);
+        const keys = changedKeys(
+          w.settings as Record<string, unknown>,
+          settings as Record<string, unknown>,
+        );
+        if (placeId !== w.placeId) keys.push('place');
+        if (keys.length > 0) await audit(tx, user.id, 'widget.updated', w.id, { keys });
         const r = await load(tx, user.id, id);
         return toRow(r.w, r.p);
       });

@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { ALL_FLAGS } from '@desk/db';
 
+/** Spec 008 Stocks tab: the most listings one person may keep. Unset or empty is 15; anything else
+ * must be a positive whole number, on Node and on Workers alike. */
+const maxListingsSchema = z.preprocess(
+  (v) => (v === '' ? undefined : v),
+  z.coerce.number().int().positive().default(15),
+);
+
 /** Every variable the Node entry point reads. Keep .env.example in sync. */
 const envObjectSchema = z.object({
   DATABASE_URL: z.string().min(1),
@@ -38,6 +45,11 @@ const envObjectSchema = z.object({
   // (the token/search calls use NOTION_API_BASE from inside the api container). Unset in prod.
   NOTION_AUTHORIZE_BROWSER_BASE: z.string().url().optional(),
   OPEN_METEO_API_BASE: z.string().url().optional(),
+  // Spec 008 / ADR-0012: EODHD stock source. Without the key the Stocks widget is hidden.
+  STOCKS_API_KEY: z.string().optional(),
+  STOCKS_API_BASE: z.string().url().default('https://eodhd.com/api'),
+  STOCKS_DAILY_CALLS: z.coerce.number().int().positive().default(20),
+  STOCKS_MAX_LISTINGS: maxListingsSchema,
   // T113: optional Sentry DSN — logger-node.ts/logger-worker.ts are no-ops without it.
   SENTRY_DSN: z.string().optional(),
   // T112: owner inbox for the daily feedback digest; the job skips sending when unset.
@@ -155,6 +167,12 @@ export interface WorkersBindings {
   NOTION_CLIENT_SECRET?: string | undefined;
   NOTION_API_BASE?: string | undefined;
   NOTION_AUTHORIZE_BROWSER_BASE?: string | undefined;
+  // Spec 008: raw strings; the stocks wiring applies the defaults and validation.
+  STOCKS_API_KEY?: string | undefined;
+  STOCKS_API_BASE?: string | undefined;
+  STOCKS_DAILY_CALLS?: string | undefined;
+  // Parsed (unlike the strings above): a bad value refuses to start, as on Node.
+  STOCKS_MAX_LISTINGS?: number | undefined;
 }
 
 export function parseWorkersBindings(source: unknown): Bindings & WorkersBindings {
@@ -170,6 +188,10 @@ export function parseWorkersBindings(source: unknown): Bindings & WorkersBinding
       'Refusing to start, invalid environment:\n  SESSIONS_KV: missing binding (see infra/cloudflare/wrangler.toml [[kv_namespaces]])',
     );
   }
+  const maxListings = z.object({ STOCKS_MAX_LISTINGS: maxListingsSchema }).safeParse({
+    STOCKS_MAX_LISTINGS: (source as { STOCKS_MAX_LISTINGS?: unknown }).STOCKS_MAX_LISTINGS,
+  });
+  if (!maxListings.success) fail(maxListings.error.issues);
   return {
     ...bindings,
     HYPERDRIVE: env.HYPERDRIVE,
@@ -181,5 +203,9 @@ export function parseWorkersBindings(source: unknown): Bindings & WorkersBinding
     NOTION_CLIENT_SECRET: env.NOTION_CLIENT_SECRET,
     NOTION_API_BASE: env.NOTION_API_BASE,
     NOTION_AUTHORIZE_BROWSER_BASE: env.NOTION_AUTHORIZE_BROWSER_BASE,
+    STOCKS_API_KEY: env.STOCKS_API_KEY,
+    STOCKS_API_BASE: env.STOCKS_API_BASE,
+    STOCKS_DAILY_CALLS: env.STOCKS_DAILY_CALLS,
+    STOCKS_MAX_LISTINGS: maxListings.data.STOCKS_MAX_LISTINGS,
   };
 }

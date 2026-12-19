@@ -228,6 +228,34 @@ describe('Widgets store', () => {
       expect(api.postWidgetsRefresh).not.toHaveBeenCalled();
     });
 
+    it('ignores a stale stocks widget (a server job refreshes it)', async () => {
+      const { api, store } = await setup();
+      store.widgets = [widget({ id: 's1', kind: 'stocks', state: 'stale', asOf: '2026-09-30' })];
+      expect(await store.refreshIfStale(NOW)).toBe(false);
+      expect(api.postWidgetsRefresh).not.toHaveBeenCalled();
+    });
+
+    it('posts once for stocks plus a stale weather widget', async () => {
+      const { api, store } = await setup();
+      vi.mocked(api.postWidgetsRefresh).mockResolvedValue({ queued: 1 });
+      store.widgets = [
+        widget({ id: 's1', kind: 'stocks', asOf: '2026-09-30' }),
+        widget({ id: 'w2', kind: 'weather', state: 'stale' }),
+      ];
+      await store.refreshIfStale(NOW);
+      expect(api.postWidgetsRefresh).toHaveBeenCalledOnce();
+    });
+
+    it('does not post for stocks plus a fresh weather widget', async () => {
+      const { api, store } = await setup();
+      store.widgets = [
+        widget({ id: 's1', kind: 'stocks', asOf: '2026-09-30' }),
+        widget({ id: 'w2', kind: 'weather' }),
+      ];
+      await store.refreshIfStale(NOW);
+      expect(api.postWidgetsRefresh).not.toHaveBeenCalled();
+    });
+
     it('treats 429 as not an error', async () => {
       const { api, store } = await setup();
       vi.mocked(api.postWidgetsRefresh).mockRejectedValue(

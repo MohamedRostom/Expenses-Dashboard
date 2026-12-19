@@ -21,6 +21,8 @@ export const ErrorCode = z.enum([
   'place_not_found',
   'source_paused',
   'place_required',
+  'list_full',
+  'kind_taken',
   'feature_unavailable',
 ]);
 export type ErrorCodeT = z.infer<typeof ErrorCode>;

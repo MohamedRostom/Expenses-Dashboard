@@ -1,7 +1,7 @@
-// Shell navigation (DESIGN.md Navigation, ADR-0008): four destinations; everything else is linked
+// Shell navigation (DESIGN.md Navigation, ADR-0008): five destinations; everything else is linked
 // from Settings. Icons: one family, 24px grid, drawn with the shell's single 1.75 stroke.
 export interface NavItem {
-  id: 'month' | 'year' | 'today' | 'settings';
+  id: 'month' | 'year' | 'today' | 'stocks' | 'settings';
   label: string;
   to: string;
   icon: string;
@@ -30,6 +30,13 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   },
   {
+    id: 'stocks',
+    label: 'Stocks',
+    to: '/stocks',
+    flag: 'widgets.stocks',
+    icon: 'M3 3v18h18M7 15l4-4 3 3 5-6',
+  },
+  {
     id: 'settings',
     label: 'Settings',
     to: '/settings',
@@ -46,6 +53,8 @@ export function isCurrent(id: NavItem['id'], path: string): boolean {
       return path === '/year';
     case 'today':
       return path === '/today';
+    case 'stocks':
+      return path === '/stocks';
     case 'settings':
       return path === '/settings' || path.startsWith('/settings/');
   }
@@ -55,6 +64,7 @@ const TITLES: [prefix: string, title: string][] = [
   ['/add', 'Add expense'],
   ['/year', 'Year'],
   ['/today', 'Today'],
+  ['/stocks', 'Stocks'],
   ['/import', 'Import'],
   ['/bin', 'Bin'],
   ['/settings/categories', 'Categories'],

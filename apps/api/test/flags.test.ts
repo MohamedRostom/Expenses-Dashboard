@@ -69,3 +69,26 @@ describe('flags: operator switch reflects on the next read', () => {
     }
   });
 });
+
+describe('GET /flags and the stocks key', () => {
+  it('reports widgets.stocks false without a source key even when the flag row is on, true with one', async () => {
+    const without = await startHarness(undefined, { omitStocks: true });
+    try {
+      await setGlobalFlag(without.db, 'widgets.stocks', true);
+      const u = await without.asUser('flags-nokey@example.com');
+      const body = (await (await u.get('/flags')).json()) as { flags: Record<string, boolean> };
+      expect(body.flags['widgets.stocks']).toBe(false);
+    } finally {
+      await without.close();
+    }
+    const withKey = await startHarness();
+    try {
+      await setGlobalFlag(withKey.db, 'widgets.stocks', true);
+      const u = await withKey.asUser('flags-key@example.com');
+      const body = (await (await u.get('/flags')).json()) as { flags: Record<string, boolean> };
+      expect(body.flags['widgets.stocks']).toBe(true);
+    } finally {
+      await withKey.close();
+    }
+  }, 180_000);
+});

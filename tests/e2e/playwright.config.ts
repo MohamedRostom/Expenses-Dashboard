@@ -24,6 +24,19 @@ export default defineConfig({
     {
       name: 'ci',
       grepInvert: /@local|@visual|@manual|@screenshots|@no-notion/,
+      // Run alone as ci-stocks-failures: it fails and pauses the shared stocks mock.
+      testIgnore: /widgets-stocks-failures\.spec\.ts/,
+      use: {
+        ...devices['Desktop Edge'],
+        baseURL: process.env['E2E_BASE_URL'] || 'http://localhost:5173',
+        channel: 'msedge',
+      },
+    },
+    // Spec 008 T032: fails and pauses the process-wide stocks mock and the stored source pause, so
+    // it must not overlap any other file; ci.yml runs it as its own step after the `ci` project.
+    {
+      name: 'ci-stocks-failures',
+      testMatch: /widgets-stocks-failures\.spec\.ts/,
       use: {
         ...devices['Desktop Edge'],
         baseURL: process.env['E2E_BASE_URL'] || 'http://localhost:5173',

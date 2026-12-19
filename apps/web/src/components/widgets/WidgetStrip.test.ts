@@ -143,6 +143,21 @@ describe('WidgetStrip', () => {
     app.unmount();
   });
 
+  it('a stocks widget with no listings shows "No companies yet", not the skeleton (FR-001)', async () => {
+    const { el, app } = await mount(
+      [
+        widget('s1', {
+          kind: 'stocks',
+          state: 'empty',
+          figures: { attribution: 'EODHD', listings: [] },
+        } as Partial<WidgetT>),
+      ],
+      [type('stocks', 'Stocks')],
+    );
+    expect(el.textContent).toContain('No companies yet');
+    app.unmount();
+  });
+
   it('renders frames in the order given', async () => {
     const { el, app } = await mount([
       widget('a', { kind: 'fixed_costs' }),
@@ -320,12 +335,12 @@ describe('WidgetStrip', () => {
     it('Duplicate posts duplicateOf', async () => {
       const api = await import('../../api/widgets.js');
       vi.mocked(api.createWidget).mockResolvedValue({ widget: widget('d') });
-      const { el, app } = await mount(three());
+      const { el, app } = await mount([widget('a', { kind: 'weather' }), ...three().slice(1)]);
       [...el.querySelectorAll<HTMLButtonElement>('button')]
         .find((b) => b.textContent?.trim() === 'Duplicate')
         ?.click();
       await flush();
-      expect(api.createWidget).toHaveBeenCalledWith({ kind: 'fixed_costs', duplicateOf: 'a' });
+      expect(api.createWidget).toHaveBeenCalledWith({ kind: 'weather', duplicateOf: 'a' });
       app.unmount();
     });
 

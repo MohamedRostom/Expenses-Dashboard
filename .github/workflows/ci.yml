@@ -109,8 +109,10 @@ jobs:
       - run: for f in today google_calendar google_mail microsoft standards; do pnpm flags set "panels.$f" --global on; done
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
-      # The seed adds the widgets.* flags off; e2e-ci runs with them on (spec 003 T003).
-      - run: for f in currency weather sunrise spend_pace fixed_costs; do pnpm flags set "widgets.$f" --global on; done
+      # The seed adds the widgets.* flags off; e2e-ci runs with them on (spec 003 T003). Spec 008:
+      # stocks too, set here because the stocks specs' own psql write can sit behind the API's 60 s
+      # flag cache (ADR-0010).
+      - run: for f in currency weather sunrise spend_pace fixed_costs stocks; do pnpm flags set "widgets.$f" --global on; done
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       # T056 (spec 004 US5): appearance.accent defaults off; each accent test switches it on per-user.
@@ -137,6 +139,10 @@ jobs:
           # T082: global-setup.ts waits for Mailpit + the API before any test runs; docker
           # compose --wait doesn't cover this since mailpit has no healthcheck.
           E2E_WAIT_FOR_STACK: 'true'
+      # Spec 008 T032: the stocks failure scenarios fail and pause the shared mock, so they run alone.
+      - run: pnpm test:e2e --project=ci-stocks-failures
+        env:
+          CI: 'true'
       # Spec 005 T018: restart the api without Notion credentials (as on previews) and run only
       # the @no-notion scenario. Placed before Lighthouse, which needs the original stack's state.
       - run: docker compose -f infra/docker-compose.yml -f infra/docker-compose.no-notion.yml up -d --wait api
@@ -217,6 +223,11 @@ jobs:
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       - run: for f in currency weather sunrise spend_pace fixed_costs; do pnpm flags set "widgets.$f" --global on; done
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # widgets.stocks is on by default since migration 0021; the add-widget sheet baseline lists the
+      # five kinds above, so the stack keeps it off here.
+      - run: pnpm flags set "widgets.stocks" --global off
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       # Spec 007 T038: the Event horizon still frame and its Settings option are in the baselines.

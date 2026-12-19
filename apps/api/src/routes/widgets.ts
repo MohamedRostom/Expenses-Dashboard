@@ -21,6 +21,7 @@ import type { SessionUser } from '../middleware/session.js';
 import { createWidgetsService, type WidgetRow } from '../services/widgets.js';
 import { refreshReadings } from '../services/weather.js';
 import { figuresFor } from '../services/widget-figures.js';
+import type { StocksService } from '../services/stocks.js';
 
 /** GET/POST /widgets, GET /widgets/types, PUT /widgets/order, POST /widgets/refresh, PATCH/DELETE /widgets/:id. */
 export function createWidgetsRoutes(
@@ -29,9 +30,10 @@ export function createWidgetsRoutes(
   limiter: RateLimiter,
   weather: WeatherSource,
   logger: Logger,
+  stocks?: StocksService,
 ) {
   const app = new Hono<{ Variables: AppVariables }>();
-  const service = createWidgetsService(db, clock);
+  const service = createWidgetsService(db, clock, stocks);
 
   /** Best-effort first reading for a new/changed place; the job and refresh cover the rest. */
   async function firstReading(user: SessionUser, row: WidgetRow) {
@@ -55,7 +57,7 @@ export function createWidgetsRoutes(
   }
 
   async function present(user: SessionUser, rows: WidgetRow[], flags: Record<string, boolean>) {
-    const figures = await figuresFor(db, user, rows, flags, clock.now());
+    const figures = await figuresFor(db, user, rows, flags, clock.now(), stocks);
     return rows.map((r) => ({ ...r, ...figures.get(r.id)! })) as WidgetsResponseT['widgets'];
   }
 

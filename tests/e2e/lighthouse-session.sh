@@ -1,6 +1,6 @@
 #!/bin/sh
 # Signs up and verifies a throwaway user against the compose stack with curl alone (the same steps
-# as signUpAndVerify in fixtures/index.ts), seeds a few expenses so the month view has content, and
+# as signUpAndVerify in fixtures/index.ts), seeds a few expenses and two Stocks listings so the month view has content, and
 # prints ONE line on stdout: the Cookie header value for that session. Everything else goes to stderr.
 # Env: APP_URL (default http://localhost:4173, the production-build web-preview that proxies the API),
 # MAILPIT_URL (default http://localhost:8025). MOTION_PRESET (optional, e.g. aurora) is set on the user
@@ -62,5 +62,18 @@ add 'Weekly shop' 4250 GBP "$cat1"
 add 'Bus pass' 6000 GBP "$cat2"
 add 'Lunch' 1275 GBP "$cat1"
 add 'Hotel' 8900 EUR "$cat2"
+
+# Stocks tab: two listings so /stocks is measured populated. The API takes only ids it has seen in a
+# search. GET /stocks/list answers 404 when widgets.stocks is off or STOCKS_API_KEY is unset: then
+# there is nothing to seed and /stocks redirects to /, so say so and carry on. Any other failure
+# (a search, the add) stops the script with the HTTP status from `api`.
+stocks_code="$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$APP_URL/stocks/list")"
+if [ "$stocks_code" = 404 ]; then
+  echo "lighthouse-session: stocks list is off (404), not seeding listings" >&2
+else
+  api GET '/stocks/search?q=aapl' >/dev/null
+  api GET '/stocks/search?q=vod' >/dev/null
+  api POST /stocks/list '{"ids":["AAPL.US","VOD.LSE"]}' >/dev/null
+fi
 
 sed 's/^#HttpOnly_//' "$JAR" | awk -F'\t' 'NF >= 7 && $1 !~ /^#/ { printf "%s%s=%s", sep, $6, $7; sep = "; " } END { printf "\n" }'

@@ -121,6 +121,41 @@ describe('router auth guard', () => {
     expect(router.currentRoute.value.name).toBe('settings-connections');
   });
 
+  const signIn = () => {
+    const session = useSessionStore();
+    session.user = {
+      id: '1',
+      email: 'test@test.com',
+      defaultCurrency: 'GBP',
+      theme: 'light',
+      accent: 'signal-green',
+      timeZone: 'UTC',
+      onboardingCompletedAt: new Date().toISOString(),
+    };
+    vi.spyOn(session, 'load').mockResolvedValue();
+    const flags = useFlagsStore();
+    vi.spyOn(flags, 'load').mockResolvedValue();
+    return flags;
+  };
+
+  it('redirects /stocks to / when widgets.stocks is off', async () => {
+    const flags = signIn();
+    vi.spyOn(flags, 'isOn').mockReturnValue(false);
+
+    await router.push('/stocks');
+
+    expect(router.currentRoute.value.name).toBe('home');
+  });
+
+  it('allows /stocks when widgets.stocks is on', async () => {
+    const flags = signIn();
+    vi.spyOn(flags, 'isOn').mockImplementation((k: string) => k === 'widgets.stocks');
+
+    await router.push('/stocks');
+
+    expect(router.currentRoute.value.name).toBe('stocks');
+  });
+
   it('starts /flags and the route chunk before /me resolves, with one /flags request', async () => {
     const session = useSessionStore();
     let meDone!: () => void;

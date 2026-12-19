@@ -5,9 +5,10 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { PanelFrame } from '@desk/ui';
 import type { WidgetT } from '@desk/contracts';
+import { CAUSE_COPY } from './cause-copy.js';
 
 const props = defineProps<{
-  widget: Pick<WidgetT, 'id' | 'kind' | 'state' | 'cause' | 'asOf' | 'figures'>;
+  widget: Pick<WidgetT, 'id' | 'kind' | 'state' | 'cause' | 'asOf' | 'figures' | 'settings'>;
   index?: number;
   count?: number;
   atLimit?: boolean;
@@ -89,27 +90,35 @@ function onHandleClick(e: MouseEvent) {
 }
 onUnmounted(() => press && clearTimeout(press.timer));
 
-type Cause = NonNullable<WidgetT['cause']>;
 const TITLES: Record<WidgetT['kind'], string> = {
   currency: 'Currency',
   weather: 'Weather',
   sunrise: 'Sunrise and sunset',
   spend_pace: 'Spend pace',
   fixed_costs: 'Fixed costs',
-};
-
-const CAUSE_COPY: Record<Cause, string> = {
-  rate_unavailable: 'No rate has been published for this date yet.',
-  source_unreachable: "Couldn't reach the data source. Showing the last reading.",
-  source_limit_reached: "The data source's daily limit is reached. Showing the last reading.",
-  place_not_found: "This widget's place can't be found. Choose it again in settings.",
+  stocks: 'Stocks',
 };
 
 const frameTitle = computed(() => TITLES[w.value.kind]);
 // asOf is server time; formatting it never consults the device clock.
-const asOf = computed(() =>
-  new Date(w.value.asOf).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-);
+// Stocks send a trading date (YYYY-MM-DD), shown as a day; every other widget sends a timestamp.
+const asOf = computed(() => {
+  const v = w.value.asOf;
+  if (!v) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+    return new Date(`${v}T00:00:00Z`).toLocaleDateString([], {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    });
+  }
+  return new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+});
+// An empty stocks list has no readings to date, so it shows no as-of chip.
+const emptyStocks = computed(() => {
+  const f = w.value.figures as { listings?: unknown[] } | undefined;
+  return w.value.kind === 'stocks' && f?.listings?.length === 0;
+});
 const hasFigures = computed(() => w.value.figures !== undefined);
 // Sunrise and sunset times do not go out of date, so that widget has no as-of chip or stale note.
 const timeless = computed(() => w.value.kind === 'sunrise');
@@ -126,6 +135,8 @@ const banner = computed(() => {
   if (state === 'error' && hasFigures.value) {
     return (cause && CAUSE_COPY[cause]) || 'Something went wrong. Showing the last reading.';
   }
+  // A ready reading can still carry a cause (stocks: some listings failed to refresh).
+  if (state === 'ready' && hasFigures.value && cause) return CAUSE_COPY[cause] ?? null;
   return null;
 });
 // state 'empty' with no figures is a reading that has not arrived yet: show the skeleton.
@@ -141,7 +152,10 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
 <template>
   <article
     class="desk-widget-frame surface"
-    :class="{ 'desk-widget-frame--compact': compact }"
+    :class="{
+      'desk-widget-frame--compact': compact,
+      'desk-widget-frame--stocks': w.kind === 'stocks',
+    }"
     data-testid="widget-frame"
     :data-state="w.state"
     :data-widget-id="w.id"
@@ -170,7 +184,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
         </template>
       </h3>
       <span
-        v-if="!timeless && (!compact || expanded || staleChip)"
+        v-if="asOf && !timeless && !emptyStocks && (!compact || expanded || staleChip)"
         class="desk-widget-asof"
         :data-stale="staleChip || undefined"
         ><span v-if="staleChip" class="desk-widget-lamp" aria-hidden="true"></span
@@ -195,7 +209,14 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
           <button type="button" :disabled="index === (count ?? 0) - 1" @click="$emit('move', 1)">
             Move down
           </button>
-          <button type="button" :disabled="atLimit" @click="$emit('duplicate')">Duplicate</button>
+          <button
+            v-if="w.kind === 'weather'"
+            type="button"
+            :disabled="atLimit"
+            @click="$emit('duplicate')"
+          >
+            Duplicate
+          </button>
           <button type="button" @click="$emit('settings')">Settings</button>
           <button type="button" @click="$emit('remove')">Remove</button>
         </div>
@@ -275,6 +296,16 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   font-weight: 400;
   letter-spacing: normal;
   text-transform: none;
+}
+/* Stocks: the tiles set the height, so the frame is as tall as its content and, from 1024 px, takes
+ * the whole grid row (its figures arrive with the widget list, so it settles in one paint). */
+.desk-widget-frame--stocks {
+  height: auto;
+}
+@media (min-width: 1024px) {
+  .desk-widget-frame--stocks {
+    grid-column: 1 / -1;
+  }
 }
 /* Phones: the frame grows to its content; the page scrolls, never the widget. */
 .desk-widget-frame--compact {

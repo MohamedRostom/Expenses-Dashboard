@@ -1,0 +1,104 @@
+{
+  "request": {
+    "path": "/eod/VWRL.LSE",
+    "query": {
+      "fmt": "json",
+      "period": "d"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "date": "2026-08-21",
+        "open": 112.34,
+        "high": 112.34,
+        "low": 112.34,
+        "close": 112.34,
+        "adjusted_close": 112.34,
+        "volume": 250000
+      },
+      {
+        "date": "2026-08-24",
+        "open": 112.9,
+        "high": 112.9,
+        "low": 112.9,
+        "close": 112.9,
+        "adjusted_close": 112.9,
+        "volume": 250000
+      },
+      {
+        "date": "2026-08-25",
+        "open": 113.42,
+        "high": 113.42,
+        "low": 113.42,
+        "close": 113.42,
+        "adjusted_close": 113.42,
+        "volume": 250000
+      },
+      {
+        "date": "2026-08-26",
+        "open": 113.05,
+        "high": 113.05,
+        "low": 113.05,
+        "close": 113.05,
+        "adjusted_close": 113.05,
+        "volume": 250000
+      },
+      {
+        "date": "2026-08-27",
+        "open": 113.88,
+        "high": 113.88,
+        "low": 113.88,
+        "close": 113.88,
+        "adjusted_close": 113.88,
+        "volume": 250000
+      },
+      {
+        "date": "2026-08-28",
+        "open": 114.2,
+        "high": 114.2,
+        "low": 114.2,
+        "close": 114.2,
+        "adjusted_close": 114.2,
+        "volume": 250000
+      },
+      {
+        "date": "2026-09-01",
+        "open": 113.56,
+        "high": 113.56,
+        "low": 113.56,
+        "close": 113.56,
+        "adjusted_close": 113.56,
+        "volume": 250000
+      },
+      {
+        "date": "2026-09-02",
+        "open": 114.02,
+        "high": 114.02,
+        "low": 114.02,
+        "close": 114.02,
+        "adjusted_close": 114.02,
+        "volume": 250000
+      },
+      {
+        "date": "2026-09-03",
+        "open": 114.75,
+        "high": 114.75,
+        "low": 114.75,
+        "close": 114.75,
+        "adjusted_close": 114.75,
+        "volume": 250000
+      },
+      {
+        "date": "2026-09-04",
+        "open": 114.48,
+        "high": 114.48,
+        "low": 114.48,
+        "close": 114.48,
+        "adjusted_close": 114.48,
+        "volume": 250000
+      }
+    ]
+  }
+}

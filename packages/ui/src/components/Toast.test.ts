@@ -69,6 +69,14 @@ describe('Toast', () => {
     expect(gone()).toBe(true);
   });
 
+  it('undo button is described by the toast text, so focus on it says what was done', async () => {
+    push('Removed AAPL', 'success', undefined, vi.fn());
+    await nextTick();
+    const id = el('.desk-toast button')!.getAttribute('aria-describedby');
+    expect(id).toBeTruthy();
+    expect(document.getElementById(id!)!.textContent!.trim()).toBe('Removed AAPL');
+  });
+
   it('with undo, dismisses at 6 s, paused while hovered and while focused', async () => {
     push('Deleted', 'info', undefined, () => {});
     await nextTick();
@@ -114,5 +122,37 @@ describe('Toast', () => {
     push('ok', 'success');
     await nextTick();
     expect(el()!.classList.contains('success')).toBe(true);
+  });
+
+  describe('onClose', () => {
+    it('reports false on expiry and on a body click, true on Undo, once each', async () => {
+      const a = vi.fn();
+      const b = vi.fn();
+      const c = vi.fn();
+      push('a', 'info', undefined, () => {}, a);
+      push('b', 'info', undefined, () => {}, b);
+      push('c', 'info', undefined, () => {}, c);
+      await nextTick();
+      const [, tb, tc] = document.querySelectorAll<HTMLElement>('.desk-toast');
+      tb!.click();
+      tc!.querySelector<HTMLElement>('[data-toast-undo]')!.click();
+      vi.advanceTimersByTime(6000);
+      await nextTick();
+      expect(a.mock.calls).toEqual([[false]]);
+      expect(b.mock.calls).toEqual([[false]]);
+      expect(c.mock.calls).toEqual([[true]]);
+    });
+
+    it('hover past 6 s then Undo gives exactly one onClose(true)', async () => {
+      const onClose = vi.fn();
+      push('a', 'info', undefined, () => {}, onClose);
+      await nextTick();
+      el()!.dispatchEvent(new MouseEvent('mouseenter'));
+      vi.advanceTimersByTime(10_000);
+      el('[data-toast-undo]')!.click();
+      vi.advanceTimersByTime(10_000);
+      await nextTick();
+      expect(onClose.mock.calls).toEqual([[true]]);
+    });
   });
 });

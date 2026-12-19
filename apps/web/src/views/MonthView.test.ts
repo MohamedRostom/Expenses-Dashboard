@@ -1047,3 +1047,87 @@ describe('MonthView Notion reconnect indicator (spec 005 T035)', () => {
     }
   });
 });
+
+describe('MonthView holds the bento for the widget strip on first load only (spec 008 T048, SC-004)', () => {
+  let app: ReturnType<typeof createApp> | undefined;
+  let restore: (() => void) | undefined;
+  const bento = (el: Element) => el.querySelector('.desk-month-view-bento');
+  const strip = (el: Element) => el.querySelector('[data-testid="widget-strip-mount"]');
+
+  async function mountWith(widgets: () => Promise<unknown>) {
+    const { apiFetch } = await import('../api/client.js');
+    const mocked = vi.mocked(apiFetch);
+    const impl = mocked.getMockImplementation()!;
+    mocked.mockImplementation(async (path: string, init?: RequestInit) =>
+      path === '/widgets' ? widgets() : impl(path, init),
+    );
+    restore = () => mocked.mockImplementation(impl);
+    vi.useFakeTimers();
+    setActivePinia(createPinia());
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: MonthView }],
+    });
+    app = createApp(MonthView);
+    app.use(router).use(createPinia());
+    document.querySelector('#top-bar-actions')?.remove();
+    const bar = document.createElement('div');
+    bar.id = 'top-bar-actions';
+    document.body.appendChild(bar);
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    await router.push('/');
+    app.mount(el);
+    return el;
+  }
+  const advance = async (ms: number) => {
+    await vi.advanceTimersByTimeAsync(ms);
+    await nextTick();
+  };
+  const ok = { widgets: [], limit: 8, temperatureUnit: 'C' };
+
+  afterEach(() => {
+    app?.unmount();
+    restore?.();
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+
+  it('holds the bento and the strip until the widget list lands, then shows both together', async () => {
+    let resolve!: (v: unknown) => void;
+    const el = await mountWith(() => new Promise((r) => (resolve = r)));
+    await advance(50);
+    expect(bento(el)).toBeNull();
+    expect(strip(el)).toBeNull();
+    expect(el.querySelector('.desk-skeleton, [aria-busy="true"]')).not.toBeNull();
+    resolve(ok);
+    await advance(0);
+    expect(bento(el)).not.toBeNull();
+    expect(strip(el)).not.toBeNull();
+  });
+
+  it('paints the bento anyway 100 ms after the month settles when the widget list is still pending', async () => {
+    const el = await mountWith(() => new Promise(() => {}));
+    await advance(50);
+    expect(bento(el)).toBeNull();
+    await advance(60);
+    expect(bento(el)).not.toBeNull();
+    expect(strip(el)).not.toBeNull();
+  });
+
+  it('does not wait out the 100 ms when the widget list fails', async () => {
+    const el = await mountWith(() => Promise.reject(new Error('down')));
+    await advance(20);
+    expect(bento(el)).not.toBeNull();
+  });
+
+  it('a later month change does not wait for anything', async () => {
+    const el = await mountWith(() => new Promise(() => {}));
+    await advance(110);
+    expect(bento(el)).not.toBeNull();
+    document.querySelector<HTMLElement>('button[aria-label="Previous month"]')!.click();
+    await advance(0);
+    expect(bento(el)).not.toBeNull();
+    expect(strip(el)).not.toBeNull();
+  });
+});

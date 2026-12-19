@@ -11,6 +11,7 @@ import { HibpBreachChecker } from './adapters/breach-checker.js';
 import { KvSessionStore, type KVNamespace } from './adapters/session-store-kv.js';
 import { FrankfurterRates } from '@desk/connectors/rates';
 import { OpenMeteoClient } from '@desk/connectors/open-meteo/client';
+import { EodhdClient } from '@desk/connectors/stocks/client';
 import { connect as cfConnect } from 'cloudflare:sockets';
 import { JobRunner } from './jobs/runner.js';
 import { createSocketWorkerConnect } from './adapters/socket-worker.js';
@@ -26,6 +27,12 @@ import type { Db as QueryDb } from './adapters/rate-limiter.js';
 // so /healthz and every route that doesn't touch mail or connector tokens still works today.
 function notWired(name: string): never {
   throw new Error(`worker.ts: ${name} not wired yet — set it with 'wrangler secret put'`);
+}
+
+/** A positive whole number from a raw binding string, else the fallback. */
+function positiveInt(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
 /** Exported for worker.test.ts (T125) — builds every AppDeps adapter without touching the
@@ -52,6 +59,17 @@ export function buildDeps(
     breachChecker: new HibpBreachChecker(),
     rates: new FrankfurterRates(),
     weather: new OpenMeteoClient(),
+    // Spec 008 FR-017: no key, no stocks. The bindings are raw strings here, so apply the defaults.
+    stocks: env.STOCKS_API_KEY
+      ? {
+          source: new EodhdClient({
+            apiKey: env.STOCKS_API_KEY,
+            ...(env.STOCKS_API_BASE && { baseUrl: env.STOCKS_API_BASE }),
+          }),
+          dailyCalls: positiveInt(env.STOCKS_DAILY_CALLS, 20),
+          maxListings: env.STOCKS_MAX_LISTINGS ?? 15,
+        }
+      : undefined,
     jobs: jobRunner,
     runJobsNow: () => jobRunner.runDueJobs(),
     socketConnect: createSocketWorkerConnect(cfConnect),
@@ -105,6 +123,7 @@ export default {
         ratesProvider: deps.rates,
         limiter: deps.limiter,
         weather: deps.weather,
+        stocks: deps.stocks,
         enqueue: (name, payload, opts) => jobRunner.enqueue(name, payload, opts),
       });
       app = createApp(deps);
@@ -126,6 +145,7 @@ export default {
       ratesProvider: deps.rates,
       limiter: deps.limiter,
       weather: deps.weather,
+      stocks: deps.stocks,
       enqueue: (name, payload, opts) => jobRunner.enqueue(name, payload, opts),
     });
     await ensureWidgetJobs(db, new Date());

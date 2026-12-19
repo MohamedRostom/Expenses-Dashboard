@@ -28,6 +28,19 @@ export function widgetsPurgeJob(deps: {
       await deps.db.execute(
         sql`DELETE FROM widget_source_usage WHERE day < ${ago(90).slice(0, 10)}::date`,
       );
+      // Closes of a purged listing go with it (ON DELETE CASCADE); the second line trims live ones.
+      await deps.db.execute(
+        sql`DELETE FROM stock_listings WHERE last_used_at < ${ago(30)}::timestamptz
+          AND NOT EXISTS (
+            SELECT 1 FROM stock_list_entries s WHERE s.listing_id = stock_listings.id)`,
+      );
+      await deps.db.execute(
+        sql`DELETE FROM stock_closes WHERE trade_date < ${ago(400).slice(0, 10)}::date`,
+      );
+      // 30 days, not the 7-day TTL: `fromCache` reads expired rows on purpose.
+      await deps.db.execute(
+        sql`DELETE FROM stock_search_cache WHERE fetched_at < ${ago(30)}::timestamptz`,
+      );
       await emitSourceSummary(deps.db, deps.logger ?? defaultLogger, now);
     } catch (e) {
       // never rethrow: the runner would retry this row next to the successor queued below
