@@ -450,3 +450,18 @@ describe('WidgetFrame stocks frame', () => {
     expect(source).not.toContain('--stocks-rows');
   });
 });
+
+describe('WidgetFrame stocks as-of chip', () => {
+  afterEach(() => (document.body.innerHTML = ''));
+  it('is hidden while the list is empty, shown once there are companies', async () => {
+    const empty = await mount({
+      widget: widget({ kind: 'stocks', figures: { attribution: 'EODHD', listings: [] } }),
+    });
+    expect(empty.el.querySelector('.desk-widget-asof')).toBeNull();
+    document.body.innerHTML = '';
+    const full = await mount({
+      widget: widget({ kind: 'stocks', figures: { attribution: 'EODHD', listings: [{}] } }),
+    });
+    expect(full.el.querySelector('.desk-widget-asof')).toBeTruthy();
+  });
+});

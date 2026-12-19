@@ -56,7 +56,7 @@ describe('StocksWidget', () => {
     expect(el.textContent).toContain('End-of-day closes, for information only.');
     const squash = (t: string) => t.replace(/\s+/g, '');
     expect(squash(source)).toContain(
-      squash('repeat(auto-fill, minmax(max(7rem, calc((100% - 3 * var(--space-2)) / 4)), 1fr))'),
+      squash('repeat(auto-fill, minmax(max(9rem, calc((100% - 3 * var(--space-2)) / 4)), 1fr))'),
     );
   });
 

@@ -114,6 +114,11 @@ const asOf = computed(() => {
   }
   return new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 });
+// An empty stocks list has no readings to date, so it shows no as-of chip.
+const emptyStocks = computed(() => {
+  const f = w.value.figures as { listings?: unknown[] } | undefined;
+  return w.value.kind === 'stocks' && f?.listings?.length === 0;
+});
 const hasFigures = computed(() => w.value.figures !== undefined);
 // Sunrise and sunset times do not go out of date, so that widget has no as-of chip or stale note.
 const timeless = computed(() => w.value.kind === 'sunrise');
@@ -179,7 +184,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
         </template>
       </h3>
       <span
-        v-if="asOf && !timeless && (!compact || expanded || staleChip)"
+        v-if="asOf && !timeless && !emptyStocks && (!compact || expanded || staleChip)"
         class="desk-widget-asof"
         :data-stale="staleChip || undefined"
         ><span v-if="staleChip" class="desk-widget-lamp" aria-hidden="true"></span

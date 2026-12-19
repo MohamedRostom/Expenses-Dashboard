@@ -88,7 +88,7 @@ export function summary(w: Summarisable, unit: TemperatureUnitT, now: string): s
     }
     case 'stocks': {
       const [first, ...rest] = (w.figures as FiguresOf<'stocks'>).listings;
-      if (!first) return 'No stocks yet';
+      if (!first) return 'No companies yet';
       const c = first.closes;
       if (c.length === 0) return `${first.ticker} no prices yet`;
       const price = formatPrice(c[c.length - 1]![1], first.unit);

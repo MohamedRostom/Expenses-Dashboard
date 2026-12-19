@@ -73,7 +73,7 @@ const PREVIEW: Record<WidgetKindT, string> = {
   sunrise: 'Sunrise 06:58  Sunset 18:21',
   spend_pace: '62% of budget, 9 days left',
   fixed_costs: '3 fixed costs still to pay',
-  stocks: 'AAPL $187.40 USD  ▲ +0.8%',
+  stocks: 'AAPL $188.50 USD up +0.8 %',
 };
 
 // Money first: the widgets about the user's own spending lead, then the outside-world ones.
@@ -110,7 +110,7 @@ const offered = computed(() =>
     />
     <ul v-else class="desk-add-widget-list">
       <li v-for="t in offered" :key="t.kind" class="desk-add-widget-item" :data-kind="t.kind">
-        <div>
+        <div class="desk-add-widget-text">
           <p class="desk-add-widget-name">{{ t.name }}</p>
           <p class="desk-add-widget-desc">{{ t.description }}</p>
           <p class="desk-add-widget-preview" aria-label="Example">{{ PREVIEW[t.kind] }}</p>
@@ -141,9 +141,13 @@ const offered = computed(() =>
 }
 .desk-add-widget-item {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-4);
+}
+.desk-add-widget-text {
+  flex: 1 1 12rem;
 }
 .desk-add-widget-name {
   margin: 0;

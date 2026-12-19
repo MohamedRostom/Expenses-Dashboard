@@ -213,6 +213,15 @@ describe('AddWidgetSheet', () => {
     expect(body().querySelector('input')).toBeNull();
   });
 
+  it('the Stocks example reads its change in words, not a glyph', async () => {
+    await mount(vi.fn());
+    const li = [...body().querySelectorAll('li')].find((l) =>
+      l.textContent?.includes('stocks description'),
+    )!;
+    expect(li.textContent).toContain('AAPL $188.50 USD up +0.8 %');
+    expect(li.textContent).not.toContain('\u25B2');
+  });
+
   it('a kind already on the dashboard says so in words and has no button; weather stays offered', async () => {
     await mount(vi.fn(), true, TYPES, null, ['currency', 'weather']);
     const li = (name: string) =>

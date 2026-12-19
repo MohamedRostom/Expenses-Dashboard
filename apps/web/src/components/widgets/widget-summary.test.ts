@@ -138,7 +138,7 @@ describe('summary: one line per widget for the compact phone strip', () => {
     expect(
       summary({ kind: 'stocks', figures: fig([l('AAPL', [['2026-12-04', 1_100_000]])]) }, 'C', now),
     ).toBe('AAPL $110.00 USD'); // one close: no previous close to compare
-    expect(summary({ kind: 'stocks', figures: fig([]) }, 'C', now)).toBe('No stocks yet');
+    expect(summary({ kind: 'stocks', figures: fig([]) }, 'C', now)).toBe('No companies yet');
     expect(summary({ kind: 'stocks', figures: fig([l('AAPL', [])]) }, 'C', now)).toBe(
       'AAPL no prices yet',
     );

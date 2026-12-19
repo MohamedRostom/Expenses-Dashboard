@@ -36,7 +36,7 @@ describe('StockTile', () => {
     expect(chg.getAttribute('data-direction')).toBe('up');
     expect(chg.querySelector('svg')).toBeTruthy();
     expect(chg.textContent).toContain('up');
-    expect(chg.textContent).toContain('+$10.00 USD');
+    expect(chg.textContent).toContain('up +$10.00 USD');
     expect(chg.textContent).toContain('+10.00 %');
   });
 
@@ -53,5 +53,23 @@ describe('StockTile', () => {
 
   it('with no closes says so', () => {
     expect(mount({ closes: [], asOf: null }).textContent).toContain('No prices yet');
+  });
+
+  it('notes come after the change line, so closes in a row share a baseline', () => {
+    const el = mount({ status: 'stale' });
+    const kids = [...el.querySelector('li')!.children].map((c) => c.className);
+    expect(kids.indexOf('desk-tile-note')).toBeGreaterThan(kids.indexOf('desk-tile-change'));
+    expect(kids.indexOf('desk-tile-note')).toBeGreaterThan(kids.indexOf('desk-tile-close'));
+  });
+
+  it('unchanged reads "unchanged (0.00 %)" with no amount', () => {
+    const el = mount({
+      closes: [
+        ['2026-12-03', 1_100_000],
+        ['2026-12-04', 1_100_000],
+      ],
+    });
+    const t = el.querySelector('.desk-tile-change')!.textContent!.replace(/\s+/g, ' ').trim();
+    expect(t).toBe('unchanged (0.00 %)');
   });
 });
