@@ -69,6 +69,14 @@ describe('Toast', () => {
     expect(gone()).toBe(true);
   });
 
+  it('undo button is described by the toast text, so focus on it says what was done', async () => {
+    push('Removed AAPL', 'success', undefined, vi.fn());
+    await nextTick();
+    const id = el('.desk-toast button')!.getAttribute('aria-describedby');
+    expect(id).toBeTruthy();
+    expect(document.getElementById(id!)!.textContent!.trim()).toBe('Removed AAPL');
+  });
+
   it('with undo, dismisses at 6 s, paused while hovered and while focused', async () => {
     push('Deleted', 'info', undefined, () => {});
     await nextTick();

@@ -53,12 +53,13 @@ function undo(t: ToastMessage) {
         <strong v-if="TONE_WORD[t.variant ?? 'info']" class="desk-toast-tone">
           <span class="desk-toast-lamp" aria-hidden="true" />{{ TONE_WORD[t.variant ?? 'info'] }}
         </strong>
-        {{ t.text }}
+        <span :id="`desk-toast-${t.id}`">{{ t.text }}</span>
         <Button
           v-if="t.undo"
           variant="ghost"
           size="sm"
           class="desk-toast-undo"
+          :aria-describedby="`desk-toast-${t.id}`"
           :data-toast-undo="t.id"
           @click.stop="undo(t)"
         >
