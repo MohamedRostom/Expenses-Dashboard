@@ -33,6 +33,24 @@ describe('GET /stocks/search', () => {
     h.stocksFake.calls.search = 0;
   });
 
+  // /stocks is the web page: node.ts serves the SPA for any path the API leaves unclaimed, so the
+  // flag or auth middleware answering it turned a reload into JSON. Unclaimed means a plain 404.
+  it('leaves the /stocks page to the SPA fallback, whatever the flag or session', async () => {
+    const html = { headers: { accept: 'text/html' } };
+    expect((await h.app.request('/stocks', html)).status).toBe(404);
+    const off = await h.asUser('st-page-off@example.com');
+    expect((await off.get('/stocks')).status).toBe(404);
+    const on = await flagged('st-page-on@example.com');
+    expect((await on.get('/stocks')).status).toBe(404);
+  });
+
+  it('keeps /stocks/list behind the flag: 404 with it off', async () => {
+    const u = await h.asUser('st-list-off@example.com');
+    const res = await u.get('/stocks/list');
+    expect(res.status).toBe(404);
+    expect((await j(res)).error!.code).toBe('not_found');
+  });
+
   it('requires a session', async () => {
     expect((await h.app.request('/stocks/search?q=apple')).status).toBe(401);
   });

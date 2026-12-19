@@ -487,7 +487,11 @@ export function createApp(deps: AppDeps) {
     ),
   );
   // The free-tier budget is shared, so search is gated like the widget itself.
-  app.use('/stocks/*', requireFlag(deps.db, 'widgets.stocks'));
+  // Named paths, not '/stocks/*': that also matches the /stocks page, which must reach the SPA.
+  const stocksFlag = requireFlag(deps.db, 'widgets.stocks');
+  app.use('/stocks/search', stocksFlag);
+  app.use('/stocks/list', stocksFlag);
+  app.use('/stocks/list/*', stocksFlag);
   app.route(
     '/',
     createStocksRoutes(
