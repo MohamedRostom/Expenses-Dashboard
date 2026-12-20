@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { sessions as sessionsTable, users as usersTable } from '@desk/db';
 import { startHarness, type Harness } from './harness.js';
 import { SESSION_COOKIE } from '../src/middleware/session.js';
+import { passwordHasher } from '../src/adapters/password.js';
 
 // T030: failing-first tests for /auth/register, /auth/verify, /auth/login, /auth/logout.
 
@@ -266,6 +267,22 @@ describe('auth', () => {
     expect(res.status).toBe(401);
     const body = (await res.json()) as { error: { code: string } };
     expect(body.error.code).toBe('unauthenticated');
+  });
+
+  it('sign-in does the same password work whatever the address', async () => {
+    const google = `google-only-${crypto.randomUUID()}@example.com`;
+    await h.asUser(google);
+    await h.db.update(usersTable).set({ passwordHash: null }).where(eq(usersTable.email, google));
+
+    for (const email of [google, `nobody-${crypto.randomUUID()}@example.com`]) {
+      const hash = vi.spyOn(passwordHasher, 'hash');
+      try {
+        expect((await login(email)).status).toBe(401);
+        expect(hash).toHaveBeenCalledTimes(1);
+      } finally {
+        hash.mockRestore();
+      }
+    }
   });
 
   it('locks out after 10 attempts per email within 15 minutes', async () => {

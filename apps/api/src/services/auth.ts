@@ -243,7 +243,8 @@ export async function login(
     .limit(1);
 
   if (!user || !user.passwordHash) {
-    // Constant-shape failure: don't leak whether the email exists.
+    // Constant-shape failure: the same answer after the same work as a wrong password.
+    await deps.hasher.hash(input.password);
     throw new ApiError('unauthenticated', 'Invalid email or password', 401);
   }
 

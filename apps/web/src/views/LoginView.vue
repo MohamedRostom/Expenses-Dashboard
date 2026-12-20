@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Button, ErrorState, Input } from '@desk/ui';
 import { ApiError, apiFetch } from '../api/client.js';
@@ -10,6 +10,7 @@ const email = ref('');
 const password = ref('');
 const submitting = ref(false);
 const errorCode = ref('');
+const formEl = ref<HTMLFormElement | null>(null);
 
 // Sign-in's own wording per cause; the API answers a bad password with `unauthenticated`.
 const causeMessages = {
@@ -46,6 +47,9 @@ async function onSubmit() {
     await router.push(redirect);
   } catch (err) {
     errorCode.value = err instanceof ApiError ? err.code : 'internal';
+    // The button loses focus while it is disabled.
+    await nextTick();
+    formEl.value?.querySelector<HTMLInputElement>('input[type="password"]')?.focus();
   } finally {
     submitting.value = false;
   }
@@ -61,7 +65,7 @@ function googleSignIn() {
   <main class="auth-view surface">
     <DeskLogo />
     <h1>Sign in</h1>
-    <form @submit.prevent="onSubmit">
+    <form ref="formEl" @submit.prevent="onSubmit">
       <Input v-model="email" type="email" label="Email" placeholder="you@example.com" />
       <Input v-model="password" type="password" label="Password" />
       <div v-if="errorCode" role="alert">

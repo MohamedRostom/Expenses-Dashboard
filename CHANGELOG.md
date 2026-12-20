@@ -80,6 +80,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Fixed
 
+- A refused sign-in puts the keyboard focus back on the password field instead of the top of the page, and sign-in does the same work whatever the address.
 - Signing up again with an address that was never confirmed sends a new confirmation link (FR-001); before, it answered "check your email" and sent nothing.
 - Notion sync no longer loses rows (spec 005 BUG-009): every Notion row Desk has not seen is imported whatever its edit time (the old cursor skipped one edited just before a pass finished), the sync cursor trails the pass start by two minutes, an expense that lost its Notion link is re-linked by its Expense ID instead of getting a second page, and a pair whose content already matches is not written again.
 - A re-linked Notion page is now compared with its expense in the same pass, and a pair whose content differs but that neither side has touched since the last sync is settled (newer side wins under two-way sync, the allowed side under one-way) instead of staying different for good; with two pages carrying the same Expense ID the older one is linked every time; a Notion category Desk doesn't have is no longer written to either side (Desk keeps its own category, Notion keeps its name until the expense is edited in Desk, and a Notion edit naming such a category leaves the Desk category as it was) (spec 005 BUG-009).
