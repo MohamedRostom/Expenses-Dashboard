@@ -52,12 +52,14 @@ async function writeAudit(
   });
 }
 
+/** Creates the account and returns what is left to do once the response is out: the mail. FR-001:
+ * a mail outage must not fail sign-up; signing up again, or "Resend" in Settings, sends another. */
 export async function register(
   deps: AuthDeps,
   input: { email: string; password: string; defaultCurrency: string; timeZone: string },
   /** This browser's sign-up cookie: opening the mailed link here later needs no password. */
   signupToken: string,
-): Promise<void> {
+): Promise<() => Promise<void>> {
   const breached = await deps.breachChecker.check(input.password);
   if (breached) {
     throw new ApiError('validation_failed', 'This password has appeared in a data breach', 400, {
@@ -65,6 +67,8 @@ export async function register(
     });
   }
 
+  // Before the look-up, so a known address takes the same work as a new one.
+  const passwordHash = await deps.hasher.hash(input.password);
   const [existing] = await deps.db
     .select()
     .from(usersTable)
@@ -74,11 +78,11 @@ export async function register(
     // Always 202 — do not reveal that the email already has an account. FR-001: an unconfirmed one
     // gets its link again. This browser's cookie is not recorded for it: only the browser that set
     // the account's password counts as the one that signed up.
-    if (!existing.emailVerifiedAt) await trySendVerifyMail(deps, existing);
-    return;
+    return async () => {
+      if (!existing.emailVerifiedAt) await sendVerifyMail(deps, existing);
+    };
   }
 
-  const passwordHash = await deps.hasher.hash(input.password);
   const [user] = await deps.db
     .insert(usersTable)
     .values({
@@ -97,27 +101,20 @@ export async function register(
     tokenHash: await signupHash(user.id, signupToken),
     expiresAt: new Date(deps.clock.now().getTime() + UNVERIFIED_GRACE_MS),
   });
-  await trySendVerifyMail(deps, user);
-  await writeAudit(deps, { userId: user.id, actor: user.id, action: 'register', subject: user.id });
+  return async () => {
+    await writeAudit(deps, {
+      userId: user.id,
+      actor: user.id,
+      action: 'register',
+      subject: user.id,
+    });
+    await sendVerifyMail(deps, user);
+  };
 }
 
 /** Hashed with the account id: one browser keeps one cookie for every account it signs up. */
 function signupHash(userId: string, signupToken: string): Promise<string> {
   return hashToken(`${userId}:${signupToken}`);
-}
-
-/** FR-001: the account is usable unverified for UNVERIFIED_GRACE_MS, so a mail outage must not
- * fail sign-up (it would also reveal which addresses have an account). Signing up again, or
- * "Resend" in Settings, sends another link. */
-async function trySendVerifyMail(deps: AuthDeps, user: UserRow): Promise<void> {
-  try {
-    await sendVerifyMail(deps, user);
-  } catch (err) {
-    console.error('register: verify mail failed; account kept unverified', {
-      userId: user.id,
-      err,
-    });
-  }
 }
 
 async function sendVerifyMail(deps: AuthDeps, user: UserRow): Promise<void> {

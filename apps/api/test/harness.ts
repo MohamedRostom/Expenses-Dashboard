@@ -219,6 +219,21 @@ export async function startHarness(
     }),
   } satisfies AppDeps);
 
+  // Work a route leaves for after its response (lib/after-response.ts) finishes before the test
+  // carries on. A test that passes its own execution context handles that work itself.
+  const request = app.request.bind(app);
+  app.request = async (input, init, env, ctx) => {
+    if (ctx) return request(input, init, env, ctx);
+    const pending: Promise<unknown>[] = [];
+    const res = await request(input, init, env, {
+      waitUntil: (p: Promise<unknown>) => void pending.push(p),
+      passThroughOnException: () => {},
+      props: {},
+    });
+    await Promise.all(pending);
+    return res;
+  };
+
   async function asUser(email: string) {
     let [row] = await db.select().from(users).where(eq(users.email, email)).limit(1);
     row ??= (

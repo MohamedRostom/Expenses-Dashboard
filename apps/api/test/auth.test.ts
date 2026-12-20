@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
+import type { ExecutionContext } from 'hono';
 import { sessions as sessionsTable, users as usersTable } from '@desk/db';
 import { startHarness, type Harness } from './harness.js';
 import { SESSION_COOKIE } from '../src/middleware/session.js';
@@ -109,6 +110,61 @@ describe('auth', () => {
     expect(res.status).toBe(202);
     return email;
   }
+
+  function register(email: string, ctx?: ExecutionContext): Promise<Response> | Response {
+    return postWith(ctx, '/auth/register', {
+      email,
+      password: 'a-good-long-password',
+      defaultCurrency: 'GBP',
+      timeZone: 'UTC',
+    });
+  }
+
+  function postWith(ctx: ExecutionContext | undefined, path: string, body: unknown) {
+    const init = { method: 'POST', headers: withCsrf(), body: JSON.stringify(body) };
+    return h.app.request(path, init, {}, ctx);
+  }
+
+  it('sign-up, resend and forgot password answer before the mail is sent', async () => {
+    const known = await registerUnverified('mail-later');
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const send = vi.spyOn(h.mailer, 'send').mockReturnValue(gate);
+    const later: Promise<unknown>[] = [];
+    const ctx: ExecutionContext = {
+      waitUntil: (p: Promise<unknown>) => void later.push(p),
+      passThroughOnException: () => {},
+      props: {},
+    };
+    const held = new Promise<'held'>((resolve) => setTimeout(() => resolve('held'), 5_000));
+    try {
+      const answers = await Promise.all(
+        [
+          register(`new-${crypto.randomUUID()}@example.com`, ctx),
+          register(known, ctx),
+          postWith(ctx, '/auth/verify/resend', { email: known }),
+          postWith(ctx, '/auth/password/forgot', { email: known }),
+        ].map(async (res) => {
+          const first = await Promise.race([res, held]);
+          return first === 'held' ? first : first.status;
+        }),
+      );
+      expect(answers).toEqual([202, 202, 202, 202]);
+      release();
+      await Promise.all(later);
+      expect(send).toHaveBeenCalledTimes(4);
+    } finally {
+      release();
+      send.mockRestore();
+    }
+  });
+
+  it('forgot password still answers 202 when the mail cannot be sent', async () => {
+    const email = await registerUnverified('forgot-mail-down');
+    h.mailer.failNextSend = true;
+    expect((await postWith(undefined, '/auth/password/forgot', { email })).status).toBe(202);
+    expect(h.mailer.failNextSend).toBe(false);
+  });
 
   async function login(email: string): Promise<Response> {
     return h.app.request('/auth/login', {
@@ -269,10 +325,19 @@ describe('auth', () => {
     expect(body.error.code).toBe('unauthenticated');
   });
 
-  it('sign-in does the same password work whatever the address', async () => {
+  it('sign-up and sign-in do the same password work whatever the address', async () => {
     const google = `google-only-${crypto.randomUUID()}@example.com`;
     await h.asUser(google);
     await h.db.update(usersTable).set({ passwordHash: null }).where(eq(usersTable.email, google));
+
+    const known = await registerUnverified('known');
+    const again = vi.spyOn(passwordHasher, 'hash');
+    try {
+      expect((await register(known)).status).toBe(202);
+      expect(again).toHaveBeenCalledTimes(1);
+    } finally {
+      again.mockRestore();
+    }
 
     for (const email of [google, `nobody-${crypto.randomUUID()}@example.com`]) {
       const hash = vi.spyOn(passwordHasher, 'hash');

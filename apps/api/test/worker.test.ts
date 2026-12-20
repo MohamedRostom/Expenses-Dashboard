@@ -35,6 +35,27 @@ describe('worker entry point', () => {
     expect(HealthResponse.parse(await res.json()).sha).toBe('unknown');
   });
 
+  it('gives routes the execution context, so after-response work is kept alive', async () => {
+    const { Hono } = await import('hono');
+    vi.doMock('../src/app.js', () => ({
+      createApp: () =>
+        new Hono().get('/x', (c) => {
+          c.executionCtx.waitUntil(Promise.resolve());
+          return c.text('ok');
+        }),
+    }));
+    try {
+      const worker = await loadWorker();
+      const waitUntil = vi.fn();
+      const ctx = { waitUntil, passThroughOnException: () => {}, props: {} };
+      const res = await worker.fetch(new Request('http://desk.test/x'), fakeWorkersBindings, ctx);
+      expect(res.status).toBe(200);
+      expect(waitUntil).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.doUnmock('../src/app.js');
+    }
+  });
+
   it('reports the GIT_SHA binding', async () => {
     const worker = await loadWorker();
     const res = await worker.fetch(new Request('http://desk.test/healthz'), {

@@ -1,3 +1,4 @@
+import type { ExecutionContext } from 'hono';
 import postgres from 'postgres';
 import { createDb } from '@desk/db';
 import pkg from '../package.json' with { type: 'json' };
@@ -103,7 +104,7 @@ function queryDbFor(connectionString: string): QueryDb {
 let app: ReturnType<typeof createApp> | undefined;
 
 export default {
-  async fetch(request: Request, env: unknown): Promise<Response> {
+  async fetch(request: Request, env: unknown, ctx?: ExecutionContext): Promise<Response> {
     // Bindings are fixed per isolate, so validating and building once is safe.
     if (!app) {
       const bindings = parseWorkersBindings(env);
@@ -122,7 +123,8 @@ export default {
       });
       app = createApp(deps);
     }
-    return app.fetch(request);
+    // ctx lets lib/after-response.ts finish its work once the response is out.
+    return app.fetch(request, {}, ctx);
   },
 
   // T117: cron trigger (see infra/cloudflare/wrangler.toml [triggers]) — runs any due jobs

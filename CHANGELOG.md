@@ -80,6 +80,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Fixed
 
+- Sign-up, resending a confirmation link and Forgot password answer at once and send their mail afterwards, so a slow or failing mail service no longer holds them up; on Workers such after-response work is now kept alive.
 - A refused sign-in puts the keyboard focus back on the password field instead of the top of the page, and sign-in does the same work whatever the address.
 - Signing up again with an address that was never confirmed sends a new confirmation link (FR-001); before, it answered "check your email" and sent nothing.
 - Notion sync no longer loses rows (spec 005 BUG-009): every Notion row Desk has not seen is imported whatever its edit time (the old cursor skipped one edited just before a pass finished), the sync cursor trails the pass start by two minutes, an expense that lost its Notion link is re-linked by its Expense ID instead of getting a second page, and a pair whose content already matches is not written again.

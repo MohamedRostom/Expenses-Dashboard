@@ -14,6 +14,7 @@ import {
 } from '@desk/contracts';
 import type { AppDeps, AppVariables } from '../app.js';
 import { ApiError } from '../lib/api-error.js';
+import { afterResponse } from '../lib/after-response.js';
 import { clientIp } from '../lib/client-ip.js';
 import { SESSION_COOKIE } from '../middleware/session.js';
 import * as auth from '../services/auth.js';
@@ -118,7 +119,8 @@ export function authRoutes(deps: AppDeps, claimDeps: ClaimDeps) {
     );
     // Set on every 202, known address or not, so the response never tells them apart.
     const signupToken = readSignupCookie(c) ?? auth.newToken();
-    await auth.register(authDeps, input, signupToken);
+    const sendMail = await auth.register(authDeps, input, signupToken);
+    afterResponse(c, 'register: verify mail', sendMail);
     setCookie(c, SIGNUP_COOKIE, signupToken, {
       httpOnly: true,
       secure: true,
@@ -166,7 +168,8 @@ export function authRoutes(deps: AppDeps, claimDeps: ClaimDeps) {
     const input = ForgotPasswordRequest.parse(await c.req.json()); // same {email} shape
     await guard(deps, `resend-verify:email:${input.email}`, 5, 15 * MINUTE);
     await guard(deps, `resend-verify:ip:${clientIp(c) ?? 'unknown'}`, 20, HOUR);
-    await auth.resendVerification(authDeps, input);
+    // The look-up included: the answer must not depend on whether the address has an account.
+    afterResponse(c, 'resend: verify mail', () => auth.resendVerification(authDeps, input));
     return c.body(null, 202);
   });
 
@@ -174,7 +177,7 @@ export function authRoutes(deps: AppDeps, claimDeps: ClaimDeps) {
     const input = ForgotPasswordRequest.parse(await c.req.json());
     await guard(deps, `forgot:email:${input.email}`, 5, 15 * MINUTE);
     await guard(deps, `forgot:ip:${clientIp(c) ?? 'unknown'}`, 20, HOUR);
-    await auth.forgotPassword(authDeps, input);
+    afterResponse(c, 'forgot: reset mail', () => auth.forgotPassword(authDeps, input));
     return c.body(null, 202);
   });
 
