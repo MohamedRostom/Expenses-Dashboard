@@ -79,13 +79,16 @@ export const useWidgetsStore = defineStore('widgets', {
     warm() {
       // toRaw: callers reach the store both as Pinia's proxy and as the raw object
       const key = toRaw(this);
-      if (warmed.has(key)) return;
+      const existing = warmed.get(key);
+      if (existing) return existing;
       const load = this.load();
       const types = this.types();
       // The strip handles these when it takes them; this only keeps an unused rejection quiet.
       load.catch(() => {});
       types.catch(() => {});
-      warmed.set(key, { load, types });
+      const entry = { load, types };
+      warmed.set(key, entry);
+      return entry;
     },
 
     takeWarm() {
@@ -153,9 +156,10 @@ export const useWidgetsStore = defineStore('widgets', {
     /** POST /widgets/refresh only when a reading is stale or older than its window.
      * Resolves true when it posted, false when nothing was due or the server said 429. */
     async refreshIfStale(now: Date): Promise<boolean> {
-      const due = this.widgets.some(
-        (w) => w.state === 'stale' || now.getTime() - new Date(w.asOf).getTime() > WINDOW_MS,
-      );
+      // Stocks carry a date-only asOf and a server job refreshes them (FR-010): never a reason to post.
+      const due = this.widgets
+        .filter((w) => w.kind !== 'stocks')
+        .some((w) => w.state === 'stale' || now.getTime() - new Date(w.asOf).getTime() > WINDOW_MS);
       if (!due) return false;
       try {
         await postWidgetsRefresh();

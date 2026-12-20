@@ -1,10 +1,19 @@
 import { and, asc, eq, gte, inArray, lte, max, or, sql } from 'drizzle-orm';
-import { categories, expenses, fxRates, weatherReadings, type Db } from '@desk/db';
+import {
+  categories,
+  expenses,
+  fxRates,
+  stockCloses,
+  stockListings,
+  weatherReadings,
+  type Db,
+} from '@desk/db';
 import {
   WEATHER_ATTRIBUTION,
   type CurrencyRowT,
   type WidgetCauseT,
   type WidgetKindT,
+  type StocksListingFiguresT,
   type WidgetStateT,
 } from '@desk/contracts';
 import type { Forecast } from '@desk/connectors/open-meteo';
@@ -20,7 +29,9 @@ import { wmo } from '@desk/connectors/open-meteo/wmo';
 import type { SessionUser } from '../middleware/session.js';
 import { toCategoryRow, toExpenseRow } from '../routes/summary.js';
 import { todayInTimeZone } from './capture.js';
-import { weatherPausedUntil } from './source-usage.js';
+import { stockListOf } from './stock-list.js';
+import type { StocksService } from './stocks.js';
+import { FAILING_AFTER, pausedUntil, weatherPausedUntil } from './source-usage.js';
 
 type WidgetFigures = {
   state: WidgetStateT;
@@ -40,6 +51,8 @@ type FigureContext = {
   monthEnd: string;
   latestRateDate: () => Promise<string | null>;
   pausedUntil: () => Promise<Date | null>;
+  /** Why stocks data is not arriving, if it is not: the stocks pause, else the eodhd streak. */
+  stocksCause: () => Promise<WidgetCauseT | undefined>;
   rollups: () => ReturnType<typeof monthRollups>;
   /** Weather readings for every place in the request, keyed by `coordKey`. */
   readings: () => Promise<Map<string, typeof weatherReadings.$inferSelect>>;
@@ -285,12 +298,114 @@ const fixed_costs: Builder = async (_db, _user, _widget, ctx) => {
   };
 };
 
+/** A listing is stale once 30 h pass without a stored refresh (spec 008 FR-013). */
+const STOCK_STALE_AFTER_MS = 30 * 3600_000;
+
+/** The figures of the given listings, in the order of `ids`; an id with no row is skipped.
+ * Reads stock_listings and stock_closes only, never the source. */
+export async function listingFigures(
+  db: Db,
+  ids: string[],
+  now: Date,
+  /** Keep only this many of the newest closes per listing (the widget); none keeps them all. */
+  closesLimit?: number,
+): Promise<StocksListingFiguresT[]> {
+  // With a limit the database ranks each listing's closes newest first and drops the rest.
+  const closesQuery =
+    closesLimit === undefined
+      ? db
+          .select()
+          .from(stockCloses)
+          .where(inArray(stockCloses.listingId, ids))
+          .orderBy(asc(stockCloses.tradeDate))
+      : db
+          .select()
+          .from(
+            db
+              .select({
+                listingId: stockCloses.listingId,
+                tradeDate: stockCloses.tradeDate,
+                closeUnits: stockCloses.closeUnits,
+                n: sql<number>`row_number() OVER (PARTITION BY ${stockCloses.listingId} ORDER BY ${stockCloses.tradeDate} DESC)`.as(
+                  'n',
+                ),
+              })
+              .from(stockCloses)
+              .where(inArray(stockCloses.listingId, ids))
+              .as('ranked'),
+          )
+          .where(sql`n <= ${closesLimit}`)
+          .orderBy(asc(sql`trade_date`));
+  const [rows, closeRows] = await Promise.all([
+    db.select().from(stockListings).where(inArray(stockListings.id, ids)),
+    closesQuery,
+  ]);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const listings = ids.flatMap((id): StocksListingFiguresT[] => {
+    const l = byId.get(id);
+    if (!l) return []; // a purged listing is skipped
+    const closes = closeRows
+      .filter((c) => c.listingId === id)
+      .map((c): [string, number] => [c.tradeDate, c.closeUnits]);
+    const stale = !l.lastOkAt || now.getTime() - l.lastOkAt.getTime() > STOCK_STALE_AFTER_MS;
+    return [
+      {
+        id,
+        ticker: l.ticker,
+        exchange: l.exchange as 'US' | 'LSE',
+        name: l.name,
+        unit: l.unit as 'USD' | 'GBP' | 'GBX',
+        status: l.goneAt ? 'gone' : stale ? 'stale' : 'ok',
+        asOf: closes.at(-1)?.[0] ?? null,
+        fetchedAt: l.lastOkAt?.toISOString() ?? null,
+        closes,
+      },
+    ];
+  });
+  return listings;
+}
+
+/** Spec 008: reads stock_listings and stock_closes only; never calls the source. */
+const stocks: Builder = async (db, user, _widget, ctx) => {
+  const { listings: ids } = await stockListOf(db, user.id);
+  if (ids.length === 0) {
+    return { state: 'empty', figures: { attribution: 'EODHD', listings: [] } };
+  }
+  // The widget shows the last two closes; the Stocks tab reads the whole history.
+  const listings = await listingFigures(db, ids, ctx.now, 2);
+  const cause = await ctx.stocksCause();
+  const newest = listings.reduce((m, l) => (l.asOf && l.asOf > m ? l.asOf : m), '');
+  return {
+    state: listings.some((l) => l.status === 'stale') ? 'stale' : 'ready',
+    ...(cause && { cause }),
+    ...(newest && { asOf: newest }),
+    figures: { attribution: 'EODHD', listings },
+  };
+};
+
+/** Why stocks data is not arriving, if it is not: the stocks pause, else the eodhd streak, else a
+ * spent budget. A stored pause is the source saying "limit"; an outage outranks a budget it may
+ * have eaten. */
+export async function stocksCause(
+  db: Db,
+  now: Date,
+  stocks?: Pick<StocksService, 'withinBudget'>,
+): Promise<WidgetCauseT | undefined> {
+  if (await pausedUntil(db, 'stocks', now)) return 'source_limit_reached';
+  const rows = (await db.execute(
+    sql`SELECT consecutive_failures AS n FROM widget_source_state WHERE source = 'eodhd'`,
+  )) as unknown as { n: number }[];
+  if ((rows[0]?.n ?? 0) >= FAILING_AFTER) return 'source_unreachable';
+  return stocks && !(await stocks.withinBudget()) ? 'source_limit_reached' : undefined;
+}
+
 const builders: Record<WidgetKindT, Builder> = {
   currency,
   weather,
   sunrise,
   spend_pace,
   fixed_costs,
+  stocks,
 };
 
 function monthWindow(day: string): { monthStart: string; monthEnd: string } {
@@ -308,6 +423,8 @@ export async function figuresFor(
   widgets: { id: string; kind: string; settings: unknown; place?: WidgetPlace }[],
   flags: Record<string, boolean>,
   now: Date,
+  /** Undefined without STOCKS_API_KEY: stocks widgets then read `unavailable` (spec 008 FR-017). */
+  stocks?: Pick<StocksService, 'withinBudget'>,
 ): Promise<Map<string, WidgetFigures>> {
   const day = todayInTimeZone(user.timeZone, now);
   const month = monthWindow(day);
@@ -324,6 +441,7 @@ export async function figuresFor(
       return r?.d ?? null;
     }),
     pausedUntil: once(() => weatherPausedUntil(db, now)),
+    stocksCause: once(() => stocksCause(db, now, stocks)),
     rollups: once(() => monthRollups(db, user, month)),
     readings: once(async () => {
       const cells = new Map(
@@ -354,7 +472,10 @@ export async function figuresFor(
       w.id,
       {
         ...built[i]!,
-        state: flags[`widgets.${w.kind}`] ? built[i]!.state : 'unavailable',
+        state:
+          flags[`widgets.${w.kind}`] && (stocks || w.kind !== 'stocks')
+            ? built[i]!.state
+            : 'unavailable',
         asOf: built[i]!.asOf ?? now.toISOString(),
       },
     ]),

@@ -88,6 +88,27 @@ describe('worker adapter wiring (T125)', () => {
     expect(deps.rates.constructor.name).toBe('FrankfurterRates');
   });
 
+  it('wires the stocks source only when STOCKS_API_KEY is set (spec 008 FR-017)', async () => {
+    const buildDeps = await loadBuildDeps();
+    const off = buildDeps(bindings, new JobRunner(noopQueryDb), noopQueryDb);
+    expect(off.stocks).toBeUndefined();
+
+    const on = buildDeps(
+      { ...bindings, STOCKS_API_KEY: 'k', STOCKS_DAILY_CALLS: 50 },
+      new JobRunner(noopQueryDb),
+      noopQueryDb,
+    );
+    expect(on.stocks?.source.constructor.name).toBe('EodhdClient');
+    expect(on.stocks?.dailyCalls).toBe(50);
+
+    const dflt = buildDeps(
+      { ...bindings, STOCKS_API_KEY: 'k' },
+      new JobRunner(noopQueryDb),
+      noopQueryDb,
+    );
+    expect(dflt.stocks?.dailyCalls).toBe(20);
+  });
+
   it('falls back to a clear error for mailer/secretBox when their secrets are unset', async () => {
     const buildDeps = await loadBuildDeps();
     const deps = buildDeps(bindings, new JobRunner(noopQueryDb), noopQueryDb);

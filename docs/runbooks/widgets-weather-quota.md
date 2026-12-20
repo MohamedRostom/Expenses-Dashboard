@@ -23,7 +23,7 @@ Each widget kind has its own flag, off in production until announced: `widgets.c
 
 ## What users see
 
-A weather or sunrise widget with a previous reading keeps showing it, marked stale, with "The data source's daily limit is reached. Showing the last reading." (quota pause) or "Couldn't reach the data source. Showing the last reading." (source failing). With no reading yet it shows its loading frame, and a widget that cannot show anything shows "This widget is unavailable right now." Place search says "Place search is unavailable, try again later." Currency widgets are unaffected by Open-Meteo: they use the cached ECB rates.
+A weather or sunrise widget with a previous reading keeps showing it, marked stale, with "Data source limit reached. Showing the last reading." (quota pause) or "Data source unreachable. Showing the last reading." (source failing). With no reading yet it shows its loading frame, and a widget that cannot show anything shows "This widget is unavailable right now." Place search says "Place search is unavailable, try again later." Currency widgets are unaffected by Open-Meteo: they use the cached ECB rates.
 
 ## SC-008 rehearsal on staging
 

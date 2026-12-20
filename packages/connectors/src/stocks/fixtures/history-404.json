@@ -1,0 +1,11 @@
+{
+  "request": {
+    "path": "/eod/GONE.US"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Ticker Not Found."
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, h, nextTick } from 'vue';
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { WidgetCreateT, WidgetTypeT } from '@desk/contracts';
+import type { WidgetCreateT, WidgetKindT, WidgetTypeT } from '@desk/contracts';
 import type { PanelErrorKind } from '../../utils/errors.js';
 
 vi.mock('../../api/client.js', async (orig: () => Promise<Record<string, unknown>>) => ({
@@ -12,6 +12,11 @@ vi.mock('../../api/client.js', async (orig: () => Promise<Record<string, unknown
       { code: 'EUR', name: 'Euro' },
       { code: 'USD', name: 'Dollar' },
     ],
+  })),
+}));
+vi.mock('../../api/stocks.js', () => ({
+  searchStocks: vi.fn(async () => ({
+    results: [{ id: 'AAPL.US', ticker: 'AAPL', exchange: 'US', name: 'Apple Inc', unit: 'USD' }],
   })),
 }));
 vi.mock('../../api/places.js', () => ({
@@ -38,7 +43,9 @@ const type = (kind: WidgetTypeT['kind']): WidgetTypeT => ({
   needsPlace: false,
   settingsSchema: {},
 });
-const TYPES = (['currency', 'weather', 'sunrise', 'spend_pace', 'fixed_costs'] as const).map(type);
+const TYPES = (
+  ['currency', 'weather', 'sunrise', 'spend_pace', 'fixed_costs', 'stocks'] as const
+).map(type);
 
 const flush = async () => {
   for (let i = 0; i < 5; i++) await nextTick();
@@ -51,6 +58,7 @@ async function mount(
   hasWeather = false,
   types = TYPES,
   typesError: PanelErrorKind | null = null,
+  ownedKinds: WidgetKindT[] = [],
 ) {
   const { default: AddWidgetSheet } = await import('./AddWidgetSheet.vue');
   const { useSessionStore } = await import('../../stores/session.js');
@@ -61,7 +69,15 @@ async function mount(
   document.body.appendChild(el);
   const app = createApp({
     render: () =>
-      h(AddWidgetSheet, { open: true, types, typesError, hasWeather, add, onClose: vi.fn() }),
+      h(AddWidgetSheet, {
+        open: true,
+        types,
+        typesError,
+        hasWeather,
+        ownedKinds,
+        add,
+        onClose: vi.fn(),
+      }),
   }).use(pinia);
   app.mount(el);
   await flush();
@@ -94,7 +110,14 @@ describe('AddWidgetSheet', () => {
     const kinds = [...body().querySelectorAll('.desk-add-widget-item')].map((li) =>
       li.getAttribute('data-kind'),
     );
-    expect(kinds).toEqual(['spend_pace', 'fixed_costs', 'currency', 'weather', 'sunrise']);
+    expect(kinds).toEqual([
+      'spend_pace',
+      'fixed_costs',
+      'currency',
+      'weather',
+      'sunrise',
+      'stocks',
+    ]);
   });
   it('says so when no widget type is enabled, instead of an empty sheet', async () => {
     await mount(
@@ -178,6 +201,49 @@ describe('AddWidgetSheet', () => {
     await flush();
     expect(body().querySelector('[role="alert"]')?.textContent).toContain(
       'You can have 8 widgets.',
+    );
+  });
+
+  it('stocks adds at once with no settings and no configure step', async () => {
+    const add = vi.fn(async () => {});
+    await mount(add);
+    addFor('stocks').click();
+    await flush();
+    expect(add).toHaveBeenCalledWith({ kind: 'stocks' });
+    expect(body().querySelector('input')).toBeNull();
+  });
+
+  it('the Stocks example reads its change in words, not a glyph', async () => {
+    await mount(vi.fn());
+    const li = [...body().querySelectorAll('li')].find((l) =>
+      l.textContent?.includes('stocks description'),
+    )!;
+    expect(li.textContent).toContain('AAPL $188.50 USD up +0.8 %');
+    expect(li.textContent).not.toContain('\u25B2');
+  });
+
+  it('a kind already on the dashboard says so in words and has no button; weather stays offered', async () => {
+    await mount(vi.fn(), true, TYPES, null, ['currency', 'weather']);
+    const li = (name: string) =>
+      [...body().querySelectorAll('li')].find((l) =>
+        l.textContent?.includes(`${name} description`),
+      )!;
+    expect(li('currency').textContent).toContain('Already on your dashboard');
+    expect(li('currency').querySelector('button')).toBeNull();
+    expect(li('weather').textContent).not.toContain('Already on your dashboard');
+    expect(li('weather').querySelector('button')).toBeTruthy();
+  });
+
+  it('a kind_taken answer reads "You already have this widget."', async () => {
+    const { ApiError } = await import('../../api/client.js');
+    const add = vi.fn(async () => {
+      throw new ApiError('kind_taken', 'x', 409);
+    });
+    await mount(add);
+    addFor('stocks').click();
+    await flush();
+    expect(body().querySelector('[role="alert"]')?.textContent).toContain(
+      'You already have this widget.',
     );
   });
 });

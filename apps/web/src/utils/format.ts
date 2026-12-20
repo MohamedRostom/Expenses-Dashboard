@@ -25,6 +25,15 @@ export function formatDate(dateStr: string, locale?: string): string {
   );
 }
 
+/** "Dec 3" (locale order) from a trading date "2026-12-03". Formatted in UTC so the zone never shifts the day. */
+export function formatTradingDay(iso: string, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(`${iso}T00:00:00Z`));
+}
+
 /** "Nov 2026" from "2026-11". Formatted in UTC from a UTC date, so the zone never shifts the month. */
 export function formatMonth(month: string, locale?: string): string {
   const [year, m] = month.split('-').map(Number);

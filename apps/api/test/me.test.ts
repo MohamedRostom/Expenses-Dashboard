@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import {
   users as usersTable,
   jobs as jobsTable,
@@ -174,6 +174,24 @@ describe('me', () => {
     expect(body.expenses[0].description).toBe('Milk');
     expect(body.importBatches).toEqual([]);
     expect(body.notion).toEqual({ connected: false, direction: null, databaseId: null });
+  });
+
+  it('GET /me/export holds the caller’s Stocks list and period, and nobody else’s', async () => {
+    const a = await h.asUser('me-export-stocks-a@example.com');
+    const b = await h.asUser('me-export-stocks-b@example.com');
+    await h.db.execute(sql`INSERT INTO stock_listings (id, ticker, exchange, name, unit)
+      VALUES ('EXA.US', 'EXA', 'US', 'A', 'USD'), ('EXB.US', 'EXB', 'US', 'B', 'USD'),
+             ('EXC.US', 'EXC', 'US', 'C', 'USD') ON CONFLICT (id) DO NOTHING`);
+    await h.db.execute(sql`INSERT INTO stock_list_entries (user_id, listing_id, position) VALUES
+      (${a.userId}, 'EXB.US', 0), (${a.userId}, 'EXA.US', 1), (${b.userId}, 'EXC.US', 0)`);
+    await h.db.execute(sql`UPDATE users SET stocks_period = '6M' WHERE id = ${a.userId}`);
+    const body = await j(await a.get('/me/export'));
+    expect(body.stocks).toEqual({ period: '6M', listings: ['EXB.US', 'EXA.US'] });
+    expect(JSON.stringify(body)).not.toContain('EXC.US');
+    expect((await j(await b.get('/me/export'))).stocks).toEqual({
+      period: '1M',
+      listings: ['EXC.US'],
+    });
   });
 
   it('POST /me/email then /me/email/confirm changes the email and notifies both addresses', async () => {

@@ -1,6 +1,7 @@
 /** Pure helpers for the widget strip: the one-line summary each widget shows on a phone, and the
  * sun times relative to now in the place's own zone. No DOM, no stores. */
 import type { TemperatureUnitT, WidgetT } from '@desk/contracts';
+import { change, formatPercent, formatPrice } from '@desk/core';
 
 type Sun = NonNullable<Extract<WidgetT, { kind: 'sunrise' }>['figures']>;
 type FiguresOf<K extends WidgetT['kind']> = NonNullable<Extract<WidgetT, { kind: K }>['figures']>;
@@ -84,6 +85,16 @@ export function summary(w: Summarisable, unit: TemperatureUnitT, now: string): s
     case 'fixed_costs': {
       const f = w.figures as FiguresOf<'fixed_costs'>;
       return f.allRecorded ? 'All recorded' : `${f.remaining.length} still to record`;
+    }
+    case 'stocks': {
+      const [first, ...rest] = (w.figures as FiguresOf<'stocks'>).listings;
+      if (!first) return 'No companies yet';
+      const c = first.closes;
+      if (c.length === 0) return `${first.ticker} no prices yet`;
+      const price = formatPrice(c[c.length - 1]![1], first.unit);
+      const d = c.length < 2 ? null : change(c[c.length - 2]![1], c[c.length - 1]![1]);
+      const move = d ? ` ${d.direction} ${formatPercent(d.bp)}` : '';
+      return `${first.ticker} ${price}${move}${rest.length ? ` · +${rest.length}` : ''}`;
     }
   }
 }

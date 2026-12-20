@@ -8,6 +8,7 @@ import { parseEnv } from '../env.js';
 import { JobRunner } from './runner.js';
 import { registerAllJobs, ensureWidgetJobs } from './register.js';
 import { OpenMeteoClient } from '@desk/connectors/open-meteo/client';
+import { EodhdClient } from '@desk/connectors/stocks/client';
 import { createRatesService } from '../services/rates.js';
 import { FrankfurterRates } from '@desk/connectors/rates';
 import { PgRateLimiter } from '../adapters/rate-limiter.js';
@@ -29,6 +30,12 @@ registerAllJobs({
   ratesProvider,
   limiter: new PgRateLimiter(queryDb),
   weather: new OpenMeteoClient(env.OPEN_METEO_API_BASE ? { baseUrl: env.OPEN_METEO_API_BASE } : {}),
+  stocks: env.STOCKS_API_KEY
+    ? {
+        source: new EodhdClient({ apiKey: env.STOCKS_API_KEY, baseUrl: env.STOCKS_API_BASE }),
+        dailyCalls: env.STOCKS_DAILY_CALLS,
+      }
+    : undefined,
   enqueue: (name, payload, opts) => runner.enqueue(name, payload, opts),
 });
 await ensureWidgetJobs(db, new Date());

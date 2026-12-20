@@ -143,8 +143,12 @@ describe('weather figures', () => {
     await one.post('/widgets', { kind: 'weather', settings: {}, place: PLACE });
     const many = await h.asUser('ww-n1-many@example.com');
     for (const place of places)
-      for (const kind of ['weather', 'sunrise'])
-        await many.post('/widgets', { kind, settings: {}, place });
+      await many.post('/widgets', { kind: 'weather', settings: {}, place });
+    await many.post('/widgets', { kind: 'sunrise', settings: {}, place: PLACE });
+    // One sunrise widget per person through the API (T050), so the second is seeded directly.
+    await h.db.execute(sql`INSERT INTO widgets (user_id, kind, position, settings, place_id)
+      SELECT user_id, 'sunrise', 10, '{}'::jsonb, place_id FROM widgets
+      WHERE user_id = ${many.userId} AND kind = 'weather' ORDER BY position DESC LIMIT 1`);
     await one.get('/widgets'); // warm-up
     const q0 = h.queries();
     expect((await one.get('/widgets')).status).toBe(200);

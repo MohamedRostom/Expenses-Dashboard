@@ -2,6 +2,7 @@ export {
   WIDGET_KINDS,
   WIDGET_LIMIT,
   CURRENCY_CAP,
+  isListingId,
   settingsDescriptor,
   validateSettings,
   type WidgetKind,

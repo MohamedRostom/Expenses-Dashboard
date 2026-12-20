@@ -15,6 +15,8 @@ const props = defineProps<{
   typesError?: PanelErrorKind | null;
   /** True when the user has a weather widget: sunrise then borrows its place. */
   hasWeather: boolean;
+  /** Kinds the user already has: all but weather are one per person. */
+  ownedKinds: WidgetKindT[];
   /** Adds the widget; rejects with the server's error, shown here. */
   add: (body: WidgetCreateT) => Promise<void>;
 }>();
@@ -38,7 +40,12 @@ async function submit(body: WidgetCreateT) {
   try {
     await props.add(body);
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Failed to add widget.';
+    error.value =
+      err instanceof ApiError
+        ? err.code === 'kind_taken'
+          ? 'You already have this widget.'
+          : err.message
+        : 'Failed to add widget.';
   }
 }
 
@@ -66,10 +73,12 @@ const PREVIEW: Record<WidgetKindT, string> = {
   sunrise: 'Sunrise 06:58  Sunset 18:21',
   spend_pace: '62% of budget, 9 days left',
   fixed_costs: '3 fixed costs still to pay',
+  stocks: 'AAPL $188.50 USD up +0.8 %',
 };
 
 // Money first: the widgets about the user's own spending lead, then the outside-world ones.
-const ORDER = ['spend_pace', 'fixed_costs', 'currency', 'weather', 'sunrise'];
+const ORDER = ['spend_pace', 'fixed_costs', 'currency', 'weather', 'sunrise', 'stocks'];
+const taken = (kind: WidgetKindT) => kind !== 'weather' && props.ownedKinds.includes(kind);
 const offered = computed(() =>
   props.types
     .filter((x) => x.enabled)
@@ -101,12 +110,15 @@ const offered = computed(() =>
     />
     <ul v-else class="desk-add-widget-list">
       <li v-for="t in offered" :key="t.kind" class="desk-add-widget-item" :data-kind="t.kind">
-        <div>
+        <div class="desk-add-widget-text">
           <p class="desk-add-widget-name">{{ t.name }}</p>
           <p class="desk-add-widget-desc">{{ t.description }}</p>
           <p class="desk-add-widget-preview" aria-label="Example">{{ PREVIEW[t.kind] }}</p>
         </div>
-        <Button @click="choose(t.kind)">Add</Button>
+        <p v-if="taken(t.kind)" class="desk-add-widget-taken" data-unavailable>
+          Already on your dashboard
+        </p>
+        <Button v-else @click="choose(t.kind)">Add</Button>
       </li>
     </ul>
     <p v-if="error" role="alert">{{ error }}</p>
@@ -129,9 +141,13 @@ const offered = computed(() =>
 }
 .desk-add-widget-item {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-4);
+}
+.desk-add-widget-text {
+  flex: 1 1 12rem;
 }
 .desk-add-widget-name {
   margin: 0;
@@ -139,6 +155,13 @@ const offered = computed(() =>
 }
 .desk-add-widget-desc {
   margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--color-fg-muted);
+}
+.desk-add-widget-taken {
+  margin: 0;
+  flex: none;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   color: var(--color-fg-muted);

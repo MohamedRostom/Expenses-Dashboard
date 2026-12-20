@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import { PlaceCandidate } from './places.js';
+import { StocksWidgetFigures } from './stocks.js';
 
-export const WidgetKind = z.enum(['currency', 'weather', 'sunrise', 'spend_pace', 'fixed_costs']);
+export const WidgetKind = z.enum([
+  'currency',
+  'weather',
+  'sunrise',
+  'spend_pace',
+  'fixed_costs',
+  'stocks',
+]);
 export type WidgetKindT = z.infer<typeof WidgetKind>;
 
 export const WidgetState = z.enum(['ready', 'empty', 'stale', 'error', 'unavailable']);
@@ -104,6 +112,7 @@ export const Widget = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('sunrise'), figures: SunriseFigures.optional() }),
   z.object({ ...base, kind: z.literal('spend_pace'), figures: SpendPaceFigures.optional() }),
   z.object({ ...base, kind: z.literal('fixed_costs'), figures: FixedCostsFigures.optional() }),
+  z.object({ ...base, kind: z.literal('stocks'), figures: StocksWidgetFigures.optional() }),
 ]);
 export type WidgetT = z.infer<typeof Widget>;
 

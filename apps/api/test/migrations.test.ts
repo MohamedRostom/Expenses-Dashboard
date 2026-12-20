@@ -50,6 +50,60 @@ describe('migrations', () => {
     }
   });
 
+  // Migration 0021 (0020 until spec 009 merged first): stock listings, closes and the search cache (spec 008).
+  it('creates the stock tables with their checks and cascade', async () => {
+    const url = container.getConnectionUri();
+    await runMigrations(url);
+    const sql = postgres(url);
+    const listing = (id: string, exchange: string, unit: string) =>
+      sql`INSERT INTO stock_listings (id, ticker, exchange, name, unit) VALUES (${id}, 'X', ${exchange}, 'X plc', ${unit})`;
+    try {
+      const tables = await sql`
+        SELECT table_name FROM information_schema.tables
+        WHERE table_name IN ('stock_listings', 'stock_closes', 'stock_search_cache')`;
+      expect(tables).toHaveLength(3);
+
+      await expect(listing('A.XX', 'XX', 'USD')).rejects.toMatchObject({ code: '23514' });
+      await expect(listing('A.US', 'US', 'EUR')).rejects.toMatchObject({ code: '23514' });
+      await listing('VOD.LSE', 'LSE', 'GBX');
+
+      const close = (units: number, date = '2026-12-01') =>
+        sql`INSERT INTO stock_closes (listing_id, trade_date, close_units) VALUES ('VOD.LSE', ${date}, ${units})`;
+      await expect(close(0)).rejects.toMatchObject({ code: '23514' });
+      await expect(close(-1)).rejects.toMatchObject({ code: '23514' });
+      await close(7200);
+      await expect(close(7300)).rejects.toMatchObject({ code: '23505' });
+
+      await sql`DELETE FROM stock_listings WHERE id = 'VOD.LSE'`;
+      const left = await sql`SELECT 1 FROM stock_closes WHERE listing_id = 'VOD.LSE'`;
+      expect(left).toHaveLength(0);
+    } finally {
+      await sql.end();
+    }
+  });
+
+  // Migration 0022: the per-person stock list and the chosen period (spec 008 Stocks tab).
+  it('creates stock_list_entries and users.stocks_period with its check', async () => {
+    const url = container.getConnectionUri();
+    await runMigrations(url);
+    const sql = postgres(url);
+    try {
+      const tables = await sql`
+        SELECT table_name FROM information_schema.tables WHERE table_name = 'stock_list_entries'`;
+      expect(tables).toHaveLength(1);
+      const [u] = await sql`
+        INSERT INTO users (email, default_currency) VALUES ('period@example.com', 'GBP')
+        RETURNING id, stocks_period`;
+      expect(u!.stocks_period).toBe('1M');
+      await expect(
+        sql`UPDATE users SET stocks_period = '2Y' WHERE id = ${u!.id}`,
+      ).rejects.toMatchObject({ code: '23514' });
+      await sql`UPDATE users SET stocks_period = '1W' WHERE id = ${u!.id}`;
+    } finally {
+      await sql.end();
+    }
+  });
+
   // Migration 0017: Notion refresh token, nullable so existing connections stay valid.
   it('adds a nullable bytea notion_connections.refresh_token_enc', async () => {
     const url = container.getConnectionUri();

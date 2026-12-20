@@ -172,11 +172,11 @@ describe('currency settings', () => {
     app.unmount();
   });
 
-  it('caps at six with a message and an offer to add a second widget', async () => {
+  it('caps at six with a message and no second-widget button', async () => {
     const { app } = await mountSettings(['EUR', 'USD', 'JPY', 'CHF', 'CAD', 'AUD']);
     expect(box('NZD').disabled).toBe(true);
     expect(document.body.textContent).toContain('six');
-    expect(document.body.textContent).toContain('Add a second currency widget');
+    expect(document.body.textContent).not.toContain('Add a second currency widget');
     app.unmount();
   });
 });

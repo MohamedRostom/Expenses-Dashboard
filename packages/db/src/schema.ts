@@ -53,6 +53,8 @@ export const users = pgTable(
     font: text('font').notNull().default('system'),
     timeZone: text('time_zone').notNull().default('UTC'),
     temperatureUnit: text('temperature_unit').notNull().default('C'),
+    // Stocks tab period (migration 0022 CHECK): 1W, 1M, 6M or 1Y.
+    stocksPeriod: text('stocks_period').notNull().default('1M'),
     onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
     lastActiveAt: timestamp('last_active_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -63,6 +65,7 @@ export const users = pgTable(
     index('users_unverified_created_at_idx')
       .on(t.createdAt)
       .where(sql`email_verified_at IS NULL`),
+    check('users_stocks_period_check', sql`${t.stocksPeriod} IN ('1W', '1M', '6M', '1Y')`),
   ],
 );
 
@@ -637,6 +640,65 @@ export const widgets = pgTable(
   // It also serves as the index starting on user_id.
   (t) => [index('widgets_user_id_position_idx').on(t.userId, t.position)],
 );
+
+export const stockListings = pgTable(
+  'stock_listings',
+  {
+    id: text('id').primaryKey(),
+    ticker: text('ticker').notNull(),
+    exchange: text('exchange').notNull(),
+    name: text('name').notNull(),
+    unit: text('unit').notNull(),
+    lastAttemptAt: timestamp('last_attempt_at', { withTimezone: true }),
+    lastOkAt: timestamp('last_ok_at', { withTimezone: true }),
+    goneAt: timestamp('gone_at', { withTimezone: true }),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('stock_listings_exchange_check', sql`${t.exchange} IN ('US', 'LSE')`),
+    check('stock_listings_unit_check', sql`${t.unit} IN ('USD', 'GBP', 'GBX')`),
+  ],
+);
+
+export const stockCloses = pgTable(
+  'stock_closes',
+  {
+    listingId: text('listing_id')
+      .notNull()
+      .references(() => stockListings.id, { onDelete: 'cascade' }),
+    tradeDate: date('trade_date').notNull(),
+    closeUnits: bigint('close_units', { mode: 'number' }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.listingId, t.tradeDate] }),
+    check('stock_closes_close_units_check', sql`${t.closeUnits} > 0`),
+  ],
+);
+
+/** A person's stock list (migration 0022), in position order. */
+export const stockListEntries = pgTable(
+  'stock_list_entries',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    listingId: text('listing_id')
+      .notNull()
+      .references(() => stockListings.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.listingId] }),
+    index('stock_list_entries_listing_idx').on(t.listingId),
+  ],
+);
+
+export const stockSearchCache = pgTable('stock_search_cache', {
+  query: text('query').primaryKey(),
+  results: jsonb('results').notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull(),
+});
 
 export const weatherReadings = pgTable(
   'weather_readings',

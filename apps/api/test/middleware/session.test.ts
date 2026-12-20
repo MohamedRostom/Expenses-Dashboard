@@ -17,6 +17,7 @@ const fakeUser = {
   accent: 'signal-green',
   timeZone: 'UTC',
   temperatureUnit: 'C',
+  stocksPeriod: '1M',
   motionPreset: 'particles',
   motionColour: '#7fd1a8',
   panelsTranslucent: true,

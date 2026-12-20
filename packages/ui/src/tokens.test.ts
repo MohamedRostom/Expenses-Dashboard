@@ -360,7 +360,7 @@ describe('block inventory (contracts/blocks.md)', () => {
         states: tokens(cells[3]!),
       };
     });
-  const charts = ['CategoryBars', 'TrendSparkline', 'YearBars', 'YearLines'];
+  const charts = ['CategoryBars', 'PriceLine', 'TrendSparkline', 'YearBars', 'YearLines'];
   const dir = (b: string) => join(here, charts.includes(b) ? 'charts' : 'components');
 
   it('parses every inventory row', () => {
@@ -394,7 +394,7 @@ describe('block inventory (contracts/blocks.md)', () => {
     },
   );
 
-  it('every story file belongs to the inventory or the three charts', () => {
+  it('every story file belongs to the inventory or the charts', () => {
     const known = new Set([...inventory.map((i) => i.block), ...charts]);
     const files = ['components', 'charts']
       .flatMap((d) => walk(join(here, d), '.story.ts'))

@@ -11,6 +11,7 @@ import { HibpBreachChecker } from './adapters/breach-checker.js';
 import { KvSessionStore, type KVNamespace } from './adapters/session-store-kv.js';
 import { FrankfurterRates } from '@desk/connectors/rates';
 import { OpenMeteoClient } from '@desk/connectors/open-meteo/client';
+import { EodhdClient } from '@desk/connectors/stocks/client';
 import { connect as cfConnect } from 'cloudflare:sockets';
 import { JobRunner } from './jobs/runner.js';
 import { createSocketWorkerConnect } from './adapters/socket-worker.js';
@@ -52,6 +53,17 @@ export function buildDeps(
     breachChecker: new HibpBreachChecker(),
     rates: new FrankfurterRates(),
     weather: new OpenMeteoClient(),
+    // Spec 008 FR-017: no key, no stocks. The numbers are parsed by parseWorkersBindings; tests may omit them.
+    stocks: env.STOCKS_API_KEY
+      ? {
+          source: new EodhdClient({
+            apiKey: env.STOCKS_API_KEY,
+            ...(env.STOCKS_API_BASE && { baseUrl: env.STOCKS_API_BASE }),
+          }),
+          dailyCalls: env.STOCKS_DAILY_CALLS ?? 20,
+          maxListings: env.STOCKS_MAX_LISTINGS ?? 15,
+        }
+      : undefined,
     jobs: jobRunner,
     runJobsNow: () => jobRunner.runDueJobs(),
     socketConnect: createSocketWorkerConnect(cfConnect),
@@ -105,6 +117,7 @@ export default {
         ratesProvider: deps.rates,
         limiter: deps.limiter,
         weather: deps.weather,
+        stocks: deps.stocks,
         enqueue: (name, payload, opts) => jobRunner.enqueue(name, payload, opts),
       });
       app = createApp(deps);
@@ -126,6 +139,7 @@ export default {
       ratesProvider: deps.rates,
       limiter: deps.limiter,
       weather: deps.weather,
+      stocks: deps.stocks,
       enqueue: (name, payload, opts) => jobRunner.enqueue(name, payload, opts),
     });
     await ensureWidgetJobs(db, new Date());

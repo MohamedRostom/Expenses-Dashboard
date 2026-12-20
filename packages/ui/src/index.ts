@@ -23,6 +23,7 @@ export type { BoardColumn } from './components/DataTable.vue';
 
 export { default as TrendSparkline } from './charts/TrendSparkline.vue';
 export type { TrendPoint } from './charts/TrendSparkline.vue';
+export { default as PriceLine } from './charts/PriceLine.vue';
 export { default as YearBars } from './charts/YearBars.vue';
 export type { YearBarData } from './charts/YearBars.vue';
 export { default as YearLines } from './charts/YearLines.vue';
