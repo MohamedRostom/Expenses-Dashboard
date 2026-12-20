@@ -8,6 +8,8 @@ Staging is `https://ros-desk-staging.fly.dev` and production is `https://ros-des
 
 In the Google Cloud console, create an OAuth client of type Web application. Scopes are `openid email profile` only. Register the redirect URIs `https://ros-desk-staging.fly.dev/auth/google/callback` and `https://ros-desk-production.fly.dev/auth/google/callback`. These become `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
+Decided 2026-12-20: production sign-in uses the staging project's sign-in client, so `PRODUCTION_GOOGLE_CLIENT_ID` and `PRODUCTION_GOOGLE_CLIENT_SECRET` hold the same values as the `STAGING_` pair. That is safe for sign-in alone, whose scopes have no user cap. It does not extend to the panels client: calendar and mail connections count towards the project's 100 people, so production panels still need their own project (or a verified one) before their flags go on. When production moves to Cloudflare, add that domain's `/auth/google/callback` to the same client before the DNS flip (`cutover.md` §2).
+
 ## Google panels client
 
 Create a second Web application client, so the panels grant stays separate from sign-in. Enable the Google Calendar API in the same project. The scope is `https://www.googleapis.com/auth/calendar.readonly`. Register the redirect URIs `https://ros-desk-staging.fly.dev/connections/google/callback` and `https://ros-desk-production.fly.dev/connections/google/callback`. These become `GOOGLE_PANELS_CLIENT_ID` and `GOOGLE_PANELS_CLIENT_SECRET`.

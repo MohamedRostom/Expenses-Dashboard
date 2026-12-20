@@ -289,11 +289,8 @@ export async function logout(
   });
 }
 
-/** Was previously unreachable: VerifyView's "Get a new link" sent the user to /register, but
- * register() is a silent no-op for an already-existing email (even an unverified one, per its
- * own no-enumeration rule) — an expired verify link had no way to actually get a new one. Same
- * enumeration-safe shape as forgotPassword: always resolves, only sends when there's an
- * unverified account to send it to. */
+/** Sends another confirmation link. Same enumeration-safe shape as forgotPassword: always
+ * resolves, only sends when there's an unverified account to send it to. */
 export async function resendVerification(deps: AuthDeps, input: { email: string }): Promise<void> {
   const [user] = await deps.db
     .select()
