@@ -73,6 +73,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 ### Security
 
 - Google sign-in no longer joins an account whose email was never confirmed. Someone who registered another person's address could keep their password, sessions, capture webhook, Notion link or connected mailboxes after the real owner signed in with Google. The owner now takes the account over: its expenses and settings stay, every earlier way in is removed, and the email counts as confirmed, so the unverified-account clean-up can't delete it. Someone who registered with a password, never confirmed it and then uses Google sets a new password through Forgot password.
+- A password reset on an account whose email was never confirmed now confirms the email and removes what was set up before it: sessions, capture webhook, Notion link and connected accounts. Its expenses and settings stay. A reset on a confirmed account keeps its connections, as before.
 - Standards CalDAV: every request is host-checked, not just the URL the user typed. A CalDAV server could previously point discovery hrefs or redirects at a private address (SSRF), and the background refresh would re-request it. Each hop must now be https on a public address, and redirects are followed by hand (at most five).
 - Host check: an IPv6 address is judged in its canonical form, so `::ffff:a00:5` (10.0.0.5 written in hex), expanded spellings such as `0:0:0:0:0:0:0:1`, and the IPv4-compatible range `::/96` no longer pass as public addresses for CalDAV URLs or IMAP hosts.
 

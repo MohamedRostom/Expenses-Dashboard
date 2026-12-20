@@ -26,7 +26,7 @@ Errors: `{ error: { code: string, message: string, details?: object } }` with co
 | GET | `/auth/google/start` | | 302 to Google | PKCE + state in a short-lived cookie |
 | GET | `/auth/google/callback` | `?code&state` | 302 to `/` | Links or creates user; verified email only |
 | POST | `/auth/password/forgot` | `{ email }` | 202 `{}` | Always 202; reset mail, 20 min token |
-| POST | `/auth/password/reset` | `{ token, password }` | 204 | Single use; revokes all other sessions |
+| POST | `/auth/password/reset` | `{ token, password }` | 204 | Single use; revokes every session. On an account whose address was never confirmed it also confirms the address and disconnects Notion, connected accounts and capture URLs; the data stays |
 | GET | `/me` | | `{ user: { id, email, defaultCurrency, theme, timeZone, onboardingCompletedAt, createdAt } }` | |
 | PATCH | `/me` | `{ theme?, defaultCurrency?, timeZone?, onboardingCompletedAt? }` | 200 `{ user, job? }` | Currency change enqueues `currency.change`, returns job id |
 | POST | `/me/email` | `{ newEmail, password? }` | 202 `{}` | Sends a confirmation link to the new address and a notice to the old; rate limited |

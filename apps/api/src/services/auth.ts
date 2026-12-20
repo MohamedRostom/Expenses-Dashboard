@@ -1,25 +1,22 @@
 import { eq } from 'drizzle-orm';
-import type { Db, users } from '@desk/db';
+import type { users } from '@desk/db';
 import { emailTokens, auditLog, users as usersTable } from '@desk/db';
 import type { PasswordHasher } from '../adapters/password.js';
-import type { SessionStore, Session } from '../adapters/session-store.js';
+import type { Session } from '../adapters/session-store.js';
 import type { Mailer } from '../adapters/mailer.js';
 import type { BreachChecker } from '../adapters/breach-checker.js';
-import type { Clock } from '../app.js';
 import { ApiError } from '../lib/api-error.js';
 import { verifyMail } from '../mail/verify.js';
 import { resetMail } from '../mail/reset.js';
 import { seedDefaultCategories } from './categories.js';
+import { claimUnverified, type ClaimDeps } from './claim-account.js';
 
 type UserRow = typeof users.$inferSelect;
 
-export type AuthDeps = {
-  db: Db;
+export type AuthDeps = ClaimDeps & {
   hasher: PasswordHasher;
-  sessions: SessionStore;
   mailer: Mailer;
   breachChecker: BreachChecker;
-  clock: Clock;
   /** Base origin for links in mail (APP_ORIGIN). */
   appOrigin: string;
 };
@@ -278,8 +275,19 @@ export async function resetPassword(
 
   const { userId } = await consumeEmailToken(deps, input.token, 'reset');
   const passwordHash = await deps.hasher.hash(input.password);
-  await deps.db.update(usersTable).set({ passwordHash }).where(eq(usersTable.id, userId));
-  // Fresh reset: revoke every session, including whichever one the requester currently holds.
-  await deps.sessions.revokeAllExcept(userId, '');
+  const [user] = await deps.db
+    .select({ emailVerifiedAt: usersTable.emailVerifiedAt })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId));
+  if (user && !user.emailVerifiedAt) {
+    // The mailed link proves the address, so this is also the moment it gets confirmed.
+    await claimUnverified(deps, userId, async (tx) => {
+      await tx.update(usersTable).set({ passwordHash }).where(eq(usersTable.id, userId));
+    });
+  } else {
+    await deps.db.update(usersTable).set({ passwordHash }).where(eq(usersTable.id, userId));
+    // Fresh reset: revoke every session, including whichever one the requester currently holds.
+    await deps.sessions.revokeAllExcept(userId, '');
+  }
   await writeAudit(deps, { userId, actor: userId, action: 'password.reset', subject: userId });
 }

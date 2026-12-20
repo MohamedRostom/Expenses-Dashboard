@@ -17,6 +17,7 @@ import { ApiError } from '../lib/api-error.js';
 import { clientIp } from '../lib/client-ip.js';
 import { SESSION_COOKIE } from '../middleware/session.js';
 import * as auth from '../services/auth.js';
+import type { ClaimDeps } from '../services/claim-account.js';
 
 const CSRF_COOKIE = '__Host-desk_csrf';
 
@@ -79,15 +80,13 @@ function setSessionCookies(c: Context<{ Variables: AppVariables }>, token: strin
 }
 
 /** Mounted at /auth by app.ts. */
-export function authRoutes(deps: AppDeps) {
+export function authRoutes(deps: AppDeps, claimDeps: ClaimDeps) {
   const app = new Hono<{ Variables: AppVariables }>();
   const authDeps: auth.AuthDeps = {
-    db: deps.db,
+    ...claimDeps,
     hasher: deps.hasher,
-    sessions: deps.sessions,
     mailer: deps.mailer,
     breachChecker: deps.breachChecker,
-    clock: deps.clock,
     appOrigin: deps.appOrigin,
   };
 
