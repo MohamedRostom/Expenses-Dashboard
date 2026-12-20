@@ -144,8 +144,9 @@ describe('StocksView', () => {
     radio.dispatchEvent(new Event('change'));
     await flush();
     // State moved before the save resolved: every panel shows 6M.
-    const labels = [...document.body.querySelectorAll('.desk-stock-period')].map(
-      (d) => d.previousElementSibling?.textContent,
+    // The fixture history is short, so the headline says "since ..."; the chart's label names the period.
+    const labels = [...document.body.querySelectorAll('svg[role="img"]')].map(
+      (d) => /^\S+ (\S+)/.exec(d.getAttribute('aria-label')!)?.[1],
     );
     expect(labels).toEqual(['6M', '6M']);
     expect(api.setStocksPeriod).toHaveBeenCalledWith('6M');
@@ -164,9 +165,9 @@ describe('StocksView', () => {
     radio.dispatchEvent(new Event('change'));
     await flush();
     expect(q('[role="alert"]')?.textContent).toContain("isn't available on this server");
-    expect(
-      document.body.querySelector('.desk-stock-period')?.previousElementSibling?.textContent,
-    ).toBe('6M');
+    expect(document.body.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toMatch(
+      /^\S+ 6M/,
+    );
   });
 
   it('adds picked companies and replaces the board', async () => {
@@ -663,9 +664,9 @@ describe('StocksView', () => {
       vi.mocked(api.getStockList).mockResolvedValue(board({ period: '1W', listings: [L('IBM')] }));
       await elapse(POLL);
       expect(document.body.querySelectorAll('ul.desk-stocks-grid > li')).toHaveLength(1);
-      expect(
-        document.body.querySelector('.desk-stock-period')?.previousElementSibling?.textContent,
-      ).toBe('6M');
+      expect(document.body.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toMatch(
+        /^\S+ 6M/,
+      );
     });
 
     it('skips a tick while a write is in flight', async () => {

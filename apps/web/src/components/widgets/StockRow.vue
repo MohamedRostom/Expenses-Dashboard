@@ -59,7 +59,7 @@ const label = computed(() => {
       </div>
       <!-- One headline change, over the chosen period, under the close. -->
       <p v-if="stats?.change" class="desk-stock-headline">
-        <span class="desk-stock-plabel">{{ period }}</span>
+        <span class="desk-stock-plabel">{{ since ? `since ${since}` : period }}</span>
         <span class="desk-stock-period" :data-direction="stats.change.direction">
           <span class="desk-stock-nw">
             <DirectionIcon :direction="stats.change.direction" />
@@ -67,8 +67,6 @@ const label = computed(() => {
           </span>
           {{ ' ' }}
           <span class="desk-stock-nw">{{ pct(stats.change) }}</span>
-          {{ ' ' }}
-          <span v-if="since" class="desk-stock-since">since {{ since }}</span>
         </span>
       </p>
       <PriceLine :points="slice.map((c) => c[1])" :label="label" />
@@ -132,6 +130,14 @@ const label = computed(() => {
   justify-self: end;
   /* The ghost button's own side padding would otherwise float it in from the panel edge. */
   margin-inline-end: calc(var(--space-3) * -1);
+  /* The button is taller than the name's line and centres its label: lift it by half the
+     difference (Button's min-height: --target-min, 40px from 1024) so label and name share a line. */
+  margin-block-start: calc((1lh - var(--target-min)) / 2);
+}
+@media (min-width: 1024px) {
+  .desk-stock-actions {
+    margin-block-start: calc((1lh - var(--space-10)) / 2);
+  }
 }
 .desk-stock-actions:empty {
   display: none;
@@ -202,9 +208,6 @@ const label = computed(() => {
 }
 .desk-stock-range dd {
   margin: 0;
-}
-.desk-stock-since {
-  color: var(--color-fg-muted);
 }
 .desk-stock-table summary {
   cursor: pointer;

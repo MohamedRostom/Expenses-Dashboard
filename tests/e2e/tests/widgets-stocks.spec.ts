@@ -304,9 +304,14 @@ test('at 1280 the scroller becomes a labelled, focusable region once the tiles o
 }) => {
   const { scroller } = await widgetUser(page, 'stk-ovf', 1280);
   await expect(page.locator('li.desk-tile')).toHaveCount(2);
-  await page.addStyleTag({ content: '.desk-tile { flex-basis: 40rem !important; }' });
+  await page.addStyleTag({
+    content: '.desk-tile { flex-basis: 40rem !important; max-inline-size: none !important; }',
+  });
   await expect(scroller).toHaveAttribute('tabindex', '0');
   await expect(scroller).toHaveAttribute('role', 'region');
+  // The scroll hint: at the start, only the far edge fades.
+  await expect(scroller).toHaveClass(/\bis-clip-end\b/);
+  await expect(scroller).not.toHaveClass(/\bis-clip-start\b/);
   await expect(page.getByRole('region', { name: 'Stock closes' })).toHaveCount(1);
   await axeCheck(page);
 });

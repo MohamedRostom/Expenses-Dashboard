@@ -94,12 +94,10 @@ describe('StockRow', () => {
   it('less history than the period labels the period with its real start date, visible and in the text alternative (edge case: short history)', async () => {
     // 1M from 2026-12-04 starts 2026-11-04; the listing's first close is 2026-11-27.
     const { el, app } = await mount(listing(), '1M');
-    // The label column keeps just the period, so the figures grid holds at 360 px.
+    // "since Nov 26" replaces the period label, so the headline stays on one line.
     const dd = el.querySelector<HTMLElement>('.desk-stock-period')!;
-    expect(dd.previousElementSibling!.textContent).toBe('1M');
-    expect(dd.querySelector('.desk-stock-since')?.textContent).toBe(
-      `since ${formatTradingDay('2026-11-27')}`,
-    );
+    expect(dd.previousElementSibling!.textContent).toBe(`since ${formatTradingDay('2026-11-27')}`);
+    expect(el.querySelector('.desk-stock-since')).toBeNull();
     const label = el.querySelector('svg[role="img"]')!.getAttribute('aria-label')!;
     expect(label.startsWith(`AAPL 1M since ${formatTradingDay('2026-11-27')}: `)).toBe(true);
     expect(el.querySelectorAll('tbody tr')).toHaveLength(5);
@@ -114,6 +112,10 @@ describe('StockRow', () => {
     const label = el.querySelector('svg[role="img"]')!.getAttribute('aria-label')!;
     expect(label.startsWith('AAPL 1M: ')).toBe(true);
     app.unmount();
+  });
+
+  it('lifts the Remove button so its label lines up with the name (negative block-start margin)', () => {
+    expect(source).toMatch(/\.desk-stock-actions\s*\{[^}]*margin-block-start: calc\(\(1lh - /);
   });
 
   it('each table summary names its ticker', async () => {
@@ -192,11 +194,11 @@ describe('StockRow', () => {
   });
 
   it('shows one headline change over the period under the close, and no daily pill', async () => {
-    const { el, app } = await mount(listing());
+    const { el, app } = await mount(longer(), '1M');
     expect(el.querySelector('.desk-stock-change')).toBeNull();
     const h = el.querySelector('.desk-stock-headline')!;
     expect(h.querySelector('.desk-stock-plabel')?.textContent).toBe('1M');
-    expect(h.textContent!.replace(/\s+/g, ' ')).toContain('up +$15.00 USD (+15.00 %)');
+    expect(h.textContent!.replace(/\s+/g, ' ')).toContain('up +$35.00 USD (+43.75 %)');
     expect(el.querySelectorAll('.desk-stock-period')).toHaveLength(1);
     expect(h.previousElementSibling?.classList.contains('desk-stock-quote')).toBe(true);
     app.unmount();

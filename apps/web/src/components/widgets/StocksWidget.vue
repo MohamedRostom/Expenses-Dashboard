@@ -12,9 +12,16 @@ const props = defineProps<{ figures: StocksWidgetFiguresT }>();
 // scroller nor the full-width list, hence the watch (on the ids, so swapped tiles count too).
 const scroller = ref<HTMLElement | null>(null);
 const overflows = ref(false);
+// Focus keeps the region while it is held, so a resize or zoom that ends the overflow doesn't drop
+// focus to <body>.
+const focused = ref(false);
+const clipStart = ref(false);
+const clipEnd = ref(false);
 const measure = () => {
   const el = scroller.value;
   overflows.value = !!el && el.scrollWidth > el.clientWidth;
+  clipStart.value = overflows.value && el!.scrollLeft > 1;
+  clipEnd.value = overflows.value && el!.scrollLeft + el!.clientWidth < el!.scrollWidth - 1;
 };
 let observer: ResizeObserver | undefined;
 function observe() {
@@ -45,9 +52,13 @@ onBeforeUnmount(() => observer?.disconnect());
       v-else
       ref="scroller"
       class="desk-stocks-scroller"
-      :role="overflows ? 'region' : undefined"
-      :aria-label="overflows ? 'Stock closes' : undefined"
-      :tabindex="overflows ? 0 : undefined"
+      :class="{ 'is-clip-start': clipStart, 'is-clip-end': clipEnd }"
+      :role="overflows || focused ? 'region' : undefined"
+      :aria-label="overflows || focused ? 'Stock closes' : undefined"
+      :tabindex="overflows || focused ? 0 : undefined"
+      @scroll.passive="measure"
+      @focus="focused = true"
+      @blur="focused = false"
     >
       <ul class="desk-stocks-grid">
         <StockTile v-for="l in figures.listings" :key="l.id" :listing="l" />
@@ -80,11 +91,39 @@ onBeforeUnmount(() => observer?.disconnect());
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
+/* The scroll hint at any clip amount: whichever edge hides tiles fades out. */
+.desk-stocks-scroller {
+  --fade-start: 0px;
+  --fade-end: 0px;
+}
+.desk-stocks-scroller.is-clip-start {
+  --fade-start: 2rem;
+}
+.desk-stocks-scroller.is-clip-end {
+  --fade-end: 2rem;
+}
+.desk-stocks-scroller.is-clip-start,
+.desk-stocks-scroller.is-clip-end {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent
+  );
+}
+/* A mask would fade the inset ring; while keyboard-focused the ring itself marks the region. */
+.desk-stocks-scroller.is-clip-start:focus-visible,
+.desk-stocks-scroller.is-clip-end:focus-visible {
+  mask-image: none;
+}
 @media (min-width: 1024px) {
   .desk-stocks-scroller {
     /* Room for the inset focus ring between the frame edge and the tiles. */
     padding: 2px;
     scroll-snap-type: x proximity;
+    /* Snap the first tile to the padding, not the edge: otherwise the row loads scrolled 2px, hiding that room and fading the start edge. */
+    scroll-padding-inline: 2px;
   }
   .desk-stocks-grid {
     display: flex;

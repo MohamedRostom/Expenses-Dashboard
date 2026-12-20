@@ -172,8 +172,61 @@ describe('StocksWidget', () => {
     expect(tile).toMatch(/'ticker close'\s+'name date'\s+'change change'\s+'note note'/);
   });
 
-  it('tiles are at least 9rem wide in the row and snap to start', () => {
-    expect(tile).toMatch(/flex: 0 0 (9|1\d)(\.\d+)?rem/);
+  it('tiles are at least 11rem including padding, grow to 15rem, and snap to start', () => {
+    const rule = tile.split('@media (min-width: 1024px)')[1]!.split('.desk-tile-close')[0]!;
+    expect(rule).toContain('box-sizing: border-box');
+    expect(rule).toContain('flex: 1 0 11rem');
+    expect(rule).toContain('max-inline-size: 15rem');
     expect(tile).toContain('scroll-snap-align: start');
+  });
+
+  it('fades the clipped edge, but not while the scroller has keyboard focus', () => {
+    expect(source).toMatch(/:focus-visible\s*\{[^}]*mask-image: none/);
+    expect(source).toContain('mask-image: linear-gradient');
+  });
+
+  function scrollTo(el: Element, left: number) {
+    Object.defineProperty(el, 'scrollLeft', { configurable: true, writable: true, value: left });
+    el.dispatchEvent(new Event('scroll'));
+  }
+
+  it('overflowing at the start fades the end only; scrolled to the end fades the start only', async () => {
+    stubWidths(900, 500);
+    const el = await mount(figures(['AAPL', 'MSFT', 'NVDA']));
+    await nextTick();
+    const s = el.querySelector('.desk-stocks-scroller')!;
+    expect(s.classList.contains('is-clip-end')).toBe(true);
+    expect(s.classList.contains('is-clip-start')).toBe(false);
+    scrollTo(s, 400);
+    await nextTick();
+    expect(s.classList.contains('is-clip-start')).toBe(true);
+    expect(s.classList.contains('is-clip-end')).toBe(false);
+  });
+
+  it('tiles that all fit fade neither edge', async () => {
+    stubWidths(500, 500);
+    const el = await mount(figures(['AAPL', 'MSFT']));
+    await nextTick();
+    const s = el.querySelector('.desk-stocks-scroller')!;
+    expect(s.classList.contains('is-clip-start')).toBe(false);
+    expect(s.classList.contains('is-clip-end')).toBe(false);
+  });
+
+  it('keeps its Tab stop while focused even if the row stops overflowing, and drops it on blur', async () => {
+    stubWidths(900, 500);
+    const el = await mount(figures(['AAPL', 'MSFT', 'NVDA']));
+    await nextTick();
+    const s = el.querySelector<HTMLElement>('.desk-stocks-scroller')!;
+    s.focus();
+    await nextTick();
+    expect(document.activeElement).toBe(s);
+    stubWidths(500, 500);
+    s.dispatchEvent(new Event('scroll'));
+    await nextTick();
+    expect(s.getAttribute('tabindex')).toBe('0');
+    expect(s.getAttribute('role')).toBe('region');
+    s.blur();
+    await nextTick();
+    expect(s.getAttribute('tabindex')).toBeNull();
   });
 });

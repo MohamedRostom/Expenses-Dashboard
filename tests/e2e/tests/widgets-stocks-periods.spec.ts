@@ -69,6 +69,14 @@ function expected(l: Listing, period: Period) {
   };
 }
 
+/** The short day the app shows ("Nov 26" or "26 Nov"), accepting either order like the other stocks specs. */
+const dayRe = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  const f = (loc: string) =>
+    new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(d);
+  return `(?:${f('en-US')}|${f('en-GB')})`;
+};
+
 const uniqueEmail = (tag: string) => `e2e-${tag}-${crypto.randomUUID()}@example.test`;
 const row = (page: Page, l: Listing) =>
   page.locator('.desk-stock-row').filter({ hasText: `${l.ticker} · ` });
@@ -99,7 +107,7 @@ async function expectPeriod(page: Page, period: Period) {
     const label = chart(r);
     await expect(label).toHaveAttribute(
       'aria-label',
-      new RegExp(`^${l.ticker} ${period}${e.since ? ` since ${e.since}` : ''}: `),
+      new RegExp(`^${l.ticker} ${period}${e.since ? ` since ${dayRe(e.since)}` : ''}: `),
     );
     for (const part of [
       `first close ${e.first}`,
@@ -112,11 +120,12 @@ async function expectPeriod(page: Page, period: Period) {
     }
     // A panel's headline is the change over the chosen period; there is no daily pill.
     const headline = r.locator('.desk-stock-headline');
-    await expect(headline.locator('.desk-stock-plabel')).toHaveText(period);
-    await expect(r.locator('.desk-stock-since')).toHaveCount(e.since ? 1 : 0);
-    await expect(headline.locator('.desk-stock-period')).toHaveText(
-      e.since ? `${e.change} since ${e.since}` : e.change,
+    // Short history: "since Nov 26" takes the place of the period label, so the line stays one line.
+    await expect(headline.locator('.desk-stock-plabel')).toHaveText(
+      e.since ? new RegExp(`^since ${dayRe(e.since)}$`) : period,
     );
+    await expect(r.locator('.desk-stock-since')).toHaveCount(0);
+    await expect(headline.locator('.desk-stock-period')).toHaveText(e.change);
     await expect(r.locator('.desk-stock-change')).toHaveCount(0);
     const dd = r.locator('.desk-stock-range dd');
     await expect(dd).toHaveCount(2);
@@ -157,7 +166,7 @@ test('1M → 6M redraws every chart and the choice survives a reload', async ({ 
     const label = chart(row(page, l));
     await expect(label).toHaveAttribute(
       'aria-label',
-      new RegExp(`^${l.ticker} 6M( since \\d{4}-\\d{2}-\\d{2})?: `),
+      new RegExp(`^${l.ticker} 6M( since (\\d{1,2} [A-Z][a-z]{2,4}|[A-Z][a-z]{2,4} \\d{1,2}))?: `),
     );
     expect(await label.getAttribute('aria-label')).not.toBe(before[i]);
   }

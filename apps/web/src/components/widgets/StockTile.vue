@@ -118,12 +118,16 @@ const amount = computed(() =>
 .desk-tile-nw {
   white-space: nowrap;
 }
-/* From 1024 the tiles sit in one scrolling row (StocksWidget); 11rem fits "$1,234.50 USD". */
+/* From 1024 the tiles sit in one scrolling row (StocksWidget). Each is at least 11rem including
+   padding (fits "$12,345.67 USD" in the mono text-lg close), grows to fill the row when they all
+   fit, and stops at 15rem so one or two companies don't stretch across it. */
 @media (min-width: 1024px) {
   .desk-tile {
     display: flex;
     flex-direction: column;
-    flex: 0 0 11rem;
+    box-sizing: border-box;
+    flex: 1 0 11rem;
+    max-inline-size: 15rem;
     scroll-snap-align: start;
   }
   .desk-tile-close,
