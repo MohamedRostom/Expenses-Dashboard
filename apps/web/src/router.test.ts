@@ -41,6 +41,15 @@ describe('router auth guard', () => {
     expect(loadSpy).not.toHaveBeenCalled();
   });
 
+  it('serves /privacy to a signed-out visitor without a redirect to /login', async () => {
+    const session = useSessionStore();
+    vi.spyOn(session, 'load').mockResolvedValue();
+
+    await router.push('/privacy');
+
+    expect(router.currentRoute.value.name).toBe('privacy');
+  });
+
   it('redirects /today to / when panels.today is off', async () => {
     const session = useSessionStore();
     const flags = useFlagsStore();

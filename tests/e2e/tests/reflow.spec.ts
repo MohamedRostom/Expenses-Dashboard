@@ -17,6 +17,7 @@ const signedOut = [
   '/forgot',
   '/reset?token=expired',
   '/verify?token=expired',
+  '/privacy',
 ];
 const signedIn = [
   '/',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WEATHER_PRIVACY_TEXT } from './privacy-text.js';
+import { GENERAL_PRIVACY_TEXT, WEATHER_PRIVACY_TEXT } from './privacy-text.js';
 
 describe('WEATHER_PRIVACY_TEXT (T048)', () => {
   it('has non-empty string fields', () => {
@@ -22,5 +22,18 @@ describe('WEATHER_PRIVACY_TEXT (T048)', () => {
   it('cites Open-Meteo.com under CC-BY 4.0', () => {
     expect(WEATHER_PRIVACY_TEXT.attribution).toContain('Open-Meteo.com');
     expect(WEATHER_PRIVACY_TEXT.attribution).toContain('CC-BY 4.0');
+  });
+});
+
+describe('GENERAL_PRIVACY_TEXT', () => {
+  it('has a non-empty value for every key', () => {
+    for (const [k, v] of Object.entries(GENERAL_PRIVACY_TEXT)) {
+      expect(v.length, k).toBeGreaterThan(0);
+    }
+  });
+
+  it('lists five third parties and states the Limited Use commitment', () => {
+    expect(GENERAL_PRIVACY_TEXT.thirdParties).toHaveLength(5);
+    expect(GENERAL_PRIVACY_TEXT.google).toContain('Limited Use');
   });
 });

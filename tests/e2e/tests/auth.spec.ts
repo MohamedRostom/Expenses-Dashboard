@@ -209,3 +209,13 @@ test('unverified sign-up can sign in; Settings flags it and resend + verify clea
   await page.goto('/settings');
   await expect(page.getByText('Unverified', { exact: true })).toHaveCount(0);
 });
+
+test('the sign-in page links to the public privacy policy and back', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Privacy policy' }).click();
+  await expect(page).toHaveURL('/privacy');
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
+  await axeCheck(page);
+  await page.getByRole('link', { name: 'Back to Desk' }).click();
+  await expect(page).toHaveURL(/\/login/);
+});

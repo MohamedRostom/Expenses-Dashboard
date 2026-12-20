@@ -237,8 +237,10 @@ export {
   type ReconnectResponseT,
 } from './connections.js';
 export {
+  GENERAL_PRIVACY_TEXT,
   PROVIDER_PRIVACY_TEXT,
   WEATHER_PRIVACY_TEXT,
+  type GeneralPrivacyText,
   type ProviderPrivacyText,
   type WeatherPrivacyText,
 } from './privacy-text.js';

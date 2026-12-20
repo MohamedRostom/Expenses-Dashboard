@@ -12,6 +12,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/verify', name: 'verify', component: () => import('./views/VerifyView.vue') },
   { path: '/forgot', name: 'forgot', component: () => import('./views/ForgotView.vue') },
   { path: '/reset', name: 'reset', component: () => import('./views/ResetView.vue') },
+  { path: '/privacy', name: 'privacy', component: () => import('./views/PrivacyView.vue') },
   {
     path: '/settings',
     name: 'settings',
