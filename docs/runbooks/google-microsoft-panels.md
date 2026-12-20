@@ -2,7 +2,7 @@
 
 Google sign-in, the Google calendar panel and the Microsoft panels each need their own OAuth client on each deployed environment. Missing Google panels or Microsoft credentials hide that provider on `/settings/connections`, and missing Google sign-in credentials make `/auth/google/*` answer 404 (`apps/api/src/app.ts:98`). A stale link to a hidden provider returns to that page with "Connecting this provider isn't available on this server yet." This runbook is the owner step: Rostom creates the clients and adds the repo secrets; nothing here has been executed by an agent.
 
-Staging is `https://ros-desk-staging.fly.dev` and production is `https://ros-desk-production.fly.dev`. Use one Google Cloud project for staging and previews and a separate one for production: the consent screen, its publishing status and its lifetime user cap belong to the project, not to the client, and Google's policy asks for separate projects. Register each environment's own origin on the clients in its project.
+Staging is `https://ros-desk-staging.fly.dev` and production is `https://ros-desk-production.fly.dev`. Sign-in uses one Google Cloud project for every environment (decided 2026-12-20, see below). The panels client needs a separate project for production: the consent screen, its publishing status and its lifetime user cap belong to the project, not to the client, and Google's policy asks for separate projects. Register each environment's own origin on the clients it uses.
 
 ## Google sign-in client
 
@@ -23,7 +23,7 @@ In Testing mode only the addresses under Test users can connect a calendar or ma
 1. On the Branding page fill in the app name, the support email, the homepage `https://ros-desk-staging.fly.dev/`, the privacy policy `https://ros-desk-staging.fly.dev/privacy`, the authorised domain `ros-desk-staging.fly.dev` and the developer contact. Leave the logo empty, because a logo needs brand verification. `fly.dev` itself is a shared domain that nobody can verify.
 2. On the Audience page choose Publish app. Don't submit the app for verification; staging doesn't need it.
 
-An unverified project can let in 100 people in total to calendar or mail, counted over its whole life, and Google doesn't reset the count. That is why staging and production must not share a project. Google discourages this state for public apps, so production still goes through `panels-provider-verification.md`. Some Workspace accounts, and accounts with Advanced Protection, may still be blocked.
+An unverified project can let in 100 people in total to calendar or mail, counted over its whole life, and Google doesn't reset the count. That is why staging and production must not share a project for calendar or mail. Google discourages this state for public apps, so production still goes through `panels-provider-verification.md`. Some Workspace accounts, and accounts with Advanced Protection, may still be blocked.
 
 Sign-in alone asks only for `openid email profile`, which Google exempts from the test-user list and the seven-day expiry. The exemption is lost if the same app also asks for other scopes, so a tester who has to be listed just to sign in means sign-in and panels share a project that is still in Testing.
 
