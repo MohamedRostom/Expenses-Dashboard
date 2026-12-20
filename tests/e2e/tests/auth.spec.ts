@@ -210,6 +210,35 @@ test('unverified sign-up can sign in; Settings flags it and resend + verify clea
   await expect(page.getByText('Unverified', { exact: true })).toHaveCount(0);
 });
 
+test('a verification link opened in another browser asks for the password', async ({
+  page,
+  browser,
+}) => {
+  const email = uniqueEmail('other-browser');
+  await page.goto('/register');
+  await page.getByLabel(/email/i).fill(email);
+  await page.getByLabel(/password/i).fill(PASSWORD);
+  await page.getByRole('button', { name: /sign up/i }).click();
+  await expect(page.getByText(/check your email/i)).toBeVisible();
+  const verifyUrl = await readLinkFromMailpit(
+    email,
+    /https?:\/\/[^\s"'<>]*\/verify\?token=[^\s"'<>]*/,
+  );
+
+  const context = await browser.newContext();
+  const page2 = await context.newPage();
+  await page2.goto(pathOf(verifyUrl));
+  await expect(page2.getByRole('button', { name: 'Confirm email' })).toBeVisible();
+  await axeCheck(page2);
+  await page2.getByLabel('Password').fill('not-the-password-1');
+  await page2.getByRole('button', { name: 'Confirm email' }).click();
+  await expect(page2.getByText('Wrong password')).toBeVisible();
+  await page2.getByLabel('Password').fill(PASSWORD);
+  await page2.getByRole('button', { name: 'Confirm email' }).click();
+  await expect(page2).not.toHaveURL(/\/verify/);
+  await context.close();
+});
+
 test('the sign-in page links to the public privacy policy and back', async ({ page }) => {
   await page.goto('/login');
   await page.getByRole('link', { name: 'Privacy policy' }).click();

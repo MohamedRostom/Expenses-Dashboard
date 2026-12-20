@@ -1149,6 +1149,35 @@ export const SCREENS: Screen[] = [
     states: ['loading'],
   },
   {
+    // The password step of a verification link opened in another browser. The mock answers the
+    // POST with 401, so the form shows; the error state submits a wrong password to the same mock.
+    name: 'verify-password',
+    route: '/verify?token=other-browser',
+    mock: (page) =>
+      page.route('**/auth/verify', (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({
+              status: 401,
+              contentType: 'application/json',
+              body: JSON.stringify({
+                error: { code: 'unauthenticated', message: 'Password required' },
+              }),
+            })
+          : route.fallback(),
+      ),
+    states: ['default', 'error'],
+    force: {
+      error: {
+        setup: async () => {},
+        after: async (page) => {
+          await page.getByLabel('Password').fill('not-the-password-1');
+          await page.getByRole('button', { name: 'Confirm email' }).click();
+          await expect(page.getByRole('alert')).toBeVisible();
+        },
+      },
+    },
+  },
+  {
     // T039: onboarding step 1. A completed user may still open it (the guard only bounces away from
     // other routes), so no psql is needed to get an unfinished one.
     name: 'onboarding',

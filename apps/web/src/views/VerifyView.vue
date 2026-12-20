@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { nextTick, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Button, ErrorState, Input, Skeleton } from '@desk/ui';
 import { ApiError, apiFetch } from '../api/client.js';
@@ -9,8 +9,37 @@ const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
 
-const status = ref<'pending' | 'success' | 'error'>('pending');
+const status = ref<'pending' | 'password' | 'success' | 'error'>('pending');
 const error = ref<ApiError | null>(null);
+
+// Password step: a link opened in a browser that did not sign up asks for the password.
+const token = String(route.query.token ?? '');
+const password = ref('');
+const submitting = ref(false);
+const errorCode = ref('');
+const formEl = ref<HTMLFormElement | null>(null);
+const causeMessages = {
+  unauthenticated: {
+    title: 'Wrong password',
+    description: 'Check it and try again, or reset it.',
+  },
+  rate_limited: {
+    title: 'Too many attempts',
+    description: 'Wait a few minutes, then try again.',
+  },
+};
+
+async function finish(user: User) {
+  session.user = user;
+  status.value = 'success';
+  await router.push('/');
+}
+
+function failed(err: unknown) {
+  status.value = 'error';
+  error.value =
+    err instanceof ApiError ? err : new ApiError('validation_failed', 'Verification failed', 0);
+}
 
 // "Get a new link" used to send the user to /register, which silently no-ops for an existing
 // (even unverified) email — there was no actual way to get a new link for an expired one.
@@ -18,7 +47,6 @@ const resendEmail = ref('');
 const resendState = ref<'idle' | 'sending' | 'sent'>('idle');
 
 onMounted(async () => {
-  const token = String(route.query.token ?? '');
   if (!token) {
     status.value = 'error';
     error.value = new ApiError('validation_failed', 'Missing verification token', 400);
@@ -29,15 +57,34 @@ onMounted(async () => {
       method: 'POST',
       body: JSON.stringify({ token }),
     });
-    session.user = res.user;
-    status.value = 'success';
-    await router.push('/');
+    await finish(res.user);
   } catch (err) {
-    status.value = 'error';
-    error.value =
-      err instanceof ApiError ? err : new ApiError('validation_failed', 'Verification failed', 0);
+    if (err instanceof ApiError && err.code === 'unauthenticated') {
+      status.value = 'password';
+      await nextTick();
+      formEl.value?.querySelector('input')?.focus();
+      return;
+    }
+    failed(err);
   }
 });
+
+async function onSubmit() {
+  errorCode.value = '';
+  submitting.value = true;
+  try {
+    const res = await apiFetch<{ user: User }>('/auth/verify', {
+      method: 'POST',
+      body: JSON.stringify({ token, password: password.value }),
+    });
+    await finish(res.user);
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'not_found') failed(err);
+    else errorCode.value = err instanceof ApiError ? err.code : 'internal';
+  } finally {
+    submitting.value = false;
+  }
+}
 
 async function resend() {
   if (!resendEmail.value) return;
@@ -61,6 +108,20 @@ async function resend() {
   <main class="auth-view surface">
     <h1>Verify your email</h1>
     <Skeleton v-if="status === 'pending'" />
+    <template v-else-if="status === 'password'">
+      <p>
+        Enter your password to confirm your email. We ask for it when the link opens in a different
+        browser from the one you signed up in.
+      </p>
+      <form ref="formEl" @submit.prevent="onSubmit">
+        <Input v-model="password" type="password" label="Password" />
+        <div v-if="errorCode" role="alert">
+          <ErrorState :key="errorCode" :code="errorCode" :cause-messages="causeMessages" />
+        </div>
+        <Button type="submit" :loading="submitting" :disabled="submitting">Confirm email</Button>
+      </form>
+      <p class="auth-links"><router-link to="/forgot">Reset the password</router-link></p>
+    </template>
     <ErrorState
       v-else-if="status === 'error'"
       :code="error?.code ?? 'validation_failed'"
@@ -108,6 +169,11 @@ form,
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+.auth-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 .auth-links a {
   display: inline-flex;
