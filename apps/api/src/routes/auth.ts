@@ -20,6 +20,8 @@ import * as auth from '../services/auth.js';
 import type { ClaimDeps } from '../services/claim-account.js';
 
 const CSRF_COOKIE = '__Host-desk_csrf';
+/** Marks the browser an account was signed up in, for services/auth.ts verify(). */
+const SIGNUP_COOKIE = '__Host-desk_signup';
 
 type UserRow = typeof users.$inferSelect;
 
@@ -62,6 +64,21 @@ async function guard(deps: AppDeps, key: string, limit: number, windowMs: number
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
+/** One budget for every place a password can be tried. */
+async function guardPassword(
+  deps: AppDeps,
+  c: Context<{ Variables: AppVariables }>,
+  email: string,
+): Promise<void> {
+  await guard(deps, `login:email:${email}`, 10, 15 * MINUTE);
+  await guard(deps, `login:ip:${clientIp(c) ?? 'unknown'}`, 100, HOUR);
+}
+
+function readSignupCookie(c: Context<{ Variables: AppVariables }>): string | null {
+  const value = getCookie(c, SIGNUP_COOKIE);
+  return value && auth.isToken(value) ? value : null;
+}
+
 function setSessionCookies(c: Context<{ Variables: AppVariables }>, token: string): void {
   setCookie(c, SESSION_COOKIE, token, {
     httpOnly: true,
@@ -99,22 +116,35 @@ export function authRoutes(deps: AppDeps, claimDeps: ClaimDeps) {
       deps.registerIpLimitPerHour ?? 20,
       HOUR,
     );
-    await auth.register(authDeps, input);
+    // Set on every 202, known address or not, so the response never tells them apart.
+    const signupToken = readSignupCookie(c) ?? auth.newToken();
+    await auth.register(authDeps, input, signupToken);
+    setCookie(c, SIGNUP_COOKIE, signupToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+      path: '/',
+      maxAge: auth.UNVERIFIED_GRACE_MS / 1000,
+    });
     return c.body(null, 202);
   });
 
   app.post('/verify', async (c) => {
     const input = VerifyRequest.parse(await c.req.json());
     const meta = { userAgent: c.req.header('user-agent') ?? null, ip: clientIp(c) };
-    const { user, sessionToken } = await auth.verify(authDeps, input, meta);
+    const proof: auth.VerifyProof = {
+      sessionUserId: c.get('user')?.id ?? null,
+      signupToken: readSignupCookie(c),
+      guardPassword: (email) => guardPassword(deps, c, email),
+    };
+    const { user, sessionToken } = await auth.verify(authDeps, input, proof, meta);
     setSessionCookies(c, sessionToken);
     return c.json({ user: toUserResponse(user) }, 200);
   });
 
   app.post('/login', async (c) => {
     const input = LoginRequest.parse(await c.req.json());
-    await guard(deps, `login:email:${input.email}`, 10, 15 * MINUTE);
-    await guard(deps, `login:ip:${clientIp(c) ?? 'unknown'}`, 100, HOUR);
+    await guardPassword(deps, c, input.email);
     const meta = { userAgent: c.req.header('user-agent') ?? null, ip: clientIp(c) };
     const { user, sessionToken } = await auth.login(authDeps, input, meta);
     setSessionCookies(c, sessionToken);

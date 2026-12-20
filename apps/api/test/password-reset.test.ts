@@ -31,7 +31,7 @@ describe('password reset', () => {
   ): Promise<{
     cookie: string;
   }> {
-    await h.app.request('/auth/register', {
+    const registered = await h.app.request('/auth/register', {
       method: 'POST',
       headers: withCsrf(),
       body: JSON.stringify({ email, password, defaultCurrency: 'GBP', timeZone: 'UTC' }),
@@ -40,9 +40,11 @@ describe('password reset', () => {
     if (!msg) throw new Error('verify mail not sent');
     const href = msg.html.match(/href="([^"]+)"/)![1] as string;
     const token = new URL(href).searchParams.get('token')!;
+    // Same browser as the sign-up, so the link alone is enough.
+    const signup = registered.headers.get('set-cookie')!.match(/__Host-desk_signup=[^;]+/)![0];
     const res = await h.app.request('/auth/verify', {
       method: 'POST',
-      headers: withCsrf(),
+      headers: withCsrf(signup),
       body: JSON.stringify({ token }),
     });
     const setCookie = res.headers.get('set-cookie') ?? '';

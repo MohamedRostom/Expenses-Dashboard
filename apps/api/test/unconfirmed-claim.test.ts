@@ -24,17 +24,21 @@ describe('unconfirmed accounts', () => {
   let h: Harness;
 
   beforeAll(async () => {
-    h = await startHarness();
+    h = await startHarness(undefined, { registerIpLimitPerHour: 100 });
   }, 120_000);
 
   afterAll(async () => {
     await h.close();
   });
 
-  function post(path: string, body: unknown): Promise<Response> | Response {
+  /** `cookies` is what this browser holds besides the CSRF cookie. */
+  function post(path: string, body: unknown, cookies = ''): Promise<Response> | Response {
     return h.app.request(path, {
       method: 'POST',
-      headers: JSON_HEADERS,
+      headers: {
+        ...JSON_HEADERS,
+        cookie: JSON_HEADERS.cookie + (cookies ? `; ${cookies}` : ''),
+      },
       body: JSON.stringify(body),
     });
   }
@@ -143,5 +147,191 @@ describe('unconfirmed accounts', () => {
 
     expect(await connectionCounts(user.userId)).toEqual({ notion: 1, accounts: 1, capture: 1 });
     expect((await login(email, NEW_PASSWORD)).status).toBe(200);
+  });
+
+  describe('opening the confirmation link', () => {
+    const SIGNUP_COOKIE = '__Host-desk_signup';
+
+    async function register(email: string, opts: { password?: string; cookies?: string } = {}) {
+      const res = await post(
+        '/auth/register',
+        {
+          email,
+          password: opts.password ?? FIRST_PASSWORD,
+          defaultCurrency: 'GBP',
+          timeZone: 'UTC',
+        },
+        opts.cookies,
+      );
+      expect(res.status).toBe(202);
+      const header = res.headers.getSetCookie().find((c) => c.startsWith(`${SIGNUP_COOKIE}=`));
+      return { header, cookie: header?.split(';')[0] ?? '' };
+    }
+
+    const open = (email: string, opts: { password?: string; cookies?: string } = {}) =>
+      post(
+        '/auth/verify',
+        { token: mailedToken(email), ...(opts.password ? { password: opts.password } : {}) },
+        opts.cookies,
+      );
+
+    const mailsTo = (email: string) => h.mailer.sent.filter((m) => m.to === email).length;
+
+    async function isConfirmed(email: string): Promise<boolean> {
+      const [row] = await h.db.select().from(users).where(eq(users.email, email));
+      return row!.emailVerifiedAt !== null;
+    }
+
+    async function expectRefused(res: Response, email: string) {
+      expect(res.status).toBe(401);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+        'unauthenticated',
+      );
+      expect(res.headers.get('set-cookie') ?? '').not.toContain('desk_session');
+      expect(await isConfirmed(email)).toBe(false);
+    }
+
+    async function expectConfirmed(res: Response, email: string) {
+      expect(res.status).toBe(200);
+      expect(res.headers.get('set-cookie')).toContain('desk_session');
+      expect(await isConfirmed(email)).toBe(true);
+    }
+
+    it('in another browser needs the password, and a wrong one leaves the link usable', async () => {
+      const email = 'other-browser@example.com';
+      await register(email);
+
+      await expectRefused(await open(email), email);
+      await expectRefused(await open(email, { password: 'not-the-password-1' }), email);
+      await expectConfirmed(await open(email, { password: FIRST_PASSWORD }), email);
+
+      // Single use, as before.
+      expect((await open(email, { password: FIRST_PASSWORD })).status).toBe(404);
+    });
+
+    it('in the browser used to sign up confirms in one click', async () => {
+      const email = 'same-browser@example.com';
+      const { cookie } = await register(email);
+
+      await expectConfirmed(await open(email, { cookies: cookie }), email);
+      expect((await login(email, FIRST_PASSWORD)).status).toBe(200);
+    });
+
+    it('while signed in to that account confirms in one click', async () => {
+      const email = 'signed-in@example.com';
+      await register(email);
+      const { sessionToken } = await h.asUser(email);
+
+      await expectConfirmed(
+        await open(email, { cookies: `__Host-desk_session=${sessionToken}` }),
+        email,
+      );
+    });
+
+    it('while signed in to a different account needs the password', async () => {
+      const email = 'other-session@example.com';
+      await register(email);
+      const { sessionToken } = await h.asUser('somebody-else@example.com');
+
+      await expectRefused(
+        await open(email, { cookies: `__Host-desk_session=${sessionToken}` }),
+        email,
+      );
+    });
+
+    it('in a browser that signed up a different account needs the password', async () => {
+      const email = 'signup-a@example.com';
+      await register(email);
+      const other = await register('signup-b@example.com');
+      expect(other.cookie).not.toBe('');
+
+      await expectRefused(await open(email, { cookies: other.cookie }), email);
+    });
+
+    it('stops being one click once the sign-up cookie is past its 7 days', async () => {
+      const email = 'late@example.com';
+      const { cookie } = await register(email);
+      const start = h.clock.now();
+      h.clock.set(new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000 + 1000));
+      try {
+        expect((await post('/auth/verify/resend', { email })).status).toBe(202);
+        await expectRefused(await open(email, { cookies: cookie }), email);
+      } finally {
+        h.clock.set(start);
+      }
+    });
+
+    it('counts password attempts with the sign-in ones: 10 per 15 minutes', async () => {
+      const email = 'guessing@example.com';
+      await register(email);
+      for (let i = 0; i < 5; i++) {
+        expect((await open(email, { password: 'not-the-password-1' })).status).toBe(401);
+        expect((await login(email, 'not-the-password-1')).status).toBe(401);
+      }
+
+      expect((await open(email, { password: FIRST_PASSWORD })).status).toBe(429);
+      expect(await isConfirmed(email)).toBe(false);
+    });
+
+    it('signing up sets the same kind of cookie whether or not the address has an account', async () => {
+      const email = 'cookie@example.com';
+      const fresh = await register(email);
+      const known = await register(email);
+      const keptFresh = await register('cookie-2@example.com', { cookies: fresh.cookie });
+      const keptKnown = await register(email, { cookies: fresh.cookie });
+
+      const shape = (header?: string) => header?.replace(/=[^;]+/, '=<value>');
+      expect(shape(fresh.header)).toBe(
+        `${SIGNUP_COOKIE}=<value>; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=Lax`,
+      );
+      expect(shape(known.header)).toBe(shape(fresh.header));
+      expect(known.cookie).not.toBe(fresh.cookie);
+      // A browser that already has one keeps it, again in both cases.
+      expect(keptFresh.header).toBe(fresh.header);
+      expect(keptKnown.header).toBe(fresh.header);
+    });
+
+    it('a malformed sign-up cookie is replaced, not trusted', async () => {
+      const { cookie } = await register('malformed@example.com', {
+        cookies: `${SIGNUP_COOKIE}=1`,
+      });
+      expect(cookie).not.toBe(`${SIGNUP_COOKIE}=1`);
+      expect(cookie.length).toBeGreaterThan(60);
+    });
+
+    it('signing up again sends a new link; only the first sign-up counts as its browser', async () => {
+      const email = 'again@example.com';
+      const first = await register(email);
+      const second = await register(email, { password: NEW_PASSWORD });
+      expect(mailsTo(email)).toBe(2);
+
+      await expectRefused(await open(email, { cookies: second.cookie }), email);
+      await expectRefused(
+        await open(email, { cookies: second.cookie, password: NEW_PASSWORD }),
+        email,
+      );
+
+      // The same browser signing up twice keeps its one click.
+      const third = await register(email, { cookies: first.cookie });
+      expect(mailsTo(email)).toBe(3);
+      await expectConfirmed(await open(email, { cookies: third.cookie }), email);
+    });
+
+    it('signing up again with a confirmed address sends nothing', async () => {
+      const email = 'again-confirmed@example.com';
+      const { cookie } = await register(email);
+      await expectConfirmed(await open(email, { cookies: cookie }), email);
+
+      await register(email);
+      expect(mailsTo(email)).toBe(1);
+    });
+
+    it('signing up again still answers 202 when the mail cannot be sent', async () => {
+      const email = 'again-mail-down@example.com';
+      await register(email);
+      h.mailer.failNextSend = true;
+      await register(email);
+      expect(h.mailer.failNextSend).toBe(false);
+    });
   });
 });

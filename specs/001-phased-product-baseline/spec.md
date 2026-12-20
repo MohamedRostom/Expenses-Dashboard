@@ -389,7 +389,9 @@ Accounts and isolation (Phase 1)
   signing in"). Passwords
   MUST be 12 to 128 characters and MUST be refused when they appear in a known-breached list.
   Unverified accounts MUST be deleted after 7 days; registering the same email again re-sends
-  the verification. A Google sign-in whose email matches a password account MUST be linked
+  the verification. A verification link confirms in one click in the browser used to sign up or
+  while signed in to that account; anywhere else it MUST ask for the account's password first
+  (added 2026-12-20). A Google sign-in whose email matches a password account MUST be linked
   automatically only when Google reports the email as verified, otherwise refused with a message
   to sign in with the password first. Users MUST be able to change their email through a link
   sent to the new address, with a notice to the old one.

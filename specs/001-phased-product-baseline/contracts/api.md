@@ -19,8 +19,8 @@ Errors: `{ error: { code: string, message: string, details?: object } }` with co
 
 | Method | Path | Body / Query | Response | Notes |
 |--------|------|--------------|----------|-------|
-| POST | `/auth/register` | `{ email, password, defaultCurrency, timeZone }` | 202 `{}` | Always 202 (no account enumeration); sends verify mail; rate limited per IP and email |
-| POST | `/auth/verify` | `{ token }` | 200 `{ user }` + session cookie | Single use, 24 h |
+| POST | `/auth/register` | `{ email, password, defaultCurrency, timeZone }` | 202 `{}` | Always 202 (no account enumeration); sends verify mail, again when the address is registered but unconfirmed; sets the 7-day `__Host-desk_signup` cookie, known address or not; rate limited per IP and email |
+| POST | `/auth/verify` | `{ token, password? }` | 200 `{ user }` + session cookie | Single use, 24 h. Needs the sign-up cookie, a session of that account, or the password; otherwise 401 `unauthenticated` and the link stays usable. Password attempts share the sign-in limits |
 | POST | `/auth/login` | `{ email, password }` | 200 `{ user }` + session cookie | Rotates session; 401 `invalid_credentials`; rate limited |
 | POST | `/auth/logout` | | 204 | Revokes current session |
 | GET | `/auth/google/start` | | 302 to Google | PKCE + state in a short-lived cookie |

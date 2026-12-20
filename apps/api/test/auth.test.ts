@@ -32,7 +32,7 @@ describe('auth', () => {
     cookie: string;
     body: { user: Record<string, unknown> };
   }> {
-    await h.app.request('/auth/register', {
+    const registered = await h.app.request('/auth/register', {
       method: 'POST',
       headers: withCsrf(),
       body: JSON.stringify({
@@ -49,9 +49,11 @@ describe('auth', () => {
     // Links must point at the deployed app (APP_ORIGIN), not a placeholder host.
     expect(href.startsWith('https://app.test/verify?token=')).toBe(true);
     const token = new URL(href).searchParams.get('token')!;
+    // Same browser as the sign-up, so the link alone is enough.
+    const signup = registered.headers.get('set-cookie')!.match(/__Host-desk_signup=[^;]+/)![0];
     const res = await h.app.request('/auth/verify', {
       method: 'POST',
-      headers: withCsrf(),
+      headers: withCsrf(signup),
       body: JSON.stringify({ token }),
     });
     const setCookie = res.headers.get('set-cookie') ?? '';

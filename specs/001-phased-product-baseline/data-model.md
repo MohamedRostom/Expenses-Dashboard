@@ -29,9 +29,11 @@ elsewhere), `created_at`/`updated_at timestamptz`, every user-owned table has
   90 days. Lifecycle: active → revoked (logout, reset, delete) or expired.
 
 **email_tokens**
-- `id`, `user_id`, `purpose text` ('verify' | 'reset'), `token_hash bytea UNIQUE`,
-  `expires_at` (verify 24 h, reset 20 min), `used_at timestamptz NULL`, `created_at`.
-- Rule: single use; `used_at` set in the same transaction as the action.
+- `id`, `user_id`, `purpose text` ('verify' | 'reset' | 'signup'), `token_hash bytea UNIQUE`,
+  `expires_at` (verify 24 h, reset 20 min, signup 7 days), `used_at timestamptz NULL`, `created_at`.
+- Rule: single use; `used_at` set in the same transaction as the action. `signup` is not a mailed
+  token: it is the hash of the account id and the `__Host-desk_signup` cookie of the browser that
+  signed up, and it can be matched any number of times until it expires.
 
 **rate_limits**
 - `key text`, `window_start timestamptz`, `count int`. PRIMARY KEY `(key, window_start)`.

@@ -31,8 +31,13 @@ async function hashToken(token: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function newToken(): string {
+export function newToken(): string {
   return crypto.randomUUID() + crypto.randomUUID();
+}
+
+/** True for a value `newToken` could have made. */
+export function isToken(value: string): boolean {
+  return /^[0-9a-f-]{72}$/.test(value);
 }
 
 async function writeAudit(
@@ -50,6 +55,8 @@ async function writeAudit(
 export async function register(
   deps: AuthDeps,
   input: { email: string; password: string; defaultCurrency: string; timeZone: string },
+  /** This browser's sign-up cookie: opening the mailed link here later needs no password. */
+  signupToken: string,
 ): Promise<void> {
   const breached = await deps.breachChecker.check(input.password);
   if (breached) {
@@ -64,7 +71,10 @@ export async function register(
     .where(eq(usersTable.email, input.email))
     .limit(1);
   if (existing) {
-    // Always 202 — do not reveal that the email already has an account.
+    // Always 202 — do not reveal that the email already has an account. FR-001: an unconfirmed one
+    // gets its link again. This browser's cookie is not recorded for it: only the browser that set
+    // the account's password counts as the one that signed up.
+    if (!existing.emailVerifiedAt) await trySendVerifyMail(deps, existing);
     return;
   }
 
@@ -81,9 +91,25 @@ export async function register(
   if (!user) throw new Error('register: insert returned no row');
 
   await seedDefaultCategories(deps.db, user.id);
-  // FR-001: the account is usable unverified for UNVERIFIED_GRACE_MS, so a mail outage must not
-  // fail sign-up — before, the user row was already committed, the request 500'd, and every retry
-  // hit the "already exists" 202 no-op. Settings offers "Resend" for exactly this case.
+  await deps.db.insert(emailTokens).values({
+    userId: user.id,
+    purpose: 'signup',
+    tokenHash: await signupHash(user.id, signupToken),
+    expiresAt: new Date(deps.clock.now().getTime() + UNVERIFIED_GRACE_MS),
+  });
+  await trySendVerifyMail(deps, user);
+  await writeAudit(deps, { userId: user.id, actor: user.id, action: 'register', subject: user.id });
+}
+
+/** Hashed with the account id: one browser keeps one cookie for every account it signs up. */
+function signupHash(userId: string, signupToken: string): Promise<string> {
+  return hashToken(`${userId}:${signupToken}`);
+}
+
+/** FR-001: the account is usable unverified for UNVERIFIED_GRACE_MS, so a mail outage must not
+ * fail sign-up (it would also reveal which addresses have an account). Signing up again, or
+ * "Resend" in Settings, sends another link. */
+async function trySendVerifyMail(deps: AuthDeps, user: UserRow): Promise<void> {
   try {
     await sendVerifyMail(deps, user);
   } catch (err) {
@@ -92,7 +118,6 @@ export async function register(
       err,
     });
   }
-  await writeAudit(deps, { userId: user.id, actor: user.id, action: 'register', subject: user.id });
 }
 
 async function sendVerifyMail(deps: AuthDeps, user: UserRow): Promise<void> {
@@ -110,7 +135,7 @@ async function sendVerifyMail(deps: AuthDeps, user: UserRow): Promise<void> {
   await deps.mailer.send({ to: user.email, subject: mail.subject, html: mail.html });
 }
 
-async function consumeEmailToken(
+async function findEmailToken(
   deps: AuthDeps,
   token: string,
   purpose: 'verify' | 'reset',
@@ -125,8 +150,11 @@ async function consumeEmailToken(
   if (!row || row.purpose !== purpose || row.usedAt || row.expiresAt.getTime() < now.getTime()) {
     throw new ApiError('not_found', 'This link is invalid or has expired', 404);
   }
-  await deps.db.update(emailTokens).set({ usedAt: now }).where(eq(emailTokens.id, row.id));
   return { id: row.id, userId: row.userId };
+}
+
+async function markUsed(deps: AuthDeps, id: string): Promise<void> {
+  await deps.db.update(emailTokens).set({ usedAt: deps.clock.now() }).where(eq(emailTokens.id, id));
 }
 
 async function createSessionFor(
@@ -145,15 +173,57 @@ async function createSessionFor(
   return { token, session };
 }
 
+/** What the request shows about who is opening a confirmation link. */
+export type VerifyProof = {
+  sessionUserId: string | null;
+  signupToken: string | null;
+  /** Called before a password is checked; throws when there have been too many attempts. */
+  guardPassword: (email: string) => Promise<void>;
+};
+
+/** The link shows who owns the address; this shows whether they are also the person who signed up:
+ * signed in to the account, in the browser that signed up, or able to give the password. */
+async function isWhoSignedUp(
+  deps: AuthDeps,
+  user: UserRow,
+  proof: VerifyProof,
+  password: string | undefined,
+): Promise<boolean> {
+  if (proof.sessionUserId === user.id) return true;
+  if (proof.signupToken) {
+    const [row] = await deps.db
+      .select()
+      .from(emailTokens)
+      .where(eq(emailTokens.tokenHash, await signupHash(user.id, proof.signupToken)))
+      .limit(1);
+    if (row?.purpose === 'signup' && row.expiresAt.getTime() >= deps.clock.now().getTime()) {
+      return true;
+    }
+  }
+  if (password === undefined) return false;
+  await proof.guardPassword(user.email);
+  return user.passwordHash !== null && deps.hasher.verify(password, user.passwordHash);
+}
+
 export async function verify(
   deps: AuthDeps,
-  input: { token: string },
+  input: { token: string; password?: string | undefined },
+  proof: VerifyProof,
   meta?: { userAgent?: string | null; ip?: string | null },
 ): Promise<{ user: UserRow; sessionToken: string }> {
-  const { userId } = await consumeEmailToken(deps, input.token, 'verify');
-  const now = deps.clock.now();
-  await deps.db.update(usersTable).set({ emailVerifiedAt: now }).where(eq(usersTable.id, userId));
-  const [user] = await deps.db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  const { id, userId } = await findEmailToken(deps, input.token, 'verify');
+  const [found] = await deps.db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!found) throw new Error('verify: user not found for token');
+  // Checked before the link is used up, so it still works once the password is given.
+  if (!(await isWhoSignedUp(deps, found, proof, input.password))) {
+    throw new ApiError('unauthenticated', 'Enter your password to confirm this address', 401);
+  }
+  await markUsed(deps, id);
+  const [user] = await deps.db
+    .update(usersTable)
+    .set({ emailVerifiedAt: deps.clock.now() })
+    .where(eq(usersTable.id, userId))
+    .returning();
   if (!user) throw new Error('verify: user not found after update');
 
   const { token: sessionToken } = await createSessionFor(deps, userId, meta);
@@ -273,7 +343,8 @@ export async function resetPassword(
     });
   }
 
-  const { userId } = await consumeEmailToken(deps, input.token, 'reset');
+  const { id, userId } = await findEmailToken(deps, input.token, 'reset');
+  await markUsed(deps, id);
   const passwordHash = await deps.hasher.hash(input.password);
   const [user] = await deps.db
     .select({ emailVerifiedAt: usersTable.emailVerifiedAt })

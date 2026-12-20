@@ -6661,6 +6661,9 @@
         "properties": {
           "token": {
             "type": "string"
+          },
+          "password": {
+            "type": "string"
           }
         },
         "required": ["token"],
