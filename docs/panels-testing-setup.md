@@ -51,7 +51,9 @@ Panels require **separate OAuth credentials** from sign-in:
 | **User Type** | External |
 | **App name** | "Desk" (or your chosen name) |
 | **User support email** | Your email |
-| **Authorized domains** | `fly.dev`, `localhost` |
+| **Homepage** | `https://ros-desk-staging.fly.dev/` |
+| **Privacy policy** | `https://ros-desk-staging.fly.dev/privacy` |
+| **Authorized domains** | `ros-desk-staging.fly.dev` (`fly.dev` is a shared domain and can't be verified) |
 
 **Scopes** (add all three):
 ```
@@ -62,8 +64,7 @@ https://www.googleapis.com/auth/gmail.readonly
 https://www.googleapis.com/auth/calendar.readonly
 ```
 
-**Test users** (required while in "Testing" mode):
-- Add your email + any tester emails (max 100)
+**Letting testers in**: publish the staging project instead of listing test users; see "Let testers in without listing their emails" in `docs/runbooks/google-microsoft-panels.md`. While the project is still in "Testing" mode, only addresses under Test users can connect (max 100), and each connection expires after seven days.
 
 ---
 
@@ -300,7 +301,7 @@ For providers like Fastmail, iCloud, self-hosted:
 
 **Required for production Gmail access** (ADR-0004):
 - `panels.google_mail` flag is gated behind CASA
-- In "Testing" mode: works for test users without CASA
+- Staging works without CASA: for listed test users in "Testing" mode, or for up to 100 people in total once the staging project is published unverified
 - To publish: Submit CASA assessment via Google Cloud Console
 - Timeline: Can take weeks
 
@@ -318,11 +319,12 @@ For providers like Fastmail, iCloud, self-hosted:
 
 | Issue | Solution |
 |-------|----------|
-| "App not verified" | Add email as test user in OAuth consent screen |
+| "App not verified" | Expected on staging: choose Advanced, then continue |
+| "Access blocked" for a tester | The project is still in Testing: publish it, or add the address as a test user |
 | "Redirect URI mismatch" | Ensure `/connections/google/callback` (not `/auth/`) |
 | Panels not showing | Check flags are enabled in DB (`default_on = true`) |
 | "Provider not configured" | Verify `GOOGLE_PANELS_CLIENT_ID` secret is set and deployed |
-| Gmail not working | CASA required for production; use test users in Testing mode |
+| Gmail not working | CASA required for production; on staging check `panels.google_mail` and the project's publishing status |
 | Microsoft "invalid scope" | Ensure `offline_access` and `User.Read` are in token request |
 
 ---
@@ -332,7 +334,7 @@ For providers like Fastmail, iCloud, self-hosted:
 - [ ] Google Cloud: Panels OAuth client created with correct redirect URIs
 - [ ] Google Cloud: Gmail API + Calendar API enabled
 - [ ] Google Cloud: OAuth consent screen has gmail.readonly + calendar.readonly scopes
-- [ ] Google Cloud: Your email added as test user
+- [ ] Google Cloud: staging project published (or your email added as test user)
 - [ ] GitHub: `*_GOOGLE_PANELS_CLIENT_ID/SECRET` secrets added per environment
 - [ ] Workflows: Deploy YAML files inject panels secrets (check logs)
 - [ ] Database: All 5 panel flags inserted with `default_on = true`
