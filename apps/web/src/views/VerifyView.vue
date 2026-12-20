@@ -35,14 +35,19 @@ async function finish(user: User) {
   await router.push('/');
 }
 
+// The form replaces the skeleton, and the button loses focus while it is disabled.
+async function focusPassword() {
+  await nextTick();
+  formEl.value?.querySelector('input')?.focus();
+}
+
 function failed(err: unknown) {
   status.value = 'error';
   error.value =
     err instanceof ApiError ? err : new ApiError('validation_failed', 'Verification failed', 0);
 }
 
-// "Get a new link" used to send the user to /register, which silently no-ops for an existing
-// (even unverified) email — there was no actual way to get a new link for an expired one.
+// A new link for an expired one, without going through the sign-up form again.
 const resendEmail = ref('');
 const resendState = ref<'idle' | 'sending' | 'sent'>('idle');
 
@@ -61,8 +66,7 @@ onMounted(async () => {
   } catch (err) {
     if (err instanceof ApiError && err.code === 'unauthenticated') {
       status.value = 'password';
-      await nextTick();
-      formEl.value?.querySelector('input')?.focus();
+      await focusPassword();
       return;
     }
     failed(err);
@@ -79,8 +83,12 @@ async function onSubmit() {
     });
     await finish(res.user);
   } catch (err) {
-    if (err instanceof ApiError && err.code === 'not_found') failed(err);
-    else errorCode.value = err instanceof ApiError ? err.code : 'internal';
+    if (err instanceof ApiError && err.code === 'not_found') {
+      failed(err);
+    } else {
+      errorCode.value = err instanceof ApiError ? err.code : 'internal';
+      await focusPassword();
+    }
   } finally {
     submitting.value = false;
   }
@@ -120,7 +128,7 @@ async function resend() {
         </div>
         <Button type="submit" :loading="submitting" :disabled="submitting">Confirm email</Button>
       </form>
-      <p class="auth-links"><router-link to="/forgot">Reset the password</router-link></p>
+      <p class="auth-links"><router-link to="/forgot">Forgot password?</router-link></p>
     </template>
     <ErrorState
       v-else-if="status === 'error'"
@@ -163,6 +171,7 @@ async function resend() {
 }
 .auth-view p {
   margin: 0;
+  line-height: var(--leading-md);
 }
 form,
 .resend-form {

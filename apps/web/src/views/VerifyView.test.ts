@@ -98,6 +98,16 @@ describe('VerifyView', () => {
     expect(el.querySelector('input[type="password"]')).not.toBeNull();
   });
 
+  it('puts focus back on the password field after a refused attempt', async () => {
+    const { el } = await mountPasswordStep(err(401, 'unauthenticated'));
+    el.querySelector<HTMLButtonElement>('button[type="submit"]')!.focus();
+    await submit(el);
+    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(el.querySelector('input[type="password"]')),
+    );
+  });
+
   it('says "Too many attempts" on a 429', async () => {
     const { el } = await mountPasswordStep(err(429, 'rate_limited'));
     await submit(el);
