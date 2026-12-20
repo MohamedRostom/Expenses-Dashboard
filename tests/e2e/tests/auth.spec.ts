@@ -182,6 +182,8 @@ test('unverified sign-up can sign in; Settings flags it and resend + verify clea
   await page.getByLabel(/email/i).fill(email);
   await page.getByLabel(/password/i).fill(PASSWORD);
   await page.getByRole('button', { name: /sign up|register|create account/i }).click();
+  // Without this the sign-in below can reach the API before the account exists.
+  await expect(page.getByText(/check your email/i)).toBeVisible();
 
   await page.goto('/login');
   await page.getByLabel(/email/i).fill(email);
