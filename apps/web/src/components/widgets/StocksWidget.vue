@@ -107,8 +107,8 @@ onBeforeUnmount(() => observer?.disconnect());
   mask-image: linear-gradient(
     to right,
     transparent,
-    #000 var(--fade-start),
-    #000 calc(100% - var(--fade-end)),
+    black var(--fade-start),
+    black calc(100% - var(--fade-end)),
     transparent
   );
 }
@@ -119,11 +119,11 @@ onBeforeUnmount(() => observer?.disconnect());
 }
 @media (min-width: 1024px) {
   .desk-stocks-scroller {
-    /* Room for the inset focus ring between the frame edge and the tiles. */
-    padding: 2px;
+    /* Room for the inset 2px focus ring, leaving a 2px gap before the tiles. */
+    padding: var(--space-1);
     scroll-snap-type: x proximity;
-    /* Snap the first tile to the padding, not the edge: otherwise the row loads scrolled 2px, hiding that room and fading the start edge. */
-    scroll-padding-inline: 2px;
+    /* Snap the first tile to the padding, not the edge: otherwise the row loads scrolled by that room, hiding it and fading the start edge. */
+    scroll-padding-inline: var(--space-1);
   }
   .desk-stocks-grid {
     display: flex;

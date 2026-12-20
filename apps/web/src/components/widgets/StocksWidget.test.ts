@@ -152,9 +152,9 @@ describe('StocksWidget', () => {
     expect(source).not.toContain('auto-fill');
   });
 
-  it('keeps 2px of padding inside the scroller from 1024 so the inset ring clears the tiles', () => {
+  it('keeps a --space-1 of padding (and snap padding) inside the scroller from 1024 so the inset ring clears the tiles', () => {
     expect(source).toMatch(
-      /@media \(min-width: 1024px\)\s*\{\s*\.desk-stocks-scroller\s*\{[^}]*padding: 2px/,
+      /@media \(min-width: 1024px\)\s*\{\s*\.desk-stocks-scroller\s*\{[^}]*padding: var\(--space-1\);[^}]*scroll-padding-inline: var\(--space-1\)/,
     );
   });
 
