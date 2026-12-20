@@ -249,6 +249,10 @@ export function createApp(deps: AppDeps) {
         sessions: deps.sessions,
         clock: deps.clock,
         google: deps.google,
+        connections: connectionsService,
+        // Lazy: notionService is built further down.
+        revokeNotion: (userId) => notionService?.revokeAtNotion(userId) ?? Promise.resolve(),
+        jobs: deps.jobs,
       }),
     );
   }

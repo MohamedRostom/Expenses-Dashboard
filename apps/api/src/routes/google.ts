@@ -3,9 +3,18 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createLocalJWKSet, jwtVerify, type JSONWebKeySet } from 'jose';
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '@desk/db';
-import { oauthAccounts, users } from '@desk/db';
+import {
+  auditLog,
+  captureTokens,
+  connectedAccounts,
+  emailTokens,
+  notionConnections,
+  oauthAccounts,
+  users,
+} from '@desk/db';
 import type { SessionStore } from '../adapters/session-store.js';
-import type { AppVariables, Clock } from '../app.js';
+import type { AppVariables, Clock, JobsDep } from '../app.js';
+import type { ConnectionsService } from '../services/connections.js';
 import { ApiError } from '../lib/api-error.js';
 import { clientIp } from '../lib/client-ip.js';
 import { SESSION_COOKIE } from '../middleware/session.js';
@@ -22,6 +31,9 @@ type GoogleDeps = {
   sessions: SessionStore;
   clock: Clock;
   google: GoogleConfig;
+  connections: ConnectionsService;
+  revokeNotion?: ((userId: string) => Promise<void>) | undefined;
+  jobs?: JobsDep;
 };
 
 type Discovery = {
@@ -93,6 +105,36 @@ async function loginAs(
 export function createGoogleRoutes(deps: GoogleDeps) {
   const app = new Hono<{ Variables: AppVariables }>();
   const { clientId, clientSecret, appOrigin } = deps.google;
+
+  /**
+   * Google proves the address belongs to the person signing in, so an account registered
+   * with it but never verified is theirs: keep its data, drop every way in that predates
+   * this sign-in (password, sessions, reset links, capture URLs, Notion, connected accounts).
+   */
+  async function claimUnverified(userId: string, sub: string, email: string): Promise<void> {
+    // Close the doors first so nobody can sign in or reconnect anything during the rest.
+    await deps.db.update(users).set({ passwordHash: null }).where(eq(users.id, userId));
+    await deps.db.delete(emailTokens).where(eq(emailTokens.userId, userId));
+    await deps.sessions.revokeAllExcept(userId, '');
+    // Best effort: these already swallow provider failures.
+    await deps.jobs?.cancelForUser?.(userId);
+    await deps.connections.revokeAllForUser(userId);
+    await deps.revokeNotion?.(userId);
+    // Verified + link go last: a failed attempt leaves the account unverified, so the next
+    // Google sign-in repeats the whole claim.
+    await deps.db.transaction(async (tx) => {
+      await tx.delete(notionConnections).where(eq(notionConnections.userId, userId));
+      await tx.delete(connectedAccounts).where(eq(connectedAccounts.userId, userId));
+      await tx.delete(captureTokens).where(eq(captureTokens.userId, userId));
+      await tx.update(users).set({ emailVerifiedAt: deps.clock.now() }).where(eq(users.id, userId));
+      await tx
+        .insert(oauthAccounts)
+        .values({ userId, provider: 'google', providerSubject: sub, emailAtLink: email });
+      await tx
+        .insert(auditLog)
+        .values({ userId, actor: userId, action: 'google.claim', subject: userId });
+    });
+  }
 
   app.get('/start', async (c) => {
     const discovery = await discoverGoogle();
@@ -196,6 +238,12 @@ export function createGoogleRoutes(deps: GoogleDeps) {
     let userId: string;
     if (existingUser) {
       userId = existingUser.id;
+      // Someone may have registered this address with a password without owning it.
+      if (!existingUser.emailVerifiedAt) {
+        await claimUnverified(userId, sub, email);
+        await loginAs(c, deps.sessions, userId);
+        return c.redirect(`${appOrigin}/`, 302);
+      }
     } else {
       const [created] = await deps.db
         .insert(users)
