@@ -2,7 +2,7 @@
 // PKCE — Notion's documented flow), token exchange with a Basic auth header, token encrypted
 // at rest via SecretBox. Sync applies packages/core/src/sync/diff.ts against a NotionClient
 // (or FakeNotion in tests/mocks — both share the same shape).
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import {
   notionConnections,
   expenses as expensesTable,
@@ -30,6 +30,18 @@ import type { SecretBox } from '../adapters/secret-box.js';
 import type { ExpensesService } from './expenses.js';
 import { ApiError } from '../lib/api-error.js';
 import { hashUserId, logger as defaultLogger, type Logger } from '../adapters/logger.js';
+
+/** A disconnected row keeps its database and page links; only syncing and the secrets go. */
+export const disconnectedValues = (now: Date) => ({
+  status: 'disconnected',
+  accessTokenEnc: new Uint8Array(),
+  refreshTokenEnc: null,
+  updatedAt: now,
+});
+
+/** For status writes that may land after a disconnect: they must not undo it. */
+const stillLinked = (userId: string) =>
+  and(eq(notionConnections.userId, userId), ne(notionConnections.status, 'disconnected'));
 
 export type NotionConfig = {
   clientId: string;
@@ -313,7 +325,7 @@ export function createNotionService(
         lastError: 'Notion no longer accepts this connection',
         lastSyncAt: clock.now(),
       })
-      .where(eq(notionConnections.userId, userId));
+      .where(stillLinked(userId));
     await logFailure(event, 'access_refused', userId, err);
   }
 
@@ -499,7 +511,7 @@ export function createNotionService(
         lastError: null,
         updatedAt: clock.now(),
       })
-      .where(eq(notionConnections.userId, userId));
+      .where(stillLinked(userId));
 
     if (changingDatabase) {
       // The previous database's page ids no longer correspond to anything in the new one.
@@ -534,12 +546,7 @@ export function createNotionService(
     await revokeAtNotion(userId);
     await db
       .update(notionConnections)
-      .set({
-        status: 'disconnected',
-        accessTokenEnc: new Uint8Array(),
-        refreshTokenEnc: null,
-        updatedAt: clock.now(),
-      })
+      .set(disconnectedValues(clock.now()))
       .where(eq(notionConnections.userId, userId));
   }
 
@@ -631,7 +638,7 @@ export function createNotionService(
       await db
         .update(notionConnections)
         .set({ status: 'error', lastError, lastSyncAt: clock.now() })
-        .where(eq(notionConnections.userId, userId));
+        .where(stillLinked(userId));
       return { status: 'error', applied: 0, skipped: 0, conflicts: 0 };
     }
   }
@@ -856,7 +863,7 @@ export function createNotionService(
           lastSyncAt: clock.now(),
           cursor: new Date(passStart.getTime() - CURSOR_OVERLAP_MS),
         })
-        .where(eq(notionConnections.userId, userId));
+        .where(stillLinked(userId));
 
       return {
         status: 'connected' as const,

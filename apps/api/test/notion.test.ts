@@ -918,6 +918,37 @@ describe('Notion token renewal and revoke', () => {
     return u.userId;
   }
 
+  it.each([
+    ['success', null, true],
+    ['a 500', 'server_error', true],
+    ['a 401 without a refresh token', 'unauthorized', false],
+  ] as const)(
+    'a disconnect during a sync that ends in %s stays disconnected',
+    async (_label, failure, withRefresh) => {
+      let held!: () => void;
+      let release!: () => void;
+      const isHeld = new Promise<void>((r) => (held = r));
+      const released = new Promise<void>((r) => (release = r));
+      const { svc } = rig((next) => async (input, init) => {
+        if (String(input).includes('/query')) {
+          held();
+          await released;
+        }
+        return next(input, init);
+      });
+      const id = await connected(svc, `notion-mid-${failure}@test.com`, withRefresh);
+      if (failure) h.notionFake.failNextWith(failure);
+
+      const sync = svc.syncNow(id);
+      await isHeld;
+      await svc.disconnectConnection(id);
+      release();
+      await sync;
+
+      expect((await rowFor(id))!.status).toBe('disconnected');
+    },
+  );
+
   it('401 then a successful renewal: sync succeeds, both tokens replaced', async () => {
     const { svc } = rig();
     const id = await connected(svc, 'notion-renew-ok@test.com');

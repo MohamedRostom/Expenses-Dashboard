@@ -248,7 +248,6 @@ export function createApp(deps: AppDeps) {
     connections: connectionsService,
     // Lazy: notionService is built further down.
     revokeNotion: (userId) => notionService?.revokeAtNotion(userId) ?? Promise.resolve(),
-    jobs: deps.jobs,
   };
   app.route('/auth', authRoutes(deps, claimDeps));
   if (deps.google) {

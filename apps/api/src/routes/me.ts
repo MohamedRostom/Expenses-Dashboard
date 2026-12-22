@@ -245,9 +245,10 @@ export function createMeRoutes(deps: MeRoutesDeps) {
       categories,
       expenses,
       importBatches,
-      notion: notion
-        ? { connected: true, direction: notion.direction, databaseId: notion.databaseId }
-        : { connected: false, direction: null, databaseId: null },
+      notion:
+        notion && notion.status !== 'disconnected'
+          ? { connected: true, direction: notion.direction, databaseId: notion.databaseId }
+          : { connected: false, direction: null, databaseId: null },
       connections: connectedAccountRows.map((row) => ({
         provider: row.provider as 'google' | 'microsoft' | 'standards',
         address: row.address,

@@ -5,10 +5,12 @@ import {
   connectedAccounts,
   emailTokens,
   expenses,
+  jobs,
   notionConnections,
   users,
 } from '@desk/db';
 import { startHarness, type Harness } from './harness.js';
+import { SESSION_COOKIE } from '../src/middleware/session.js';
 
 // An account whose address was never confirmed belongs to whoever proves they own the address.
 
@@ -24,7 +26,7 @@ describe('unconfirmed accounts', () => {
   let h: Harness;
 
   beforeAll(async () => {
-    h = await startHarness(undefined, { registerIpLimitPerHour: 100 });
+    h = await startHarness(undefined, { registerIpLimitPerHour: 100, withJobs: true });
   }, 120_000);
 
   afterAll(async () => {
@@ -82,6 +84,7 @@ describe('unconfirmed accounts', () => {
       workspaceName: 'W',
       botId: 'b',
       accessTokenEnc: new Uint8Array([1]),
+      refreshTokenEnc: new Uint8Array([2]),
       direction: 'both',
       status: 'connected',
     });
@@ -103,7 +106,11 @@ describe('unconfirmed accounts', () => {
       h.db.select().from(connectedAccounts).where(eq(connectedAccounts.userId, userId)),
       h.db.select().from(captureTokens).where(eq(captureTokens.userId, userId)),
     ]);
-    return { notion: notion.length, accounts: accounts.length, capture: capture.length };
+    return {
+      notion: notion.filter((n) => n.status !== 'disconnected').length,
+      accounts: accounts.length,
+      capture: capture.length,
+    };
   }
 
   async function resetPassword(email: string): Promise<Response> {
@@ -118,6 +125,14 @@ describe('unconfirmed accounts', () => {
     expect((await resetPassword(email)).status).toBe(204);
 
     expect(await connectionCounts(user.userId)).toEqual({ notion: 0, accounts: 0, capture: 0 });
+    const notion = await h.db
+      .select()
+      .from(notionConnections)
+      .where(eq(notionConnections.userId, user.userId));
+    expect(notion).toHaveLength(1);
+    expect(notion[0]!.status).toBe('disconnected');
+    expect(notion[0]!.accessTokenEnc).toHaveLength(0);
+    expect(notion[0]!.refreshTokenEnc).toBeNull();
     const hook = await h.app.request(`/hooks/generic/${secret}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -147,6 +162,110 @@ describe('unconfirmed accounts', () => {
 
     expect(await connectionCounts(user.userId)).toEqual({ notion: 1, accounts: 1, capture: 1 });
     expect((await login(email, NEW_PASSWORD)).status).toBe(200);
+  });
+
+  it('a takeover cancels sync and panel jobs but keeps a queued currency change', async () => {
+    const email = 'reset-jobs@example.com';
+    const { user } = await registerAndUse(email);
+    await h.db.delete(jobs).where(eq(jobs.userId, user.userId));
+    await h.db.insert(jobs).values(
+      (
+        [
+          ['currency.change', 'queued'],
+          ['notion.sync', 'queued'],
+          ['panels.refresh', 'running'],
+        ] as const
+      ).map(([name, status]) => ({ name, status, userId: user.userId, payload: {} })),
+    );
+
+    expect((await resetPassword(email)).status).toBe(204);
+
+    const rows = await h.db.select().from(jobs).where(eq(jobs.userId, user.userId));
+    const byName = Object.fromEntries(rows.map((r) => [r.name, r]));
+    expect(byName['currency.change']!.status).toBe('queued');
+    for (const name of ['notion.sync', 'panels.refresh']) {
+      expect(byName[name]).toMatchObject({ status: 'failed', error: 'cancelled' });
+      expect(byName[name]!.finishedAt).not.toBeNull();
+    }
+  });
+
+  describe('reconnecting Notion after a takeover', () => {
+    const CSRF = '__Host-desk_csrf=test-csrf-token';
+
+    async function connectViaOAuth(sessionToken: string) {
+      const session = `${SESSION_COOKIE}=${sessionToken}; ${CSRF}`;
+      const start = await h.app.request('/notion/start', { headers: { cookie: session } });
+      expect(start.status).toBe(302);
+      const value = /__Host-desk_notion_oauth=([^;]+)/.exec(
+        start.headers.get('set-cookie') ?? '',
+      )![1]!;
+      const res = await h.app.request(
+        `/notion/callback?code=fake-code&state=${value.split('.')[0]}`,
+        { headers: { cookie: `${session}; __Host-desk_notion_oauth=${value}` } },
+      );
+      expect(res.headers.get('location')).toBe('/settings/connectors?notion=connected');
+    }
+
+    const livePages = async () => (await h.notionFake.queryDataSource('x')).results;
+
+    it.each([
+      ['same table', 'a'],
+      ['different table', 'b'],
+    ])('%s: the imported expense survives', async (_label, table) => {
+      // The fake keeps one page store for every table.
+      for (const p of await livePages()) await h.notionFake.archivePage(p.id);
+      const text = (content: string) => [{ plain_text: content, text: { content } }];
+      const page = await h.notionFake.createPage('ds-a', {
+        Expense: { title: text('Typed in Notion') },
+        Amount: { number: 5 },
+        Currency: { select: { name: 'GBP' } },
+        Date: { date: { start: '2026-09-05' } },
+        'Paid with': { select: { name: 'Card' } },
+        Kind: { select: { name: 'Variable' } },
+        'Added via': { select: { name: 'Notion' } },
+      });
+      const email = `reconnect-${table}@example.com`;
+      const registered = await post('/auth/register', {
+        email,
+        password: FIRST_PASSWORD,
+        defaultCurrency: 'GBP',
+        timeZone: 'UTC',
+      });
+      expect(registered.status).toBe(202);
+
+      async function connectAndSync(id: string) {
+        const user = await h.asUser(email);
+        await connectViaOAuth(user.sessionToken);
+        const put = await user.put('/notion/connection', {
+          databaseId: `db-${id}`,
+          dataSourceId: `ds-${id}`,
+          direction: 'both',
+        });
+        expect(put.status).toBeLessThan(300);
+        expect((await user.post('/notion/sync')).status).toBeLessThan(300);
+        return user.userId;
+      }
+
+      const userId = await connectAndSync('a');
+      const mine = () => h.db.select().from(expenses).where(eq(expenses.userId, userId));
+      expect(await mine()).toHaveLength(1);
+
+      expect((await resetPassword(email)).status).toBe(204);
+      // The new table does not hold the old page.
+      if (table !== 'a') await h.notionFake.archivePage(page.id);
+      const start = h.clock.now();
+      h.clock.set(new Date(start.getTime() + 11_000));
+      try {
+        await connectAndSync(table);
+      } finally {
+        h.clock.set(start);
+      }
+
+      const rows = await mine();
+      expect(rows.filter((e) => e.deletedAt === null)).toHaveLength(1);
+      expect(rows.filter((e) => e.deletedAt !== null)).toHaveLength(0);
+      expect(await livePages()).toHaveLength(1);
+    });
   });
 
   describe('opening the confirmation link', () => {

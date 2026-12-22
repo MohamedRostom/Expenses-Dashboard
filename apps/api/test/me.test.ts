@@ -4,6 +4,7 @@ import {
   users as usersTable,
   jobs as jobsTable,
   auditLog,
+  notionConnections,
   expenseVersions,
   connectedAccounts,
   accountCalendars,
@@ -173,6 +174,22 @@ describe('me', () => {
     expect(body.expenses).toHaveLength(1);
     expect(body.expenses[0].description).toBe('Milk');
     expect(body.importBatches).toEqual([]);
+    expect(body.notion).toEqual({ connected: false, direction: null, databaseId: null });
+  });
+
+  it('GET /me/export reports a disconnected Notion row as not connected', async () => {
+    const user = await h.asUser('me-export-notion-off@example.com');
+    await h.db.insert(notionConnections).values({
+      userId: user.userId,
+      workspaceId: 'w',
+      workspaceName: 'W',
+      botId: 'b',
+      accessTokenEnc: new Uint8Array(),
+      databaseId: 'd',
+      direction: 'both',
+      status: 'disconnected',
+    });
+    const body = await j(await user.get('/me/export'));
     expect(body.notion).toEqual({ connected: false, direction: null, databaseId: null });
   });
 

@@ -173,6 +173,7 @@ describe('GET /auth/google/start + /auth/google/callback', () => {
       workspaceName: 'W',
       botId: 'b',
       accessTokenEnc: new Uint8Array([1]),
+      refreshTokenEnc: new Uint8Array([2]),
       direction: 'both',
       status: 'connected',
     });
@@ -220,9 +221,14 @@ describe('GET /auth/google/start + /auth/google/callback', () => {
     expect(hook.status).toBe(404);
 
     const id = victim.userId;
-    expect(
-      await harness.db.select().from(notionConnections).where(eq(notionConnections.userId, id)),
-    ).toHaveLength(0);
+    const notion = await harness.db
+      .select()
+      .from(notionConnections)
+      .where(eq(notionConnections.userId, id));
+    expect(notion).toHaveLength(1);
+    expect(notion[0]!.status).toBe('disconnected');
+    expect(notion[0]!.accessTokenEnc).toHaveLength(0);
+    expect(notion[0]!.refreshTokenEnc).toBeNull();
     expect(
       await harness.db.select().from(connectedAccounts).where(eq(connectedAccounts.userId, id)),
     ).toHaveLength(0);
