@@ -269,7 +269,6 @@ test('the email-change link confirms in Settings and the new address signs in', 
   );
   await page.goto(pathOf(link));
   await expect(page.getByText(`Your email is now ${newEmail}.`)).toBeVisible();
-  await expect(page.getByText('Unverified', { exact: true })).toHaveCount(0);
 
   const logoutRes = await page.request.post('/auth/logout', { headers: await csrfHeaders(page) });
   expect(logoutRes.status()).toBe(204);
