@@ -445,6 +445,23 @@ describe('auth', () => {
     );
   });
 
+  it('logs the error code of a failed account mail', async () => {
+    const email = await registerUnverified('log-code');
+    const log = vi.spyOn(logger, 'log');
+    vi.spyOn(h.mailer, 'send').mockRejectedValueOnce(
+      Object.assign(new Error('refused for someone@example.com'), { code: 'http_403' }),
+    );
+    try {
+      await postWith(undefined, '/auth/password/forgot', { email });
+      const line = () =>
+        JSON.stringify(log.mock.calls.filter(([e]) => e.route.startsWith('forgot')));
+      await vi.waitFor(() => expect(line()).toContain('"errorCode":"http_403"'));
+      expect(line()).not.toContain('someone@example.com');
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('logout revokes the session', async () => {
     const email = `logout-${crypto.randomUUID()}@example.com`;
     const { cookie } = await registerAndVerify(email);

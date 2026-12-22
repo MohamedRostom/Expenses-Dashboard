@@ -21,6 +21,14 @@ export async function forUser<T>(userId: string, work: () => Promise<T>): Promis
   }
 }
 
+/** A short code such as `23505`, `ECONNREFUSED` or `http_403`: safe to log, unlike a message, which
+ * can hold SQL or an address. Drizzle and nodemailer keep it on the error or its cause. */
+function errorCode(error: Error): string | undefined {
+  return [error, error.cause]
+    .map((e) => (e as { code?: unknown } | undefined)?.code)
+    .find((code): code is string => typeof code === 'string' && /^\w{1,32}$/.test(code));
+}
+
 /** Runs `work` without holding up the response. On Workers `waitUntil` keeps it alive once the
  * response is sent; on Node c.executionCtx throws (there is none), so it just runs detached.
  * A failure is logged, never its message, and never reaches the client. */
@@ -38,6 +46,7 @@ export function afterResponse(c: Context, label: string, work: () => Promise<unk
       status: 500,
       durationMs: 0,
       error: error.name,
+      errorCode: errorCode(error),
     };
     // Non-enumerable, as in middleware/request-logger.ts: for Sentry, not for the log line.
     Object.defineProperty(event, 'errorObject', { value: error });

@@ -32,7 +32,9 @@ export class ResendMailer implements Mailer {
       }),
     });
     if (!res.ok) {
-      throw new Error(`ResendMailer: send failed with status ${res.status}`);
+      throw Object.assign(new Error(`ResendMailer: send failed with status ${res.status}`), {
+        code: `http_${res.status}`,
+      });
     }
   }
 }

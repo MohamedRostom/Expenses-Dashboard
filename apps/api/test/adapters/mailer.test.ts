@@ -51,7 +51,9 @@ describe('ResendMailer', () => {
     globalThis.fetch = async () => new Response(null, { status: 500 });
     try {
       const mailer = new ResendMailer('key', 'noreply@desk.example.com');
-      await expect(mailer.send({ to: 'a@b.com', subject: 's', html: 'h' })).rejects.toThrow();
+      await expect(mailer.send({ to: 'a@b.com', subject: 's', html: 'h' })).rejects.toMatchObject({
+        code: 'http_500',
+      });
     } finally {
       globalThis.fetch = original;
     }
