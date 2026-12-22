@@ -234,7 +234,7 @@ async function confirmEmail(token: string) {
       code === 'validation_failed'
         ? 'That link has expired, was already used, or belongs to another account. Request a new one below.'
         : code === 'conflict'
-          ? 'Another account now uses that address. Enter a different one below.'
+          ? 'Another account now uses that address. Enter a different one.'
           : 'Something went wrong. Open the link again.';
   }
 }
