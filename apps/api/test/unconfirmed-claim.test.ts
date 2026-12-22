@@ -133,6 +133,7 @@ describe('unconfirmed accounts', () => {
     expect(notion[0]!.status).toBe('disconnected');
     expect(notion[0]!.accessTokenEnc).toHaveLength(0);
     expect(notion[0]!.refreshTokenEnc).toBeNull();
+    expect(notion[0]!.workspaceName).toBe('');
     const hook = await h.app.request(`/hooks/generic/${secret}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

@@ -31,7 +31,10 @@ describe('PrivacyView', () => {
   it('shows the heading, the test-version notice and the date', async () => {
     const el = await mountView();
     expect(el.querySelector('main.surface h1')?.textContent).toBe('Privacy policy');
-    expect(el.textContent).toContain('Last updated: 20 December 2026.');
+    expect(el.textContent).toContain('Last updated: 22 December 2026.');
+    expect(el.textContent).toContain(
+      'Desk sets cookies only to sign you in and keep you signed in, to protect your requests, and to remember for up to seven days that you signed up in this browser.',
+    );
     expect(el.textContent).toContain(
       'This is a test version of Desk. This policy has not been reviewed by a lawyer.',
     );

@@ -59,7 +59,8 @@ export async function claimUnverified(
   await deps.db.transaction(async (tx) => {
     await tx
       .update(notionConnections)
-      .set(disconnectedValues(deps.clock.now()))
+      // The workspace name belongs to whoever connected it, and GET /notion/connection shows it.
+      .set({ ...disconnectedValues(deps.clock.now()), workspaceName: '' })
       .where(eq(notionConnections.userId, userId));
     await tx.delete(connectedAccounts).where(eq(connectedAccounts.userId, userId));
     await tx.delete(captureTokens).where(eq(captureTokens.userId, userId));

@@ -1,13 +1,17 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { createApp, nextTick } from 'vue';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WidgetT } from '@desk/contracts';
 
 vi.mock('../api/widgets.js', () => ({ getWidgets: vi.fn() }));
 vi.mock('../api/client.js', () => ({
   apiFetch: vi.fn(async () => ({ sessions: [], currencies: [] })),
-  ApiError: class extends Error {},
+  ApiError: class extends Error {
+    constructor(public code = '') {
+      super();
+    }
+  },
 }));
 
 const place = (name: string, lat: number) => ({
@@ -377,5 +381,72 @@ describe('SettingsView sessions table spacing (finish review)', () => {
     expect(src).toMatch(
       /\.desk-settings-section :deep\(\.desk-data-table-wrap--board\) \{[^}]*padding-block-start: var\(--space-3\)/,
     );
+  });
+});
+
+describe('SettingsView email-change confirmation link', () => {
+  type Impl = (path: string) => Promise<unknown>;
+  const user = { id: 'u1', email: 'new@example.com', emailVerified: true };
+  let calls: string[];
+
+  async function open(confirm: Impl, url = '?confirm_email=tok#st-profile') {
+    const { apiFetch } = await import('../api/client.js');
+    vi.mocked(apiFetch).mockImplementation((async (path: string) => {
+      calls.push(path);
+      if (path === '/me/email/confirm') return confirm(path);
+      return { sessions: [], currencies: [] };
+    }) as never);
+    return mountSettings({}, url);
+  }
+
+  beforeEach(async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    calls = [];
+    vi.mocked((await import('../api/client.js')).apiFetch).mockClear();
+  });
+  afterEach(async () => {
+    vi.mocked((await import('../api/client.js')).apiFetch).mockImplementation(
+      (async () => ({ sessions: [], currencies: [] })) as never,
+    );
+  });
+
+  it('confirms the token, drops the query, updates the user and then loads the sessions', async () => {
+    const el = await open(async () => ({ user }));
+    await vi.waitFor(() => expect(el.textContent).toContain('Your email is now new@example.com.'));
+    await vi.waitFor(() => expect(calls).toContain('/me/sessions'));
+    const { apiFetch } = await import('../api/client.js');
+    expect(apiFetch).toHaveBeenCalledWith('/me/email/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ token: 'tok' }),
+    });
+    expect(calls.indexOf('/me/email/confirm')).toBeLessThan(calls.indexOf('/me/sessions'));
+    expect(lastRouter.currentRoute.value.query).toEqual({});
+    expect(lastRouter.currentRoute.value.hash).toBe('#st-profile');
+    const { useSessionStore } = await import('../stores/session.js');
+    expect(useSessionStore().user).toEqual(user);
+  });
+
+  it.each([
+    [
+      'validation_failed',
+      'That link has expired, was already used, or belongs to another account. Request a new one below.',
+    ],
+    ['conflict', 'Another account now uses that address.'],
+    ['internal', 'Something went wrong. Open the link again.'],
+  ])('explains a %s failure and still loads the sessions', async (code, message) => {
+    const { ApiError } = await import('../api/client.js');
+    const el = await open(async () => {
+      throw new (ApiError as unknown as new (c: string) => Error)(code);
+    });
+    await vi.waitFor(() =>
+      expect(el.querySelector('#st-profile [role="alert"]')?.textContent).toBe(message),
+    );
+    await vi.waitFor(() => expect(calls).toContain('/me/sessions'));
+  });
+
+  it('posts nothing without the parameter', async () => {
+    await open(async () => ({ user }), '#st-profile');
+    await vi.waitFor(() => expect(calls).toContain('/me/sessions'));
+    expect(calls).not.toContain('/me/email/confirm');
   });
 });
