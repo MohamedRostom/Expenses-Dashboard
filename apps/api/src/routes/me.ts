@@ -387,7 +387,13 @@ export function createMeRoutes(deps: MeRoutesDeps) {
     // Caught outside the transaction, so the rollback leaves the token unused.
     await db
       .transaction(async (tx) => {
-        await tx.update(emailTokens).set({ usedAt: new Date() }).where(eq(emailTokens.id, row.id));
+        // Checked again here: a takeover or a second click may have ended the token since the read.
+        const [used] = await tx
+          .update(emailTokens)
+          .set({ usedAt: new Date() })
+          .where(and(eq(emailTokens.id, row.id), isNull(emailTokens.usedAt)))
+          .returning({ id: emailTokens.id });
+        if (!used) throw new ApiError('validation_failed', 'Invalid or expired token', 400);
         const [u] = await tx
           .update(usersTable)
           .set({ email: newEmail, emailVerifiedAt: user.emailVerifiedAt ?? clock.now() })

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { eq, inArray, sql } from 'drizzle-orm';
 import {
   users as usersTable,
@@ -261,6 +261,30 @@ describe('me', () => {
     expect(me).toBeTruthy();
     const [row] = await h.db.select().from(emailTokens).where(eq(emailTokens.userId, me!.id));
     expect(row!.usedAt).toBeNull();
+  });
+
+  it('POST /me/email/confirm refuses a token that is removed while it is being confirmed', async () => {
+    const user = await h.asUser('me-email-gone-old@example.com');
+    const newEmail = 'me-email-gone-new@example.com';
+    await user.post('/me/email', { newEmail, password: 'test-password' });
+    const href = h.mailer.sent.find((m) => m.to === newEmail)!.html.match(/href="([^"]+)"/)![1]!;
+    const token = new URL(href).searchParams.get('confirm_email')!;
+
+    const real = h.db.transaction.bind(h.db);
+    const spy = vi.spyOn(h.db, 'transaction').mockImplementationOnce(async (...args) => {
+      await h.db.delete(emailTokens).where(eq(emailTokens.userId, user.userId));
+      return real(...args);
+    });
+    try {
+      const confirm = await user.post('/me/email/confirm', { token });
+      expect(confirm.status).toBe(400);
+      expect((await j(confirm)).error.code).toBe('validation_failed');
+    } finally {
+      spy.mockRestore();
+    }
+
+    const [me] = await h.db.select().from(usersTable).where(eq(usersTable.id, user.userId));
+    expect(me!.email).toBe('me-email-gone-old@example.com');
   });
 
   it('POST /me/email requires the correct password when one is set', async () => {

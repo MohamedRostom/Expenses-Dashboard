@@ -233,6 +233,34 @@ describe('password reset', () => {
 
       expect(res.status).toBe(200);
     });
+
+    it('never puts the old password back when it is replaced during the rehash', async () => {
+      const email = `rehash-race-${crypto.randomUUID()}@example.com`;
+      await registerAndVerify(email, 'original-password-123');
+      const real = passwordHasher.hash;
+      const stale = vi.spyOn(passwordHasher, 'needsRehash').mockReturnValueOnce(true);
+      const hash = vi.spyOn(passwordHasher, 'hash').mockImplementationOnce(async (given) => {
+        await h.db
+          .update(usersTable)
+          .set({ passwordHash: await real('brand-new-password-456') })
+          .where(eq(usersTable.email, email));
+        return real(given);
+      });
+      try {
+        await h.app.request('/auth/login', {
+          method: 'POST',
+          headers: withCsrf(),
+          body: JSON.stringify({ email, password: 'original-password-123' }),
+        });
+        expect(hash).toHaveBeenCalledTimes(1);
+      } finally {
+        stale.mockRestore();
+        hash.mockRestore();
+      }
+
+      const [user] = await h.db.select().from(usersTable).where(eq(usersTable.email, email));
+      expect(await passwordHasher.verify('brand-new-password-456', user!.passwordHash!)).toBe(true);
+    });
   });
 
   it('expired reset token returns a clear error', async () => {

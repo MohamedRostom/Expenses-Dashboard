@@ -919,12 +919,12 @@ describe('Notion token renewal and revoke', () => {
   }
 
   it.each([
-    ['success', null, true],
-    ['a 500', 'server_error', true],
-    ['a 401 without a refresh token', 'unauthorized', false],
+    ['success', null, true, 'disconnected'],
+    ['a 500', 'server_error', true, 'disconnected'],
+    ['a 401 without a refresh token', 'unauthorized', false, 'reconnect_needed'],
   ] as const)(
-    'a disconnect during a sync that ends in %s stays disconnected',
-    async (_label, failure, withRefresh) => {
+    'a disconnect during a sync that ends in %s stays disconnected and ends the sync loop',
+    async (_label, failure, withRefresh, answer) => {
       let held!: () => void;
       let release!: () => void;
       const isHeld = new Promise<void>((r) => (held = r));
@@ -943,7 +943,8 @@ describe('Notion token renewal and revoke', () => {
       await isHeld;
       await svc.disconnectConnection(id);
       release();
-      await sync;
+      // jobs/notion-sync.ts queues the next run on any other answer.
+      expect((await sync).status).toBe(answer);
 
       expect((await rowFor(id))!.status).toBe('disconnected');
     },

@@ -635,11 +635,17 @@ export function createNotionService(
       const lastError = notionFailure
         ? `Notion answered with an error (HTTP ${err.status}).`
         : 'An unexpected error stopped the sync.';
-      await db
+      const linked = await db
         .update(notionConnections)
         .set({ status: 'error', lastError, lastSyncAt: clock.now() })
-        .where(stillLinked(userId));
-      return { status: 'error', applied: 0, skipped: 0, conflicts: 0 };
+        .where(stillLinked(userId))
+        .returning({ userId: notionConnections.userId });
+      return {
+        status: linked.length ? 'error' : 'disconnected',
+        applied: 0,
+        skipped: 0,
+        conflicts: 0,
+      };
     }
   }
 
@@ -852,7 +858,7 @@ export function createNotionService(
         );
       }
 
-      await db
+      const linked = await db
         .update(notionConnections)
         .set({
           status: 'connected',
@@ -863,10 +869,11 @@ export function createNotionService(
           lastSyncAt: clock.now(),
           cursor: new Date(passStart.getTime() - CURSOR_OVERLAP_MS),
         })
-        .where(stillLinked(userId));
+        .where(stillLinked(userId))
+        .returning({ userId: notionConnections.userId });
 
       return {
-        status: 'connected' as const,
+        status: linked.length ? ('connected' as const) : ('disconnected' as const),
         applied,
         skipped: result.skipped.length + failed,
         conflicts: result.conflicts.length,
