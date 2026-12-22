@@ -432,7 +432,7 @@ describe('SettingsView email-change confirmation link', () => {
       'validation_failed',
       'That link has expired, was already used, or belongs to another account. Request a new one below.',
     ],
-    ['conflict', 'Another account now uses that address.'],
+    ['conflict', 'Another account now uses that address. Enter a different one below.'],
     ['internal', 'Something went wrong. Open the link again.'],
   ])('explains a %s failure and still loads the sessions', async (code, message) => {
     const { ApiError } = await import('../api/client.js');
