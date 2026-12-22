@@ -42,6 +42,8 @@ overrides:
   # vite >=8.3.0 <8.3.7: a network-exposed dev server permits remote code execution (GHSA-p4f5-76q4-ffq7, critical, 2026-12-17);
   # direct in apps/web and apps/landing, transitive via vitest and @vitejs/plugin-vue.
   'vite@>=8.3.0 <8.3.7': ~8.3.7
+  # parse5 <8.1.1 (GHSA-wp8c-jm64-5g84, high, 2026-12-22); transitive via jsdom (unit tests and the landing build).
+  'parse5@>=8.0.0 <8.1.1': ~8.1.1
 
 auditConfig:
   ignoreGhsas:
