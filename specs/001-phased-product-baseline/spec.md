@@ -393,8 +393,13 @@ Accounts and isolation (Phase 1)
   while signed in to that account; anywhere else it MUST ask for the account's password first
   (added 2026-12-20). A Google sign-in whose email matches a password account MUST be linked
   automatically only when Google reports the email as verified, otherwise refused with a message
-  to sign in with the password first. Users MUST be able to change their email through a link
-  sent to the new address, with a notice to the old one.
+  to sign in with the password first. When that account's address was never confirmed, Google
+  sign-in in the browser used to sign up, or while signed in to that account, MUST confirm the
+  address and keep the password and connections; anywhere else the address's owner takes the
+  account over: its data stays, and the password, sessions, capture webhook, Notion link and
+  connected accounts are removed (added 2026-12-22). Users MUST be able to change their email
+  through a link sent to the new address, with a notice to the old one; the link opens Settings,
+  needs a session of that account, and also confirms the address.
 - **FR-002**: System MUST keep every user's data invisible and inaccessible to every other user
   on every screen and every request, with no exceptions; a request for another user's resource
   MUST answer "not found", never "forbidden", so that existence is not revealed.
