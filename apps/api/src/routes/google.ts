@@ -8,8 +8,10 @@ import type { AppVariables } from '../app.js';
 import { ApiError } from '../lib/api-error.js';
 import { clientIp } from '../lib/client-ip.js';
 import { SESSION_COOKIE } from '../middleware/session.js';
+import { isSignupBrowser } from '../services/auth.js';
 import { seedDefaultCategories } from '../services/categories.js';
 import { claimUnverified, type ClaimDeps } from '../services/claim-account.js';
+import { readSignupCookie } from './auth.js';
 
 const CSRF_COOKIE = '__Host-desk_csrf';
 const OAUTH_STATE_COOKIE = 'desk_oauth_state';
@@ -191,16 +193,30 @@ export function createGoogleRoutes(deps: GoogleDeps) {
     let userId: string;
     if (existingUser) {
       userId = existingUser.id;
-      // Someone may have registered this address with a password without owning it.
+      // Someone may have registered this address with a password without owning it. A browser
+      // that shows it is the one that signed up keeps everything; any other takes the account over.
       if (!existingUser.emailVerifiedAt) {
-        await claimUnverified(deps, userId, async (tx) => {
+        const signedUpHere = await isSignupBrowser(deps, userId, {
+          sessionUserId: c.get('user')?.id ?? null,
+          signupToken: readSignupCookie(c),
+        });
+        const link = async (tx: Pick<typeof deps.db, 'insert'>, action: string) => {
           await tx
             .insert(oauthAccounts)
             .values({ userId, provider: 'google', providerSubject: sub, emailAtLink: email });
-          await tx
-            .insert(auditLog)
-            .values({ userId, actor: userId, action: 'google.claim', subject: userId });
-        });
+          await tx.insert(auditLog).values({ userId, actor: userId, action, subject: userId });
+        };
+        if (signedUpHere) {
+          await deps.db.transaction(async (tx) => {
+            await tx
+              .update(users)
+              .set({ emailVerifiedAt: deps.clock.now() })
+              .where(eq(users.id, userId));
+            await link(tx, 'verify');
+          });
+        } else {
+          await claimUnverified(deps, userId, (tx) => link(tx, 'google.claim'));
+        }
         await loginAs(c, deps.sessions, userId);
         return c.redirect(`${appOrigin}/`, 302);
       }

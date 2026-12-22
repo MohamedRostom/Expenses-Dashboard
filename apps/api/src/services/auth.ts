@@ -181,6 +181,23 @@ export type VerifyProof = {
   guardPassword: (email: string) => Promise<void>;
 };
 
+/** The browser alone shows it is the person who signed up: signed in to the account, or holding the
+ * cookie of the browser that signed up. */
+export async function isSignupBrowser(
+  deps: Pick<AuthDeps, 'db' | 'clock'>,
+  userId: string,
+  proof: Pick<VerifyProof, 'sessionUserId' | 'signupToken'>,
+): Promise<boolean> {
+  if (proof.sessionUserId === userId) return true;
+  if (!proof.signupToken) return false;
+  const [row] = await deps.db
+    .select()
+    .from(emailTokens)
+    .where(eq(emailTokens.tokenHash, await signupHash(userId, proof.signupToken)))
+    .limit(1);
+  return row?.purpose === 'signup' && row.expiresAt.getTime() >= deps.clock.now().getTime();
+}
+
 /** The link shows who owns the address; this shows whether they are also the person who signed up:
  * signed in to the account, in the browser that signed up, or able to give the password. */
 async function isWhoSignedUp(
@@ -189,17 +206,7 @@ async function isWhoSignedUp(
   proof: VerifyProof,
   password: string | undefined,
 ): Promise<boolean> {
-  if (proof.sessionUserId === user.id) return true;
-  if (proof.signupToken) {
-    const [row] = await deps.db
-      .select()
-      .from(emailTokens)
-      .where(eq(emailTokens.tokenHash, await signupHash(user.id, proof.signupToken)))
-      .limit(1);
-    if (row?.purpose === 'signup' && row.expiresAt.getTime() >= deps.clock.now().getTime()) {
-      return true;
-    }
-  }
+  if (await isSignupBrowser(deps, user.id, proof)) return true;
   if (password === undefined) return false;
   await proof.guardPassword(user.email);
   return user.passwordHash !== null && deps.hasher.verify(password, user.passwordHash);

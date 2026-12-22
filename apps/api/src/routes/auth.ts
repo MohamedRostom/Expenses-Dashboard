@@ -75,7 +75,7 @@ async function guardPassword(
   await guard(deps, `login:ip:${clientIp(c) ?? 'unknown'}`, 100, HOUR);
 }
 
-function readSignupCookie(c: Context<{ Variables: AppVariables }>): string | null {
+export function readSignupCookie(c: Context<{ Variables: AppVariables }>): string | null {
   const value = getCookie(c, SIGNUP_COOKIE);
   return value && auth.isToken(value) ? value : null;
 }
