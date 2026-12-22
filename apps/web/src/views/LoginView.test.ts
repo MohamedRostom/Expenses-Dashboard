@@ -170,6 +170,12 @@ describe('LoginView error copy', () => {
     expect(wrong).not.toContain('Sign in required');
   });
 
+  it('asks for a valid address and a password on a 400', async () => {
+    const text = await failWith(400, 'validation_failed');
+    expect(text).toContain('Check your email and password');
+    expect(text).toContain('Enter a valid email address and your password.');
+  });
+
   it('renders exactly one main landmark', async () => {
     const el = document.createElement('div');
     document.body.appendChild(el);

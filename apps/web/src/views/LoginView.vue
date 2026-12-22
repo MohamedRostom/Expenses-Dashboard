@@ -14,6 +14,10 @@ const formEl = ref<HTMLFormElement | null>(null);
 
 // Sign-in's own wording per cause; the API answers a bad password with `unauthenticated`.
 const causeMessages = {
+  validation_failed: {
+    title: 'Check your email and password',
+    description: 'Enter a valid email address and your password.',
+  },
   unauthenticated: {
     title: 'Wrong email or password',
     description: 'Check both and try again.',

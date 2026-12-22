@@ -5,6 +5,7 @@ import { sessions as sessionsTable, users as usersTable } from '@desk/db';
 import { startHarness, type Harness } from './harness.js';
 import { SESSION_COOKIE } from '../src/middleware/session.js';
 import { passwordHasher } from '../src/adapters/password.js';
+import { hashUserId, logger, type LogEvent } from '../src/adapters/logger.js';
 
 // T030: failing-first tests for /auth/register, /auth/verify, /auth/login, /auth/logout.
 
@@ -12,7 +13,8 @@ describe('auth', () => {
   let h: Harness;
 
   beforeAll(async () => {
-    h = await startHarness();
+    // One file, one address: more sign-ups than the default hourly limit.
+    h = await startHarness(undefined, { registerIpLimitPerHour: 100 });
   }, 120_000);
 
   afterAll(async () => {
@@ -365,6 +367,82 @@ describe('auth', () => {
     expect(last!.status).toBe(429);
     const body = (await last!.json()) as { error: { message: string } };
     expect(body.error.message).toBe('Too many attempts');
+  });
+
+  it('an empty password is refused with 400', async () => {
+    const email = await registerUnverified('empty-password');
+    for (const address of [email, `other-${crypto.randomUUID()}@example.com`]) {
+      const res = await postWith(undefined, '/auth/login', { email: address, password: '' });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+        'validation_failed',
+      );
+    }
+
+    const msg = h.mailer.sent.find((m) => m.to === email)!;
+    const token = new URL(msg.html.match(/href="([^"]+)"/)![1]!).searchParams.get('token')!;
+    const empty = await postWith(undefined, '/auth/verify', { token, password: '' });
+    expect(empty.status).toBe(400);
+    const right = { token, password: 'a-good-long-password' };
+    expect((await postWith(undefined, '/auth/verify', right)).status).toBe(200);
+  });
+
+  it('logs a failed account mail once, without the address or the raw id', async () => {
+    const userId = async (email: string) => {
+      const [row] = await h.db.select().from(usersTable).where(eq(usersTable.email, email));
+      return row!.id;
+    };
+    const failing = async (
+      route: string,
+      email: string,
+      send: () => Promise<Response> | Response,
+    ) => {
+      const log = vi.spyOn(logger, 'log');
+      try {
+        h.mailer.failNextSend = true;
+        expect((await send()).status).toBe(202);
+        const events = log.mock.calls
+          .map(([event]) => event as LogEvent)
+          .filter((event) => event.route === route);
+        expect(events).toHaveLength(1);
+        const [event] = events;
+        const id = await userId(email);
+        expect(event).toMatchObject({
+          status: 500,
+          durationMs: 0,
+          hashedUserId: await hashUserId(id),
+          error: 'Error',
+        });
+        const original = Object.getOwnPropertyDescriptor(event, 'errorObject');
+        expect(original?.enumerable).toBe(false);
+        expect((original?.value as Error).message).toContain('simulated send failure');
+        const line = JSON.stringify(event);
+        for (const secret of [email, id, 'simulated send failure']) {
+          expect(line).not.toContain(secret);
+        }
+      } finally {
+        log.mockRestore();
+      }
+    };
+
+    const created = `log-new-${crypto.randomUUID()}@example.com`;
+    await failing('register: verify mail', created, () => register(created));
+
+    const email = await registerUnverified('log-mail');
+    await failing('register: verify mail', email, () => register(email));
+
+    // Signed in as someone else: the line names the account the mail is for.
+    const { sessionToken } = await h.asUser(`log-other-${crypto.randomUUID()}@example.com`);
+    await failing('resend: verify mail', email, () =>
+      h.app.request('/auth/verify/resend', {
+        method: 'POST',
+        headers: withCsrf(`${SESSION_COOKIE}=${sessionToken}`),
+        body: JSON.stringify({ email }),
+      }),
+    );
+    await failing('forgot: reset mail', email, () =>
+      postWith(undefined, '/auth/password/forgot', { email }),
+    );
   });
 
   it('logout revokes the session', async () => {

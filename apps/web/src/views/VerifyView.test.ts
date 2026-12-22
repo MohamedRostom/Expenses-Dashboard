@@ -108,6 +108,15 @@ describe('VerifyView', () => {
     );
   });
 
+  it('says the password field is empty on a 400 validation_failed', async () => {
+    const { el } = await mountPasswordStep(err(400, 'validation_failed'));
+    await submit(el, '');
+    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')).not.toBeNull());
+    const alert = el.querySelector('[role="alert"]')!.textContent;
+    expect(alert).toContain('Enter your password');
+    expect(alert).toContain('The password field is empty.');
+  });
+
   it('says "Too many attempts" on a 429', async () => {
     const { el } = await mountPasswordStep(err(429, 'rate_limited'));
     await submit(el);

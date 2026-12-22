@@ -10,6 +10,8 @@ export type RequestLoggerVariables = {
   /** Set by middleware/errors.ts on an unhandled error, so this middleware can pass the real
    * exception (not a synthetic one) on to a Sentry-reporting Logger. */
   lastError?: Error;
+  /** This app's logger, for work that outlives the request (lib/after-response.ts). */
+  logger?: Logger;
 };
 
 /**
@@ -23,6 +25,7 @@ export function requestLogger(
     const start = Date.now();
     const requestId = crypto.randomUUID();
     c.set('requestId', requestId);
+    c.set('logger', logger);
     await next();
     const userId = c.get('user')?.id;
     const event: Record<string, unknown> = {

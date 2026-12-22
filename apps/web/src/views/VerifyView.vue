@@ -19,6 +19,10 @@ const submitting = ref(false);
 const errorCode = ref('');
 const formEl = ref<HTMLFormElement | null>(null);
 const causeMessages = {
+  validation_failed: {
+    title: 'Enter your password',
+    description: 'The password field is empty.',
+  },
   unauthenticated: {
     title: 'Wrong password',
     description: 'Check it and try again, or reset it.',

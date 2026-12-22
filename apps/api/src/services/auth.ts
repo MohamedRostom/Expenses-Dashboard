@@ -1,10 +1,11 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { users } from '@desk/db';
 import { emailTokens, auditLog, users as usersTable } from '@desk/db';
 import type { PasswordHasher } from '../adapters/password.js';
 import type { Session } from '../adapters/session-store.js';
 import type { Mailer } from '../adapters/mailer.js';
 import type { BreachChecker } from '../adapters/breach-checker.js';
+import { forUser } from '../lib/after-response.js';
 import { ApiError } from '../lib/api-error.js';
 import { verifyMail } from '../mail/verify.js';
 import { resetMail } from '../mail/reset.js';
@@ -78,9 +79,10 @@ export async function register(
     // Always 202 — do not reveal that the email already has an account. FR-001: an unconfirmed one
     // gets its link again. This browser's cookie is not recorded for it: only the browser that set
     // the account's password counts as the one that signed up.
-    return async () => {
-      if (!existing.emailVerifiedAt) await sendVerifyMail(deps, existing);
-    };
+    return () =>
+      forUser(existing.id, async () => {
+        if (!existing.emailVerifiedAt) await sendVerifyMail(deps, existing);
+      });
   }
 
   const [user] = await deps.db
@@ -101,15 +103,16 @@ export async function register(
     tokenHash: await signupHash(user.id, signupToken),
     expiresAt: new Date(deps.clock.now().getTime() + UNVERIFIED_GRACE_MS),
   });
-  return async () => {
-    await writeAudit(deps, {
-      userId: user.id,
-      actor: user.id,
-      action: 'register',
-      subject: user.id,
+  return () =>
+    forUser(user.id, async () => {
+      await writeAudit(deps, {
+        userId: user.id,
+        actor: user.id,
+        action: 'register',
+        subject: user.id,
+      });
+      await sendVerifyMail(deps, user);
     });
-    await sendVerifyMail(deps, user);
-  };
 }
 
 /** Hashed with the account id: one browser keeps one cookie for every account it signs up. */
@@ -245,7 +248,8 @@ export async function login(
     throw new ApiError('unauthenticated', 'Invalid email or password', 401);
   }
 
-  const ok = await deps.hasher.verify(input.password, user.passwordHash);
+  const checkedHash = user.passwordHash;
+  const ok = await deps.hasher.verify(input.password, checkedHash);
   if (!ok) {
     throw new ApiError('unauthenticated', 'Invalid email or password', 401);
   }
@@ -260,15 +264,30 @@ export async function login(
     throw new ApiError('email_unverified', 'Confirm your email before signing in', 403);
   }
 
-  if (deps.hasher.needsRehash(user.passwordHash)) {
+  const { token: sessionToken } = await createSessionFor(deps, user.id, meta);
+
+  // The password is checked again once the session exists.
+  const [current] = await deps.db
+    .select({ passwordHash: usersTable.passwordHash })
+    .from(usersTable)
+    .where(eq(usersTable.id, user.id));
+  const currentHash = current?.passwordHash;
+  if (
+    currentHash !== checkedHash &&
+    !(currentHash && (await deps.hasher.verify(input.password, currentHash)))
+  ) {
+    await deps.sessions.revoke(await hashToken(sessionToken));
+    throw new ApiError('unauthenticated', 'Invalid email or password', 401);
+  }
+
+  if (deps.hasher.needsRehash(checkedHash)) {
     const rehashed = await deps.hasher.hash(input.password);
     await deps.db
       .update(usersTable)
       .set({ passwordHash: rehashed })
-      .where(eq(usersTable.id, user.id));
+      .where(and(eq(usersTable.id, user.id), eq(usersTable.passwordHash, checkedHash)));
   }
 
-  const { token: sessionToken } = await createSessionFor(deps, user.id, meta);
   await writeAudit(deps, { userId: user.id, actor: user.id, action: 'login', subject: user.id });
   return { user, sessionToken };
 }
@@ -296,7 +315,7 @@ export async function resendVerification(deps: AuthDeps, input: { email: string 
     .where(eq(usersTable.email, input.email))
     .limit(1);
   if (!user || user.emailVerifiedAt) return;
-  await sendVerifyMail(deps, user);
+  await forUser(user.id, () => sendVerifyMail(deps, user));
 }
 
 export async function forgotPassword(deps: AuthDeps, input: { email: string }): Promise<void> {
@@ -307,23 +326,25 @@ export async function forgotPassword(deps: AuthDeps, input: { email: string }): 
     .limit(1);
   if (!user) return; // always 202, no enumeration
 
-  const token = newToken();
-  const tokenHash = await hashToken(token);
-  const now = deps.clock.now();
-  await deps.db.insert(emailTokens).values({
-    userId: user.id,
-    purpose: 'reset',
-    tokenHash,
-    expiresAt: new Date(now.getTime() + RESET_TOKEN_TTL_MS),
-  });
-  const link = `${deps.appOrigin}/reset?token=${encodeURIComponent(token)}`;
-  const mail = resetMail(link);
-  await deps.mailer.send({ to: user.email, subject: mail.subject, html: mail.html });
-  await writeAudit(deps, {
-    userId: user.id,
-    actor: user.id,
-    action: 'password.forgot',
-    subject: user.id,
+  await forUser(user.id, async () => {
+    const token = newToken();
+    const tokenHash = await hashToken(token);
+    const now = deps.clock.now();
+    await deps.db.insert(emailTokens).values({
+      userId: user.id,
+      purpose: 'reset',
+      tokenHash,
+      expiresAt: new Date(now.getTime() + RESET_TOKEN_TTL_MS),
+    });
+    const link = `${deps.appOrigin}/reset?token=${encodeURIComponent(token)}`;
+    const mail = resetMail(link);
+    await deps.mailer.send({ to: user.email, subject: mail.subject, html: mail.html });
+    await writeAudit(deps, {
+      userId: user.id,
+      actor: user.id,
+      action: 'password.forgot',
+      subject: user.id,
+    });
   });
 }
 
