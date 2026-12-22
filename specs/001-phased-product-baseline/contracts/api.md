@@ -19,18 +19,18 @@ Errors: `{ error: { code: string, message: string, details?: object } }` with co
 
 | Method | Path | Body / Query | Response | Notes |
 |--------|------|--------------|----------|-------|
-| POST | `/auth/register` | `{ email, password, defaultCurrency, timeZone }` | 202 `{}` | Always 202 (no account enumeration); sends verify mail; rate limited per IP and email |
-| POST | `/auth/verify` | `{ token }` | 200 `{ user }` + session cookie | Single use, 24 h |
-| POST | `/auth/login` | `{ email, password }` | 200 `{ user }` + session cookie | Rotates session; 401 `invalid_credentials`; rate limited |
+| POST | `/auth/register` | `{ email, password, defaultCurrency, timeZone }` | 202 `{}` | Always 202 (no account enumeration); sends verify mail after answering, again when the address is registered but unconfirmed; sets the 7-day `__Host-desk_signup` cookie, known address or not; rate limited per IP and email |
+| POST | `/auth/verify` | `{ token, password? }` | 200 `{ user }` + session cookie | Single use, 24 h. Needs the sign-up cookie, a session of that account, or the password; otherwise 401 `unauthenticated` and the link stays usable. Password attempts share the sign-in limits |
+| POST | `/auth/login` | `{ email, password }` | 200 `{ user }` + session cookie | Rotates session; 400 `validation_failed` for an empty password, 401 `unauthenticated` for a wrong one; rate limited |
 | POST | `/auth/logout` | | 204 | Revokes current session |
 | GET | `/auth/google/start` | | 302 to Google | PKCE + state in a short-lived cookie |
-| GET | `/auth/google/callback` | `?code&state` | 302 to `/` | Links or creates user; verified email only |
-| POST | `/auth/password/forgot` | `{ email }` | 202 `{}` | Always 202; reset mail, 20 min token |
-| POST | `/auth/password/reset` | `{ token, password }` | 204 | Single use; revokes all other sessions |
+| GET | `/auth/google/callback` | `?code&state` | 302 to `/` | Links or creates user; verified email only. An account whose address was never confirmed is linked and confirmed as it is with the sign-up cookie or a session of that account, and taken over otherwise |
+| POST | `/auth/password/forgot` | `{ email }` | 202 `{}` | Always 202, answered before the reset mail is sent (20 min token) |
+| POST | `/auth/password/reset` | `{ token, password }` | 204 | Single use; revokes every session. On an account whose address was never confirmed it also confirms the address and disconnects Notion, connected accounts and capture URLs; the data stays |
 | GET | `/me` | | `{ user: { id, email, defaultCurrency, theme, timeZone, onboardingCompletedAt, createdAt } }` | |
 | PATCH | `/me` | `{ theme?, defaultCurrency?, timeZone?, onboardingCompletedAt? }` | 200 `{ user, job? }` | Currency change enqueues `currency.change`, returns job id |
 | POST | `/me/email` | `{ newEmail, password? }` | 202 `{}` | Sends a confirmation link to the new address and a notice to the old; rate limited |
-| POST | `/me/email/confirm` | `{ token }` | 200 `{ user }` | Single use, 24 h; updates email, revokes other sessions |
+| POST | `/me/email/confirm` | `{ token }` | 200 `{ user }` | Single use, 24 h; updates and confirms the email, revokes other sessions; 409 `conflict` when another account took the address in the meantime. The mail links to `/settings?confirm_email=<token>` |
 | DELETE | `/me/password` | | 204 | Allowed only while a Google link exists; otherwise 409 `conflict` |
 | DELETE | `/me/oauth/:provider` | | 204 | Allowed only while a password exists; otherwise 409 `conflict` |
 | GET | `/me/sessions` | | `{ sessions: [{ id, current, lastSeenAt, userAgent }] }` | |

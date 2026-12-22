@@ -47,14 +47,19 @@ export const RegisterRequest = z.object({
 });
 export type RegisterRequestT = z.infer<typeof RegisterRequest>;
 
-export const VerifyRequest = z.object({ token: z.string() });
+/** `password` is needed only when the link is opened in a browser that neither signed up nor is
+ * signed in to the account; without it the API answers 401 and the link stays usable. */
+export const VerifyRequest = z.object({
+  token: z.string(),
+  password: z.string().min(1).optional(),
+});
 export type VerifyRequestT = z.infer<typeof VerifyRequest>;
 export const VerifyResponse = z.object({ user: UserResponse });
 export type VerifyResponseT = z.infer<typeof VerifyResponse>;
 
 export const LoginRequest = z.object({
   email: z.string().email().toLowerCase().trim(),
-  password: z.string(),
+  password: z.string().min(1),
 });
 export type LoginRequestT = z.infer<typeof LoginRequest>;
 export const LoginResponse = z.object({ user: UserResponse });

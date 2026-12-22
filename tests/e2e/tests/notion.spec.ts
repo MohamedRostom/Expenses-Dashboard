@@ -296,8 +296,8 @@ test.describe('Notion late rows (BUG-009)', () => {
     await page.waitForTimeout(11_000);
     const [second] = await syncNow();
     expect(second.ok()).toBe(true);
-    // A debounced call returns applied 0, so this also proves the sync ran.
-    expect((await second.json()).applied).toBeGreaterThanOrEqual(1);
+    // Not `applied`: the background sync queued on connect may import the row first. Without a sync
+    // after the edit the row never shows below.
 
     await page.goto('/');
     await expect(page.getByText(description).first()).toBeVisible();

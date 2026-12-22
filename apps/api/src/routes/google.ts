@@ -2,14 +2,16 @@ import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createLocalJWKSet, jwtVerify, type JSONWebKeySet } from 'jose';
 import { and, eq } from 'drizzle-orm';
-import type { Db } from '@desk/db';
-import { oauthAccounts, users } from '@desk/db';
+import { auditLog, oauthAccounts, users } from '@desk/db';
 import type { SessionStore } from '../adapters/session-store.js';
-import type { AppVariables, Clock } from '../app.js';
+import type { AppVariables } from '../app.js';
 import { ApiError } from '../lib/api-error.js';
 import { clientIp } from '../lib/client-ip.js';
 import { SESSION_COOKIE } from '../middleware/session.js';
+import { isSignupBrowser } from '../services/auth.js';
 import { seedDefaultCategories } from '../services/categories.js';
+import { claimUnverified, type ClaimDeps } from '../services/claim-account.js';
+import { readSignupCookie } from './auth.js';
 
 const CSRF_COOKIE = '__Host-desk_csrf';
 const OAUTH_STATE_COOKIE = 'desk_oauth_state';
@@ -17,12 +19,7 @@ const OAUTH_STATE_MAX_AGE_S = 600;
 
 export type GoogleConfig = { clientId: string; clientSecret: string; appOrigin: string };
 
-type GoogleDeps = {
-  db: Db;
-  sessions: SessionStore;
-  clock: Clock;
-  google: GoogleConfig;
-};
+type GoogleDeps = ClaimDeps & { google: GoogleConfig };
 
 type Discovery = {
   issuer: string;
@@ -196,6 +193,33 @@ export function createGoogleRoutes(deps: GoogleDeps) {
     let userId: string;
     if (existingUser) {
       userId = existingUser.id;
+      // Someone may have registered this address with a password without owning it. A browser
+      // that shows it is the one that signed up keeps everything; any other takes the account over.
+      if (!existingUser.emailVerifiedAt) {
+        const signedUpHere = await isSignupBrowser(deps, userId, {
+          sessionUserId: c.get('user')?.id ?? null,
+          signupToken: readSignupCookie(c),
+        });
+        const link = async (tx: Pick<typeof deps.db, 'insert'>, action: string) => {
+          await tx
+            .insert(oauthAccounts)
+            .values({ userId, provider: 'google', providerSubject: sub, emailAtLink: email });
+          await tx.insert(auditLog).values({ userId, actor: userId, action, subject: userId });
+        };
+        if (signedUpHere) {
+          await deps.db.transaction(async (tx) => {
+            await tx
+              .update(users)
+              .set({ emailVerifiedAt: deps.clock.now() })
+              .where(eq(users.id, userId));
+            await link(tx, 'verify');
+          });
+        } else {
+          await claimUnverified(deps, userId, (tx) => link(tx, 'google.claim'));
+        }
+        await loginAs(c, deps.sessions, userId);
+        return c.redirect(`${appOrigin}/`, 302);
+      }
     } else {
       const [created] = await deps.db
         .insert(users)

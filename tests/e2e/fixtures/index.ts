@@ -35,6 +35,9 @@ export async function signUpAndVerify(
   await page.getByLabel(/email/i).fill(email);
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole('button', { name: /sign up|register|create account/i }).click();
+  // The mail can arrive before the response, and the response carries the cookie that lets the link
+  // confirm in this browser without the password.
+  await expect(page.getByText(/check your email/i)).toBeVisible();
 
   const verifyUrl = await pollForVerifyLink(email);
   await page.goto(verifyUrl);

@@ -32,6 +32,7 @@ import { createFeedbackRoutes } from './routes/feedback.js';
 import { createWidgetsRoutes } from './routes/widgets.js';
 import { createPlacesRoutes } from './routes/places.js';
 import { createStocksRoutes } from './routes/stocks.js';
+import type { ClaimDeps } from './services/claim-account.js';
 import { createPlacesService } from './services/places.js';
 import type { WeatherSource } from '@desk/connectors/open-meteo';
 import type { StockSource } from '@desk/connectors/stocks';
@@ -240,17 +241,17 @@ export function createApp(deps: AppDeps) {
     allowPrivateHosts: deps.standardsAllowPrivateHosts ?? false,
   });
 
-  app.route('/auth', authRoutes(deps));
+  const claimDeps: ClaimDeps = {
+    db: deps.db,
+    sessions: deps.sessions,
+    clock: deps.clock,
+    connections: connectionsService,
+    // Lazy: notionService is built further down.
+    revokeNotion: (userId) => notionService?.revokeAtNotion(userId) ?? Promise.resolve(),
+  };
+  app.route('/auth', authRoutes(deps, claimDeps));
   if (deps.google) {
-    app.route(
-      '/auth/google',
-      createGoogleRoutes({
-        db: deps.db,
-        sessions: deps.sessions,
-        clock: deps.clock,
-        google: deps.google,
-      }),
-    );
+    app.route('/auth/google', createGoogleRoutes({ ...claimDeps, google: deps.google }));
   }
 
   app.route(

@@ -53,6 +53,9 @@ database — stop.
 - Registrar: **[Rostom to fill in]**. Point the app's custom domain (also a placeholder —
   ADR-0002 item 1, product name, is still open, so no domain is chosen yet) at the Cloudflare
   Pages project (`desk-web`) and the API worker's route.
+- Before flipping, add `https://<custom domain>/auth/google/callback` to the Google sign-in client's
+  redirect URIs and the domain to the consent screen's authorised domains. Until then "Continue with
+  Google" fails on the new domain. Keep the `ros-desk-production.fly.dev` URI for a rollback.
 - Cloudflare gives free TLS on the custom domain automatically once DNS resolves through it —
   no manual cert step.
 - The cut-over is done when DNS has propagated and `smoke-custom-domain` in `deploy-cf.yml` has

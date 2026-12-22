@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { content } from '../content';
-import { PROVIDER_PRIVACY_TEXT, WEATHER_PRIVACY_TEXT } from '@desk/contracts';
+import { GENERAL_PRIVACY_TEXT, PROVIDER_PRIVACY_TEXT, WEATHER_PRIVACY_TEXT } from '@desk/contracts';
 
 const PROVIDER_LABEL: Record<keyof typeof PROVIDER_PRIVACY_TEXT, string> = {
   google: 'Google',
@@ -22,23 +21,18 @@ const providers = Object.entries(PROVIDER_PRIVACY_TEXT) as [
     <p>Last updated: placeholder date.</p>
 
     <h2>What we collect</h2>
-    <p>
-      Account details (email, password hash), the expense data you enter, and, if you connect them,
-      data from Notion or a webhook you configure. {{ content.productName }} does not sell your data
-      or use it for advertising.
-    </p>
+    <p>{{ GENERAL_PRIVACY_TEXT.collect }}</p>
 
     <h2>How we use it</h2>
-    <p>
-      To run the service: show your expenses, convert currencies, and sync to Notion if you ask.
-    </p>
+    <p>{{ GENERAL_PRIVACY_TEXT.use }}</p>
 
-    <h2>Third parties</h2>
-    <p>
-      Exchange rates from frankfurter.app (ECB). Open-Meteo for weather, sunrise and place search
-      (see below). Notion, only if you connect it. No analytics or ad tracking is enabled by
-      default.
-    </p>
+    <h2>Google user data</h2>
+    <p>{{ GENERAL_PRIVACY_TEXT.google }}</p>
+
+    <h2>Who else handles your data</h2>
+    <ul>
+      <li v-for="line in GENERAL_PRIVACY_TEXT.thirdParties" :key="line">{{ line }}</li>
+    </ul>
 
     <h2>Mail and calendar panels, per provider</h2>
     <p>
@@ -60,11 +54,14 @@ const providers = Object.entries(PROVIDER_PRIVACY_TEXT) as [
     <p>{{ WEATHER_PRIVACY_TEXT.storage }}</p>
     <p>{{ WEATHER_PRIVACY_TEXT.attribution }}</p>
 
+    <h2>How long we keep it</h2>
+    <p>{{ GENERAL_PRIVACY_TEXT.retention }}</p>
+
     <h2>Your rights</h2>
-    <p>Export or delete your account and data at any time from account settings.</p>
+    <p>{{ GENERAL_PRIVACY_TEXT.rights }}</p>
 
     <h2>Contact</h2>
-    <p>Open an issue on the project's GitHub repository.</p>
+    <p>{{ GENERAL_PRIVACY_TEXT.contact }}</p>
 
     <router-link to="/">Back home</router-link>
   </main>

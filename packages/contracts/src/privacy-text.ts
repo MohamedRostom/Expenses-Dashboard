@@ -86,3 +86,39 @@ export const WEATHER_PRIVACY_TEXT = {
 };
 
 export type WeatherPrivacyText = typeof WEATHER_PRIVACY_TEXT;
+
+/** Policy text that applies to the whole service, rendered by `apps/web/src/views/PrivacyView.vue`
+ * (the public /privacy page Google's consent screen links to) and `apps/landing/src/pages/privacy.vue`. */
+export const GENERAL_PRIVACY_TEXT = {
+  collect:
+    'Your email address, a hash of your password, and your Google account ID if you sign in with ' +
+    'Google. The expenses, categories and budgets you enter, and any feedback you send. The IP ' +
+    'address, browser and time of each sign-in, to keep your account secure. Data from services ' +
+    'you choose to connect, described below.' +
+    ' Desk sets cookies only to sign you in and keep you signed in, to protect your requests, and to remember for up to seven days that you signed up in this browser.',
+  use:
+    'To run the service: show your expenses, convert currencies, and sync with Notion or show ' +
+    'your mail and calendar if you ask. Desk does not sell your data, use it for advertising, or ' +
+    'run analytics on it.',
+  google:
+    "Desk's use and transfer of information received from Google APIs follows the Google API " +
+    'Services User Data Policy, including the Limited Use requirements.',
+  thirdParties: [
+    'Fly.io hosts the app and Neon hosts the database, so your data is stored with them.',
+    'Resend delivers account emails, such as the one that confirms your address.',
+    'Have I Been Pwned receives the first five characters of a hash of a new password, to check ' +
+      'it against known leaks. It never receives the password.',
+    'Notion, only if you connect it.',
+    'Exchange rates (frankfurter.dev, from the European Central Bank), weather (Open-Meteo) and ' +
+      'share prices (EODHD) are fetched without sending your account details. What you type when ' +
+      'you search for a place or a company goes to Open-Meteo or EODHD.',
+  ],
+  retention:
+    'Your data is kept until you delete it or your account. Deleting your account removes it from ' +
+    'the live database straight away. Database backups can hold deleted data for up to 30 days, ' +
+    'and a pseudonymised security log is kept for up to 12 months.',
+  rights: 'Export your data or delete your account at any time in Settings.',
+  contact: "Questions or requests: open an issue on the project's GitHub repository.",
+};
+
+export type GeneralPrivacyText = typeof GENERAL_PRIVACY_TEXT;

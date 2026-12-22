@@ -89,6 +89,38 @@ describe('LoginView', () => {
   });
 });
 
+describe('LoginView focus', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  it('puts focus back on the password field after a refused sign-in', async () => {
+    const body = JSON.stringify({ error: { code: 'unauthenticated', message: 'x' } });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 401 })));
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:p(.*)*', component: LoginView }],
+    });
+    await router.push('/login');
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const app = createApp(LoginView).use(pinia).use(router);
+    app.mount(el);
+    await nextTick();
+
+    el.querySelector<HTMLButtonElement>('button[type="submit"]')!.focus();
+    el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(el.querySelector('input[type="password"]')),
+    );
+    app.unmount();
+  });
+});
+
 describe('LoginView error copy', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -136,6 +168,12 @@ describe('LoginView error copy', () => {
     expect(unverified).toContain('Confirm your email');
     expect(new Set([wrong, limited, unverified, other]).size).toBe(4);
     expect(wrong).not.toContain('Sign in required');
+  });
+
+  it('asks for a valid address and a password on a 400', async () => {
+    const text = await failWith(400, 'validation_failed');
+    expect(text).toContain('Check your email and password');
+    expect(text).toContain('Enter a valid email address and your password.');
   });
 
   it('renders exactly one main landmark', async () => {

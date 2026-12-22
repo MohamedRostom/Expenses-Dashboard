@@ -14,6 +14,7 @@ import {
 } from '@desk/ui';
 import type { BoardColumn } from '@desk/ui';
 import type {
+  ConfirmEmailResponseT,
   JobResponseT,
   PatchMeResponseT,
   SessionSummaryT,
@@ -215,9 +216,35 @@ async function signOut() {
   await router.replace('/login');
 }
 
+// The email-change mail links here; the token leaves the address bar before it is posted.
+async function confirmEmail(token: string) {
+  const query = { ...route.query };
+  delete query.confirm_email;
+  await router.replace({ query, hash: route.hash });
+  try {
+    const res = await apiFetch<ConfirmEmailResponseT>('/me/email/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
+    session.user = res.user as typeof session.user;
+    emailNotice.value = `Your email is now ${res.user.email}.`;
+  } catch (err) {
+    const code = err instanceof ApiError ? err.code : '';
+    emailError.value =
+      code === 'validation_failed'
+        ? 'That link has expired, was already used, or belongs to another account. Request a new one below.'
+        : code === 'conflict'
+          ? 'Another account now uses that address. Enter a different one.'
+          : 'Something went wrong. Open the link again.';
+  }
+}
+
 onMounted(() => {
   selectFromHash();
-  void loadSessions();
+  const token = route.query.confirm_email;
+  // Sessions load after the confirm settles: confirming signs out the other sessions.
+  if (typeof token === 'string' && token) void confirmEmail(token).then(loadSessions);
+  else void loadSessions();
   widgetsStore.load().catch(() => {});
 });
 onBeforeUnmount(() => {

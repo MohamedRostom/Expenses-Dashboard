@@ -182,6 +182,8 @@ test('unverified sign-up can sign in; Settings flags it and resend + verify clea
   await page.getByLabel(/email/i).fill(email);
   await page.getByLabel(/password/i).fill(PASSWORD);
   await page.getByRole('button', { name: /sign up|register|create account/i }).click();
+  // Without this the sign-in below can reach the API before the account exists.
+  await expect(page.getByText(/check your email/i)).toBeVisible();
 
   await page.goto('/login');
   await page.getByLabel(/email/i).fill(email);
@@ -208,4 +210,71 @@ test('unverified sign-up can sign in; Settings flags it and resend + verify clea
   await expect(page).not.toHaveURL(/\/verify/);
   await page.goto('/settings');
   await expect(page.getByText('Unverified', { exact: true })).toHaveCount(0);
+});
+
+test('a verification link opened in another browser asks for the password', async ({
+  page,
+  browser,
+}) => {
+  const email = uniqueEmail('other-browser');
+  await page.goto('/register');
+  await page.getByLabel(/email/i).fill(email);
+  await page.getByLabel(/password/i).fill(PASSWORD);
+  await page.getByRole('button', { name: /sign up/i }).click();
+  await expect(page.getByText(/check your email/i)).toBeVisible();
+  const verifyUrl = await readLinkFromMailpit(
+    email,
+    /https?:\/\/[^\s"'<>]*\/verify\?token=[^\s"'<>]*/,
+  );
+
+  const context = await browser.newContext();
+  const page2 = await context.newPage();
+  await page2.goto(pathOf(verifyUrl));
+  await expect(page2.getByRole('button', { name: 'Confirm email' })).toBeVisible();
+  await axeCheck(page2);
+  await page2.getByLabel('Password').fill('not-the-password-1');
+  await page2.getByRole('button', { name: 'Confirm email' }).click();
+  await expect(page2.getByText('Wrong password')).toBeVisible();
+  await page2.getByLabel('Password').fill(PASSWORD);
+  await page2.getByRole('button', { name: 'Confirm email' }).click();
+  await expect(page2).not.toHaveURL(/\/verify/);
+  await context.close();
+});
+
+test('the sign-in page links to the public privacy policy and back', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Privacy policy' }).click();
+  await expect(page).toHaveURL('/privacy');
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
+  await axeCheck(page);
+  await page.getByRole('link', { name: 'Back to Desk' }).click();
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test('the email-change link confirms in Settings and the new address signs in', async ({
+  page,
+}) => {
+  const email = uniqueEmail('email-change');
+  const newEmail = uniqueEmail('email-changed');
+  await signUpAndVerify(page, email, PASSWORD);
+  await page.goto('/settings');
+  await page.getByLabel('New email').fill(newEmail);
+  await page.getByLabel('Current password (if set)').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Change email' }).click();
+  await expect(page.getByText(/check your new address/i)).toBeVisible();
+
+  const link = await readLinkFromMailpit(
+    newEmail,
+    /https?:\/\/[^\s"'<>]*\/settings\?confirm_email=[^\s"'<>]*/,
+  );
+  await page.goto(pathOf(link));
+  await expect(page.getByText(`Your email is now ${newEmail}.`)).toBeVisible();
+
+  const logoutRes = await page.request.post('/auth/logout', { headers: await csrfHeaders(page) });
+  expect(logoutRes.status()).toBe(204);
+  await page.goto('/login');
+  await page.getByLabel(/email/i).fill(newEmail);
+  await page.getByLabel(/password/i).fill(PASSWORD);
+  await page.getByRole('button', { name: /sign in/i }).click();
+  await expect(page).toHaveURL('/');
 });
