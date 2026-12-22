@@ -16,7 +16,7 @@ const providers = Object.entries(PROVIDER_PRIVACY_TEXT) as [
 <template>
   <main class="privacy-view surface">
     <h1>Privacy policy</h1>
-    <p>Last updated: 20 December 2026.</p>
+    <p>Last updated: 22 December 2026.</p>
     <p class="notice">
       This is a test version of Desk. This policy has not been reviewed by a lawyer.
     </p>

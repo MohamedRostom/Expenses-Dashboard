@@ -405,9 +405,10 @@ describe('SettingsView email-change confirmation link', () => {
     vi.mocked((await import('../api/client.js')).apiFetch).mockClear();
   });
   afterEach(async () => {
-    vi.mocked((await import('../api/client.js')).apiFetch).mockImplementation(
-      (async () => ({ sessions: [], currencies: [] })) as never,
-    );
+    vi.mocked((await import('../api/client.js')).apiFetch).mockImplementation((async () => ({
+      sessions: [],
+      currencies: [],
+    })) as never);
   });
 
   it('confirms the token, drops the query, updates the user and then loads the sessions', async () => {
@@ -439,7 +440,7 @@ describe('SettingsView email-change confirmation link', () => {
       throw new (ApiError as unknown as new (c: string) => Error)(code);
     });
     await vi.waitFor(() =>
-      expect(el.querySelector('#st-profile [role="alert"]')?.textContent).toBe(message),
+      expect(el.querySelector('.desk-settings-form [role="alert"]')?.textContent).toBe(message),
     );
     await vi.waitFor(() => expect(calls).toContain('/me/sessions'));
   });

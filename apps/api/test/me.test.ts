@@ -3,6 +3,7 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import {
   users as usersTable,
   jobs as jobsTable,
+  emailTokens,
   auditLog,
   notionConnections,
   expenseVersions,
@@ -227,11 +228,39 @@ describe('me', () => {
     expect(toOld).toBeTruthy();
 
     const href = toNew!.html.match(/href="([^"]+)"/)![1]!;
-    const token = new URL(href).searchParams.get('token')!;
+    const link = new URL(href);
+    expect(link.pathname).toBe('/settings');
+    expect(link.hash).toBe('#st-profile');
+    const token = link.searchParams.get('confirm_email')!;
     const confirm = await user.post('/me/email/confirm', { token });
     expect(confirm.status).toBe(200);
     const body = await j(confirm);
     expect(body.user.email).toBe('me-email-new@example.com');
+    expect(body.user.emailVerified).toBe(true);
+  });
+
+  it('POST /me/email/confirm refuses an address taken since the request and keeps the token', async () => {
+    const user = await h.asUser('me-email-late-old@example.com');
+    const newEmail = 'me-email-late-new@example.com';
+    await user.post('/me/email', { newEmail, password: 'test-password' });
+    const href = h.mailer.sent.find((m) => m.to === newEmail)!.html.match(/href="([^"]+)"/)![1]!;
+    const token = new URL(href).searchParams.get('confirm_email')!;
+    await h.asUser(newEmail);
+
+    const confirm = await user.post('/me/email/confirm', { token });
+    expect(confirm.status).toBe(409);
+    expect((await j(confirm)).error).toMatchObject({
+      code: 'conflict',
+      message: 'Email already in use',
+    });
+
+    const [me] = await h.db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, 'me-email-late-old@example.com'));
+    expect(me).toBeTruthy();
+    const [row] = await h.db.select().from(emailTokens).where(eq(emailTokens.userId, me!.id));
+    expect(row!.usedAt).toBeNull();
   });
 
   it('POST /me/email requires the correct password when one is set', async () => {

@@ -37,6 +37,7 @@ import type { SessionStore } from '../adapters/session-store.js';
 import type { RateLimiter } from '../adapters/rate-limiter.js';
 import { requireAuth } from '../lib/require-auth.js';
 import { ApiError } from '../lib/api-error.js';
+import { isUniqueViolation } from '../lib/unique-violation.js';
 import { emailChangeMail } from '../mail/email-change.js';
 import type { ConnectionsService } from '../services/connections.js';
 import { createWidgetsService } from '../services/widgets.js';
@@ -349,7 +350,7 @@ export function createMeRoutes(deps: MeRoutesDeps) {
       expiresAt: new Date(clock.now().getTime() + 24 * 60 * 60 * 1000),
     });
 
-    const confirmUrl = `${appOrigin}/me/email/confirm?token=${token}`;
+    const confirmUrl = `${appOrigin}/settings?confirm_email=${token}#st-profile`;
     const template = emailChangeMail(confirmUrl);
     await mailer.send({ to: body.newEmail, subject: template.subject, html: template.html });
     await mailer.send({
@@ -383,15 +384,22 @@ export function createMeRoutes(deps: MeRoutesDeps) {
     const newEmail = row.purpose.slice(EMAIL_CHANGE_PREFIX.length);
 
     let updated = user;
-    await db.transaction(async (tx) => {
-      await tx.update(emailTokens).set({ usedAt: new Date() }).where(eq(emailTokens.id, row.id));
-      const [u] = await tx
-        .update(usersTable)
-        .set({ email: newEmail })
-        .where(eq(usersTable.id, user.id))
-        .returning();
-      if (u) updated = u;
-    });
+    // Caught outside the transaction, so the rollback leaves the token unused.
+    await db
+      .transaction(async (tx) => {
+        await tx.update(emailTokens).set({ usedAt: new Date() }).where(eq(emailTokens.id, row.id));
+        const [u] = await tx
+          .update(usersTable)
+          .set({ email: newEmail, emailVerifiedAt: user.emailVerifiedAt ?? clock.now() })
+          .where(eq(usersTable.id, user.id))
+          .returning();
+        if (u) updated = u;
+      })
+      .catch((e: unknown) => {
+        throw isUniqueViolation(e, 'users_email_unique')
+          ? new ApiError('conflict', 'Email already in use', 409)
+          : e;
+      });
 
     const currentSession = c.get('session');
     if (currentSession) await sessionStore.revokeAllExcept(user.id, currentSession.tokenHash);

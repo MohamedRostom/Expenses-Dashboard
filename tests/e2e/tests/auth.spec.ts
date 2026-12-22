@@ -250,3 +250,32 @@ test('the sign-in page links to the public privacy policy and back', async ({ pa
   await page.getByRole('link', { name: 'Back to Desk' }).click();
   await expect(page).toHaveURL(/\/login/);
 });
+
+test('the email-change link confirms in Settings and the new address signs in', async ({
+  page,
+}) => {
+  const email = uniqueEmail('email-change');
+  const newEmail = uniqueEmail('email-changed');
+  await signUpAndVerify(page, email, PASSWORD);
+  await page.goto('/settings');
+  await page.getByLabel('New email').fill(newEmail);
+  await page.getByLabel('Current password (if set)').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Change email' }).click();
+  await expect(page.getByText(/check your new address/i)).toBeVisible();
+
+  const link = await readLinkFromMailpit(
+    newEmail,
+    /https?:\/\/[^\s"'<>]*\/settings\?confirm_email=[^\s"'<>]*/,
+  );
+  await page.goto(pathOf(link));
+  await expect(page.getByText(`Your email is now ${newEmail}.`)).toBeVisible();
+  await expect(page.getByText('Unverified', { exact: true })).toHaveCount(0);
+
+  const logoutRes = await page.request.post('/auth/logout', { headers: await csrfHeaders(page) });
+  expect(logoutRes.status()).toBe(204);
+  await page.goto('/login');
+  await page.getByLabel(/email/i).fill(newEmail);
+  await page.getByLabel(/password/i).fill(PASSWORD);
+  await page.getByRole('button', { name: /sign in/i }).click();
+  await expect(page).toHaveURL('/');
+});
