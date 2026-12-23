@@ -37,7 +37,7 @@ From Desk: anything added must run on Workers; tap targets are at least 44px; ev
 | 2. Hourly job for every topic | Usually ready, but up to 192 calls a day with no readers, and it falls behind while the app sleeps. |
 | 3. The browser calls the Guardian | Least code, but exposes the key, is blocked by our content security policy, and every visitor spends the shared 500 calls. |
 
-Within option 1, stories are stored in Postgres, not process memory. At one call a second, a cold start with eight topics would take about eight seconds, and every Fly wake-up would be a cold start.
+Within option 1, stories are kept in process memory, never in the database. Rostom, 2026-12-23: no need to store old news. That also keeps them out of database backups, and needs no table, claim or purge job. An earlier draft stored them in Postgres because it assumed one call per topic; a live check showed that one call covers every topic in about half a second.
 
 ## What people see
 
@@ -72,8 +72,8 @@ Within option 1, stories are stored in Postgres, not process memory. At one call
 | Loading | Skeleton panels, one per ticked topic |
 | No topics ticked | "No topics chosen" and a link to the Settings panel |
 | A topic has no stories | "No stories right now" in that panel |
-| Source down or daily limit reached, stories stored | The stored stories and the existing cause banner copy |
-| Source down, nothing stored | An error panel with Retry |
+| Source down or limit reached, stories in memory | Those stories and the existing cause banner copy |
+| Source down, nothing in memory | An error panel with Retry |
 
 ### Settings
 
@@ -101,19 +101,20 @@ Order: Month, Year, Today, Add, News, Stocks, Settings.
 ## How it works
 
 - **API.** `GET /news` returns the signed-in person's topics with up to three stories each, plus `refreshing` and `cause`. `PUT /me/news-topics` replaces the ticked list; the schema accepts only the eight topic ids. Both need a session, and the ownership matrix covers both.
-- **Freshness.** A topic is stale one hour after its last fetch. Stale topics are returned at once and refreshed after the response with the existing `afterResponse`. Topics with nothing stored are fetched before the response, one call a second. If `refreshing` is true, the page re-reads once after ten seconds.
-- **One fetch per topic.** The server claims a topic in the database before fetching, so visitors arriving together cause one call. A failed topic isn't tried again for 15 minutes. The one-call-a-second spacing must hold across requests, not just within one.
-- **Daily limit.** Desk stops at 450 calls a day, counted in the existing `widget_source_usage` table under the source `guardian`.
-- **Which three.** The Guardian's editors' picks for the section, filled up with its newest stories. Up to ten per topic are stored, so removing duplicates still leaves three.
-- **Deletion.** Stories older than 20 hours are never shown, and an hourly `news.purge` job deletes them. The four-hour margin is for a sleeping app: the hourly GitHub safety net wakes it, but can run late.
-- **Data.** Migration 0024: `users.news_topics` (the three defaults), `news_topics` (last fetch, last attempt), `news_stories`, and the `news` flag, off by default.
+- **One call for every topic.** `GET /search` with all nine sections joined by `|`, newest first, 200 results, bylines included. The server sorts them into topics and keeps the newest ten each. If a topic ends up with fewer than three, one extra call asks for that topic alone.
+- **Freshness.** The result is shared by everyone and is stale after one hour. A stale result is returned at once and refreshed after the response with the existing `afterResponse`; the page then re-reads once after a few seconds, told by `refreshing`. With nothing in memory (a fresh start or a Fly wake-up) the first visitor waits for the call.
+- **One fetch at a time.** Visitors arriving together share the same pending call. After a failure the server waits 15 minutes before trying again.
+- **Daily use.** At most about 24 calls a day while the app stays up, plus one per wake-up and the few extra calls, against 500. A 429 is treated like any other failure.
+- **Which three.** The newest. The Guardian's editors' picks came back empty for the two sections tried, so they are not used.
+- **Deletion.** The result is dropped 20 hours after it was fetched by a timer that doesn't keep the process alive, and is never shown after that. A restart or sleep drops it too.
+- **Data.** Migration 0024: `users.news_topics` (the three defaults) and the `news` flag, off by default. No story tables.
 - **Safety.** Headlines and bylines are rendered as plain text. A story whose link isn't `https://www.theguardian.com/…` is dropped. The Guardian never receives anything about the person.
 - **Connector.** `packages/connectors/src/guardian/`: real client, fake and recorded fixtures, like `stocks/`, plus a mock in `infra/mocks`.
-- **Configuration.** `GUARDIAN_API_KEY`, optional. Without it the flag reads as off and `/news` answers 404, as Stocks does. It goes in `.env.example` and the deploy workflows, one key per environment.
+- **Configuration.** `GUARDIAN_API_KEY`, optional and server-side only. Without it the flag reads as off and `/news` answers 404, as Stocks does. It goes in `.env.example` and the deploy workflows. One key is enough for every environment at this volume.
 
 ## Tests
 
-Written first, in this order: section mapping and de-duplication (unit); fixtures for a normal answer, no byline, a bad link, 429 and 500 (contract); freshness, one fetch for simultaneous visitors, spacing, daily limit, purge and ownership (API); then e2e `ci` for ticking topics, every state in the table, 3 + 3 at 320 and 360px with 44px targets, axe and reflow. Visual baselines gain the News tab and the Settings panel, and every phone screen's bar changes when the flag is on.
+Written first, in this order: section mapping and de-duplication (unit); fixtures for a normal answer, no byline, a bad link, 429 and 500 (contract); freshness, one fetch for simultaneous visitors, the wait after a failure, the 20-hour drop and ownership (API); then e2e `ci` for ticking topics, every state in the table, 3 + 3 at 320 and 360px with 44px targets, axe and reflow. Visual baselines gain the News tab and the Settings panel, and every phone screen's bar changes when the flag is on.
 
 ## Documents to update
 
@@ -121,16 +122,18 @@ ADR-0013 (the Guardian as news source, to be revisited before Desk earns money),
 
 ## What Rostom needs to do
 
-1. Register a developer key at open-platform.theguardian.com, one per environment.
-2. Ask the Guardian two things: does a free public app count as non-commercial, and is it a problem that Neon's database backups can hold a deleted story for up to 30 days? If backups are a problem, stories move to process memory and cold starts get slower.
+1. Done 2026-12-23: a developer key. It is in the local `.env`; the deploys need it as a GitHub secret.
+2. Answered by Rostom 2026-12-23: Desk counts as non-commercial, and old stories are not kept.
 3. Look at it on a phone and a laptop, then switch on `news`.
 
-Building and testing don't wait for 1 or 2. Switching the flag on does.
+## Checked with the real key (2026-12-23)
 
-## To check with a real key
-
-The section ids, the editors' picks option, and whether bylines arrive as plain text. They come from general knowledge of the API; the public test key was refused on 2026-12-23. Record the fixtures from real answers before the flag goes on.
+- All nine section ids work. Football is its own section, so Sport needs both.
+- One 200-story call took 0.5 s and 129 KB, reached back three days, and had at least five stories for every topic.
+- Bylines arrive as plain text; 2 of 200 were missing. No HTML in headlines, and every link starts with `https://www.theguardian.com/`.
+- Limits reported: 60 calls a minute and 500 a day. The access page says one call a second.
+- Some results are live blogs or interactives. They are kept, since they are links like the rest.
 
 ## Left to the builder
 
-Icon, exact breakpoints and spacing, table details, and how the call spacing is enforced across requests.
+Icon, exact breakpoints and spacing.
