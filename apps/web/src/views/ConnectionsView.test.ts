@@ -760,3 +760,15 @@ describe('ConnectionsView — Google connect buttons (BUG-004)', () => {
     app.unmount();
   });
 });
+
+describe('ConnectionsView help link', () => {
+  it('links to the mail and calendar help section', async () => {
+    vi.stubGlobal('fetch', fetchMockFor({ url: 'x' }));
+    const { el, app } = await mount();
+    expect(el.querySelector('a[href="/help#mail-calendar"]')?.textContent).toBe(
+      'How to connect an account',
+    );
+    app.unmount();
+    vi.unstubAllGlobals();
+  });
+});

@@ -1,4 +1,5 @@
 import { createApp } from 'vue';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import { describe, expect, it, vi } from 'vitest';
 import { apiFetch, ApiError } from '../api/client.js';
 // Static import: a cold import inside the test was charged to its 5 s timeout under full load.
@@ -15,11 +16,23 @@ vi.mock('../api/client.js', () => ({
   },
 }));
 
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [{ path: '/:p(.*)*', component: { template: '<div />' } }],
+});
+
 describe('CaptureView board look (spec 006 T050c)', () => {
+  it('links to the phone setup help', async () => {
+    const el = document.createElement('div');
+    createApp(CaptureView).use(router).mount(el);
+    const link = el.querySelector('a[href="/help#capture"]');
+    expect(link?.textContent).toBe('How to set up your phone');
+  });
+
   it('puts the capture address and category mapping inside PanelFrames', async () => {
     const el = document.createElement('div');
     document.body.appendChild(el);
-    createApp(CaptureView).mount(el);
+    createApp(CaptureView).use(router).mount(el);
     // The top bar owns the page h1.
     expect(el.querySelector('h1')).toBeNull();
     await vi.waitFor(() =>
@@ -35,7 +48,7 @@ describe('CaptureView board look (spec 006 T050c)', () => {
     const mount = async () => {
       const el = document.createElement('div');
       document.body.appendChild(el);
-      createApp(CaptureView).mount(el);
+      createApp(CaptureView).use(router).mount(el);
       await vi.waitFor(() => expect(el.querySelector('.desk-panel-frame')).not.toBeNull());
       await new Promise((r) => setTimeout(r, 0));
       return el;
@@ -57,7 +70,7 @@ describe('CaptureView board look (spec 006 T050c)', () => {
     vi.mocked(apiFetch).mockRejectedValueOnce(new ApiError('rate_limited' as never, 'x', 429));
     const el = document.createElement('div');
     document.body.appendChild(el);
-    createApp(CaptureView).mount(el);
+    createApp(CaptureView).use(router).mount(el);
     await vi.waitFor(() => expect(el.querySelector('.desk-error-state')).not.toBeNull());
     expect(el.querySelector('.error-text')).toBeNull();
   });

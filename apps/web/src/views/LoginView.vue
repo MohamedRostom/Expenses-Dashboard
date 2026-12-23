@@ -81,6 +81,7 @@ function googleSignIn() {
     <p class="auth-links">
       <router-link to="/forgot">Forgot password?</router-link>
       <router-link to="/register">Create an account</router-link>
+      <router-link to="/help">Help</router-link>
       <router-link to="/privacy">Privacy policy</router-link>
     </p>
   </main>

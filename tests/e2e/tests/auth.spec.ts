@@ -248,7 +248,22 @@ test('the sign-in page links to the public privacy policy and back', async ({ pa
   await expect(page.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeVisible();
   await axeCheck(page);
   await page.getByRole('link', { name: 'Back to Desk' }).click();
-  await expect(page).toHaveURL(/\/login/);
+  await expect(page).toHaveURL(/\/welcome$/);
+});
+
+test('the welcome page leads to Help and its Notion section', async ({ page }) => {
+  await page.goto('/welcome');
+  await axeCheck(page);
+  await page.getByRole('link', { name: 'Help', exact: true }).click();
+  await expect(page).toHaveURL('/help');
+  await expect(page.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible();
+  await axeCheck(page);
+  await page
+    .getByRole('navigation', { name: 'On this page' })
+    .getByRole('link', { name: 'Connect Notion' })
+    .click();
+  await expect(page).toHaveURL('/help#notion');
+  await expect(page.getByRole('heading', { level: 2, name: 'Connect Notion' })).toBeFocused();
 });
 
 test('the email-change link confirms in Settings and the new address signs in', async ({

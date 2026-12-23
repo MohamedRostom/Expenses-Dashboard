@@ -664,3 +664,11 @@ describe('ConnectorsView create the table (spec 005 BUG-002 Story 6, T057)', () 
     expect(button(el, 'Reconnect to choose pages')).toBeTruthy();
   });
 });
+
+describe('ConnectorsView help link', () => {
+  it('links to the Notion help section', async () => {
+    apiFetch.mockImplementation(async () => ({ databases: [] }));
+    const el = await mount();
+    expect(el.querySelector('a[href="/help#notion"]')?.textContent).toBe('How Notion sync works');
+  });
+});

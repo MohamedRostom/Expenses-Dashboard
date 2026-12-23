@@ -94,10 +94,23 @@ const providers = Object.entries(PROVIDER_PRIVACY_TEXT) as [
   line-height: var(--leading-md);
   text-wrap: pretty;
 }
+.privacy-view h1 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+}
 .privacy-view h2 {
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: 600;
   margin-block: var(--space-5) var(--space-2);
 }
 .privacy-view h3 {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: 600;
   margin-block: var(--space-4) var(--space-2);
 }
 .notice {

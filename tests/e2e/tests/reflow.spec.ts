@@ -18,6 +18,8 @@ const signedOut = [
   '/reset?token=expired',
   '/verify?token=expired',
   '/privacy',
+  '/welcome',
+  '/help',
 ];
 const signedIn = [
   '/',

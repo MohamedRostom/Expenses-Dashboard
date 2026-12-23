@@ -228,6 +228,7 @@ async function confirmDisconnect() {
 
 <template>
   <main class="connections-view">
+    <router-link class="help-link" to="/help#mail-calendar">How to connect an account</router-link>
     <div v-if="error" class="error-banner" role="alert">{{ error }}</div>
     <div v-if="errorCode" class="error-banner" role="alert">{{ connectErrorCopy(errorCode) }}</div>
 
@@ -693,6 +694,20 @@ p {
   .add-capability-link,
   .privacy-details summary,
   .calendar-item {
+    min-height: 24px;
+  }
+}
+.help-link {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+}
+@media (min-width: 1024px) {
+  .help-link {
     min-height: 24px;
   }
 }

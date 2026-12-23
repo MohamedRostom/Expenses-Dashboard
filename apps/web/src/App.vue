@@ -118,7 +118,7 @@ const showNav = computed(
   () => !!session.user && !!route.meta.requiresAuth && route.name !== 'onboarding',
 );
 
-const SIGNED_OUT_PAGES = new Set(['login', 'register', 'verify', 'forgot', 'reset']);
+const SIGNED_OUT_PAGES = new Set(['welcome', 'login', 'register', 'verify', 'forgot', 'reset']);
 const onSignedOutPage = computed(() => SIGNED_OUT_PAGES.has(String(route.name)));
 
 // Keyboard and screen-reader users land on the new screen, not on the nav they just used: focus the

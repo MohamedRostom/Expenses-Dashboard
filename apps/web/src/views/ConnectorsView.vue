@@ -296,6 +296,7 @@ onMounted(() => {
 
 <template>
   <main class="desk-connectors">
+    <router-link class="help-link" to="/help#notion">How Notion sync works</router-link>
     <div class="desk-connectors-grid board-grid">
       <p class="desk-sr-only" role="status" aria-live="polite">{{ liveMessage }}</p>
 
@@ -527,5 +528,19 @@ p {
   gap: var(--space-3);
   align-items: end;
   flex-wrap: wrap;
+}
+.help-link {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+}
+@media (min-width: 1024px) {
+  .help-link {
+    min-height: 24px;
+  }
 }
 </style>

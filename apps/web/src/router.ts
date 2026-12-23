@@ -13,6 +13,8 @@ const routes: RouteRecordRaw[] = [
   { path: '/forgot', name: 'forgot', component: () => import('./views/ForgotView.vue') },
   { path: '/reset', name: 'reset', component: () => import('./views/ResetView.vue') },
   { path: '/privacy', name: 'privacy', component: () => import('./views/PrivacyView.vue') },
+  { path: '/welcome', name: 'welcome', component: () => import('./views/WelcomeView.vue') },
+  { path: '/help', name: 'help', component: () => import('./views/HelpView.vue') },
   {
     path: '/settings',
     name: 'settings',
@@ -169,7 +171,11 @@ router.beforeEach(async (to) => {
       return true;
     }
   }
-  if (!session.user) return { name: 'login', query: { redirect: to.fullPath } };
+  if (!session.user) {
+    // A signed-out visitor to the home page gets the page that says what Desk is.
+    if (to.name === 'home') return { name: 'welcome' };
+    return { name: 'login', query: { redirect: to.fullPath } };
+  }
 
   // Load flags once after auth, required for panelsTodayRequired routes
   if (!flagsLoaded) {
