@@ -123,6 +123,7 @@ function allLabels(): string[] {
       Send an expense with one HTTPS request from your phone — no session, just the address below as
       a bearer credential in the URL.
     </p>
+    <router-link class="help-link" to="/help#capture">How to set up your phone</router-link>
 
     <div class="capture-grid board-grid">
       <PanelFrame heading="Capture address">
@@ -306,6 +307,20 @@ summary:focus-visible {
 }
 @media (min-width: 1024px) {
   summary {
+    min-height: 24px;
+  }
+}
+.help-link {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--color-fg);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+}
+@media (min-width: 1024px) {
+  .help-link {
     min-height: 24px;
   }
 }

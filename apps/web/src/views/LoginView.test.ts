@@ -176,6 +176,16 @@ describe('LoginView error copy', () => {
     expect(text).toContain('Enter a valid email address and your password.');
   });
 
+  it('links to the public help page beside the privacy policy', async () => {
+    const el = document.createElement('div');
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:p(.*)*', component: LoginView }],
+    });
+    createApp(LoginView).use(createPinia()).use(router).mount(el);
+    expect(el.querySelector('.auth-links a[href="/help"]')?.textContent).toBe('Help');
+  });
+
   it('renders exactly one main landmark', async () => {
     const el = document.createElement('div');
     document.body.appendChild(el);

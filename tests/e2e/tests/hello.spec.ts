@@ -1,14 +1,21 @@
 import { expect, test } from '@playwright/test';
 
-// Stale scaffold from before routing/auth existed — `/` requires auth now (router.ts) and
-// redirects an unauthenticated visitor to /login, so the old "Hello from Desk" placeholder
-// page and its /healthz-loading-state assertions test a page nothing serves any more.
+// `/` requires auth (router.ts): an unauthenticated visitor lands on the public /welcome page,
+// which says what Desk is and leads to sign-in. Other protected routes still go to /login.
 // @mobile: the pixel-7/iphone-14 Playwright projects filter on this tag and previously matched
 // zero specs, so they silently "passed" without running anything.
 test.describe('unauthenticated visit to / @mobile', () => {
-  test('redirects to /login, which renders the sign-in form', async ({ page }) => {
+  test('redirects to /welcome, whose Sign in link leads to the form', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveURL(/\/login(\?.*)?$/);
+    await expect(page).toHaveURL(/\/welcome$/);
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Track what you spend, at home and abroad',
+      }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     await expect(page.getByLabel(/email/i)).toBeVisible();
     await expect(page.getByLabel(/password/i)).toBeVisible();

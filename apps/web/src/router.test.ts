@@ -31,6 +31,26 @@ describe('router auth guard', () => {
     expect(router.currentRoute.value.name).toBe('login');
   });
 
+  // After /settings on purpose: the first test left the router on `/`, and a repeat push is a no-op.
+  it('sends an unauthenticated visitor from / to the welcome page', async () => {
+    const session = useSessionStore();
+    vi.spyOn(session, 'load').mockResolvedValue();
+
+    await router.push('/');
+
+    expect(router.currentRoute.value.name).toBe('welcome');
+  });
+
+  it.each(['welcome', 'help'])('serves /%s without loading the session', async (name) => {
+    const session = useSessionStore();
+    const loadSpy = vi.spyOn(session, 'load').mockResolvedValue();
+
+    await router.push(`/${name}`);
+
+    expect(router.currentRoute.value.name).toBe(name);
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
+
   it('allows navigation to a public route without loading the session', async () => {
     const session = useSessionStore();
     const loadSpy = vi.spyOn(session, 'load').mockResolvedValue();

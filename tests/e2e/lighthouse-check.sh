@@ -9,6 +9,6 @@ for f in "$dir"/*.report.json; do
   found=1
   url=$(grep -o '"finalDisplayedUrl": *"[^"]*"' "$f" | head -1 | sed 's/.*: *"//; s/"$//')
   echo "audited: $url"
-  case "$url" in */login*) echo "FAIL: audited the sign-in page, not the signed-in app" >&2; exit 1 ;; esac
+  case "$url" in */login*|*/welcome*) echo "FAIL: audited a signed-out page, not the signed-in app" >&2; exit 1 ;; esac
 done
 [ "$found" = 1 ] || { echo "FAIL: no Lighthouse reports in $dir" >&2; exit 1; }

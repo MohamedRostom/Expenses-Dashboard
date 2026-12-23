@@ -197,6 +197,7 @@ const TOOLS = computed(() => [
       ]
     : []),
   { to: '/settings/capture', label: 'Capture', hint: 'Your phone capture address and key.' },
+  { to: '/help', label: 'Help', hint: 'Signing in, Notion, phone capture and accounts.' },
 ]);
 
 // Columns for the tools grid: 3 when the count divides, else 2 or 3; the last item takes the

@@ -39,6 +39,7 @@ const LINK_PATHS = [
   '/bin',
   '/settings/connectors',
   '/settings/capture',
+  '/help',
 ];
 
 let lastRouter: ReturnType<typeof createRouter>;
@@ -288,6 +289,8 @@ describe('SettingsView Data and tools, hash and sign out (ADR-0008)', () => {
     const on = await mountSettings({ 'panels.today': true });
     expect(hrefs(on)).toContain('/settings/connections');
     expect(hrefs(on)).toHaveLength(LINK_PATHS.length + 1);
+    // Help stays the last tool, so it is the one that fills out the grid's final row.
+    expect(hrefs(on).at(-1)).toBe('/help');
   });
 
   it('renders no h1, and shows Notion sync and Mail and calendar accounts under their new names', async () => {
