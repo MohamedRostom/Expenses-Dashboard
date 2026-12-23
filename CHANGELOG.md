@@ -14,6 +14,8 @@ All notable changes to this project are recorded here, following [Keep a Changel
 ### Changed
 
 - pnpm 12.10.0 (GHSA-jg5c-8mvg-5wph), pinned in `package.json` and both Fly Dockerfiles.
+- Security updates for the API: hono 4.13.28 (among them GHSA-h7mg-cq63-vhpq, middleware skipped on some paths), @hono/node-server 2.1.13 and nodemailer 10.6.11, plus patched versions of transitive build and test packages.
+- The SMTP mailer logs how many recipients were accepted or rejected, no longer their addresses.
 
 - Stocks, PR #61 review fixes (spec 008): a close of 0, or one too small to price, is dropped instead of failing the whole year; Workers refuses a bad `STOCKS_DAILY_CALLS` or `STOCKS_API_BASE` as Node does, and an empty one means the default on both; a Remove whose undo toast is still open is sent when the page closes or reloads; prices of 1,000 or more carry thousands separators; tile, panel and stale-note dates read as a short day ("Dec 3") like the widget's as-of chip; the widget row is a Tab stop only while it scrolls, its focus ring keeps a 2 px gap from the tiles, and from 1024 px every tile's change takes two lines so tiles line up; tiles are at least 11rem and grow to 15rem so five fit a 1280 px row, the edge that hides tiles fades, the row keeps focus if it stops overflowing, a short history reads "since Nov 26" in place of the period, and Remove lines up with the company name.
 - Stocks, second round (spec 008, T057–T061):
