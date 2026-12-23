@@ -4,7 +4,7 @@
 
 FROM node:22-bookworm-slim AS deps
 # Keep in step with "packageManager" in the root package.json.
-RUN npm install -g pnpm@12.4.2
+RUN npm install -g pnpm@12.10.0
 WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile
