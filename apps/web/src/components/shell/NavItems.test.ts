@@ -62,7 +62,8 @@ describe('navItems list', () => {
     expect(isCurrent('stocks', '/')).toBe(false);
   });
 
-  it('titles /stocks', () => {
+  it('titles /stocks and /news', () => {
     expect(titleFor('/stocks')).toBe('Stocks');
+    expect(titleFor('/news')).toBe('News');
   });
 });

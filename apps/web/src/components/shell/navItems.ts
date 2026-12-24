@@ -64,6 +64,7 @@ const TITLES: [prefix: string, title: string][] = [
   ['/add', 'Add expense'],
   ['/year', 'Year'],
   ['/today', 'Today'],
+  ['/news', 'News'],
   ['/stocks', 'Stocks'],
   ['/import', 'Import'],
   ['/bin', 'Bin'],

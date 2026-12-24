@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import type { AccentId } from '@desk/contracts';
+import type { AccentId, NewsTopicId } from '@desk/contracts';
 import { apiFetch, ApiError } from '../api/client.js';
 
 // Local/minimal shape — packages/contracts/src/me.ts will supersede this in a later task.
@@ -22,6 +22,8 @@ export interface User {
   navColour?: string | null;
   /** Page font preset (FONT_IDS); absent or 'system' is the default. */
   font?: string;
+  /** News tab topics, in the fixed order; empty means none chosen. */
+  newsTopics?: NewsTopicId[];
   timeZone: string;
   onboardingCompletedAt?: string | null;
   /** From UserResponse; false until the address is confirmed (FR-001). */

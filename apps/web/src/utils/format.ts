@@ -65,6 +65,14 @@ export function formatSeen(isoStr: string, locale?: string, now: Date = new Date
   }).format(d);
 }
 
+/** How long ago, in one unit: "20m", "2h", "3d". Never below a minute, nor in the future. */
+export function formatAge(isoStr: string, now: Date = new Date()): string {
+  const minutes = Math.max(1, Math.floor((now.getTime() - Date.parse(isoStr)) / 60_000));
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+}
+
 const BROWSER_PATTERNS: [RegExp, string][] = [
   [/Edg\//, 'Edge'],
   [/OPR\//, 'Opera'],

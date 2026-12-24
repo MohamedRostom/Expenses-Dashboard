@@ -46,6 +46,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, requiresFlag: 'widgets.stocks' },
   },
   {
+    path: '/news',
+    name: 'news',
+    component: () => import('./views/NewsView.vue'),
+    meta: { requiresAuth: true, requiresFlag: 'news' },
+  },
+  {
     path: '/settings/connections',
     name: 'settings-connections',
     component: () => import('./views/ConnectionsView.vue'),
