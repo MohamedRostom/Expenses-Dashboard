@@ -128,6 +128,16 @@ jobs:
           STOCKS_API_KEY: ${{ secrets.STAGING_STOCKS_API_KEY }}
           STOCKS_MAX_LISTINGS: ${{ vars.STOCKS_MAX_LISTINGS }}
       - if: steps.gate.outputs.skip != 'true'
+        name: News key (The Guardian), only when GUARDIAN_API_KEY is set
+        # One key for every environment (ADR-0013). Unset: the API reports the news flag off, and a
+        # key already on the app stays.
+        run: |
+          if [ -n "$GUARDIAN_API_KEY" ]; then
+            flyctl secrets set --config infra/fly/fly.toml --stage GUARDIAN_API_KEY="$GUARDIAN_API_KEY"
+          fi
+        env:
+          GUARDIAN_API_KEY: ${{ secrets.GUARDIAN_API_KEY }}
+      - if: steps.gate.outputs.skip != 'true'
         run: >-
           flyctl deploy . --config infra/fly/fly.toml --dockerfile infra/fly/Dockerfile
           --build-arg GIT_SHA=${{ github.sha }} --remote-only --ha=false

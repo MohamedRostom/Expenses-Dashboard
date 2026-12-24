@@ -37,6 +37,11 @@ describe('HelpView', () => {
     vi.restoreAllMocks();
   });
 
+  it('names the Guardian among the things that need no account', async () => {
+    const el = await mountView();
+    expect(el.querySelector('#no-account')!.textContent).toContain('News comes from the Guardian');
+  });
+
   it('has a section with a focusable h2 for every "On this page" link', async () => {
     const el = await mountView();
     expect(el.querySelector('main.surface h1')?.textContent).toBe('Help');

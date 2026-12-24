@@ -1,0 +1,31 @@
+# ADR-0013: The Guardian as the news source, kept in memory only
+
+**Status:** Accepted 2026-12-23.
+**Date:** 2026-12-23
+**Deciders:** Rostom (owner).
+**Relates to:** ADR-0002 (providers), ADR-0005 (weather source, same shape), ADR-0010 (in-process cache), ADR-0012 (stock data source), `docs/superpowers/specs/2026-12-23-news-tab-design.md`
+
+## Context
+
+The News tab shows each person the top three stories for the topics they ticked. Principle V makes the choice of provider the owner's decision, and Principle II requires plain `fetch` on both Fly.io and Cloudflare Workers. It must cost nothing.
+
+## Decision
+
+Use the Guardian's Open Platform (`GET /search` on `https://content.guardianapis.com`) on its free developer key, which allows 500 calls a day for non-commercial use. Rostom confirmed on 2026-12-23 that Desk counts as non-commercial. GDELT, Marketaux, GNews, NewsData.io and NewsAPI.org were considered and not chosen.
+
+One call covers every topic, and everyone shares its result. The server makes it when someone reads the tab and the stories are more than an hour old, so nobody reading means no calls. After a failure it waits 15 minutes. That is about 24 calls a day while the app stays up, plus one per wake-up.
+
+The stories live in process memory and nowhere else: not in the database, a log, a backup or a committed file. They are dropped 20 hours after they were fetched, inside the 24 hours the Guardian allows. The fixtures in this public repository are invented text in the real response's shape.
+
+The Guardian's terms also shape the page: the full headline and byline, a link to the original article, the copyright notice, and their "Powered by The Guardian" image unaltered and linked to their site. The image shows only beside their stories.
+
+## Consequences
+
+- The Guardian receives nothing about the person reading. The topics they pick stay in Desk's database.
+- Each API process keeps its own copy, so more machines mean more calls. At today's one machine per environment, one key serves every environment.
+- After a restart or a sleep, the first reader waits for a call of about half a second.
+- News is in English and from one publisher.
+
+## Revisit when
+
+Desk earns money in any way: the free key is for non-commercial use only, so the tab must be switched off or licensed first. Also when the Guardian changes its terms, or when the call count nears 500 a day.

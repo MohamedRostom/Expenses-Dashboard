@@ -36,4 +36,10 @@ describe('GENERAL_PRIVACY_TEXT', () => {
     expect(GENERAL_PRIVACY_TEXT.thirdParties).toHaveLength(5);
     expect(GENERAL_PRIVACY_TEXT.google).toContain('Limited Use');
   });
+
+  it('says where news comes from, and that no account details go there', () => {
+    const news = GENERAL_PRIVACY_TEXT.thirdParties.find((t) => t.includes('The Guardian'));
+    expect(news).toContain('news');
+    expect(news).toContain('without sending your account details');
+  });
 });

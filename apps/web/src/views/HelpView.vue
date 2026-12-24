@@ -252,6 +252,7 @@ onMounted(() => (route.hash ? show(route.hash.slice(1)) : window.scrollTo(0, 0))
         <li>Exchange rates come from the European Central Bank, through Frankfurter.</li>
         <li>Weather comes from Open-Meteo.</li>
         <li>Share prices come from EODHD. They are end-of-day closes, not live prices.</li>
+        <li>News comes from the Guardian. Pick your topics in Settings, under Preferences.</li>
       </ul>
       <p>
         There is nothing to connect. If one says the source is unreachable, Desk keeps the last
