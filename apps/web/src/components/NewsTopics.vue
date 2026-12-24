@@ -1,8 +1,11 @@
 <script setup lang="ts">
-/** The News tab's topic checkboxes (Settings). Each change saves the whole list at once. */
+/** The News tab's settings: topics and stories per topic. Each change saves both at once. */
 import { ref } from 'vue';
+import { Select } from '@desk/ui';
 import {
+  DEFAULT_NEWS_PER_TOPIC,
   DEFAULT_NEWS_TOPICS,
+  MAX_NEWS_PER_TOPIC,
   NEWS_TOPICS,
   type NewsTopicId,
   type PatchMeResponseT,
@@ -11,9 +14,15 @@ import { apiFetch } from '../api/client.js';
 import { useSessionStore } from '../stores/session.js';
 
 const session = useSessionStore();
-/** The last list the server confirmed; a failed save goes back to it. */
+/** What the server last confirmed; a failed save goes back to it. */
 let saved: NewsTopicId[] = [...(session.user?.newsTopics ?? DEFAULT_NEWS_TOPICS)];
 const ticked = ref<NewsTopicId[]>([...saved]);
+let savedPerTopic = session.user?.newsPerTopic ?? DEFAULT_NEWS_PER_TOPIC;
+const perTopic = ref(savedPerTopic);
+const perTopicOptions = Array.from({ length: MAX_NEWS_PER_TOPIC }, (_, i) => ({
+  value: String(i + 1),
+  label: String(i + 1),
+}));
 const error = ref('');
 let saving = false;
 let changed = false;
@@ -26,7 +35,12 @@ function toggle(id: NewsTopicId) {
   void save();
 }
 
-/** One request at a time, each with every box as it stands, so a quick second tick is never undone. */
+function choose(value: string) {
+  perTopic.value = Number(value);
+  void save();
+}
+
+/** One request at a time, each with both controls as they stand, so a quick second change is never undone. */
 async function save() {
   changed = true;
   if (saving) return;
@@ -36,16 +50,20 @@ async function save() {
     try {
       const { user } = await apiFetch<PatchMeResponseT>('/me', {
         method: 'PATCH',
-        body: JSON.stringify({ newsTopics: ticked.value }),
+        body: JSON.stringify({ newsTopics: ticked.value, newsPerTopic: perTopic.value }),
       });
       saved = user.newsTopics;
-      // Only the topics: another setting may have been saved while this was on its way.
-      if (session.user) session.user = { ...session.user, newsTopics: saved };
+      savedPerTopic = user.newsPerTopic;
+      // Only the news fields: another setting may have been saved while this was on its way.
+      if (session.user) {
+        session.user = { ...session.user, newsTopics: saved, newsPerTopic: savedPerTopic };
+      }
       error.value = '';
     } catch {
-      if (changed) continue; // a later tick goes out next and carries this one
+      if (changed) continue; // a later change goes out next and carries this one
       ticked.value = [...saved];
-      error.value = "Couldn't save your topics. Try again.";
+      perTopic.value = savedPerTopic;
+      error.value = "Couldn't save your news settings. Try again.";
     }
   }
   saving = false;
@@ -64,6 +82,13 @@ async function save() {
         <span>{{ t.label }}</span>
       </label>
     </fieldset>
+    <Select
+      class="desk-news-per-topic"
+      label="Stories per topic"
+      :options="perTopicOptions"
+      :model-value="String(perTopic)"
+      @update:model-value="choose"
+    />
     <p v-if="error" role="alert" class="desk-news-topics-error">{{ error }}</p>
   </div>
 </template>
@@ -94,6 +119,10 @@ fieldset {
   padding: 0;
   border: 0;
 }
+/* Without the cap the two-digit list stretches across the whole panel. */
+.desk-news-per-topic {
+  max-width: 12rem;
+}
 /* The panel's heading already says it on screen. */
 legend {
   position: absolute;
@@ -103,7 +132,7 @@ legend {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-label {
+fieldset label {
   display: flex;
   align-items: center;
   gap: var(--space-2);

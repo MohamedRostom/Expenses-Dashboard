@@ -11,31 +11,40 @@ const flush = () => new Promise((r) => setTimeout(r));
 const START = ['money', 'business', 'world'];
 let app: ReturnType<typeof createApp> | undefined;
 
-function mount(newsTopics = START) {
+function mount(newsTopics = START, newsPerTopic?: number) {
   const pinia = createPinia();
   setActivePinia(pinia);
   const session = useSessionStore();
-  session.user = { id: 'u', theme: 'dark', newsTopics } as never;
+  session.user = { id: 'u', theme: 'dark', newsTopics, newsPerTopic } as never;
   const el = document.createElement('div');
   document.body.appendChild(el);
   app = createApp(NewsTopics).use(pinia);
   app.mount(el);
   const box = (name: string) =>
-    [...el.querySelectorAll('label')]
+    [...el.querySelectorAll('fieldset label')]
       .find((l) => l.textContent!.trim() === name)!
       .querySelector('input')!;
   const ticked = () =>
-    [...el.querySelectorAll('label')]
+    [...el.querySelectorAll('fieldset label')]
       .filter((l) => l.querySelector('input')!.checked)
       .map((l) => l.textContent!.trim());
-  return { el, session, box, ticked };
+  const select = () =>
+    [...el.querySelectorAll('label')]
+      .find((l) => l.querySelector('span')?.textContent === 'Stories per topic')!
+      .querySelector('select')!;
+  const choose = (value: string) => {
+    select().value = value;
+    select().dispatchEvent(new Event('change'));
+  };
+  return { el, session, box, ticked, select, choose };
 }
 /** What each PATCH /me sent. */
-const sent = () =>
+const bodies = () =>
   vi.mocked(apiFetch).mock.calls.map(([path, init]) => {
     expect([path, init!.method]).toEqual(['/me', 'PATCH']);
-    return (JSON.parse(init!.body as string) as { newsTopics: string[] }).newsTopics;
+    return JSON.parse(init!.body as string) as { newsTopics: string[]; newsPerTopic: number };
   });
+const sent = () => bodies().map((b) => b.newsTopics);
 /** Answers like the API: the saved list, on a user whose other fields may have moved on. */
 const echo = (init?: RequestInit) => ({
   user: { theme: 'light', ...(JSON.parse(init!.body as string) as object) },
@@ -100,12 +109,74 @@ describe('NewsTopics', () => {
     await flush();
     expect(ticked()).toEqual(['Money', 'Business', 'World']);
     expect(el.querySelector('[role="alert"]')!.textContent).toBe(
-      "Couldn't save your topics. Try again.",
+      "Couldn't save your news settings. Try again.",
     );
     box('Sport').click();
     await flush();
     expect(sent().at(-1)).toEqual(['money', 'business', 'world', 'sport']);
     expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('offers 1 to 10 stories per topic, starting from the account', () => {
+    const { select } = mount();
+    expect([...select().options].map((o) => o.value)).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+      '9',
+      '10',
+    ]);
+    expect(select().value).toBe('3');
+    app!.unmount();
+    document.body.innerHTML = '';
+    expect(mount(START, 5).select().value).toBe('5');
+  });
+
+  it('saves the number with the topics, as a number', async () => {
+    const { choose, session } = mount();
+    choose('7');
+    await flush();
+    expect(bodies()).toEqual([{ newsTopics: START, newsPerTopic: 7 }]);
+    expect(session.user).toMatchObject({ theme: 'dark', newsPerTopic: 7 });
+  });
+
+  it('a tick and a number changed quickly are both in the last save', async () => {
+    const answers: (() => void)[] = [];
+    vi.mocked(apiFetch).mockImplementation(
+      (_path, init) => new Promise((r) => answers.push(() => r(echo(init) as never))),
+    );
+    const { box, choose, select } = mount();
+    box('UK').click();
+    choose('7');
+    await flush();
+    expect(bodies()).toHaveLength(1);
+    answers[0]!();
+    await flush();
+    // The first answer must not undo the number.
+    expect(select().value).toBe('7');
+    answers[1]!();
+    await flush();
+    expect(bodies().at(-1)).toEqual({
+      newsTopics: ['money', 'business', 'world', 'uk'],
+      newsPerTopic: 7,
+    });
+    expect(select().value).toBe('7');
+  });
+
+  it('a failed save puts the number back and says so', async () => {
+    vi.mocked(apiFetch).mockRejectedValueOnce(new TypeError('offline'));
+    const { el, choose, select } = mount();
+    choose('7');
+    await flush();
+    expect(select().value).toBe('3');
+    expect(el.querySelector('[role="alert"]')!.textContent).toBe(
+      "Couldn't save your news settings. Try again.",
+    );
   });
 
   it('unticking the last box saves []', async () => {
