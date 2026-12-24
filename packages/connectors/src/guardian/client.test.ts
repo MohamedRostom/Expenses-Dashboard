@@ -82,6 +82,14 @@ describe('GuardianClient', () => {
     expect(mapResults(body)[0]!.summary).toBe('A B');
   });
 
+  it('leaves no tag behind when removing one uncovers another', () => {
+    const good = odd.response.body.response.results[0]!;
+    const body = {
+      response: { results: [{ ...good, fields: { trailText: '<<b>b>Live, if x < 5' } }] },
+    };
+    expect(mapResults(body)[0]!.summary).toBe('Live, if x < 5');
+  });
+
   it('429 throws SourcePaused', async () => {
     const err: unknown = await json({}, 429)
       .client.latest(['world'], 1)

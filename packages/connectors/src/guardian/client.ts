@@ -10,11 +10,14 @@ type Rec = Record<string, unknown>;
 /** The Guardian's `trailText` carries a little HTML; a bare `<` in the text stays. */
 function toSummary(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const text = raw
-    .replace(/<\/?(?:br|p|li)\b[^>]*>/gi, ' ')
-    .replace(/<\/?[a-z][^>]*>/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  let text = raw;
+  let before: string;
+  // Again until nothing changes: removing a tag can uncover another, as in `<<b>b>`.
+  do {
+    before = text;
+    text = text.replace(/<\/?(?:br|p|li)\b[^>]*>/gi, ' ').replace(/<\/?[a-z][^>]*>/gi, '');
+  } while (text !== before);
+  text = text.replace(/\s+/g, ' ').trim();
   return text === '' ? null : text;
 }
 
