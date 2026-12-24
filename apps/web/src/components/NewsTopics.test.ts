@@ -11,7 +11,11 @@ const flush = () => new Promise((r) => setTimeout(r));
 const START = ['money', 'business', 'world'];
 let app: ReturnType<typeof createApp> | undefined;
 
+/** What the API holds; another device can change it behind the page's back. */
+let server: { newsTopics: string[]; newsPerTopic: number };
+
 function mount(newsTopics = START, newsPerTopic?: number) {
+  server = { newsTopics, newsPerTopic: newsPerTopic ?? 3 };
   const pinia = createPinia();
   setActivePinia(pinia);
   const session = useSessionStore();
@@ -42,13 +46,15 @@ function mount(newsTopics = START, newsPerTopic?: number) {
 const bodies = () =>
   vi.mocked(apiFetch).mock.calls.map(([path, init]) => {
     expect([path, init!.method]).toEqual(['/me', 'PATCH']);
-    return JSON.parse(init!.body as string) as { newsTopics: string[]; newsPerTopic: number };
+    return JSON.parse(init!.body as string) as { newsTopics?: string[]; newsPerTopic?: number };
   });
 const sent = () => bodies().map((b) => b.newsTopics);
-/** Answers like the API: the saved list, on a user whose other fields may have moved on. */
-const echo = (init?: RequestInit) => ({
-  user: { theme: 'light', ...(JSON.parse(init!.body as string) as object) },
-});
+/** Answers like the API: saves what was sent and returns both, on a user whose other fields may have
+ * moved on. */
+const echo = (init?: RequestInit) => {
+  server = { ...server, ...(JSON.parse(init!.body as string) as object) };
+  return { user: { theme: 'light', ...server } };
+};
 
 beforeEach(() => {
   vi.mocked(apiFetch)
@@ -137,11 +143,16 @@ describe('NewsTopics', () => {
     expect(mount(START, 5).select().value).toBe('5');
   });
 
-  it('saves the number with the topics, as a number', async () => {
-    const { choose, session } = mount();
+  it('each control sends only its own field, the number as a number', async () => {
+    const { box, choose, session } = mount();
     choose('7');
     await flush();
-    expect(bodies()).toEqual([{ newsTopics: START, newsPerTopic: 7 }]);
+    box('UK').click();
+    await flush();
+    expect(bodies()).toEqual([
+      { newsPerTopic: 7 },
+      { newsTopics: ['money', 'business', 'world', 'uk'] },
+    ]);
     expect(session.user).toMatchObject({ theme: 'dark', newsPerTopic: 7 });
   });
 
@@ -161,11 +172,35 @@ describe('NewsTopics', () => {
     expect(select().value).toBe('7');
     answers[1]!();
     await flush();
+    expect(bodies().at(-1)).toEqual({ newsPerTopic: 7 });
+    expect(select().value).toBe('7');
+  });
+
+  it('a tick picks up a number saved elsewhere', async () => {
+    const { box, select, session } = mount();
+    server.newsPerTopic = 8;
+    box('UK').click();
+    await flush();
+    expect(select().value).toBe('8');
+    expect(session.user).toMatchObject({ newsPerTopic: 8 });
+  });
+
+  it('a failed tick goes out again with the number that was waiting', async () => {
+    let fail!: () => void;
+    vi.mocked(apiFetch).mockImplementationOnce(
+      () => new Promise((_r, reject) => (fail = () => reject(new TypeError('offline')))),
+    );
+    const { el, box, choose, ticked } = mount();
+    box('UK').click();
+    choose('7');
+    fail();
+    await flush();
     expect(bodies().at(-1)).toEqual({
       newsTopics: ['money', 'business', 'world', 'uk'],
       newsPerTopic: 7,
     });
-    expect(select().value).toBe('7');
+    expect(ticked()).toContain('UK');
+    expect(el.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('a failed save puts the number back and says so', async () => {
