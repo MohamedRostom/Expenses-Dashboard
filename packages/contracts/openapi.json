@@ -1214,6 +1214,23 @@
         }
       }
     },
+    "/news/stories": {
+      "get": {
+        "summary": "Read the newest stories for my topics",
+        "responses": {
+          "200": {
+            "description": "Read the newest stories for my topics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz/widgets": {
       "get": {
         "summary": "Widget source health probe",

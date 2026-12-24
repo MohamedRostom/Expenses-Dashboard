@@ -145,6 +145,7 @@ const routes: [string, string, string, string | null, string | null][] = [
   ['POST', '/stocks/list', 'Add listings to my stock list', 'StocksListAdd', 'StocksBoard'],
   ['DELETE', '/stocks/list/:id', 'Remove a listing from my stock list', null, null],
   ['PATCH', '/stocks/list', 'Set my stocks period', 'StocksListPatch', null],
+  ['GET', '/news/stories', 'Read the newest stories for my topics', null, 'NewsResponse'],
   ['GET', '/healthz/widgets', 'Widget source health probe', null, 'HealthWidgetsResponse'],
 ];
 

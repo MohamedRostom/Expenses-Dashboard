@@ -17,6 +17,7 @@ import type { Db as QueryDb } from './adapters/rate-limiter.js';
 import { FrankfurterRates, FakeRates } from '@desk/connectors/rates';
 import { OpenMeteoClient } from '@desk/connectors/open-meteo/client';
 import { EodhdClient } from '@desk/connectors/stocks/client';
+import { GuardianClient } from '@desk/connectors/guardian/client';
 import { createNodeLogger } from './adapters/logger-node.js';
 import { JobRunner } from './jobs/runner.js';
 import { socketNodeConnect } from './adapters/socket-node.js';
@@ -77,6 +78,15 @@ const stocks = env.STOCKS_API_KEY
       maxListings: env.STOCKS_MAX_LISTINGS,
     }
   : undefined;
+// ADR-0013: no key, no News tab.
+const news = env.GUARDIAN_API_KEY
+  ? {
+      source: new GuardianClient({
+        apiKey: env.GUARDIAN_API_KEY,
+        baseUrl: env.GUARDIAN_API_BASE,
+      }),
+    }
+  : undefined;
 registerAllJobs({
   db,
   getRate: createRatesService(db, ratesProvider).getRate,
@@ -115,6 +125,7 @@ const app = createApp({
   rates: ratesProvider,
   weather,
   stocks,
+  news,
   jobs: jobRunner,
   runJobsNow: () => jobRunner.runDueJobs(),
   socketConnect: socketNodeConnect,

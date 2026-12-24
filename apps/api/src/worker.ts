@@ -13,6 +13,7 @@ import { KvSessionStore, type KVNamespace } from './adapters/session-store-kv.js
 import { FrankfurterRates } from '@desk/connectors/rates';
 import { OpenMeteoClient } from '@desk/connectors/open-meteo/client';
 import { EodhdClient } from '@desk/connectors/stocks/client';
+import { GuardianClient } from '@desk/connectors/guardian/client';
 import { connect as cfConnect } from 'cloudflare:sockets';
 import { JobRunner } from './jobs/runner.js';
 import { createSocketWorkerConnect } from './adapters/socket-worker.js';
@@ -63,6 +64,16 @@ export function buildDeps(
           }),
           dailyCalls: env.STOCKS_DAILY_CALLS ?? 20,
           maxListings: env.STOCKS_MAX_LISTINGS ?? 15,
+        }
+      : undefined,
+    // createApp runs once per isolate, so its in-memory stories last as long as the isolate does.
+    news: env.GUARDIAN_API_KEY
+      ? {
+          source: new GuardianClient({
+            apiKey: env.GUARDIAN_API_KEY,
+            baseUrl: env.GUARDIAN_API_BASE,
+          }),
+          shareInFlight: false,
         }
       : undefined,
     jobs: jobRunner,
