@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { csrfHeaders, signUpAndVerify } from '../fixtures/index.js';
 
-// T050 (spec 004 US4): renders the real month view and add-expense sheet at 360 wide, in light and
+// T050 (spec 004 US4): renders the real month view and add-expense page at 360 wide, in light and
 // dark, into apps/landing/public/screenshots/ with a manifest.json that landing.spec.ts checks.
 // Not a test of the app: it only runs through the `screenshots` project (update-snapshots.yml,
 // docs/runbooks/visual-snapshots.md), against the compose stack, never in `ci`. The committed
@@ -18,7 +18,7 @@ const written: Shot[] = [];
 
 test.describe.configure({ mode: 'serial' });
 
-test('@screenshots render the month view and the add-expense sheet', async ({ page }) => {
+test('@screenshots render the month view and the add-expense page', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await signUpAndVerify(page, `screenshots-${Date.now()}@example.com`, PASSWORD);
 
@@ -75,12 +75,11 @@ test('@screenshots render the month view and the add-expense sheet', async ({ pa
     await page.screenshot({ path: `${OUT}month-${theme}.png`, animations: 'disabled' });
     written.push({ src: `/screenshots/month-${theme}.png`, screen: 'month', theme });
 
-    await page.getByRole('button', { name: /add expense/i }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    // Below 1024 px Add lives in the bottom bar and opens its own page.
+    await page.getByTestId('bottom-bar').getByRole('link', { name: 'Add' }).click();
+    await expect(page.locator('.desk-expense-form')).toBeVisible();
     await page.screenshot({ path: `${OUT}add-${theme}.png`, animations: 'disabled' });
     written.push({ src: `/screenshots/add-${theme}.png`, screen: 'add', theme });
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).toBeHidden();
   }
 
   writeFileSync(
