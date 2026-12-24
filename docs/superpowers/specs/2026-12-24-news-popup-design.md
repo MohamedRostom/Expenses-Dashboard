@@ -1,6 +1,6 @@
 # News: story popup and stories per topic
 
-Date: 2026-12-24. Status: waiting for Rostom's approval. Branch: `feature/010-news-popup`, on top of `feature/010-news-tab` (PR #67). Extends `2026-12-23-news-tab-design.md`.
+Date: 2026-12-24. Status: approved by Rostom 2026-12-24. Branch: `feature/010-news-tab` (PR #67). Extends `2026-12-23-news-tab-design.md`.
 
 ## Why
 
@@ -68,10 +68,10 @@ Written first: tags removed and a missing summary (contract); top-up below ten, 
 
 ADR-0013, `CHANGELOG.md`, `CLAUDE.md`, the news runbook's call count, `openapi.json`, and a note in the first design that the headline no longer links out.
 
-## My calls, for Rostom to check
+## Calls Rostom approved
 
 - One number for every topic, saved per person.
-- A separate branch, so PR #67 stays green and can merge first; the flag is off either way.
+- Built on the News tab branch, so PR #67 carries both (Rostom, 2026-12-24; a separate branch was proposed).
 - Showing the Guardian logo and copyright in the popup too, since it shows their text.
 
 ## What Rostom needs to do
