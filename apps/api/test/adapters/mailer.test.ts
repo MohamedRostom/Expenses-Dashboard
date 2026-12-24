@@ -1,4 +1,8 @@
-import { CapturingMailer, ResendMailer } from '../../src/adapters/mailer.js';
+import { vi } from 'vitest';
+import { CapturingMailer, ResendMailer, SmtpMailer } from '../../src/adapters/mailer.js';
+
+const sendMail = vi.hoisted(() => vi.fn());
+vi.mock('nodemailer', () => ({ createTransport: () => ({ sendMail }) }));
 
 describe('CapturingMailer', () => {
   it('captures sent messages with to, subject and links in the html', async () => {
@@ -57,5 +61,55 @@ describe('ResendMailer', () => {
     } finally {
       globalThis.fetch = original;
     }
+  });
+});
+
+describe('SmtpMailer', () => {
+  const to = 'someone@example.com';
+  const send = () =>
+    new SmtpMailer({ host: 'localhost', port: 1025, from: 'noreply@desk.example.com' }).send({
+      to,
+      subject: 'Hi',
+      html: '<p>hello</p>',
+    });
+
+  /** Everything written to the console while `run` ran, as one string. */
+  async function logged(run: () => Promise<unknown>): Promise<string> {
+    const spies = [vi.spyOn(console, 'log'), vi.spyOn(console, 'error')];
+    for (const spy of spies) spy.mockImplementation(() => {});
+    try {
+      await run();
+      return spies
+        .flatMap((spy) => spy.mock.calls.flat())
+        .map((arg) => (arg instanceof Error ? arg.message : JSON.stringify(arg, errorText)))
+        .join(' ');
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+  }
+  const errorText = (_key: string, value: unknown) =>
+    value instanceof Error ? value.message : value;
+
+  it('logs how many recipients were accepted, never the address', async () => {
+    sendMail.mockResolvedValueOnce({
+      accepted: [to],
+      rejected: [],
+      response: `250 Ok: queued for ${to}`,
+    });
+
+    const output = await logged(send);
+
+    expect(output).toContain('"accepted":1');
+    expect(output).toContain('"rejected":0');
+    expect(output).not.toContain(to);
+  });
+
+  it('rethrows a failure for the caller to log, without logging the address', async () => {
+    const failure = Object.assign(new Error(`550 no such user ${to}`), { code: 'EENVELOPE' });
+    sendMail.mockRejectedValueOnce(failure);
+
+    const output = await logged(() => expect(send()).rejects.toBe(failure));
+
+    expect(output).not.toContain(to);
   });
 });
