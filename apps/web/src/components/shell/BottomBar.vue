@@ -40,6 +40,13 @@ import NavItems from './NavItems.vue';
   .desk-bottom-bar:has(.nav-items > :nth-child(7)) :deep(.nav-item) {
     border-radius: var(--radius-lg);
   }
+  /* Label widths depend on the device's font: a cell is never narrower than its own label, and the
+   * others share what is left. */
+  .desk-bottom-bar:has(.nav-items > :nth-child(7)) :deep(.nav-items > *) {
+    box-sizing: border-box;
+    min-width: min-content;
+    padding-inline: calc(var(--space-1) / 4);
+  }
 }
 /* At 320 px six cells share 272 px; the bar's padding and the gaps are what give them the 44 px target. */
 @media (max-width: 359px) {
@@ -50,7 +57,7 @@ import NavItems from './NavItems.vue';
     gap: 0;
   }
 }
-/* Seven cells need nearly the whole width for that: at 320 px they get 310 px, 44.3 px each. */
+/* Seven cells need nearly the whole width for that: at 320 px they get 312 px. */
 @media (max-width: 399px) {
   .desk-bottom-bar:has(.nav-items > :nth-child(7)) {
     padding-block: var(--space-1);

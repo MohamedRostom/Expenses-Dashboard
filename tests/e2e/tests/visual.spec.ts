@@ -1531,7 +1531,9 @@ async function targetFailures(page: Page, min: number, exempt?: string): Promise
         if ((el as HTMLButtonElement).disabled || (el as HTMLInputElement).type === 'hidden')
           continue;
         if (exempt && el.matches(exempt)) continue;
-        const r = el.getBoundingClientRect();
+        // A label around a checkbox or radio toggles it, so the label is the target.
+        const target = el.matches('[type="checkbox"], [type="radio"]') ? el.closest('label') : null;
+        const r = (target ?? el).getBoundingClientRect();
         const cs = getComputedStyle(el);
         if (r.width === 0 || r.height === 0 || cs.visibility === 'hidden' || cs.display === 'none')
           continue;

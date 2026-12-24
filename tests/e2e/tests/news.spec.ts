@@ -55,13 +55,29 @@ test('topics ticked in Settings are the panels on the tab, and survive a reload'
   await expect(page.getByText('No topics chosen')).toBeVisible();
 });
 
-for (const width of [320, 360, 390, 768]) {
-  test(`at ${width} px the bar shows three items, Add, three items, each 44 px and apart`, async ({
+// 'wide' stands in for a device whose system font is broad (Linux draws "Settings" 57 px wide, Windows
+// 44): the label must still fit, on any machine that runs this.
+for (const [width, font] of [
+  [320, 'system'],
+  [360, 'system'],
+  [390, 'system'],
+  [768, 'system'],
+  [320, 'wide'],
+  [360, 'wide'],
+] as const) {
+  // At 320 px a broad label takes its room from the others; the 44 px height always holds.
+  const minWidth = width === 320 ? 39 : 44;
+  test(`at ${width} px, ${font} font, the bar shows three items, Add, three items, big enough and apart`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 740 });
-    await signedIn(page, `bar-${width}`, ['panels.today', 'widgets.stocks']);
+    await signedIn(page, `bar-${width}-${font}`, ['panels.today', 'widgets.stocks']);
     await openNews(page);
+    if (font === 'wide')
+      await page.addStyleTag({
+        content:
+          '.desk-bottom-bar * { font-family: "DejaVu Sans", Verdana, sans-serif !important }',
+      });
     const bar = page.getByTestId('bottom-bar');
     const cells = bar.locator('.nav-items > *');
     await expect(cells).toHaveText(['Month', 'Year', 'Today', 'Add', 'News', 'Stocks', 'Settings']);
@@ -97,7 +113,7 @@ for (const width of [320, 360, 390, 768]) {
     });
     expect(spills, 'every label stays on its highlight and on the bar').toEqual([]);
     for (const [i, b] of boxes.entries()) {
-      expect(b.w, `cell ${i} width`).toBeGreaterThanOrEqual(44);
+      expect(b.w, `cell ${i} width`).toBeGreaterThanOrEqual(minWidth);
       expect(b.h, `cell ${i} height`).toBeGreaterThanOrEqual(44);
       if (i) expect(b.lx, `label ${i} clear of the one before`).toBeGreaterThan(boxes[i - 1]!.lr);
     }
