@@ -314,3 +314,14 @@ export {
   StocksListPatch,
   type StocksListPatchT,
 } from './stocks.js';
+export {
+  NEWS_TOPICS,
+  NEWS_TOPIC_IDS,
+  DEFAULT_NEWS_TOPICS,
+  NewsTopic,
+  type NewsTopicId,
+  NewsStory,
+  type NewsStoryT,
+  NewsResponse,
+  type NewsResponseT,
+} from './news.js';
