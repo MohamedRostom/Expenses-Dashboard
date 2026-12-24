@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NotionClient } from './notion/client.js';
 import { FrankfurterRates } from './rates/frankfurter.js';
 import { OpenMeteoClient } from './open-meteo/client.js';
+import { GuardianClient } from './guardian/client.js';
 
 // PR #49 review: workerd throws "Illegal invocation" when the global fetch is called with any
 // `this` but the global scope, e.g. stored on a class and called as `this.fetchImpl(...)`.
@@ -25,6 +26,7 @@ describe('connectors call the default fetch the way workerd allows', () => {
     ['NotionClient', () => new NotionClient('t').searchDatabases()],
     ['FrankfurterRates', () => new FrankfurterRates().rate('2026-01-02', 'GBP', 'EUR')],
     ['OpenMeteoClient', () => new OpenMeteoClient().search('London')],
+    ['GuardianClient', () => new GuardianClient({ apiKey: 'k' }).latest(['world'], 1)],
   ];
   it.each(cases)('%s', async (_name, call) => {
     const seen: unknown[] = [];
