@@ -148,6 +148,7 @@ watch(
   flex: 1;
   min-width: 0;
   padding-top: var(--space-2);
+  margin-bottom: var(--space-2);
 }
 .desk-dialog-close {
   flex: none;
