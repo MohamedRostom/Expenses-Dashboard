@@ -38,7 +38,7 @@ Rostom wants to read a summary of a story in a popup, and to choose how many sto
 └──────────────────────────────────┘
 ```
 
-- It uses the existing `Dialog`: a bottom sheet on a phone, centred from 1024px. Escape, the close button and a tap outside close it, and focus returns to the headline.
+- It uses the existing `Dialog`, which gains a close button and this placement: a bottom sheet on a phone, centred from 1024px. Escape, the close button and a tap outside close it, and focus returns to the headline.
 - The headline becomes a button and loses its ↗ arrow, which moves to "Read on the Guardian". That link opens a new tab and its accessible name says so.
 - A story without a summary shows "No summary for this story." and the link.
 - A background re-read leaves an open popup alone. If the page drops its old stories, the popup closes.
@@ -51,7 +51,7 @@ Rostom wants to read a summary of a story in a popup, and to choose how many sto
 - **Number.** Migration 0025 adds `users.news_per_topic` (default 3, checked 1 to 10), saved through `PATCH /me` as `newsPerTopic`. `NewsResponse` allows 10 stories per topic.
 - **Enough stories.** The server already keeps ten per topic but only tops up below three. It now tops up below ten, whatever number people chose, because everyone shares the result.
 - **Daily calls.** About four per refresh, so about 100 a day if someone reads every hour. The worst case, every topic topped up, is about 216 against the limit of 500.
-- **First visitor.** After a restart they wait for those extra calls too, about 1.5 s more, behind the skeleton.
+- **First visitor.** After a restart they also wait for those extra calls, about 50 ms each in a live check on 2026-12-24 (an earlier draft guessed 1.5 s in all).
 - **Unchanged.** The `news` flag, memory only, the 20-hour drop, and invented fixtures.
 
 ## Checked with the real key (2026-12-24)
@@ -66,7 +66,7 @@ Written first: tags removed and a missing summary (contract); top-up below ten, 
 
 ## Documents to update
 
-ADR-0013, `CHANGELOG.md`, `CLAUDE.md`, the news runbook's call count, `openapi.json`, and a note in the first design that the headline no longer links out.
+ADR-0013, `DESIGN.md` (News tab), `CHANGELOG.md`, `CLAUDE.md`, the news runbook's call count, `openapi.json`, and a note in the first design that the headline no longer links out.
 
 ## Calls Rostom approved
 
