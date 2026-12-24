@@ -71,7 +71,9 @@ test('a headline opens its summary; Escape, Close and a tap outside close it', a
   for (const close of ways) {
     await headline.click();
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator('.desk-news-summary')).not.toBeEmpty();
+    await expect(dialog.locator('.desk-news-summary')).toHaveText(
+      'Banks are competing for deposits again, but the best rates come with conditions.',
+    );
     // The link is read, never followed: the test stays off the real Guardian.
     await expect(
       dialog.getByRole('link', { name: 'Read on the Guardian (opens in a new tab)' }),
@@ -94,6 +96,7 @@ test('ten stories per topic, chosen in Settings, survive a reload', async ({ pag
   await expect(select).toHaveValue('10');
   await openNews(page);
   await expect(topics(page)).toHaveText(['Money', 'Business', 'World']);
+  await expect(page.locator('main ol')).toHaveCount(3);
   for (const list of await page.locator('main ol').all())
     await expect(list.getByRole('listitem')).toHaveCount(10);
 });

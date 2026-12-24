@@ -68,6 +68,8 @@ database — stop.
   users who added, edited or deleted expenses since step 1 — never a missing user or a total that
   moved without a matching change.
 - Watch the uptime check (`docs/runbooks/uptime.md`) for an hour.
+- With News on, confirm on Workers that a refresh with top-ups finishes inside `waitUntil`, because
+  stories are held only after the top-ups.
 
 ## 4. Rollback (one-hour path)
 

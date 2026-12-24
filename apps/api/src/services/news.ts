@@ -96,6 +96,7 @@ export function createNewsService(deps: {
     }
 
     // Held only now, so a reader during the top-ups keeps the old full lists.
+    // ponytail: on Workers, concurrent loads can overwrite each other; the next refresh corrects it.
     held = { grouped, fetchedAt };
     failure = null;
     clearTimeout(dropTimer);
