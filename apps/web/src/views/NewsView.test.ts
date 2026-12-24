@@ -368,6 +368,19 @@ describe('NewsView', () => {
     expect(router.currentRoute.value.fullPath).toBe('/before');
   });
 
+  it('Forward after closing goes nowhere, so the next Back still leaves News', async () => {
+    const el = await mount();
+    await openStory(el, 'Sales rise');
+    await closePopup();
+    router.forward();
+    await flush();
+    expect(popup()).toBeNull();
+    expect(router.currentRoute.value.fullPath).toBe('/news');
+    router.back();
+    await flush();
+    expect(router.currentRoute.value.fullPath).toBe('/before');
+  });
+
   it('closing twice at once goes back one step, so it never leaves News', async () => {
     const el = await mount();
     await openStory(el, 'Sales rise');

@@ -86,6 +86,10 @@ test('a headline opens its summary; Escape, Close, a tap outside and Back close 
     await expect(headline).toBeFocused();
     await expect(page).toHaveURL(/\/news$/);
   }
+  // Back was the last way: Forward finds no story to reopen, so it steps back to the plain list.
+  await page.goForward();
+  await expect(page).toHaveURL(/\/news$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('ten stories per topic, chosen in Settings, survive a reload', async ({ page }) => {

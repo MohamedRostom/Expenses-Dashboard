@@ -68,11 +68,11 @@ const route = useRoute();
 const router = useRouter();
 let closing = false;
 
-async function openStory(event: Event, story: NewsStoryT, topic: NewsTopicId) {
+function openStory(event: Event, story: NewsStoryT, topic: NewsTopicId) {
   opener = event.currentTarget as HTMLElement;
   opener.focus(); // Safari doesn't focus a clicked button, and the Dialog returns focus from here
-  await router.push({ hash: POPUP_HASH });
-  picked.value = { story, topic };
+  picked.value = { story, topic }; // before the push: the watch below turns back an entry with no story
+  void router.push({ hash: POPUP_HASH });
 }
 /** Every way to close goes Back, once: a second Back would leave News. The watch below closes. */
 function closeStory() {
@@ -83,7 +83,11 @@ function closeStory() {
 watch(
   () => route.hash,
   async (hash) => {
-    if (hash === POPUP_HASH) return;
+    if (hash === POPUP_HASH) {
+      // Forward, after closing: the story is gone, so step back out of its empty entry.
+      if (!picked.value) router.back();
+      return;
+    }
     closing = false;
     if (!picked.value) return;
     picked.value = null;
