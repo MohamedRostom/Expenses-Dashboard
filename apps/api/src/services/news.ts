@@ -46,26 +46,32 @@ export function createNewsService(deps: {
     return !c || now() - c.fetchedAt >= STALE_MS;
   };
 
+  function logFailure(e: unknown) {
+    const error = e instanceof Error ? e : new Error(String(e));
+    // The connector's messages are its own and never hold the key.
+    logger.log({
+      requestId: '',
+      hashedUserId: null,
+      route: 'news: guardian',
+      status: 502,
+      durationMs: 0,
+      error: error.name,
+      message: error.message,
+    });
+  }
+
   async function load(): Promise<void> {
     let items: NewsItem[];
     try {
       items = await source.latest(ALL_SECTIONS, 200);
     } catch (e) {
-      const error = e instanceof Error ? e : new Error(String(e));
+      logFailure(e);
+      // On Workers another request's call may have just succeeded: nothing to warn about then.
+      if (held && now() - held.fetchedAt < STALE_MS) return;
       failure = {
         at: now(),
         cause: e instanceof SourcePaused ? 'source_limit_reached' : 'source_unreachable',
       };
-      // The connector's messages are its own and never hold the key.
-      logger.log({
-        requestId: '',
-        hashedUserId: null,
-        route: 'news: guardian',
-        status: 502,
-        durationMs: 0,
-        error: error.name,
-        message: error.message,
-      });
       return;
     }
     failure = null;
@@ -76,14 +82,15 @@ export function createNewsService(deps: {
     // Workers' setTimeout returns a number, which has no unref.
     (dropTimer as { unref?: () => void }).unref?.();
 
-    // One at a time (the Guardian asks for one call a second), stopping at the first failure so a
-    // visitor waiting on an empty memory never sits through several timeouts.
+    // One after another, unpaced: a pause would hold up a visitor waiting on an empty memory. Stops at the
+    // first failure, so they never sit through several timeouts.
     for (const topic of NEWS_TOPICS) {
       if (grouped.get(topic.id)!.length >= PER_TOPIC) continue;
       try {
         const more = groupByTopic(await source.latest(topic.sections, 10), [topic]).get(topic.id)!;
         if (more.length > grouped.get(topic.id)!.length) grouped.set(topic.id, more);
-      } catch {
+      } catch (e) {
+        logFailure(e);
         break;
       }
     }

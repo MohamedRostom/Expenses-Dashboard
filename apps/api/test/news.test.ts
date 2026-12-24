@@ -122,8 +122,8 @@ describe('news service', () => {
     expect(source.calls.slice(1)).toEqual([{ sections: ['culture'], limit: 10 }]);
   });
 
-  it('ignores a failed top-up, stops there, and still shows what there is', async () => {
-    const { source, visit } = setup();
+  it('logs a failed top-up, stops there, and still shows what there is', async () => {
+    const { source, visit, logs } = setup();
     source.items = [item('c1', 'culture')];
     const real = source.latest.bind(source);
     source.latest = async (sections, limit) => {
@@ -136,6 +136,7 @@ describe('news service', () => {
     expect(body.cause).toBeNull();
     // Every topic is thin, but the first failure ends the top-ups.
     expect(source.calls).toHaveLength(2);
+    expect(logs).toMatchObject([{ route: 'news: guardian', message: 'down' }]);
   });
 
   it.each([
@@ -159,6 +160,18 @@ describe('news service', () => {
     at(61 * MIN + 15 * MIN);
     await visit('world');
     expect((await visit('world')).cause).toBeNull();
+  });
+
+  it('Workers: a call that fails after another one succeeded leaves no note over fresh stories', async () => {
+    const { source, service } = setup({ shareInFlight: false });
+    const real = source.latest.bind(source);
+    let fail!: (e: Error) => void;
+    source.latest = () => new Promise((_, reject) => (fail = reject));
+    const slow = service.read(['world']);
+    source.latest = real;
+    expect(ids((await service.read(['world'])).body)).toEqual([['world', 3]]);
+    fail(new SourceError('down'));
+    expect((await slow).body.cause).toBeNull();
   });
 
   it('source down with nothing in memory: topics null, and no second call for 15 minutes', async () => {

@@ -15,11 +15,11 @@ function sources(dir: string): string[] {
 // Every place the code asks "is this flag on?" by literal key. `widgets.${kind}` is covered by
 // ALL_FLAGS being built from WIDGET_KINDS.
 const CHECKS = [
-  /isOn\('([a-z]+\.[a-z_]+)'\)/g,
-  /flags\['([a-z]+\.[a-z_]+)'\]/g,
-  /requireFlag\([^,]+,\s*'([a-z]+\.[a-z_]+)'/g,
-  /resolveFlag\([^)]*'([a-z]+\.[a-z_]+)'/g,
-  /flag: '([a-z]+\.[a-z_]+)'/g,
+  /isOn\('([a-z]+(?:\.[a-z_]+)?)'\)/g,
+  /flags\['([a-z]+(?:\.[a-z_]+)?)'\]/g,
+  /requireFlag\([^,]+,\s*'([a-z]+(?:\.[a-z_]+)?)'/g,
+  /resolveFlag\([^)]*'([a-z]+(?:\.[a-z_]+)?)'/g,
+  /flag: '([a-z]+(?:\.[a-z_]+)?)'/g,
 ];
 
 describe('ALL_FLAGS', () => {
@@ -44,7 +44,9 @@ describe('ALL_FLAGS', () => {
 
   it('matches the flags the migrations and seed create', () => {
     const seed = readFileSync(join(root, 'packages/db/src/seed.ts'), 'utf8');
-    const seeded = [...seed.matchAll(/key: '((?:panels|appearance|widgets|charts)\.[a-z_]+)'/g)]
+    const seeded = [
+      ...seed.matchAll(/key: '((?:panels|appearance|widgets|charts)\.[a-z_]+|news)'/g),
+    ]
       .map((m) => m[1]!)
       .filter((k) => !k.endsWith('_until'));
     expect([...ALL_FLAGS].sort()).toEqual(seeded.sort());

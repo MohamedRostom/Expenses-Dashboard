@@ -14,7 +14,7 @@ async function signedIn(page: Page, tag: string, flags: string[] = []) {
 }
 
 const topics = (page: Page) => page.locator('main h3');
-/** Opens /news once the stories are in: the first read on a cold API answers before the source does. */
+/** Opens /news once the stories are in: with nothing in memory, the API waits for the source first. */
 async function openNews(page: Page) {
   await page.goto('/news');
   await expect(page.locator('main ol').first()).toBeVisible({ timeout: 20_000 });

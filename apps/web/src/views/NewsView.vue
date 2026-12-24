@@ -16,6 +16,9 @@ import { formatAge, formatDateTime } from '../utils/format.js';
 
 /** The server refreshes stale stories after it answers; one later read picks them up. */
 const REREAD_MS = 10_000;
+/** The server serves stories up to 20 hours old and the Guardian allows 24, so a page that can't
+ * read again stops showing them after 4. */
+const KEEP_MS = 4 * 60 * 60_000;
 const SETTINGS = '/settings#st-news';
 
 type Cause = NonNullable<NewsResponseT['cause']>;
@@ -56,17 +59,23 @@ async function read() {
   const fresh = await getNews();
   if (left) return;
   news.value = fresh;
+  failed.value = null;
   readAt.value = new Date();
+}
+
+/** Reads, then once more in 10 seconds when the server says it is refreshing. */
+async function readAndFollowUp() {
+  clearTimeout(timer);
+  await read();
+  if (news.value?.refreshing && !left)
+    timer = setTimeout(() => void read().catch(() => {}), REREAD_MS); // a failed re-read keeps the stories
 }
 
 async function load() {
   loading.value = true;
   failed.value = null;
-  clearTimeout(timer);
   try {
-    await read();
-    if (news.value?.refreshing && !left)
-      timer = setTimeout(() => void read().catch(() => {}), REREAD_MS); // a failed re-read keeps the stories
+    await readAndFollowUp();
   } catch (err) {
     failed.value = toPanelErrorKind(err);
   } finally {
@@ -74,9 +83,23 @@ async function load() {
   }
 }
 
-onMounted(load);
+/** Someone came back to a page left open: newer stories and right ages, without a skeleton. */
+async function onVisibility() {
+  if (document.visibilityState !== 'visible' || loading.value) return;
+  try {
+    await readAndFollowUp();
+  } catch (err) {
+    if (Date.now() - readAt.value.getTime() >= KEEP_MS) failed.value = toPanelErrorKind(err);
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', onVisibility);
+  void load();
+});
 onUnmounted(() => {
   left = true;
+  document.removeEventListener('visibilitychange', onVisibility);
   clearTimeout(timer);
 });
 </script>

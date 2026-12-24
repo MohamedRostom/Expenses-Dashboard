@@ -31,6 +31,12 @@ const news = (over: Partial<NewsResponseT> = {}): NewsResponseT => ({
 const flush = async () => {
   for (let i = 0; i < 10; i++) await vi.advanceTimersByTimeAsync(0);
 };
+const HOUR = 3_600_000;
+const setVisibility = async (v: 'hidden' | 'visible') => {
+  Object.defineProperty(document, 'visibilityState', { value: v, configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+};
 let app: ReturnType<typeof createApp> | undefined;
 async function mount() {
   const router = createRouter({
@@ -60,6 +66,7 @@ afterEach(() => {
   app?.unmount();
   app = undefined;
   document.body.innerHTML = '';
+  delete (document as { visibilityState?: unknown }).visibilityState;
   vi.useRealTimers();
 });
 
@@ -190,12 +197,54 @@ describe('NewsView', () => {
     expect(el.querySelectorAll('ol a')).toHaveLength(3);
   });
 
+  it('reads again when the page becomes visible, without a skeleton, and moves the ages on', async () => {
+    const el = await mount();
+    await setVisibility('hidden');
+    await vi.advanceTimersByTimeAsync(3 * HOUR);
+    expect(getNews).toHaveBeenCalledTimes(1);
+    vi.mocked(getNews).mockReturnValueOnce(
+      new Promise((done) => setTimeout(() => done(news()), 500)),
+    );
+    await setVisibility('visible');
+    expect(getNews).toHaveBeenCalledTimes(2);
+    expect(el.querySelector('.desk-skeleton')).toBeNull();
+    await vi.advanceTimersByTimeAsync(500);
+    await flush();
+    expect(text(el.querySelector('time'))).toBe('5h');
+  });
+
+  it('picks up the refreshed stories 10 seconds after coming back', async () => {
+    await mount();
+    vi.mocked(getNews).mockResolvedValue(news({ refreshing: true }));
+    await setVisibility('visible');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(getNews).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(getNews).toHaveBeenCalledTimes(3);
+  });
+
+  it('a failed read on coming back keeps the stories for 4 hours, then says so instead', async () => {
+    const el = await mount();
+    vi.mocked(getNews).mockRejectedValue(new TypeError('offline'));
+    await vi.advanceTimersByTimeAsync(3 * HOUR);
+    await setVisibility('visible');
+    expect(el.querySelectorAll('ol a')).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(HOUR);
+    await setVisibility('visible');
+    expect(el.querySelectorAll('ol a')).toHaveLength(0);
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    vi.mocked(getNews).mockResolvedValue(news());
+    await setVisibility('visible');
+    expect(el.querySelectorAll('ol a')).toHaveLength(3);
+  });
+
   it("doesn't re-read after leaving the page", async () => {
     vi.mocked(getNews).mockResolvedValue(news({ refreshing: true }));
     await mount();
     app!.unmount();
     app = undefined;
     await vi.advanceTimersByTimeAsync(60_000);
+    await setVisibility('visible');
     expect(getNews).toHaveBeenCalledTimes(1);
   });
 });
