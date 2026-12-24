@@ -1,7 +1,7 @@
-// Shell navigation (DESIGN.md Navigation, ADR-0008): five destinations; everything else is linked
+// Shell navigation (DESIGN.md Navigation, ADR-0008): up to six destinations; everything else is linked
 // from Settings. Icons: one family, 24px grid, drawn with the shell's single 1.75 stroke.
 export interface NavItem {
-  id: 'month' | 'year' | 'today' | 'stocks' | 'settings';
+  id: 'month' | 'year' | 'today' | 'news' | 'stocks' | 'settings';
   label: string;
   to: string;
   icon: string;
@@ -30,6 +30,13 @@ export const NAV_ITEMS: NavItem[] = [
     icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   },
   {
+    id: 'news',
+    label: 'News',
+    to: '/news',
+    flag: 'news',
+    icon: 'M4 5h13v14H6a2 2 0 0 1-2-2V5ZM17 9h3v8a2 2 0 0 1-2 2h-1M7.5 8.5h6M7.5 12h6M7.5 15.5h4',
+  },
+  {
     id: 'stocks',
     label: 'Stocks',
     to: '/stocks',
@@ -53,6 +60,8 @@ export function isCurrent(id: NavItem['id'], path: string): boolean {
       return path === '/year';
     case 'today':
       return path === '/today';
+    case 'news':
+      return path === '/news';
     case 'stocks':
       return path === '/stocks';
     case 'settings':

@@ -46,6 +46,16 @@ import NavItems from './NavItems.vue';
     gap: 0;
   }
 }
+/* Seven cells need nearly the whole width for that: at 320 px they get 310 px, 44.3 px each. */
+@media (max-width: 399px) {
+  .desk-bottom-bar:has(.nav-items > :nth-child(7)) {
+    width: calc(100% - 4px);
+    padding: var(--space-1) 2px;
+  }
+  .desk-bottom-bar:has(.nav-items > :nth-child(7)) .nav-items {
+    gap: 0;
+  }
+}
 @media (min-width: 1024px) {
   .desk-bottom-bar {
     display: none;
