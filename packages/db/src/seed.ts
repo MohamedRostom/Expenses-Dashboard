@@ -41,6 +41,7 @@ const DEFAULT_FLAGS: { key: string; description: string }[] = [
   { key: 'widgets.spend_pace', description: 'Spend pace dashboard widget' },
   { key: 'widgets.fixed_costs', description: 'Fixed costs remaining dashboard widget' },
   { key: 'widgets.stocks', description: 'Stock charts dashboard widget' },
+  { key: 'news', description: 'News tab (Guardian)' },
 ];
 
 const E2E_USER_ID = '00000000-0000-0000-0000-000000000001';

@@ -83,6 +83,44 @@ describe('me', () => {
     expect((await j(await user.get('/me/export'))).user.accent).toBe('violet');
   });
 
+  describe('news topics', () => {
+    const topics = async (u: { get(p: string): Promise<Response> }) =>
+      (await j(await u.get('/me'))).user.newsTopics;
+
+    it('a new account starts with money, business and world', async () => {
+      const user = await h.asUser('me-news-new@example.com');
+      expect(await topics(user)).toEqual(['money', 'business', 'world']);
+    });
+
+    it('saves topics in the fixed order without duplicates', async () => {
+      const user = await h.asUser('me-news-order@example.com');
+      const res = await user.patch('/me', { newsTopics: ['world', 'money', 'world'] });
+      expect(res.status).toBe(200);
+      expect((await j(res)).user.newsTopics).toEqual(['money', 'world']);
+      expect(await topics(user)).toEqual(['money', 'world']);
+    });
+
+    it('keeps an empty list empty', async () => {
+      const user = await h.asUser('me-news-empty@example.com');
+      expect((await user.patch('/me', { newsTopics: [] })).status).toBe(200);
+      expect(await topics(user)).toEqual([]);
+    });
+
+    it('rejects an unknown topic', async () => {
+      const user = await h.asUser('me-news-bad@example.com');
+      expect((await user.patch('/me', { newsTopics: ['gossip'] })).status).toBe(400);
+      expect(await topics(user)).toEqual(['money', 'business', 'world']);
+    });
+
+    it("user A's topics don't change user B's", async () => {
+      const a = await h.asUser('me-news-a@example.com');
+      const b = await h.asUser('me-news-b@example.com');
+      await a.patch('/me', { newsTopics: ['science'] });
+      expect(await topics(a)).toEqual(['science']);
+      expect(await topics(b)).toEqual(['money', 'business', 'world']);
+    });
+  });
+
   it('GET /me is unauthenticated without a session', async () => {
     const res = await h.app.request('/me');
     expect(res.status).toBe(401);

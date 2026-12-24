@@ -55,6 +55,8 @@ export const users = pgTable(
     temperatureUnit: text('temperature_unit').notNull().default('C'),
     // Stocks tab period (migration 0022 CHECK): 1W, 1M, 6M or 1Y.
     stocksPeriod: text('stocks_period').notNull().default('1M'),
+    // News tab topics (NEWS_TOPIC_IDS), in the fixed order; empty means none chosen.
+    newsTopics: text('news_topics').array().notNull().default(['money', 'business', 'world']),
     onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
     lastActiveAt: timestamp('last_active_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

@@ -2064,6 +2064,22 @@
                 "type": "string",
                 "enum": ["system", "serif", "rounded", "humanist"]
               },
+              "newsTopics": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "money",
+                    "business",
+                    "world",
+                    "uk",
+                    "technology",
+                    "sport",
+                    "science",
+                    "culture"
+                  ]
+                }
+              },
               "timeZone": {
                 "type": "string"
               },
@@ -2096,6 +2112,7 @@
               "groundTint",
               "navColour",
               "font",
+              "newsTopics",
               "timeZone",
               "onboardingCompletedAt",
               "emailVerified",
@@ -2999,6 +3016,22 @@
                 "type": "string",
                 "enum": ["system", "serif", "rounded", "humanist"]
               },
+              "newsTopics": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "money",
+                    "business",
+                    "world",
+                    "uk",
+                    "technology",
+                    "sport",
+                    "science",
+                    "culture"
+                  ]
+                }
+              },
               "timeZone": {
                 "type": "string"
               },
@@ -3031,6 +3064,7 @@
               "groundTint",
               "navColour",
               "font",
+              "newsTopics",
               "timeZone",
               "onboardingCompletedAt",
               "emailVerified",
@@ -4215,6 +4249,22 @@
                 "type": "string",
                 "enum": ["system", "serif", "rounded", "humanist"]
               },
+              "newsTopics": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "money",
+                    "business",
+                    "world",
+                    "uk",
+                    "technology",
+                    "sport",
+                    "science",
+                    "culture"
+                  ]
+                }
+              },
               "timeZone": {
                 "type": "string"
               },
@@ -4243,6 +4293,7 @@
               "groundTint",
               "navColour",
               "font",
+              "newsTopics",
               "timeZone",
               "onboardingCompletedAt",
               "emailVerified",
@@ -4340,6 +4391,22 @@
                 "type": "string",
                 "enum": ["system", "serif", "rounded", "humanist"]
               },
+              "newsTopics": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "money",
+                    "business",
+                    "world",
+                    "uk",
+                    "technology",
+                    "sport",
+                    "science",
+                    "culture"
+                  ]
+                }
+              },
               "timeZone": {
                 "type": "string"
               },
@@ -4372,6 +4439,7 @@
               "groundTint",
               "navColour",
               "font",
+              "newsTopics",
               "timeZone",
               "onboardingCompletedAt",
               "emailVerified",
@@ -4458,6 +4526,106 @@
           "pendingRates"
         ],
         "additionalProperties": false
+      },
+      "NewsResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "topics": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "money",
+                        "business",
+                        "world",
+                        "uk",
+                        "technology",
+                        "sport",
+                        "science",
+                        "culture"
+                      ]
+                    },
+                    "stories": {
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "headline": {
+                            "type": "string"
+                          },
+                          "byline": {
+                            "type": ["string", "null"]
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "publishedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["headline", "byline", "url", "publishedAt"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["id", "stories"],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refreshing": {
+            "type": "boolean"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["source_unreachable", "source_limit_reached"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["topics", "refreshing", "cause"],
+        "additionalProperties": false
+      },
+      "NewsStory": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "headline": {
+            "type": "string"
+          },
+          "byline": {
+            "type": ["string", "null"]
+          },
+          "url": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string"
+          }
+        },
+        "required": ["headline", "byline", "url", "publishedAt"],
+        "additionalProperties": false
+      },
+      "NewsTopic": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "string",
+        "enum": ["money", "business", "world", "uk", "technology", "sport", "science", "culture"]
       },
       "NotionConnectOutcome": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4751,6 +4919,23 @@
           "temperatureUnit": {
             "type": "string",
             "enum": ["C", "F"]
+          },
+          "newsTopics": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "money",
+                "business",
+                "world",
+                "uk",
+                "technology",
+                "sport",
+                "science",
+                "culture"
+              ]
+            }
           }
         },
         "additionalProperties": false
@@ -4841,6 +5026,22 @@
                 "type": "string",
                 "enum": ["system", "serif", "rounded", "humanist"]
               },
+              "newsTopics": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "money",
+                    "business",
+                    "world",
+                    "uk",
+                    "technology",
+                    "sport",
+                    "science",
+                    "culture"
+                  ]
+                }
+              },
               "timeZone": {
                 "type": "string"
               },
@@ -4873,6 +5074,7 @@
               "groundTint",
               "navColour",
               "font",
+              "newsTopics",
               "timeZone",
               "onboardingCompletedAt",
               "emailVerified",
@@ -6621,6 +6823,22 @@
             "type": "string",
             "enum": ["system", "serif", "rounded", "humanist"]
           },
+          "newsTopics": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "money",
+                "business",
+                "world",
+                "uk",
+                "technology",
+                "sport",
+                "science",
+                "culture"
+              ]
+            }
+          },
           "timeZone": {
             "type": "string"
           },
@@ -6649,6 +6867,7 @@
           "groundTint",
           "navColour",
           "font",
+          "newsTopics",
           "timeZone",
           "onboardingCompletedAt",
           "emailVerified",
@@ -6757,6 +6976,22 @@
                 "type": "string",
                 "enum": ["system", "serif", "rounded", "humanist"]
               },
+              "newsTopics": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "money",
+                    "business",
+                    "world",
+                    "uk",
+                    "technology",
+                    "sport",
+                    "science",
+                    "culture"
+                  ]
+                }
+              },
               "timeZone": {
                 "type": "string"
               },
@@ -6785,6 +7020,7 @@
               "groundTint",
               "navColour",
               "font",
+              "newsTopics",
               "timeZone",
               "onboardingCompletedAt",
               "emailVerified",

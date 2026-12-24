@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ACCENT_IDS } from './accent.js';
 import { FONT_IDS } from './font.js';
 import { MOTION_PRESET_IDS } from './motion.js';
+import { NewsTopic } from './news.js';
 
 /** Shape of the `user` object returned by auth and /me endpoints. */
 export const UserResponse = z.object({
@@ -31,6 +32,8 @@ export const UserResponse = z.object({
     .nullable(),
   /** Page font preset; 'system' is the default. */
   font: z.enum(FONT_IDS),
+  /** Topics on the News tab, in the fixed order; empty means none chosen. */
+  newsTopics: z.array(NewsTopic),
   timeZone: z.string(),
   onboardingCompletedAt: z.string().nullable(),
   /** False until the address is confirmed; Settings shows it and offers a resend (FR-001). */

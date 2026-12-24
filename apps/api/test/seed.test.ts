@@ -57,6 +57,18 @@ describe('db seed', () => {
       }
     });
 
+    it('seeds the news flag off', async () => {
+      const url = container.getConnectionUri();
+      await seed(url);
+      const { db, close } = createDb(url);
+      try {
+        const [row] = await db.select().from(flags).where(eq(flags.key, 'news'));
+        expect(row?.defaultOn).toBe(false);
+      } finally {
+        await close();
+      }
+    });
+
     const WIDGET_FLAGS = [
       'widgets.currency',
       'widgets.weather',
