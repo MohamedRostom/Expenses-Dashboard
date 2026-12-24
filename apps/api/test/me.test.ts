@@ -84,6 +84,9 @@ describe('me', () => {
   });
 
   describe('news topics', () => {
+    const topics = async (u: { get(p: string): Promise<Response> }) =>
+      (await j(await u.get('/me'))).user.newsTopics;
+
     const perTopic = async (u: { get(p: string): Promise<Response> }) =>
       (await j(await u.get('/me'))).user.newsPerTopic;
 
@@ -110,9 +113,6 @@ describe('me', () => {
       expect((await user.patch('/me', { newsPerTopic: 5 })).status).toBe(200);
       expect(await topics(user)).toEqual(['science']);
     });
-
-    const topics = async (u: { get(p: string): Promise<Response> }) =>
-      (await j(await u.get('/me'))).user.newsTopics;
 
     it('a new account starts with money, business and world', async () => {
       const user = await h.asUser('me-news-new@example.com');

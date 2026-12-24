@@ -79,7 +79,6 @@ export function createNewsService(deps: {
       };
       return;
     }
-    failure = null;
     const fetchedAt = now();
     const grouped = groupByTopic(items, NEWS_TOPICS);
 
@@ -98,6 +97,7 @@ export function createNewsService(deps: {
 
     // Held only now, so a reader during the top-ups keeps the old full lists.
     held = { grouped, fetchedAt };
+    failure = null;
     clearTimeout(dropTimer);
     dropTimer = setTimeout(() => (held = null), DROP_MS);
     // Workers' setTimeout returns a number, which has no unref.

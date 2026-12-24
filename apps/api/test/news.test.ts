@@ -229,6 +229,28 @@ describe('news service', () => {
     expect((await slow).body.cause).toBeNull();
   });
 
+  it('Workers: a call that fails while another one is topping up leaves no note', async () => {
+    const { source, service } = setup({ shareInFlight: false });
+    const real = source.latest.bind(source);
+    let asked!: () => void;
+    const toppingUp = new Promise<void>((resolve) => (asked = resolve));
+    let release!: (items: NewsItem[]) => void;
+    // A's shared answer holds no Culture story, so it tops up, and is held there.
+    source.latest = async (sections, limit) => {
+      if (limit === 200)
+        return (await real(sections, limit)).filter((i) => i.section !== 'culture');
+      asked();
+      return new Promise((resolve) => (release = resolve));
+    };
+    const a = service.read(['world'], 3);
+    await toppingUp;
+    source.latest = () => Promise.reject(new SourceError('down'));
+    await service.read(['world'], 3);
+    release([]);
+    await a;
+    expect((await service.read(['world'], 3)).body.cause).toBeNull();
+  });
+
   it('source down with nothing in memory: topics null, and no second call for 15 minutes', async () => {
     const { source, visit, at } = setup();
     source.failWith = new SourceError('down');
