@@ -58,7 +58,9 @@ test('topics ticked in Settings are the panels on the tab, and survive a reload'
 const stories = (page: Page, topic: string) =>
   page.getByRole('region', { name: topic }).getByRole('listitem').getByRole('button');
 
-test('a headline opens its summary; Escape, Close and a tap outside close it', async ({ page }) => {
+test('a headline opens its summary; Escape, Close, a tap outside and Back close it', async ({
+  page,
+}) => {
   await signedIn(page, 'popup');
   await openNews(page);
   const headline = stories(page, 'Money').first();
@@ -67,6 +69,7 @@ test('a headline opens its summary; Escape, Close and a tap outside close it', a
     () => page.keyboard.press('Escape'),
     () => dialog.getByRole('button', { name: 'Close' }).click(),
     () => page.mouse.click(5, 5), // the backdrop, outside the popup
+    () => page.goBack(),
   ];
   for (const close of ways) {
     await headline.click();
@@ -81,6 +84,7 @@ test('a headline opens its summary; Escape, Close and a tap outside close it', a
     await close();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(headline).toBeFocused();
+    await expect(page).toHaveURL(/\/news$/);
   }
 });
 

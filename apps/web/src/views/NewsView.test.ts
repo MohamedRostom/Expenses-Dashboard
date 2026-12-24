@@ -39,11 +39,14 @@ const setVisibility = async (v: 'hidden' | 'visible') => {
   await flush();
 };
 let app: ReturnType<typeof createApp> | undefined;
-async function mount() {
-  const router = createRouter({
+let router: ReturnType<typeof createRouter>;
+async function mount(at = '/news') {
+  router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/:rest(.*)*', component: { template: '<div />' } }],
   });
+  await router.push('/before');
+  await router.push(at);
   const pinia = createPinia();
   setActivePinia(pinia);
   useSessionStore().user = { newsTopics: ['business', 'world'] } as never;
@@ -348,5 +351,44 @@ describe('NewsView', () => {
     await setVisibility('visible');
     expect(el.querySelectorAll('ol button')).toHaveLength(3);
     expect(popup()).toBeNull();
+  });
+
+  it('Back closes the popup and stays on News; the next Back leaves', async () => {
+    const el = await mount();
+    await openStory(el, 'Sales rise');
+    expect(popup()).not.toBeNull();
+    router.back();
+    await flush();
+    await transition();
+    expect(popup()).toBeNull();
+    expect(router.currentRoute.value.fullPath).toBe('/news');
+    expect(document.activeElement).toBe(headline(el, 'Sales rise'));
+    router.back();
+    await flush();
+    expect(router.currentRoute.value.fullPath).toBe('/before');
+  });
+
+  it('closing twice at once goes back one step, so it never leaves News', async () => {
+    const el = await mount();
+    await openStory(el, 'Sales rise');
+    const close = popup()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+    close.click();
+    close.click();
+    await flush();
+    await transition();
+    expect(popup()).toBeNull();
+    expect(router.currentRoute.value.fullPath).toBe('/news');
+    await openStory(el, 'Ferry route');
+    expect(popupName()).toBe('Ferry route');
+  });
+
+  it('a reload with the popup open shows the list, and a popup opened from there still closes', async () => {
+    const el = await mount('/news#story');
+    expect(popup()).toBeNull();
+    expect(router.currentRoute.value.fullPath).toBe('/news');
+    await openStory(el, 'Sales rise');
+    await closePopup();
+    expect(popup()).toBeNull();
+    expect(router.currentRoute.value.fullPath).toBe('/news');
   });
 });

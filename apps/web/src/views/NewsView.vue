@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The News tab: the newest Guardian stories for each topic ticked in Settings, on one page that ends. */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Button, Dialog, EmptyState, PanelFrame } from '@desk/ui';
 import {
   DEFAULT_NEWS_TOPICS,
@@ -62,19 +62,38 @@ const picked = ref<{ story: NewsStoryT; topic: NewsTopicId } | null>(null);
 const main = ref<HTMLElement | null>(null);
 let opener: HTMLElement | null = null;
 
-function openStory(event: Event, story: NewsStoryT, topic: NewsTopicId) {
+/** The open popup is its own history entry, so Back closes it instead of leaving News. */
+const POPUP_HASH = '#story';
+const route = useRoute();
+const router = useRouter();
+let closing = false;
+
+async function openStory(event: Event, story: NewsStoryT, topic: NewsTopicId) {
   opener = event.currentTarget as HTMLElement;
   opener.focus(); // Safari doesn't focus a clicked button, and the Dialog returns focus from here
+  await router.push({ hash: POPUP_HASH });
   picked.value = { story, topic };
 }
-/** The Dialog gives focus back to the headline; when that has left the page, `main` takes it. */
-async function closeStory() {
-  picked.value = null;
-  await nextTick();
-  if (!opener?.isConnected) main.value?.focus();
+/** Every way to close goes Back, once: a second Back would leave News. The watch below closes. */
+function closeStory() {
+  if (closing) return;
+  closing = true;
+  router.back();
 }
+watch(
+  () => route.hash,
+  async (hash) => {
+    if (hash === POPUP_HASH) return;
+    closing = false;
+    if (!picked.value) return;
+    picked.value = null;
+    await nextTick();
+    // The Dialog gives focus back to the headline; when that has left the page, `main` takes it.
+    if (!opener?.isConnected) main.value?.focus();
+  },
+);
 watch(error, (now) => {
-  if (now && picked.value) void closeStory();
+  if (now && picked.value) closeStory();
 });
 
 async function read() {
@@ -117,6 +136,8 @@ async function onVisibility() {
 
 onMounted(() => {
   document.addEventListener('visibilitychange', onVisibility);
+  // Reloaded with the popup open: the story isn't kept, so neither is its entry.
+  if (route.hash === POPUP_HASH) void router.replace({ hash: '' });
   void load();
 });
 onUnmounted(() => {

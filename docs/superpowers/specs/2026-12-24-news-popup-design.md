@@ -38,7 +38,7 @@ Rostom wants to read a summary of a story in a popup, and to choose how many sto
 └──────────────────────────────────┘
 ```
 
-- It uses the existing `Dialog`, which gains a close button and this placement: a bottom sheet on a phone, centred from 1024px. Escape, the close button and a tap outside close it, and focus returns to the headline.
+- It uses the existing `Dialog`, which gains a close button and this placement: a bottom sheet on a phone, centred from 1024px. Escape, the close button, a tap outside and the phone's Back (Rostom, 2026-12-24) close it, and focus returns to the headline.
 - The headline becomes a button and loses its ↗ arrow, which moves to "Read on the Guardian". That link opens a new tab and its accessible name says so.
 - A story without a summary shows "No summary for this story." and the link.
 - A background re-read leaves an open popup alone. If the page drops its old stories, the popup closes.
@@ -58,7 +58,7 @@ Rostom wants to read a summary of a story in a popup, and to choose how many sto
 
 All 200 stories had `trailText`: median 116 characters, longest 205, 4 with HTML tags. `standfirst` was missing on 3 and nearly always HTML, so it isn't used. The 200 included 6 Money, 6 Science and 3 Culture stories.
 
-Not checked: whether the Guardian's terms say anything specific about showing `trailText`. Their site couldn't be opened from the tools here.
+The Guardian's terms allow showing `trailText` (Rostom, 2026-12-24).
 
 ## Tests
 
@@ -76,4 +76,4 @@ ADR-0013, `DESIGN.md` (News tab), `CHANGELOG.md`, `CLAUDE.md`, the news runbook'
 
 ## What Rostom needs to do
 
-Look for any limit on showing `trailText` in the Guardian's open platform terms before the flag goes on for everyone.
+Nothing left: the check on showing `trailText` is done (2026-12-24, allowed).

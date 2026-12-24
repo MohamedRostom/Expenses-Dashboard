@@ -17,7 +17,7 @@ One call covers every topic, and everyone shares its result. The server makes it
 
 The stories live in process memory and nowhere else: not in the database, a log, a backup or a committed file. They are dropped 20 hours after they were fetched, inside the 24 hours the Guardian allows. The fixtures in this public repository are invented text in the real response's shape.
 
-Each story also carries the Guardian's own summary (`trailText`), tags removed and otherwise unchanged, shown in a popup when its headline is tapped. Whether the Guardian's terms limit showing `trailText` is unchecked: their site couldn't be opened from the tools used to build this. Rostom checks before the `news` flag goes on for everyone.
+Each story also carries the Guardian's own summary (`trailText`), tags removed and otherwise unchanged, shown in a popup when its headline is tapped. Rostom confirmed on 2026-12-24 that the Guardian's terms allow showing `trailText`.
 
 The Guardian's terms also shape the page: the full headline and byline, a link to the original article, the copyright notice, and their "Powered by The Guardian" image unaltered and linked to their site. The image shows only beside their stories, in the list and in the popup.
 
