@@ -16,6 +16,7 @@ const item = (id: string, section: string): NewsItem => ({
   section,
   headline: `Headline ${id}`,
   byline: null,
+  summary: null,
   url: `https://www.theguardian.com/${id}`,
   publishedAt: '2026-12-23T10:00:00Z',
 });
@@ -58,6 +59,7 @@ describe('news service', () => {
       byline: 'Alex Example',
       url: 'https://www.theguardian.com/money/2026/dec/23/invented-story-1',
       publishedAt: '2026-12-23T11:00:00Z',
+      summary: 'Banks are competing for deposits again, but the best rates come with conditions.',
     });
     expect(body).toMatchObject({ refreshing: false, cause: null });
     expect(source.calls).toHaveLength(1);

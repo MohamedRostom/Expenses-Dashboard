@@ -19,7 +19,10 @@ export function createGuardianMockApp(): Hono {
           webTitle: i.headline,
           webUrl: i.url,
           webPublicationDate: i.publishedAt,
-          ...(i.byline === null ? {} : { fields: { byline: i.byline } }),
+          fields: {
+            ...(i.byline === null ? {} : { byline: i.byline }),
+            ...(i.summary === null ? {} : { trailText: i.summary }),
+          },
         })),
       },
     });

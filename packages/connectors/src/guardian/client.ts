@@ -7,6 +7,17 @@ const DEFAULT_PAUSE_MS = 15 * 60_000;
 
 type Rec = Record<string, unknown>;
 
+/** The Guardian's `trailText` carries a little HTML; a bare `<` in the text stays. */
+function toSummary(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const text = raw
+    .replace(/<\/?(?:br|p|li)\b[^>]*>/gi, ' ')
+    .replace(/<\/?[a-z][^>]*>/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text === '' ? null : text;
+}
+
 /** Drops an item without a title, a readable date or a Guardian link; the rest still show. */
 export function mapResults(body: unknown): NewsItem[] {
   const results = (body as { response?: { results?: unknown } } | null)?.response?.results;
@@ -23,7 +34,8 @@ export function mapResults(body: unknown): NewsItem[] {
       Number.isNaN(Date.parse(r.webPublicationDate))
     )
       return [];
-    const byline = (r.fields as Rec | null | undefined)?.byline;
+    const fields = r.fields as Rec | null | undefined;
+    const byline = fields?.byline;
     return [
       {
         id: r.id,
@@ -32,6 +44,7 @@ export function mapResults(body: unknown): NewsItem[] {
         byline: typeof byline === 'string' && byline !== '' ? byline : null,
         url: r.webUrl,
         publishedAt: r.webPublicationDate,
+        summary: toSummary(fields?.trailText),
       },
     ];
   });
@@ -54,7 +67,7 @@ export class GuardianClient implements NewsSource {
 
   async latest(sections: readonly string[], limit: number): Promise<NewsItem[]> {
     const section = encodeURIComponent(sections.join('|'));
-    const url = `${this.baseUrl}/search?section=${section}&order-by=newest&show-fields=byline&page-size=${limit}`;
+    const url = `${this.baseUrl}/search?section=${section}&order-by=newest&show-fields=byline,trailText&page-size=${limit}`;
     let res: Response;
     try {
       res = await this.fetchImpl(url, {

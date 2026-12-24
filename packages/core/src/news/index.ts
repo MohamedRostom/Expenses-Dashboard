@@ -5,6 +5,7 @@ export interface NewsItem {
   byline: string | null;
   url: string;
   publishedAt: string;
+  summary: string | null;
 }
 
 export interface TopicSections {

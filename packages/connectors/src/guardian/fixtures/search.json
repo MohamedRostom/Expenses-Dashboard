@@ -8,7 +8,7 @@
       "response": {
         "status": "ok",
         "userTier": "developer",
-        "total": 36,
+        "total": 90,
         "startIndex": 1,
         "pageSize": 200,
         "currentPage": 1,
@@ -25,7 +25,8 @@
             "webUrl": "https://www.theguardian.com/money/2026/dec/23/invented-story-1",
             "apiUrl": "https://content.guardianapis.com/money/2026/dec/23/invented-story-1",
             "fields": {
-              "byline": "Alex Example"
+              "byline": "Alex Example",
+              "trailText": "Banks are competing for deposits again, but the best rates come with conditions."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -41,7 +42,8 @@
             "webUrl": "https://www.theguardian.com/business/2026/dec/23/invented-story-1",
             "apiUrl": "https://content.guardianapis.com/business/2026/dec/23/invented-story-1",
             "fields": {
-              "byline": "Sam Sample and Jo Placeholder"
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Retailers report a late rise in footfall, though shoppers are still choosing carefully."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -57,7 +59,8 @@
             "webUrl": "https://www.theguardian.com/world/2026/dec/23/invented-story-1",
             "apiUrl": "https://content.guardianapis.com/world/2026/dec/23/invented-story-1",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "Sensors and sirens will link a dozen towns along the same stretch of shore."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -73,7 +76,8 @@
             "webUrl": "https://www.theguardian.com/uk-news/2026/dec/23/invented-story-1",
             "apiUrl": "https://content.guardianapis.com/uk-news/2026/dec/23/invented-story-1",
             "fields": {
-              "byline": "Alex Example"
+              "byline": "Alex Example",
+              "trailText": "A weekend of work brought back a path that had been under brambles for years."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -89,7 +93,8 @@
             "webUrl": "https://www.theguardian.com/technology/2026/dec/23/invented-story-1",
             "apiUrl": "https://content.guardianapis.com/technology/2026/dec/23/invented-story-1",
             "fields": {
-              "byline": "Sam Sample and Jo Placeholder"
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "The pledge covers security fixes as well as the main software."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -105,7 +110,8 @@
             "webUrl": "https://www.theguardian.com/sport/2026/dec/23/invented-story-1",
             "apiUrl": "https://content.guardianapis.com/sport/2026/dec/23/invented-story-1",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "The youngster tore through the middle order before lunch."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -121,7 +127,8 @@
             "webUrl": "https://www.theguardian.com/football/2026/dec/23/invented-story-1",
             "apiUrl": "https://content.guardianapis.com/football/2026/dec/23/invented-story-1",
             "fields": {
-              "byline": "Alex Example"
+              "byline": "Alex Example",
+              "trailText": "A stoppage-time goal settled a tie that had looked bound for a replay."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -137,7 +144,8 @@
             "webUrl": "https://www.theguardian.com/science/2026/dec/23/invented-story-1",
             "apiUrl": "https://content.guardianapis.com/science/2026/dec/23/invented-story-1",
             "fields": {
-              "byline": "Sam Sample and Jo Placeholder"
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "A retired teacher spotted it on a garden wall and took a photograph."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -153,7 +161,8 @@
             "webUrl": "https://www.theguardian.com/culture/2026/dec/23/invented-story-1",
             "apiUrl": "https://content.guardianapis.com/culture/2026/dec/23/invented-story-1",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "What began as a summer repair job became a five-year project for hundreds of volunteers."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -185,7 +194,8 @@
             "webUrl": "https://www.theguardian.com/business/2026/dec/23/invented-story-2",
             "apiUrl": "https://content.guardianapis.com/business/2026/dec/23/invented-story-2",
             "fields": {
-              "byline": "Sam Sample and Jo Placeholder"
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "The company says bookings on its current crossings are the strongest in a decade."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -201,7 +211,8 @@
             "webUrl": "https://www.theguardian.com/world/2026/dec/23/invented-story-2",
             "apiUrl": "https://content.guardianapis.com/world/2026/dec/23/invented-story-2",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "Engineers had to rebuild two viaducts before the first train could run."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -217,7 +228,8 @@
             "webUrl": "https://www.theguardian.com/uk-news/2026/dec/23/invented-story-2",
             "apiUrl": "https://content.guardianapis.com/uk-news/2026/dec/23/invented-story-2",
             "fields": {
-              "byline": "Alex Example"
+              "byline": "Alex Example",
+              "trailText": "Residents raised the money in six weeks by buying shares at ten pounds each."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -233,7 +245,8 @@
             "webUrl": "https://www.theguardian.com/technology/2026/dec/23/invented-story-2",
             "apiUrl": "https://content.guardianapis.com/technology/2026/dec/23/invented-story-2",
             "fields": {
-              "byline": "Sam Sample and Jo Placeholder"
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Members can scan a code at the shelf and walk out with the book."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -249,7 +262,8 @@
             "webUrl": "https://www.theguardian.com/sport/2026/dec/23/invented-story-2",
             "apiUrl": "https://content.guardianapis.com/sport/2026/dec/23/invented-story-2",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "Volunteers spent two winters shaping the hull in a borrowed barn."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -265,7 +279,8 @@
             "webUrl": "https://www.theguardian.com/football/2026/dec/23/invented-story-2",
             "apiUrl": "https://content.guardianapis.com/football/2026/dec/23/invented-story-2",
             "fields": {
-              "byline": "Alex Example"
+              "byline": "Alex Example",
+              "trailText": "The captain says the club has felt like home since the day he arrived."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -281,7 +296,8 @@
             "webUrl": "https://www.theguardian.com/science/2026/dec/23/invented-story-2",
             "apiUrl": "https://content.guardianapis.com/science/2026/dec/23/invented-story-2",
             "fields": {
-              "byline": "Sam Sample and Jo Placeholder"
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Researchers say the glow may help the animal attract the microbes it feeds on."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -297,7 +313,8 @@
             "webUrl": "https://www.theguardian.com/culture/2026/dec/23/invented-story-2",
             "apiUrl": "https://content.guardianapis.com/culture/2026/dec/23/invented-story-2",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "The singers rehearsed the place name for a month before the concert."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -313,7 +330,8 @@
             "webUrl": "https://www.theguardian.com/money/2026/dec/23/invented-story-3",
             "apiUrl": "https://content.guardianapis.com/money/2026/dec/23/invented-story-3",
             "fields": {
-              "byline": "Alex Example"
+              "byline": "Alex Example",
+              "trailText": "New rules mean renters will see the full cost before they view a property."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -329,7 +347,8 @@
             "webUrl": "https://www.theguardian.com/business/2026/dec/23/invented-story-3",
             "apiUrl": "https://content.guardianapis.com/business/2026/dec/23/invented-story-3",
             "fields": {
-              "byline": "Sam Sample and Jo Placeholder"
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Owners say rising costs leave them little room to hold their prices."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -345,7 +364,8 @@
             "webUrl": "https://www.theguardian.com/world/2026/dec/23/invented-story-3",
             "apiUrl": "https://content.guardianapis.com/world/2026/dec/23/invented-story-3",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "Islanders backed the service by a wide margin after a long campaign."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -361,7 +381,8 @@
             "webUrl": "https://www.theguardian.com/uk-news/2026/dec/23/invented-story-3",
             "apiUrl": "https://content.guardianapis.com/uk-news/2026/dec/23/invented-story-3",
             "fields": {
-              "byline": "Alex Example"
+              "byline": "Alex Example",
+              "trailText": "Forecasters expect drifting on high roads from early evening."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -377,7 +398,8 @@
             "webUrl": "https://www.theguardian.com/technology/2026/dec/23/invented-story-3",
             "apiUrl": "https://content.guardianapis.com/technology/2026/dec/23/invented-story-3",
             "fields": {
-              "byline": "Sam Sample and Jo Placeholder"
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "The craft is no bigger than a shoebox and was built on a modest budget."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -393,7 +415,8 @@
             "webUrl": "https://www.theguardian.com/sport/2026/dec/23/invented-story-3",
             "apiUrl": "https://content.guardianapis.com/sport/2026/dec/23/invented-story-3",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "Runners will now cross the river further downstream."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -409,7 +432,8 @@
             "webUrl": "https://www.theguardian.com/football/2026/dec/23/invented-story-3",
             "apiUrl": "https://content.guardianapis.com/football/2026/dec/23/invented-story-3",
             "fields": {
-              "byline": "Alex Example"
+              "byline": "Alex Example",
+              "trailText": "Both sides agreed to the switch after a pitch inspection at noon."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -425,7 +449,8 @@
             "webUrl": "https://www.theguardian.com/science/2026/dec/23/invented-story-3",
             "apiUrl": "https://content.guardianapis.com/science/2026/dec/23/invented-story-3",
             "fields": {
-              "byline": "Sam Sample and Jo Placeholder"
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "The class logged species, height and health for thousands of trunks."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -441,7 +466,8 @@
             "webUrl": "https://www.theguardian.com/culture/2026/dec/23/invented-story-3",
             "apiUrl": "https://content.guardianapis.com/culture/2026/dec/23/invented-story-3",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "Visitors can now see objects that have been in storage since the war."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -457,7 +483,8 @@
             "webUrl": "https://www.theguardian.com/money/2026/dec/23/invented-story-4",
             "apiUrl": "https://content.guardianapis.com/money/2026/dec/23/invented-story-4",
             "fields": {
-              "byline": "Alex Example"
+              "byline": "Alex Example",
+              "trailText": "A new bearing may cost far less than a replacement, repairers say."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -473,7 +500,8 @@
             "webUrl": "https://www.theguardian.com/business/2026/dec/23/invented-story-4",
             "apiUrl": "https://content.guardianapis.com/business/2026/dec/23/invented-story-4",
             "fields": {
-              "byline": "Sam Sample and Jo Placeholder"
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Manufacturers report steadier demand from customers abroad."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -489,7 +517,8 @@
             "webUrl": "https://www.theguardian.com/world/2026/dec/23/invented-story-4",
             "apiUrl": "https://content.guardianapis.com/world/2026/dec/23/invented-story-4",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "Organisers put the turnout down to dry weather and a new food market."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -505,7 +534,8 @@
             "webUrl": "https://www.theguardian.com/uk-news/2026/dec/23/invented-story-4",
             "apiUrl": "https://content.guardianapis.com/uk-news/2026/dec/23/invented-story-4",
             "fields": {
-              "byline": "Alex Example"
+              "byline": "Alex Example",
+              "trailText": "The crossing saves walkers and cyclists a detour of several miles."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -521,7 +551,8 @@
             "webUrl": "https://www.theguardian.com/technology/2026/dec/23/invented-story-4",
             "apiUrl": "https://content.guardianapis.com/technology/2026/dec/23/invented-story-4",
             "fields": {
-              "byline": "Sam Sample and Jo Placeholder"
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Schools and charities are finding new uses for machines once headed for scrap."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -537,7 +568,8 @@
             "webUrl": "https://www.theguardian.com/sport/2026/dec/23/invented-story-4",
             "apiUrl": "https://content.guardianapis.com/sport/2026/dec/23/invented-story-4",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "She dropped only one game on her way to the trophy."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -553,7 +585,8 @@
             "webUrl": "https://www.theguardian.com/football/2026/dec/23/invented-story-4",
             "apiUrl": "https://content.guardianapis.com/football/2026/dec/23/invented-story-4",
             "fields": {
-              "byline": "Alex Example"
+              "byline": "Alex Example",
+              "trailText": "Every seat was taken for the first match under the new roof."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -569,7 +602,8 @@
             "webUrl": "https://www.theguardian.com/science/2026/dec/23/invented-story-4",
             "apiUrl": "https://content.guardianapis.com/science/2026/dec/23/invented-story-4",
             "fields": {
-              "byline": "Sam Sample and Jo Placeholder"
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Physicists say the design could sharpen satellite navigation."
             },
             "isHosted": false,
             "pillarId": "pillar/news",
@@ -585,7 +619,926 @@
             "webUrl": "https://www.theguardian.com/culture/2026/dec/23/invented-story-4",
             "apiUrl": "https://content.guardianapis.com/culture/2026/dec/23/invented-story-4",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "The series was recorded in a converted chapel over ten days."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "money/2026/dec/23/invented-story-5",
+            "type": "article",
+            "sectionId": "money",
+            "sectionName": "Money",
+            "webPublicationDate": "2026-12-23T00:30:00Z",
+            "webTitle": "What to check before switching your current account",
+            "webUrl": "https://www.theguardian.com/money/2026/dec/23/invented-story-5",
+            "apiUrl": "https://content.guardianapis.com/money/2026/dec/23/invented-story-5",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Cash bonuses can hide monthly fees and minimum payments."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "business/2026/dec/22/invented-story-5",
+            "type": "article",
+            "sectionId": "business",
+            "sectionName": "Business",
+            "webPublicationDate": "2026-12-22T23:11:00Z",
+            "webTitle": "Brewery turns to staff ownership as founder retires",
+            "webUrl": "https://www.theguardian.com/business/2026/dec/22/invented-story-5",
+            "apiUrl": "https://content.guardianapis.com/business/2026/dec/22/invented-story-5",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "All forty employees will hold a stake from next month."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "world/2026/dec/22/invented-story-5",
+            "type": "article",
+            "sectionId": "world",
+            "sectionName": "World news",
+            "webPublicationDate": "2026-12-22T21:52:00Z",
+            "webTitle": "River clean-up brings swimmers back to the city centre",
+            "webUrl": "https://www.theguardian.com/world/2026/dec/22/invented-story-5",
+            "apiUrl": "https://content.guardianapis.com/world/2026/dec/22/invented-story-5",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "Water tests have passed every week since early summer."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "uk-news/2026/dec/22/invented-story-5",
+            "type": "article",
+            "sectionId": "uk-news",
+            "sectionName": "UK news",
+            "webPublicationDate": "2026-12-22T20:33:00Z",
+            "webTitle": "Lido to reopen after residents take over the lease",
+            "webUrl": "https://www.theguardian.com/uk-news/2026/dec/22/invented-story-5",
+            "apiUrl": "https://content.guardianapis.com/uk-news/2026/dec/22/invented-story-5",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Swimmers hope the first dip will come in late spring."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "technology/2026/dec/22/invented-story-5",
+            "type": "article",
+            "sectionId": "technology",
+            "sectionName": "Technology",
+            "webPublicationDate": "2026-12-22T19:14:00Z",
+            "webTitle": "Repair cafes report a surge in broken headphones",
+            "webUrl": "https://www.theguardian.com/technology/2026/dec/22/invented-story-5",
+            "apiUrl": "https://content.guardianapis.com/technology/2026/dec/22/invented-story-5",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Most need only a new cable or a little solder."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "sport/2026/dec/22/invented-story-5",
+            "type": "article",
+            "sectionId": "sport",
+            "sectionName": "Sport",
+            "webPublicationDate": "2026-12-22T17:55:00Z",
+            "webTitle": "Netball side end a two-year wait for an away win",
+            "webUrl": "https://www.theguardian.com/sport/2026/dec/22/invented-story-5",
+            "apiUrl": "https://content.guardianapis.com/sport/2026/dec/22/invented-story-5",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "A strong final quarter turned a five-goal deficit around."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "football/2026/dec/22/invented-story-5",
+            "type": "article",
+            "sectionId": "football",
+            "sectionName": "Football",
+            "webPublicationDate": "2026-12-22T16:36:00Z",
+            "webTitle": "Manager praises youth players after narrow defeat",
+            "webUrl": "https://www.theguardian.com/football/2026/dec/22/invented-story-5",
+            "apiUrl": "https://content.guardianapis.com/football/2026/dec/22/invented-story-5",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Three teenagers made their first senior starts."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "science/2026/dec/22/invented-story-5",
+            "type": "article",
+            "sectionId": "science",
+            "sectionName": "Science",
+            "webPublicationDate": "2026-12-22T15:17:00Z",
+            "webTitle": "Beavers credited with slowing floods downstream",
+            "webUrl": "https://www.theguardian.com/science/2026/dec/22/invented-story-5",
+            "apiUrl": "https://content.guardianapis.com/science/2026/dec/22/invented-story-5",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Peak flows fell after a family built a chain of dams."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "culture/2026/dec/22/invented-story-5",
+            "type": "article",
+            "sectionId": "culture",
+            "sectionName": "Culture",
+            "webPublicationDate": "2026-12-22T13:58:00Z",
+            "webTitle": "Library mural restored by the artist’s granddaughter",
+            "webUrl": "https://www.theguardian.com/culture/2026/dec/22/invented-story-5",
+            "apiUrl": "https://content.guardianapis.com/culture/2026/dec/22/invented-story-5",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "She worked from sketches found in a family trunk."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "money/2026/dec/22/invented-story-6",
+            "type": "article",
+            "sectionId": "money",
+            "sectionName": "Money",
+            "webPublicationDate": "2026-12-22T12:39:00Z",
+            "webTitle": "The train fare rules that can save regular travellers money",
+            "webUrl": "https://www.theguardian.com/money/2026/dec/22/invented-story-6",
+            "apiUrl": "https://content.guardianapis.com/money/2026/dec/22/invented-story-6",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Splitting a journey is allowed more often than many people think."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "business/2026/dec/22/invented-story-6",
+            "type": "article",
+            "sectionId": "business",
+            "sectionName": "Business",
+            "webPublicationDate": "2026-12-22T11:20:00Z",
+            "webTitle": "Port reports busiest quarter since the new crane arrived",
+            "webUrl": "https://www.theguardian.com/business/2026/dec/22/invented-story-6",
+            "apiUrl": "https://content.guardianapis.com/business/2026/dec/22/invented-story-6",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Container traffic rose as more lines added a weekly call."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "world/2026/dec/22/invented-story-6",
+            "type": "article",
+            "sectionId": "world",
+            "sectionName": "World news",
+            "webPublicationDate": "2026-12-22T10:01:00Z",
+            "webTitle": "Desert town pipes fog water to its school",
+            "webUrl": "https://www.theguardian.com/world/2026/dec/22/invented-story-6",
+            "apiUrl": "https://content.guardianapis.com/world/2026/dec/22/invented-story-6",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "Mesh nets on the ridge collect hundreds of litres a night."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "uk-news/2026/dec/22/invented-story-6",
+            "type": "article",
+            "sectionId": "uk-news",
+            "sectionName": "UK news",
+            "webPublicationDate": "2026-12-22T08:42:00Z",
+            "webTitle": "Night bus restored between two valley towns",
+            "webUrl": "https://www.theguardian.com/uk-news/2026/dec/22/invented-story-6",
+            "apiUrl": "https://content.guardianapis.com/uk-news/2026/dec/22/invented-story-6",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Shift workers had campaigned for the service for a year."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "technology/2026/dec/22/invented-story-6",
+            "type": "article",
+            "sectionId": "technology",
+            "sectionName": "Technology",
+            "webPublicationDate": "2026-12-22T07:23:00Z",
+            "webTitle": "Town trials street lights that dim when nobody is about",
+            "webUrl": "https://www.theguardian.com/technology/2026/dec/22/invented-story-6",
+            "apiUrl": "https://content.guardianapis.com/technology/2026/dec/22/invented-story-6",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "The council expects to cut the lighting bill by a third."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "sport/2026/dec/22/invented-story-6",
+            "type": "article",
+            "sectionId": "sport",
+            "sectionName": "Sport",
+            "webPublicationDate": "2026-12-22T06:04:00Z",
+            "webTitle": "Veteran sprinter comes out of retirement for the relay",
+            "webUrl": "https://www.theguardian.com/sport/2026/dec/22/invented-story-6",
+            "apiUrl": "https://content.guardianapis.com/sport/2026/dec/22/invented-story-6",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "He says the younger runners talked him into it."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "football/2026/dec/22/invented-story-6",
+            "type": "article",
+            "sectionId": "football",
+            "sectionName": "Football",
+            "webPublicationDate": "2026-12-22T04:45:00Z",
+            "webTitle": "Supporters’ trust completes purchase of the old ground",
+            "webUrl": "https://www.theguardian.com/football/2026/dec/22/invented-story-6",
+            "apiUrl": "https://content.guardianapis.com/football/2026/dec/22/invented-story-6",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Fans will vote on how the clubhouse is run."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "science/2026/dec/22/invented-story-6",
+            "type": "article",
+            "sectionId": "science",
+            "sectionName": "Science",
+            "webPublicationDate": "2026-12-22T03:26:00Z",
+            "webTitle": "Amateur stargazer logs a previously unrecorded variable star",
+            "webUrl": "https://www.theguardian.com/science/2026/dec/22/invented-story-6",
+            "apiUrl": "https://content.guardianapis.com/science/2026/dec/22/invented-story-6",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "The finding came from two years of backyard readings."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "culture/2026/dec/22/invented-story-6",
+            "type": "article",
+            "sectionId": "culture",
+            "sectionName": "Culture",
+            "webPublicationDate": "2026-12-22T02:07:00Z",
+            "webTitle": "Independent cinema marks its centenary with silent films",
+            "webUrl": "https://www.theguardian.com/culture/2026/dec/22/invented-story-6",
+            "apiUrl": "https://content.guardianapis.com/culture/2026/dec/22/invented-story-6",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "A pianist will play live at every screening."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "money/2026/dec/22/invented-story-7",
+            "type": "article",
+            "sectionId": "money",
+            "sectionName": "Money",
+            "webPublicationDate": "2026-12-22T00:48:00Z",
+            "webTitle": "Why your home insurance renewal may have jumped",
+            "webUrl": "https://www.theguardian.com/money/2026/dec/22/invented-story-7",
+            "apiUrl": "https://content.guardianapis.com/money/2026/dec/22/invented-story-7",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Repair costs have risen, but it can still pay to shop around."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "business/2026/dec/21/invented-story-7",
+            "type": "article",
+            "sectionId": "business",
+            "sectionName": "Business",
+            "webPublicationDate": "2026-12-21T23:29:00Z",
+            "webTitle": "Cycle maker moves frame welding back home",
+            "webUrl": "https://www.theguardian.com/business/2026/dec/21/invented-story-7",
+            "apiUrl": "https://content.guardianapis.com/business/2026/dec/21/invented-story-7",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "The firm says shorter supply chains are worth the extra cost."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "world/2026/dec/21/invented-story-7",
+            "type": "article",
+            "sectionId": "world",
+            "sectionName": "World news",
+            "webPublicationDate": "2026-12-21T22:10:00Z",
+            "webTitle": "Neighbouring regions sign a pact on migrating storks",
+            "webUrl": "https://www.theguardian.com/world/2026/dec/21/invented-story-7",
+            "apiUrl": "https://content.guardianapis.com/world/2026/dec/21/invented-story-7",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "Power lines along the route will be fitted with markers."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "uk-news/2026/dec/21/invented-story-7",
+            "type": "article",
+            "sectionId": "uk-news",
+            "sectionName": "UK news",
+            "webPublicationDate": "2026-12-21T20:51:00Z",
+            "webTitle": "Ancient hedge recorded as longest in the county",
+            "webUrl": "https://www.theguardian.com/uk-news/2026/dec/21/invented-story-7",
+            "apiUrl": "https://content.guardianapis.com/uk-news/2026/dec/21/invented-story-7",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Surveyors counted seven kinds of tree along its length."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "technology/2026/dec/21/invented-story-7",
+            "type": "article",
+            "sectionId": "technology",
+            "sectionName": "Technology",
+            "webPublicationDate": "2026-12-21T19:32:00Z",
+            "webTitle": "The browser setting that stops endless cookie pop-ups",
+            "webUrl": "https://www.theguardian.com/technology/2026/dec/21/invented-story-7",
+            "apiUrl": "https://content.guardianapis.com/technology/2026/dec/21/invented-story-7",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "It takes a minute to find and works on most devices."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "sport/2026/dec/21/invented-story-7",
+            "type": "article",
+            "sectionId": "sport",
+            "sectionName": "Sport",
+            "webPublicationDate": "2026-12-21T18:13:00Z",
+            "webTitle": "Snooker qualifier stuns the top seed",
+            "webUrl": "https://www.theguardian.com/sport/2026/dec/21/invented-story-7",
+            "apiUrl": "https://content.guardianapis.com/sport/2026/dec/21/invented-story-7",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "The newcomer made two century breaks on the way."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "football/2026/dec/21/invented-story-7",
+            "type": "article",
+            "sectionId": "football",
+            "sectionName": "Football",
+            "webPublicationDate": "2026-12-21T16:54:00Z",
+            "webTitle": "Striker returns from a year out with two goals",
+            "webUrl": "https://www.theguardian.com/football/2026/dec/21/invented-story-7",
+            "apiUrl": "https://content.guardianapis.com/football/2026/dec/21/invented-story-7",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "She was mobbed by teammates after the first."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "science/2026/dec/21/invented-story-7",
+            "type": "article",
+            "sectionId": "science",
+            "sectionName": "Science",
+            "webPublicationDate": "2026-12-21T15:35:00Z",
+            "webTitle": "Seagrass meadow replanted by hand is spreading",
+            "webUrl": "https://www.theguardian.com/science/2026/dec/21/invented-story-7",
+            "apiUrl": "https://content.guardianapis.com/science/2026/dec/21/invented-story-7",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Divers found new shoots well beyond the original plots."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "culture/2026/dec/21/invented-story-7",
+            "type": "article",
+            "sectionId": "culture",
+            "sectionName": "Culture",
+            "webPublicationDate": "2026-12-21T14:16:00Z",
+            "webTitle": "First-time novelist wins regional book prize",
+            "webUrl": "https://www.theguardian.com/culture/2026/dec/21/invented-story-7",
+            "apiUrl": "https://content.guardianapis.com/culture/2026/dec/21/invented-story-7",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "Judges praised a quiet story set over a single winter."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "money/2026/dec/21/invented-story-8",
+            "type": "article",
+            "sectionId": "money",
+            "sectionName": "Money",
+            "webPublicationDate": "2026-12-21T12:57:00Z",
+            "webTitle": "Pocket money apps: which ones charge parents",
+            "webUrl": "https://www.theguardian.com/money/2026/dec/21/invented-story-8",
+            "apiUrl": "https://content.guardianapis.com/money/2026/dec/21/invented-story-8",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Some are free for the first child and billed monthly after that."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "business/2026/dec/21/invented-story-8",
+            "type": "article",
+            "sectionId": "business",
+            "sectionName": "Business",
+            "webPublicationDate": "2026-12-21T11:38:00Z",
+            "webTitle": "Cafe chain trials a four-day week for managers",
+            "webUrl": "https://www.theguardian.com/business/2026/dec/21/invented-story-8",
+            "apiUrl": "https://content.guardianapis.com/business/2026/dec/21/invented-story-8",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Bosses will review staff turnover and sales after six months."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "world/2026/dec/21/invented-story-8",
+            "type": "article",
+            "sectionId": "world",
+            "sectionName": "World news",
+            "webPublicationDate": "2026-12-21T10:19:00Z",
+            "webTitle": "Old tram network to return after half a century",
+            "webUrl": "https://www.theguardian.com/world/2026/dec/21/invented-story-8",
+            "apiUrl": "https://content.guardianapis.com/world/2026/dec/21/invented-story-8",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "The first line should carry passengers within three years."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "uk-news/2026/dec/21/invented-story-8",
+            "type": "article",
+            "sectionId": "uk-news",
+            "sectionName": "UK news",
+            "webPublicationDate": "2026-12-21T09:00:00Z",
+            "webTitle": "School kitchen garden feeds a weekly community lunch",
+            "webUrl": "https://www.theguardian.com/uk-news/2026/dec/21/invented-story-8",
+            "apiUrl": "https://content.guardianapis.com/uk-news/2026/dec/21/invented-story-8",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Pupils grow the vegetables and help to serve the meal."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "technology/2026/dec/21/invented-story-8",
+            "type": "article",
+            "sectionId": "technology",
+            "sectionName": "Technology",
+            "webPublicationDate": "2026-12-21T07:41:00Z",
+            "webTitle": "Farm drones learn to count sheep in fog",
+            "webUrl": "https://www.theguardian.com/technology/2026/dec/21/invented-story-8",
+            "apiUrl": "https://content.guardianapis.com/technology/2026/dec/21/invented-story-8",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Thermal cameras help the software tell animals from rocks."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "sport/2026/dec/21/invented-story-8",
+            "type": "article",
+            "sectionId": "sport",
+            "sectionName": "Sport",
+            "webPublicationDate": "2026-12-21T06:22:00Z",
+            "webTitle": "Cyclists brave sleet for the hill climb final",
+            "webUrl": "https://www.theguardian.com/sport/2026/dec/21/invented-story-8",
+            "apiUrl": "https://content.guardianapis.com/sport/2026/dec/21/invented-story-8",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "Barely three seconds covered the first four riders."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "football/2026/dec/21/invented-story-8",
+            "type": "article",
+            "sectionId": "football",
+            "sectionName": "Football",
+            "webPublicationDate": "2026-12-21T05:03:00Z",
+            "webTitle": "Grassroots clubs get new floodlights before winter",
+            "webUrl": "https://www.theguardian.com/football/2026/dec/21/invented-story-8",
+            "apiUrl": "https://content.guardianapis.com/football/2026/dec/21/invented-story-8",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Evening training can carry on through the darkest months."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "science/2026/dec/21/invented-story-8",
+            "type": "article",
+            "sectionId": "science",
+            "sectionName": "Science",
+            "webPublicationDate": "2026-12-21T03:44:00Z",
+            "webTitle": "Why some frogs survive being frozen",
+            "webUrl": "https://www.theguardian.com/science/2026/dec/21/invented-story-8",
+            "apiUrl": "https://content.guardianapis.com/science/2026/dec/21/invented-story-8",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Sugars in their cells stop ice from doing lasting damage."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "culture/2026/dec/21/invented-story-8",
+            "type": "article",
+            "sectionId": "culture",
+            "sectionName": "Culture",
+            "webPublicationDate": "2026-12-21T02:25:00Z",
+            "webTitle": "Brass band seeks players to keep a tradition alive",
+            "webUrl": "https://www.theguardian.com/culture/2026/dec/21/invented-story-8",
+            "apiUrl": "https://content.guardianapis.com/culture/2026/dec/21/invented-story-8",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "No experience is needed and instruments can be borrowed."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "money/2026/dec/21/invented-story-9",
+            "type": "article",
+            "sectionId": "money",
+            "sectionName": "Money",
+            "webPublicationDate": "2026-12-21T01:06:00Z",
+            "webTitle": "A beginner’s guide to reading a payslip",
+            "webUrl": "https://www.theguardian.com/money/2026/dec/21/invented-story-9",
+            "apiUrl": "https://content.guardianapis.com/money/2026/dec/21/invented-story-9",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Tax codes, pension deductions and the lines worth querying."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "business/2026/dec/20/invented-story-9",
+            "type": "article",
+            "sectionId": "business",
+            "sectionName": "Business",
+            "webPublicationDate": "2026-12-20T23:47:00Z",
+            "webTitle": "Wool prices climb as demand for insulation grows",
+            "webUrl": "https://www.theguardian.com/business/2026/dec/20/invented-story-9",
+            "apiUrl": "https://content.guardianapis.com/business/2026/dec/20/invented-story-9",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Farmers who once burned fleeces are finding buyers again."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "world/2026/dec/20/invented-story-9",
+            "type": "article",
+            "sectionId": "world",
+            "sectionName": "World news",
+            "webPublicationDate": "2026-12-20T22:28:00Z",
+            "webTitle": "Fishing villages agree to rest a bay each spring",
+            "webUrl": "https://www.theguardian.com/world/2026/dec/20/invented-story-9",
+            "apiUrl": "https://content.guardianapis.com/world/2026/dec/20/invented-story-9",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "Catches have recovered faster than officials expected."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "uk-news/2026/dec/20/invented-story-9",
+            "type": "article",
+            "sectionId": "uk-news",
+            "sectionName": "UK news",
+            "webPublicationDate": "2026-12-20T21:09:00Z",
+            "webTitle": "Pier repairs finish ahead of schedule",
+            "webUrl": "https://www.theguardian.com/uk-news/2026/dec/20/invented-story-9",
+            "apiUrl": "https://content.guardianapis.com/uk-news/2026/dec/20/invented-story-9",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "The far end had been closed to visitors since the gales."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "technology/2026/dec/20/invented-story-9",
+            "type": "article",
+            "sectionId": "technology",
+            "sectionName": "Technology",
+            "webPublicationDate": "2026-12-20T19:50:00Z",
+            "webTitle": "Open-source map adds step-free routes",
+            "webUrl": "https://www.theguardian.com/technology/2026/dec/20/invented-story-9",
+            "apiUrl": "https://content.guardianapis.com/technology/2026/dec/20/invented-story-9",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Volunteers surveyed kerbs, ramps and lifts street by street."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "sport/2026/dec/20/invented-story-9",
+            "type": "article",
+            "sectionId": "sport",
+            "sectionName": "Sport",
+            "webPublicationDate": "2026-12-20T18:31:00Z",
+            "webTitle": "Wheelchair basketball league adds two clubs",
+            "webUrl": "https://www.theguardian.com/sport/2026/dec/20/invented-story-9",
+            "apiUrl": "https://content.guardianapis.com/sport/2026/dec/20/invented-story-9",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "Organisers say junior sign-ups have doubled."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "football/2026/dec/20/invented-story-9",
+            "type": "article",
+            "sectionId": "football",
+            "sectionName": "Football",
+            "webPublicationDate": "2026-12-20T17:12:00Z",
+            "webTitle": "Referee recruitment drive draws hundreds",
+            "webUrl": "https://www.theguardian.com/football/2026/dec/20/invented-story-9",
+            "apiUrl": "https://content.guardianapis.com/football/2026/dec/20/invented-story-9",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Courses in several districts filled within a week."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "science/2026/dec/20/invented-story-9",
+            "type": "article",
+            "sectionId": "science",
+            "sectionName": "Science",
+            "webPublicationDate": "2026-12-20T15:53:00Z",
+            "webTitle": "Old weather logs help rebuild a century of rainfall",
+            "webUrl": "https://www.theguardian.com/science/2026/dec/20/invented-story-9",
+            "apiUrl": "https://content.guardianapis.com/science/2026/dec/20/invented-story-9",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Thousands of volunteers typed up faded handwritten pages."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "culture/2026/dec/20/invented-story-9",
+            "type": "article",
+            "sectionId": "culture",
+            "sectionName": "Culture",
+            "webPublicationDate": "2026-12-20T14:34:00Z",
+            "webTitle": "Pottery studio opens its kilns to beginners",
+            "webUrl": "https://www.theguardian.com/culture/2026/dec/20/invented-story-9",
+            "apiUrl": "https://content.guardianapis.com/culture/2026/dec/20/invented-story-9",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "Weekend places for the spring term are already filling."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "money/2026/dec/20/invented-story-10",
+            "type": "article",
+            "sectionId": "money",
+            "sectionName": "Money",
+            "webPublicationDate": "2026-12-20T13:15:00Z",
+            "webTitle": "Secondhand furniture is having a moment",
+            "webUrl": "https://www.theguardian.com/money/2026/dec/20/invented-story-10",
+            "apiUrl": "https://content.guardianapis.com/money/2026/dec/20/invented-story-10",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "Charity shops say solid wood pieces now sell within days."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "business/2026/dec/20/invented-story-10",
+            "type": "article",
+            "sectionId": "business",
+            "sectionName": "Business",
+            "webPublicationDate": "2026-12-20T11:56:00Z",
+            "webTitle": "Toy shop bucks the trend with a second branch",
+            "webUrl": "https://www.theguardian.com/business/2026/dec/20/invented-story-10",
+            "apiUrl": "https://content.guardianapis.com/business/2026/dec/20/invented-story-10",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "The owners credit a repair bench and weekend games club."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "world/2026/dec/20/invented-story-10",
+            "type": "article",
+            "sectionId": "world",
+            "sectionName": "World news",
+            "webPublicationDate": "2026-12-20T10:37:00Z",
+            "webTitle": "Lighthouse keeper’s diaries published for the first time",
+            "webUrl": "https://www.theguardian.com/world/2026/dec/20/invented-story-10",
+            "apiUrl": "https://content.guardianapis.com/world/2026/dec/20/invented-story-10",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "The notebooks record four decades of storms and rescues."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "uk-news/2026/dec/20/invented-story-10",
+            "type": "article",
+            "sectionId": "uk-news",
+            "sectionName": "UK news",
+            "webPublicationDate": "2026-12-20T09:18:00Z",
+            "webTitle": "Market hall gets its clock working again",
+            "webUrl": "https://www.theguardian.com/uk-news/2026/dec/20/invented-story-10",
+            "apiUrl": "https://content.guardianapis.com/uk-news/2026/dec/20/invented-story-10",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "A local engineer rebuilt the mechanism in his spare time."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "technology/2026/dec/20/invented-story-10",
+            "type": "article",
+            "sectionId": "technology",
+            "sectionName": "Technology",
+            "webPublicationDate": "2026-12-20T07:59:00Z",
+            "webTitle": "How to back up a family’s photos without a subscription",
+            "webUrl": "https://www.theguardian.com/technology/2026/dec/20/invented-story-10",
+            "apiUrl": "https://content.guardianapis.com/technology/2026/dec/20/invented-story-10",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Two cheap drives and a simple habit will cover most homes."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "sport/2026/dec/20/invented-story-10",
+            "type": "article",
+            "sectionId": "sport",
+            "sectionName": "Sport",
+            "webPublicationDate": "2026-12-20T06:40:00Z",
+            "webTitle": "Swim coach honoured after thirty years on poolside",
+            "webUrl": "https://www.theguardian.com/sport/2026/dec/20/invented-story-10",
+            "apiUrl": "https://content.guardianapis.com/sport/2026/dec/20/invented-story-10",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "Former pupils returned to swim a length in her name."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "football/2026/dec/20/invented-story-10",
+            "type": "article",
+            "sectionId": "football",
+            "sectionName": "Football",
+            "webPublicationDate": "2026-12-20T05:21:00Z",
+            "webTitle": "Away fans offered free coaches for derby match",
+            "webUrl": "https://www.theguardian.com/football/2026/dec/20/invented-story-10",
+            "apiUrl": "https://content.guardianapis.com/football/2026/dec/20/invented-story-10",
+            "fields": {
+              "byline": "Alex Example",
+              "trailText": "The club says it wants a full end on the day."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "science/2026/dec/20/invented-story-10",
+            "type": "article",
+            "sectionId": "science",
+            "sectionName": "Science",
+            "webPublicationDate": "2026-12-20T04:02:00Z",
+            "webTitle": "Bees can be taught to recognise simple patterns",
+            "webUrl": "https://www.theguardian.com/science/2026/dec/20/invented-story-10",
+            "apiUrl": "https://content.guardianapis.com/science/2026/dec/20/invented-story-10",
+            "fields": {
+              "byline": "Sam Sample and Jo Placeholder",
+              "trailText": "Experiments suggest they remember them for several days."
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "culture/2026/dec/20/invented-story-10",
+            "type": "article",
+            "sectionId": "culture",
+            "sectionName": "Culture",
+            "webPublicationDate": "2026-12-20T02:43:00Z",
+            "webTitle": "Folk festival moves indoors and sells out",
+            "webUrl": "https://www.theguardian.com/culture/2026/dec/20/invented-story-10",
+            "apiUrl": "https://content.guardianapis.com/culture/2026/dec/20/invented-story-10",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "Organisers say the town hall suits the music."
             },
             "isHosted": false,
             "pillarId": "pillar/news",

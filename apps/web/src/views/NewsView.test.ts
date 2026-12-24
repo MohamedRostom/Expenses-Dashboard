@@ -14,6 +14,7 @@ const NOW = new Date('2026-12-23T12:00:00Z');
 const story = (headline: string, over: Partial<NewsStoryT> = {}): NewsStoryT => ({
   headline,
   byline: 'Alex Example',
+  summary: null,
   url: `https://www.theguardian.com/${encodeURIComponent(headline)}`,
   publishedAt: '2026-12-23T10:00:00Z',
   ...over,

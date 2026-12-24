@@ -6,6 +6,7 @@ const item = (id: string, section: string, publishedAt = '2026-12-23T10:00:00Z')
   section,
   headline: id,
   byline: null,
+  summary: null,
   url: `https://www.theguardian.com/${id}`,
   publishedAt,
 });

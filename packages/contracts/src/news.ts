@@ -36,6 +36,7 @@ export const NewsStory = z.object({
   byline: z.string().nullable(),
   url: z.string(),
   publishedAt: z.string(),
+  summary: z.string().nullable(),
 });
 export type NewsStoryT = z.infer<typeof NewsStory>;
 

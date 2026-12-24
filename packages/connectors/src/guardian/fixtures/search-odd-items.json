@@ -25,7 +25,8 @@
             "webUrl": "https://www.theguardian.com/world/odd-good",
             "apiUrl": "https://content.guardianapis.com/world/2026/dec/23/invented-story-1",
             "fields": {
-              "byline": "Robin Invented"
+              "byline": "Robin Invented",
+              "trailText": "<strong>Live:</strong> CO<sub>2</sub> levels fall<br>for a year, if x < 5"
             },
             "isHosted": false,
             "pillarId": "pillar/news",

@@ -118,11 +118,12 @@ export function createNewsService(deps: {
             c &&
             pickStories(c.grouped, chosen, PER_TOPIC).map((t) => ({
               id: t.id as NewsTopicId,
-              stories: t.stories.map(({ headline, byline, url, publishedAt }) => ({
+              stories: t.stories.map(({ headline, byline, url, publishedAt, summary }) => ({
                 headline,
                 byline,
                 url,
                 publishedAt,
+                summary,
               })),
             })),
           refreshing,

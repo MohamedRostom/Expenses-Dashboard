@@ -4585,9 +4585,12 @@
                           },
                           "publishedAt": {
                             "type": "string"
+                          },
+                          "summary": {
+                            "type": ["string", "null"]
                           }
                         },
-                        "required": ["headline", "byline", "url", "publishedAt"],
+                        "required": ["headline", "byline", "url", "publishedAt", "summary"],
                         "additionalProperties": false
                       }
                     }
@@ -4634,9 +4637,12 @@
           },
           "publishedAt": {
             "type": "string"
+          },
+          "summary": {
+            "type": ["string", "null"]
           }
         },
-        "required": ["headline", "byline", "url", "publishedAt"],
+        "required": ["headline", "byline", "url", "publishedAt", "summary"],
         "additionalProperties": false
       },
       "NewsTopic": {

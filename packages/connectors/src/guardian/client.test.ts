@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import search from './fixtures/search.json' with { type: 'json' };
 import odd from './fixtures/search-odd-items.json' with { type: 'json' };
-import { GuardianClient } from './client.js';
+import { GuardianClient, mapResults } from './client.js';
 import { GuardianFake } from './fake.js';
 import { SourceError, SourcePaused } from './index.js';
 
@@ -30,7 +30,7 @@ describe('GuardianClient', () => {
     await client.latest(['sport', 'football'], 200);
     const [url, init] = f.mock.calls[0]!;
     expect(String(url)).toBe(
-      'https://content.guardianapis.com/search?section=sport%7Cfootball&order-by=newest&show-fields=byline&page-size=200',
+      'https://content.guardianapis.com/search?section=sport%7Cfootball&order-by=newest&show-fields=byline,trailText&page-size=200',
     );
     expect(String(url)).not.toContain('test-key');
     expect(new Headers(init?.headers).get('api-key')).toBe('test-key');
@@ -38,7 +38,7 @@ describe('GuardianClient', () => {
 
   it('maps the fixture', async () => {
     const items = await json(search.response.body).client.latest(ALL, 200);
-    expect(items).toHaveLength(36);
+    expect(items).toHaveLength(90);
     expect(items[0]).toEqual({
       id: 'money/2026/dec/23/invented-story-1',
       section: 'money',
@@ -46,6 +46,7 @@ describe('GuardianClient', () => {
       byline: 'Alex Example',
       url: 'https://www.theguardian.com/money/2026/dec/23/invented-story-1',
       publishedAt: '2026-12-23T11:00:00Z',
+      summary: 'Banks are competing for deposits again, but the best rates come with conditions.',
     });
   });
 
@@ -55,6 +56,22 @@ describe('GuardianClient', () => {
       ['world/odd-good', 'Robin Invented'],
       ['world/odd-no-fields', null],
     ]);
+  });
+
+  it('strips tags from the summary, keeps other text, and gives null when there is none', async () => {
+    const items = await json(odd.response.body).client.latest(['world'], 200);
+    expect(items.map((i) => i.summary)).toEqual([
+      'Live: CO2 levels fall for a year, if x < 5',
+      null,
+    ]);
+  });
+
+  it('gives null for a summary that is empty once its tags are gone', () => {
+    const good = odd.response.body.response.results[0]!;
+    const body = {
+      response: { results: [{ ...good, fields: { trailText: '<strong></strong>' } }] },
+    };
+    expect(mapResults(body)[0]!.summary).toBeNull();
   });
 
   it('429 throws SourcePaused', async () => {
@@ -88,9 +105,10 @@ describe('GuardianFake', () => {
     expect(fake.calls).toEqual([{ sections: ['sport', 'football'], limit: 3 }]);
   });
 
-  it('starts with at least four stories per section', async () => {
+  it('starts with at least ten stories per section', async () => {
     const items = await new GuardianFake().latest(ALL, 200);
-    for (const s of ALL) expect(items.filter((i) => i.section === s).length).toBeGreaterThan(3);
+    for (const s of ALL)
+      expect(items.filter((i) => i.section === s).length).toBeGreaterThanOrEqual(10);
   });
 
   it('fails when told to', async () => {
