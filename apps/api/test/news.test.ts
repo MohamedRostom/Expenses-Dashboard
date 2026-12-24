@@ -142,6 +142,64 @@ describe('news service', () => {
     expect(logs).toMatchObject([{ route: 'news: guardian', message: 'down' }]);
   });
 
+  /** Ten Culture stories in memory, then every shared answer has only `fresh` and top-ups fail. */
+  async function thinAfterFull(fresh: NewsItem[]) {
+    const t = setup();
+    const culture = async () =>
+      (await t.service.read(['culture'], 10)).body.topics?.[0]?.stories.map((s) => s.headline);
+    const old = (await culture())!;
+    expect(old).toHaveLength(10);
+    t.source.latest = (_sections, limit) =>
+      limit === 200 ? Promise.resolve(fresh) : Promise.reject(new SourceError('down'));
+    const refreshAt = async (ms: number) => {
+      t.at(ms);
+      await (
+        await t.service.read(['culture'], 10)
+      ).refresh!();
+    };
+    return { ...t, culture, old, refreshAt };
+  }
+
+  it('a failed top-up keeps the earlier stories behind the new ones, for skipped topics too', async () => {
+    // Money is topped up first and fails, so Culture's own call is never made.
+    const { culture, old, refreshAt } = await thinAfterFull([item('new', 'culture')]);
+    await refreshAt(61 * MIN);
+    expect(await culture()).toEqual(['Headline new', ...old.slice(0, 9)]);
+  });
+
+  it('stories carried over a failed top-up still go 20 hours after their own fetch', async () => {
+    const { culture, at, refreshAt } = await thinAfterFull([]);
+    await refreshAt(61 * MIN);
+    await refreshAt(19 * HOUR);
+    expect(await culture()).toHaveLength(10);
+    at(20 * HOUR);
+    expect(await culture()).toEqual([]);
+  });
+
+  it('carried stories leave memory on their own timer, with nobody reading', async () => {
+    const { culture, refreshAt } = await thinAfterFull([]);
+    vi.advanceTimersByTime(19 * HOUR);
+    await refreshAt(19 * HOUR);
+    expect(await culture()).toHaveLength(10);
+    vi.advanceTimersByTime(HOUR);
+    expect(await culture()).toEqual([]);
+  });
+
+  it.each([
+    [HOUR, HOUR],
+    [30 * 24 * HOUR, 24 * HOUR],
+  ])('told to wait %i ms, it asks again after %i ms', async (told, waits) => {
+    const { source, visit, at } = setup();
+    source.failWith = new SourcePaused(told);
+    await visit('world');
+    at(waits - MIN);
+    await visit('world');
+    expect(source.calls).toHaveLength(1);
+    at(waits);
+    await visit('world');
+    expect(source.calls).toHaveLength(2);
+  });
+
   it('returns as many as asked, and the same stories serve another number without a call', async () => {
     const { source, service } = setup();
     expect(ids((await service.read(['money'], 10)).body)).toEqual([['money', 10]]);

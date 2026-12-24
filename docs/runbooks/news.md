@@ -15,7 +15,7 @@ To switch it off, run `pnpm flags set news --global off`. The nav item, the page
 - `source_unreachable`: the Guardian didn't answer, answered with an error, or refused the key. The log line says which. A refused key looks like an outage on the page, so check the log before waiting.
 - `source_limit_reached`: a 429. The key allows 60 calls a minute and 500 a day.
 
-In both cases the server tries again after 15 minutes, on the next read. People see the earlier stories under a note, or an error panel with Retry when nothing is in memory. A restart clears the wait and the stories.
+In both cases the server tries again after 15 minutes, on the next read, or later when the Guardian asks for a longer wait (a day at most). If only a topic's own call fails, that topic keeps its earlier stories behind the new ones; they still go 20 hours after they were fetched. People see the earlier stories under a note, or an error panel with Retry when nothing is in memory. A restart clears the wait and the stories.
 
 ## Changing the key
 
