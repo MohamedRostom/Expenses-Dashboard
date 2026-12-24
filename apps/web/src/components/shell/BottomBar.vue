@@ -38,7 +38,7 @@ import NavItems from './NavItems.vue';
   }
   /* Seven narrow cells: panel corners would cut the selected highlight in under "Settings". */
   .desk-bottom-bar:has(.nav-items > :nth-child(7)) :deep(.nav-item) {
-    border-radius: var(--radius-field);
+    border-radius: var(--radius-lg);
   }
 }
 /* At 320 px six cells share 272 px; the bar's padding and the gaps are what give them the 44 px target. */
