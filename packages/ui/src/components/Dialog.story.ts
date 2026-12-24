@@ -13,6 +13,10 @@ export default defineStory({
       props: { open: true, inline: true, title: 'Add widget', placement: 'bottom' },
     },
     { name: 'side', props: { open: true, inline: true, title: 'Add widget', placement: 'side' } },
+    {
+      name: 'popup, closable',
+      props: { open: true, inline: true, title: 'Story', placement: 'popup', closable: true },
+    },
   ],
   states: [{ name: 'open', props: { open: true, inline: true } }],
   usage:

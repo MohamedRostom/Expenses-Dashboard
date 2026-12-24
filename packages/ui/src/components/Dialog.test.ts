@@ -75,7 +75,7 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it.each(['center', 'bottom', 'side'])('placement %s sets its class', async (p) => {
+  it.each(['center', 'bottom', 'side', 'popup'])('placement %s sets its class', async (p) => {
     const { open } = mount({ placement: p });
     open.value = true;
     await nextTick();
@@ -97,5 +97,23 @@ describe('Dialog', () => {
     expect(document.querySelector('.desk-dialog-backdrop')!.className).toContain(
       'desk-dialog-backdrop--sheet',
     );
+  });
+
+  it('closable: a Close button emits close and takes the first focus', async () => {
+    const { open, closed } = mount({ closable: true });
+    open.value = true;
+    await nextTick();
+    await nextTick();
+    const close = dlg()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+    expect(document.activeElement).toBe(close);
+    close.click();
+    expect(closed.n).toBe(1);
+  });
+
+  it('has no Close button unless asked', async () => {
+    const { open } = mount();
+    open.value = true;
+    await nextTick();
+    expect(dlg()!.querySelector('[aria-label="Close"]')).toBeNull();
   });
 });

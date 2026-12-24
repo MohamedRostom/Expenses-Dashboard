@@ -57,6 +57,27 @@ async function mount() {
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim();
 const link = (el: Element, label: string) =>
   [...el.querySelectorAll('a')].find((a) => text(a) === label);
+/** The closing transition leaves the dialog in the page for two (faked) animation frames. */
+const transition = () => vi.advanceTimersByTimeAsync(100);
+const popup = () => document.querySelector<HTMLElement>('[role="dialog"]');
+/** A dialog's name is what its aria-labelledby points at. */
+const popupName = () =>
+  text(document.getElementById(popup()?.getAttribute('aria-labelledby') ?? ''));
+const headline = (el: Element, name: string) =>
+  [...el.querySelectorAll<HTMLButtonElement>('ol button')].find((b) => text(b) === name)!;
+async function openStory(el: Element, name: string) {
+  headline(el, name).click();
+  await flush();
+}
+async function closePopup() {
+  popup()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+  await flush();
+  await transition();
+}
+const oneStory = (over: Partial<NewsStoryT>) =>
+  vi
+    .mocked(getNews)
+    .mockResolvedValue(news({ topics: [{ id: 'world', stories: [story('A', over)] }] }));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -79,18 +100,14 @@ describe('NewsView', () => {
     expect(el.querySelectorAll('.desk-skeleton')).toHaveLength(2);
   });
 
-  it('renders topics in the order received and each headline as a link to its url', async () => {
+  it('renders topics in the order received and each headline as a button that opens a dialog', async () => {
     const el = await mount();
     expect([...el.querySelectorAll('h3')].map(text)).toEqual(['Business', 'World']);
-    const links = [...el.querySelectorAll<HTMLAnchorElement>('ol a')];
-    expect(links.map((a) => [text(a), a.href])).toEqual([
-      ['Sales rise (opens in a new tab)', 'https://www.theguardian.com/Sales%20rise'],
-      ['Ferry route (opens in a new tab)', 'https://www.theguardian.com/Ferry%20route'],
-      ['Railway reopens (opens in a new tab)', 'https://www.theguardian.com/Railway%20reopens'],
-    ]);
-    for (const a of links) {
-      expect(a.target).toBe('_blank');
-      expect(a.rel).toBe('noopener noreferrer');
+    const buttons = [...el.querySelectorAll<HTMLButtonElement>('ol button')];
+    expect(buttons.map(text)).toEqual(['Sales rise', 'Ferry route', 'Railway reopens']);
+    for (const h of buttons) {
+      expect(h.type).toBe('button');
+      expect(h.getAttribute('aria-haspopup')).toBe('dialog');
     }
   });
 
@@ -147,7 +164,7 @@ describe('NewsView', () => {
     [...el.querySelectorAll('button')].find((b) => text(b) === 'Retry')!.click();
     await flush();
     expect(getNews).toHaveBeenCalledTimes(2);
-    expect(el.querySelectorAll('ol a')).toHaveLength(3);
+    expect(el.querySelectorAll('ol button')).toHaveLength(3);
   });
 
   it('words the limit differently from an outage, and a failed request by its code', async () => {
@@ -165,7 +182,7 @@ describe('NewsView', () => {
     vi.mocked(getNews).mockResolvedValue(news({ cause }));
     const el = await mount();
     expect(text(el.querySelector('[role="status"]'))).toBe(copy);
-    expect(el.querySelectorAll('ol a')).toHaveLength(3);
+    expect(el.querySelectorAll('ol button')).toHaveLength(3);
   });
 
   it('ends with Choose topics, the linked logo and the copyright', async () => {
@@ -195,7 +212,7 @@ describe('NewsView', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     await flush();
     expect(getNews).toHaveBeenCalledTimes(2);
-    expect(el.querySelectorAll('ol a')).toHaveLength(3);
+    expect(el.querySelectorAll('ol button')).toHaveLength(3);
   });
 
   it('reads again when the page becomes visible, without a skeleton, and moves the ages on', async () => {
@@ -229,14 +246,14 @@ describe('NewsView', () => {
     vi.mocked(getNews).mockRejectedValue(new TypeError('offline'));
     await vi.advanceTimersByTimeAsync(3 * HOUR);
     await setVisibility('visible');
-    expect(el.querySelectorAll('ol a')).toHaveLength(3);
+    expect(el.querySelectorAll('ol button')).toHaveLength(3);
     await vi.advanceTimersByTimeAsync(HOUR);
     await setVisibility('visible');
-    expect(el.querySelectorAll('ol a')).toHaveLength(0);
+    expect(el.querySelectorAll('ol button')).toHaveLength(0);
     expect(el.querySelector('[role="alert"]')).not.toBeNull();
     vi.mocked(getNews).mockResolvedValue(news());
     await setVisibility('visible');
-    expect(el.querySelectorAll('ol a')).toHaveLength(3);
+    expect(el.querySelectorAll('ol button')).toHaveLength(3);
   });
 
   it("doesn't re-read after leaving the page", async () => {
@@ -247,5 +264,89 @@ describe('NewsView', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await setVisibility('visible');
     expect(getNews).toHaveBeenCalledTimes(1);
+  });
+
+  it('a headline opens a popup with its topic, byline, age, summary and article link', async () => {
+    vi.mocked(getNews).mockResolvedValue(
+      news({
+        topics: [
+          {
+            id: 'business',
+            stories: [story('Sales rise', { summary: 'Shops sold more in November.' })],
+          },
+        ],
+      }),
+    );
+    const el = await mount();
+    expect(popup()).toBeNull();
+    await openStory(el, 'Sales rise');
+    expect(popupName()).toBe('Sales rise');
+    expect(text(popup()!.querySelector('p'))).toBe('Business · Alex Example · 2h');
+    expect(popup()!.querySelector('time')!.title).toContain('2026');
+    expect(popup()!.textContent).toContain('Shops sold more in November.');
+    const read = link(popup()!, 'Read on the Guardian (opens in a new tab)')!;
+    expect(read.href).toBe('https://www.theguardian.com/Sales%20rise');
+    expect(read.target).toBe('_blank');
+    expect(read.rel).toBe('noopener noreferrer');
+    expect(popup()!.querySelector('img')!.alt).toBe('Powered by The Guardian');
+    expect(popup()!.textContent).toContain('© Guardian News & Media Limited');
+    expect(getNews).toHaveBeenCalledTimes(1);
+  });
+
+  it('says "No summary for this story." when there is none', async () => {
+    const el = await mount();
+    await openStory(el, 'Sales rise');
+    expect(popup()!.textContent).toContain('No summary for this story.');
+    expect(link(popup()!, 'Read on the Guardian (opens in a new tab)')).toBeDefined();
+  });
+
+  it('shows a summary containing <b> as text', async () => {
+    oneStory({ summary: 'A <b>bold</b> claim' });
+    await openStory(await mount(), 'A');
+    expect(popup()!.querySelector('b')).toBeNull();
+    expect(popup()!.textContent).toContain('A <b>bold</b> claim');
+  });
+
+  it('leaves the byline out of the popup when it is null', async () => {
+    oneStory({ byline: null });
+    await openStory(await mount(), 'A');
+    expect(text(popup()!.querySelector('p'))).toBe('World · 2h');
+  });
+
+  it('a re-read that drops the story leaves the popup open, and closing it focuses main', async () => {
+    const el = await mount();
+    await openStory(el, 'Sales rise');
+    vi.mocked(getNews).mockResolvedValue(
+      news({ topics: [{ id: 'world', stories: [story('Newer story')] }] }),
+    );
+    await setVisibility('visible');
+    expect(popupName()).toBe('Sales rise');
+    await closePopup();
+    expect(popup()).toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('main'));
+  });
+
+  it('closing returns focus to the headline', async () => {
+    const el = await mount();
+    await openStory(el, 'Ferry route');
+    expect(document.activeElement!.getAttribute('aria-label')).toBe('Close');
+    await closePopup();
+    expect(popup()).toBeNull();
+    expect(document.activeElement).toBe(headline(el, 'Ferry route'));
+  });
+
+  it('closes when the stories expire, and stays closed when they come back', async () => {
+    const el = await mount();
+    await openStory(el, 'Sales rise');
+    vi.mocked(getNews).mockRejectedValue(new TypeError('offline'));
+    await vi.advanceTimersByTimeAsync(4 * HOUR);
+    await setVisibility('visible');
+    await transition();
+    expect(popup()).toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('main'));
+    vi.mocked(getNews).mockResolvedValue(news());
+    await setVisibility('visible');
+    expect(el.querySelectorAll('ol button')).toHaveLength(3);
+    expect(popup()).toBeNull();
   });
 });

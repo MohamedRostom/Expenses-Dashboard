@@ -1,15 +1,17 @@
 <script setup lang="ts">
 /** The News tab: the newest Guardian stories for each topic ticked in Settings, on one page that ends. */
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { Button, EmptyState, PanelFrame } from '@desk/ui';
+import { Button, Dialog, EmptyState, PanelFrame } from '@desk/ui';
 import {
   DEFAULT_NEWS_TOPICS,
   NEWS_TOPICS,
   type NewsResponseT,
+  type NewsStoryT,
   type NewsTopicId,
 } from '@desk/contracts';
 import { getNews } from '../api/news.js';
+import GuardianCredit from '../components/GuardianCredit.vue';
 import { useSessionStore } from '../stores/session.js';
 import { toPanelErrorKind, type PanelErrorKind } from '../utils/errors.js';
 import { formatAge, formatDateTime } from '../utils/format.js';
@@ -53,6 +55,26 @@ const error = computed(() => {
   if (news.value && news.value.topics === null)
     return NOTHING_COPY[news.value.cause ?? 'source_unreachable'];
   return null;
+});
+
+/** The story in the popup: the object itself, so a re-read can't change or close it. */
+const picked = ref<{ story: NewsStoryT; topic: NewsTopicId } | null>(null);
+const main = ref<HTMLElement | null>(null);
+let opener: HTMLElement | null = null;
+
+function openStory(event: Event, story: NewsStoryT, topic: NewsTopicId) {
+  opener = event.currentTarget as HTMLElement;
+  opener.focus(); // Safari doesn't focus a clicked button, and the Dialog returns focus from here
+  picked.value = { story, topic };
+}
+/** The Dialog gives focus back to the headline; when that has left the page, `main` takes it. */
+async function closeStory() {
+  picked.value = null;
+  await nextTick();
+  if (!opener?.isConnected) main.value?.focus();
+}
+watch(error, (now) => {
+  if (now && picked.value) void closeStory();
 });
 
 async function read() {
@@ -105,7 +127,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="desk-news">
+  <main ref="main" class="desk-news" tabindex="-1">
     <div v-if="loading" class="desk-news-grid" aria-busy="true">
       <PanelFrame v-for="id in expected" :key="id" :heading="label(id)" kind="loading" />
     </div>
@@ -131,12 +153,14 @@ onUnmounted(() => {
           <p v-if="t.stories.length === 0" class="desk-news-none">No stories right now.</p>
           <ol v-else class="desk-news-list">
             <li v-for="s in t.stories" :key="s.url">
-              <a :href="s.url" target="_blank" rel="noopener noreferrer" class="desk-news-headline">
-                <span>{{ s.headline }}<span class="desk-sr-only"> (opens in a new tab)</span></span>
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M8 16 17 7M9 7h8v8" />
-                </svg>
-              </a>
+              <button
+                type="button"
+                class="desk-news-headline"
+                aria-haspopup="dialog"
+                @click="openStory($event, s, t.id)"
+              >
+                <span>{{ s.headline }}</span>
+              </button>
               <p class="desk-news-meta">
                 <template v-if="s.byline">{{ s.byline }} · </template
                 ><time :datetime="s.publishedAt" :title="formatDateTime(s.publishedAt)">{{
@@ -147,30 +171,46 @@ onUnmounted(() => {
           </ol>
         </PanelFrame>
       </div>
-      <!-- The Guardian's terms: this logo unaltered and linked, beside their stories and nothing else. -->
       <footer class="desk-news-foot">
         <RouterLink :to="SETTINGS" class="desk-news-link">Choose topics</RouterLink>
-        <span class="desk-news-credit">
-          <a
-            href="https://www.theguardian.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="desk-news-logo"
-          >
-            <img
-              v-for="ink in ['black', 'white']"
-              :key="ink"
-              :class="`desk-news-logo-${ink}`"
-              :src="`/brand/powered-by-guardian-${ink}.png`"
-              alt="Powered by The Guardian"
-              width="140"
-              height="45"
-            />
-          </a>
-          <span>© Guardian News &amp; Media Limited</span>
-        </span>
+        <GuardianCredit />
       </footer>
     </template>
+
+    <Dialog
+      :open="picked !== null"
+      :title="picked?.story.headline ?? ''"
+      placement="popup"
+      closable
+      @close="closeStory"
+    >
+      <div v-if="picked" class="desk-news-popup">
+        <p class="desk-news-meta">
+          {{ label(picked.topic) }} ·
+          <template v-if="picked.story.byline">{{ picked.story.byline }} · </template
+          ><time
+            :datetime="picked.story.publishedAt"
+            :title="formatDateTime(picked.story.publishedAt)"
+            >{{ formatAge(picked.story.publishedAt, readAt) }}</time
+          >
+        </p>
+        <p class="desk-news-summary">
+          {{ picked.story.summary ?? 'No summary for this story.' }}
+        </p>
+        <a
+          :href="picked.story.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="desk-news-read"
+        >
+          Read on the Guardian<span class="desk-sr-only"> (opens in a new tab)</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M8 16 17 7M9 7h8v8" />
+          </svg>
+        </a>
+        <GuardianCredit />
+      </div>
+    </Dialog>
   </main>
 </template>
 
@@ -225,13 +265,17 @@ onUnmounted(() => {
 .desk-news-headline {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  width: 100%;
   min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   color: var(--color-fg);
   font-weight: 600;
   line-height: var(--leading-md);
-  text-decoration: none;
   overflow-wrap: anywhere;
 }
 .desk-news-headline > span {
@@ -241,16 +285,6 @@ onUnmounted(() => {
 .desk-news-headline:hover > span {
   text-decoration: underline;
   text-underline-offset: 0.2em;
-}
-.desk-news-headline svg {
-  flex: none;
-  width: var(--space-5);
-  height: var(--space-5);
-  fill: none;
-  stroke: var(--color-fg-muted);
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .desk-news-meta {
   margin: 0;
@@ -263,14 +297,11 @@ onUnmounted(() => {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.desk-news-foot,
-.desk-news-credit {
+.desk-news-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
-}
-.desk-news-foot {
   justify-content: space-between;
   font-size: var(--text-xs);
 }
@@ -282,36 +313,57 @@ onUnmounted(() => {
   color: var(--color-fg);
   text-decoration: underline;
 }
-.desk-news-logo {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--target-min);
-}
 .desk-news-headline:focus-visible,
 .desk-news-link:focus-visible,
-.desk-news-logo:focus-visible {
+.desk-news-read:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
-.desk-news-logo-white {
-  display: none;
+.desk-news-popup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 28rem;
+  padding-bottom: var(--space-4);
 }
-/* The dark palette's three triggers, as in tokens.css: system, chosen, and the Event horizon ground. */
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme='light']) .desk-news-logo-black) {
-    display: none;
+/* The centred dialog has its own bottom padding; the phone sheet has none. */
+@media (min-width: 1024px) {
+  .desk-news-popup {
+    padding-bottom: 0;
   }
-  :global(:root:not([data-theme='light']) .desk-news-logo-white) {
-    display: block;
-  }
 }
-:global(:root[data-theme='dark'] .desk-news-logo-black),
-:global(:root[data-motion='event-horizon'] .desk-news-logo-black) {
-  display: none;
+.desk-news-summary {
+  margin: 0;
+  line-height: var(--leading-md);
+  overflow-wrap: anywhere;
 }
-:global(:root[data-theme='dark'] .desk-news-logo-white),
-:global(:root[data-motion='event-horizon'] .desk-news-logo-white) {
-  display: block;
+.desk-news-read {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding-inline: var(--space-5);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-accent-fg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+.desk-news-read:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.desk-news-read svg {
+  flex: none;
+  width: var(--space-5);
+  height: var(--space-5);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .desk-sr-only {
   position: absolute;
