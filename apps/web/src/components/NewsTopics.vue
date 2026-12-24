@@ -79,6 +79,8 @@ async function save() {
   margin: 0;
 }
 .desk-news-topics-help {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
   color: var(--color-fg-muted);
 }
 .desk-news-topics-error {

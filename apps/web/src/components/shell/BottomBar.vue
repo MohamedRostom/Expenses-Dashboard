@@ -36,6 +36,10 @@ import NavItems from './NavItems.vue';
     border-radius: var(--radius-pill);
     box-shadow: var(--shadow-overlay);
   }
+  /* Seven narrow cells: panel corners would cut the selected highlight in under "Settings". */
+  .desk-bottom-bar:has(.nav-items > :nth-child(7)) :deep(.nav-item) {
+    border-radius: var(--radius-field);
+  }
 }
 /* At 320 px six cells share 272 px; the bar's padding and the gaps are what give them the 44 px target. */
 @media (max-width: 359px) {
@@ -49,8 +53,10 @@ import NavItems from './NavItems.vue';
 /* Seven cells need nearly the whole width for that: at 320 px they get 310 px, 44.3 px each. */
 @media (max-width: 399px) {
   .desk-bottom-bar:has(.nav-items > :nth-child(7)) {
-    width: calc(100% - 4px);
-    padding: var(--space-1) 2px;
+    padding-block: var(--space-1);
+    width: calc(100% - 2 * var(--space-1));
+    padding-inline: 0;
+    border-radius: calc(var(--radius-field) + var(--space-1));
   }
   .desk-bottom-bar:has(.nav-items > :nth-child(7)) .nav-items {
     gap: 0;
