@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { csrfHeaders, signUpAndVerify } from '../fixtures/index.js';
+import { setUserFlag } from '../fixtures/event-horizon.js';
 
 /**
  * T022 / spec 006 US2, FR-010, SC-003, research R7: panels reflow by width. Every route at 360,
@@ -26,6 +27,7 @@ const signedIn = [
   '/add',
   '/today',
   '/year',
+  '/news',
   '/import',
   '/bin',
   '/settings',
@@ -69,11 +71,9 @@ for (const route of signedOut) {
 
 for (const route of signedIn) {
   test(`reflow: ${route} signed in has no sideways scroll at 360, 768, 1280`, async ({ page }) => {
-    await signUpAndVerify(
-      page,
-      `reflow-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`,
-      PASSWORD,
-    );
+    const email = `reflow-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    await signUpAndVerify(page, email, PASSWORD);
+    if (route === '/news') setUserFlag(email, 'news');
     await sweep(page, route);
   });
 }
