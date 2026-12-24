@@ -31,6 +31,9 @@ export const NEWS_TOPICS: readonly {
 
 export const DEFAULT_NEWS_TOPICS = ['money', 'business', 'world'] as const;
 
+export const DEFAULT_NEWS_PER_TOPIC = 3;
+export const MAX_NEWS_PER_TOPIC = 10;
+
 export const NewsStory = z.object({
   headline: z.string(),
   byline: z.string().nullable(),
@@ -43,7 +46,9 @@ export type NewsStoryT = z.infer<typeof NewsStory>;
 /** GET /news/stories */
 export const NewsResponse = z.object({
   /** The person's topics in the fixed order; null when nothing is in memory. */
-  topics: z.array(z.object({ id: NewsTopic, stories: z.array(NewsStory).max(3) })).nullable(),
+  topics: z
+    .array(z.object({ id: NewsTopic, stories: z.array(NewsStory).max(MAX_NEWS_PER_TOPIC) }))
+    .nullable(),
   refreshing: z.boolean(),
   cause: z.enum(['source_unreachable', 'source_limit_reached']).nullable(),
 });

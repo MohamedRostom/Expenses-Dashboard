@@ -19,6 +19,7 @@ const fakeUser = {
   temperatureUnit: 'C',
   stocksPeriod: '1M',
   newsTopics: ['money'],
+  newsPerTopic: 3,
   motionPreset: 'particles',
   motionColour: '#7fd1a8',
   panelsTranslucent: true,

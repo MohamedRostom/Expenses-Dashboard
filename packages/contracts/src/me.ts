@@ -4,7 +4,7 @@ import { FONT_IDS } from './font.js';
 import { UserResponse as BaseUser } from './auth.js';
 import { Capability, ProviderId } from './connections.js';
 import { MOTION_PRESET_IDS } from './motion.js';
-import { NewsTopic } from './news.js';
+import { MAX_NEWS_PER_TOPIC, NewsTopic } from './news.js';
 import { TemperatureUnit } from './widgets.js';
 
 /** The `/me` user: the auth user plus the weather unit (spec 003). */
@@ -48,6 +48,7 @@ export const PatchMeRequest = z.object({
   temperatureUnit: TemperatureUnit.optional(),
   /** Any order and repeats in; stored once each in the fixed order. */
   newsTopics: z.array(NewsTopic).max(8).optional(),
+  newsPerTopic: z.number().int().min(1).max(MAX_NEWS_PER_TOPIC).optional(),
 });
 export type PatchMeRequestT = z.infer<typeof PatchMeRequest>;
 

@@ -77,6 +77,7 @@ function toUserResponse(u: SessionUser): MeResponseT['user'] {
     navColour: u.navColour,
     font: u.font as FontId,
     newsTopics: u.newsTopics as NewsTopicId[],
+    newsPerTopic: u.newsPerTopic,
     timeZone: u.timeZone,
     temperatureUnit: u.temperatureUnit === 'F' ? 'F' : 'C',
     onboardingCompletedAt: u.onboardingCompletedAt ? u.onboardingCompletedAt.toISOString() : null,
@@ -124,6 +125,7 @@ export function createMeRoutes(deps: MeRoutesDeps) {
     if (patchBody.panelOpacity !== undefined) patch.panelOpacity = patchBody.panelOpacity;
     if (patchBody.timeZone !== undefined) patch.timeZone = patchBody.timeZone;
     if (patchBody.temperatureUnit !== undefined) patch.temperatureUnit = patchBody.temperatureUnit;
+    if (patchBody.newsPerTopic !== undefined) patch.newsPerTopic = patchBody.newsPerTopic;
     const { newsTopics } = patchBody;
     if (newsTopics !== undefined)
       patch.newsTopics = NEWS_TOPIC_IDS.filter((t) => newsTopics.includes(t));

@@ -2097,6 +2097,11 @@
                   ]
                 }
               },
+              "newsPerTopic": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
               "timeZone": {
                 "type": "string"
               },
@@ -2130,6 +2135,7 @@
               "navColour",
               "font",
               "newsTopics",
+              "newsPerTopic",
               "timeZone",
               "onboardingCompletedAt",
               "emailVerified",
@@ -3049,6 +3055,11 @@
                   ]
                 }
               },
+              "newsPerTopic": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
               "timeZone": {
                 "type": "string"
               },
@@ -3082,6 +3093,7 @@
               "navColour",
               "font",
               "newsTopics",
+              "newsPerTopic",
               "timeZone",
               "onboardingCompletedAt",
               "emailVerified",
@@ -4282,6 +4294,11 @@
                   ]
                 }
               },
+              "newsPerTopic": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
               "timeZone": {
                 "type": "string"
               },
@@ -4311,6 +4328,7 @@
               "navColour",
               "font",
               "newsTopics",
+              "newsPerTopic",
               "timeZone",
               "onboardingCompletedAt",
               "emailVerified",
@@ -4424,6 +4442,11 @@
                   ]
                 }
               },
+              "newsPerTopic": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
               "timeZone": {
                 "type": "string"
               },
@@ -4457,6 +4480,7 @@
               "navColour",
               "font",
               "newsTopics",
+              "newsPerTopic",
               "timeZone",
               "onboardingCompletedAt",
               "emailVerified",
@@ -4569,7 +4593,7 @@
                       ]
                     },
                     "stories": {
-                      "maxItems": 3,
+                      "maxItems": 10,
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -4959,6 +4983,11 @@
                 "culture"
               ]
             }
+          },
+          "newsPerTopic": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
           }
         },
         "additionalProperties": false
@@ -5065,6 +5094,11 @@
                   ]
                 }
               },
+              "newsPerTopic": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
               "timeZone": {
                 "type": "string"
               },
@@ -5098,6 +5132,7 @@
               "navColour",
               "font",
               "newsTopics",
+              "newsPerTopic",
               "timeZone",
               "onboardingCompletedAt",
               "emailVerified",
@@ -6862,6 +6897,11 @@
               ]
             }
           },
+          "newsPerTopic": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
           "timeZone": {
             "type": "string"
           },
@@ -6891,6 +6931,7 @@
           "navColour",
           "font",
           "newsTopics",
+          "newsPerTopic",
           "timeZone",
           "onboardingCompletedAt",
           "emailVerified",
@@ -7015,6 +7056,11 @@
                   ]
                 }
               },
+              "newsPerTopic": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
               "timeZone": {
                 "type": "string"
               },
@@ -7044,6 +7090,7 @@
               "navColour",
               "font",
               "newsTopics",
+              "newsPerTopic",
               "timeZone",
               "onboardingCompletedAt",
               "emailVerified",

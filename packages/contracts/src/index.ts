@@ -324,4 +324,6 @@ export {
   type NewsStoryT,
   NewsResponse,
   type NewsResponseT,
+  DEFAULT_NEWS_PER_TOPIC,
+  MAX_NEWS_PER_TOPIC,
 } from './news.js';

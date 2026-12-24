@@ -1,5 +1,10 @@
 import { groupByTopic, pickStories, type NewsItem } from '@desk/core';
-import { NEWS_TOPICS, type NewsResponseT, type NewsTopicId } from '@desk/contracts';
+import {
+  MAX_NEWS_PER_TOPIC,
+  NEWS_TOPICS,
+  type NewsResponseT,
+  type NewsTopicId,
+} from '@desk/contracts';
 import { SourcePaused, type NewsSource } from '@desk/connectors/guardian';
 import type { Clock } from '../app.js';
 import type { Logger } from '../adapters/logger.js';
@@ -8,13 +13,13 @@ const STALE_MS = 60 * 60_000;
 /** The Guardian allows 24 hours; dropped well before that. */
 const DROP_MS = 20 * 60 * 60_000;
 const RETRY_MS = 15 * 60_000;
-const PER_TOPIC = 3;
 const ALL_SECTIONS = NEWS_TOPICS.flatMap((t) => t.sections);
 
 export interface NewsService {
   /** `refresh`, when set, is for the caller to run once its response is on the way. */
   read(
     chosen: readonly NewsTopicId[],
+    perTopic: number,
   ): Promise<{ body: NewsResponseT; refresh: (() => Promise<void>) | null }>;
 }
 
@@ -75,17 +80,13 @@ export function createNewsService(deps: {
       return;
     }
     failure = null;
+    const fetchedAt = now();
     const grouped = groupByTopic(items, NEWS_TOPICS);
-    held = { grouped, fetchedAt: now() };
-    clearTimeout(dropTimer);
-    dropTimer = setTimeout(() => (held = null), DROP_MS);
-    // Workers' setTimeout returns a number, which has no unref.
-    (dropTimer as { unref?: () => void }).unref?.();
 
     // One after another, unpaced: a pause would hold up a visitor waiting on an empty memory. Stops at the
     // first failure, so they never sit through several timeouts.
     for (const topic of NEWS_TOPICS) {
-      if (grouped.get(topic.id)!.length >= PER_TOPIC) continue;
+      if (grouped.get(topic.id)!.length >= MAX_NEWS_PER_TOPIC) continue;
       try {
         const more = groupByTopic(await source.latest(topic.sections, 10), [topic]).get(topic.id)!;
         if (more.length > grouped.get(topic.id)!.length) grouped.set(topic.id, more);
@@ -94,6 +95,13 @@ export function createNewsService(deps: {
         break;
       }
     }
+
+    // Held only now, so a reader during the top-ups keeps the old full lists.
+    held = { grouped, fetchedAt };
+    clearTimeout(dropTimer);
+    dropTimer = setTimeout(() => (held = null), DROP_MS);
+    // Workers' setTimeout returns a number, which has no unref.
+    (dropTimer as { unref?: () => void }).unref?.();
   }
 
   async function refresh(): Promise<void> {
@@ -106,7 +114,7 @@ export function createNewsService(deps: {
   }
 
   return {
-    async read(chosen) {
+    async read(chosen, perTopic) {
       if (chosen.length === 0)
         return { body: { topics: [], refreshing: false, cause: null }, refresh: null };
       if (!current()) await refresh();
@@ -116,7 +124,7 @@ export function createNewsService(deps: {
         body: {
           topics:
             c &&
-            pickStories(c.grouped, chosen, PER_TOPIC).map((t) => ({
+            pickStories(c.grouped, chosen, perTopic).map((t) => ({
               id: t.id as NewsTopicId,
               stories: t.stories.map(({ headline, byline, url, publishedAt, summary }) => ({
                 headline,

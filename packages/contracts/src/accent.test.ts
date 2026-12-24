@@ -22,6 +22,7 @@ const user = {
   navColour: null,
   font: 'system',
   newsTopics: ['money'],
+  newsPerTopic: 3,
 };
 
 describe('accent ids', () => {

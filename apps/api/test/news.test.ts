@@ -32,11 +32,12 @@ function setup(opts: { shareInFlight?: boolean } = {}) {
     ...opts,
   });
   /** Reads, then runs the refresh the route would leave for after its response. */
-  const visit = async (...chosen: Parameters<typeof service.read>[0]) => {
-    const { body, refresh } = await service.read(chosen);
+  const visitWith = async (perTopic: number, ...chosen: Parameters<typeof service.read>[0]) => {
+    const { body, refresh } = await service.read(chosen, perTopic);
     await refresh?.();
     return body;
   };
+  const visit = (...chosen: Parameters<typeof service.read>[0]) => visitWith(3, ...chosen);
   return { source, service, logs, visit, at: (ms: number) => void (now = START + ms) };
 }
 const ids = (body: { topics: { id: string; stories: { url: string }[] }[] | null }) =>
@@ -89,7 +90,7 @@ describe('news service', () => {
 
     at(61 * MIN);
     source.items = ['n1', 'n2', 'n3'].map((i) => item(i, 'world'));
-    const [first, second] = [await service.read(['world']), await service.read(['world'])];
+    const [first, second] = [await service.read(['world'], 3), await service.read(['world'], 3)];
     expect(first.body.refreshing).toBe(true);
     expect(first.body.topics![0]!.stories[0]!.headline).toBe(
       'Coastal towns agree a shared flood warning system',
@@ -141,6 +142,58 @@ describe('news service', () => {
     expect(logs).toMatchObject([{ route: 'news: guardian', message: 'down' }]);
   });
 
+  it('returns as many as asked, and the same stories serve another number without a call', async () => {
+    const { source, service } = setup();
+    expect(ids((await service.read(['money'], 10)).body)).toEqual([['money', 10]]);
+    expect(ids((await service.read(['money'], 1)).body)).toEqual([['money', 1]]);
+    expect(source.calls).toHaveLength(1);
+  });
+
+  it('tops up a topic that holds fewer than ten', async () => {
+    const { source, service } = setup();
+    const real = source.latest.bind(source);
+    // The shared answer holds nine Culture stories; asked for Culture alone, the source has ten.
+    source.latest = async (sections, limit) => {
+      const items = await real(sections, limit);
+      const cut = items.find((i) => i.section === 'culture');
+      return limit === 200 ? items.filter((i) => i !== cut) : items;
+    };
+    expect(ids((await service.read(['culture'], 10)).body)).toEqual([['culture', 10]]);
+    expect(source.calls.slice(1)).toEqual([{ sections: ['culture'], limit: 10 }]);
+  });
+
+  it('a reader during a refresh gets the old full list until the top-ups finish', async () => {
+    const { source, service, at } = setup();
+    const headlines = async () => {
+      const { body } = await service.read(['culture'], 10);
+      return { refreshing: body.refreshing, all: body.topics![0]!.stories.map((s) => s.headline) };
+    };
+    const old = (await headlines()).all;
+    expect(old).toHaveLength(10);
+
+    at(61 * MIN);
+    const next = Array.from({ length: 10 }, (_, i) => item(`n${i}`, 'culture'));
+    const real = source.latest.bind(source);
+    let asked!: () => void;
+    const toppingUp = new Promise<void>((resolve) => (asked = resolve));
+    let release!: (items: NewsItem[]) => void;
+    source.latest = async (sections, limit) => {
+      if (limit !== 200) {
+        asked();
+        return new Promise((resolve) => (release = resolve));
+      }
+      const others = (await real(sections, limit)).filter((i) => i.section !== 'culture');
+      return others.concat(next.slice(1));
+    };
+    const running = (await service.read(['culture'], 10)).refresh!();
+    await toppingUp;
+    expect(await headlines()).toEqual({ refreshing: true, all: old });
+
+    release(next);
+    await running;
+    expect(await headlines()).toEqual({ refreshing: false, all: next.map((i) => i.headline) });
+  });
+
   it.each([
     [new SourceError('guardian responded 500'), 'source_unreachable'],
     [new SourcePaused(1000), 'source_limit_reached'],
@@ -169,9 +222,9 @@ describe('news service', () => {
     const real = source.latest.bind(source);
     let fail!: (e: Error) => void;
     source.latest = () => new Promise((_, reject) => (fail = reject));
-    const slow = service.read(['world']);
+    const slow = service.read(['world'], 3);
     source.latest = real;
-    expect(ids((await service.read(['world'])).body)).toEqual([['world', 3]]);
+    expect(ids((await service.read(['world'], 3)).body)).toEqual([['world', 3]]);
     fail(new SourceError('down'));
     expect((await slow).body.cause).toBeNull();
   });

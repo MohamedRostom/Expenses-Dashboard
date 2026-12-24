@@ -380,14 +380,21 @@ describe('ownership matrix', () => {
 
   it("GET /news/stories shows each person only their own topics, and PATCH /me can't change another's", async () => {
     await setGlobalFlag(db, 'news', true);
-    await userA.patch('/me', { newsTopics: ['science'] });
-    await userB.patch('/me', { newsTopics: ['sport', 'culture'] });
+    await userA.patch('/me', { newsTopics: ['science'], newsPerTopic: 1 });
+    await userB.patch('/me', { newsTopics: ['sport', 'culture'], newsPerTopic: 10 });
     const topics = async (u: ApiClient) =>
-      ((await (await u.get('/news/stories')).json()) as { topics: { id: string }[] }).topics.map(
-        (t) => t.id,
-      );
-    expect(await topics(userA)).toEqual(['science']);
-    expect(await topics(userB)).toEqual(['sport', 'culture']);
+      (
+        (await (await u.get('/news/stories')).json()) as {
+          topics: { id: string; stories: unknown[] }[];
+        }
+      ).topics.map((t) => [t.id, t.stories.length]);
+    expect(await topics(userA)).toEqual([['science', 1]]);
+    expect(await topics(userB)).toEqual([
+      ['sport', 10],
+      ['culture', 10],
+    ]);
+    const me = (await (await userB.get('/me')).json()) as { user: { newsPerTopic: number } };
+    expect(me.user.newsPerTopic).toBe(10);
   });
 
   // Spec 008 Stocks tab: the list routes address the caller's own rows only.

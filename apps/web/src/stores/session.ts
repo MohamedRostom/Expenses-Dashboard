@@ -24,6 +24,7 @@ export interface User {
   font?: string;
   /** News tab topics, in the fixed order; empty means none chosen. */
   newsTopics?: NewsTopicId[];
+  newsPerTopic?: number;
   timeZone: string;
   onboardingCompletedAt?: string | null;
   /** From UserResponse; false until the address is confirmed (FR-001). */

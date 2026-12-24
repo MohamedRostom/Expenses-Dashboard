@@ -84,6 +84,33 @@ describe('me', () => {
   });
 
   describe('news topics', () => {
+    const perTopic = async (u: { get(p: string): Promise<Response> }) =>
+      (await j(await u.get('/me'))).user.newsPerTopic;
+
+    it('starts at three stories per topic and saves 1 and 10', async () => {
+      const user = await h.asUser('me-news-count@example.com');
+      expect(await perTopic(user)).toBe(3);
+      for (const n of [1, 10]) {
+        const res = await user.patch('/me', { newsPerTopic: n });
+        expect(res.status).toBe(200);
+        expect((await j(res)).user.newsPerTopic).toBe(n);
+        expect(await perTopic(user)).toBe(n);
+      }
+    });
+
+    it.each([0, 11, 2.5, '5'])('rejects %s stories per topic', async (n) => {
+      const user = await h.asUser(`me-news-count-${n}@example.com`);
+      expect((await user.patch('/me', { newsPerTopic: n })).status).toBe(400);
+      expect(await perTopic(user)).toBe(3);
+    });
+
+    it('saving the number leaves the topics alone', async () => {
+      const user = await h.asUser('me-news-count-only@example.com');
+      await user.patch('/me', { newsTopics: ['science'] });
+      expect((await user.patch('/me', { newsPerTopic: 5 })).status).toBe(200);
+      expect(await topics(user)).toEqual(['science']);
+    });
+
     const topics = async (u: { get(p: string): Promise<Response> }) =>
       (await j(await u.get('/me'))).user.newsTopics;
 

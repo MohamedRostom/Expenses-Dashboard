@@ -44,6 +44,7 @@ function toUserResponse(user: UserRow): UserResponseT {
     navColour: user.navColour,
     font: user.font as FontId,
     newsTopics: user.newsTopics as NewsTopicId[],
+    newsPerTopic: user.newsPerTopic,
     timeZone: user.timeZone,
     onboardingCompletedAt: user.onboardingCompletedAt?.toISOString() ?? null,
     emailVerified: user.emailVerifiedAt !== null,

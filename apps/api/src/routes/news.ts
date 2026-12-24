@@ -15,7 +15,10 @@ export function createNewsRoutes(service: NewsService | undefined) {
     const user = requireAuth(c);
     if (!service)
       throw new ApiError('feature_unavailable', 'News is not available on this server', 503);
-    const { body, refresh } = await service.read(user.newsTopics as NewsTopicId[]);
+    const { body, refresh } = await service.read(
+      user.newsTopics as NewsTopicId[],
+      user.newsPerTopic,
+    );
     if (refresh) afterResponse(c, 'news: refresh', refresh);
     return c.json(body);
   });
