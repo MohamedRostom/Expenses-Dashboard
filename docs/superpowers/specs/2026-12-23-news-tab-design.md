@@ -1,6 +1,6 @@
 # News tab: design
 
-Date: 2026-12-23. Status: waiting for Rostom's approval. Branch: `feature/010-news-tab`.
+Date: 2026-12-23. Status: approved by Rostom 2026-12-24. Branch: `feature/010-news-tab`.
 
 ## Why
 
@@ -100,7 +100,7 @@ Order: Month, Year, Today, Add, News, Stocks, Settings.
 
 ## How it works
 
-- **API.** `GET /news` returns the signed-in person's topics with up to three stories each, plus `refreshing` and `cause`. `PUT /me/news-topics` replaces the ticked list; the schema accepts only the eight topic ids. Both need a session, and the ownership matrix covers both.
+- **API.** `GET /news/stories` (`/news` itself is the page) returns the signed-in person's topics with up to three stories each, plus `refreshing` and `cause`. Ticked topics are saved through the existing `PATCH /me` as `newsTopics`; the schema accepts only the eight topic ids. Both need a session, and the ownership matrix covers both.
 - **One call for every topic.** `GET /search` with all nine sections joined by `|`, newest first, 200 results, bylines included. The server sorts them into topics and keeps the newest ten each. If a topic ends up with fewer than three, one extra call asks for that topic alone.
 - **Freshness.** The result is shared by everyone and is stale after one hour. A stale result is returned at once and refreshed after the response with the existing `afterResponse`; the page then re-reads once after a few seconds, told by `refreshing`. With nothing in memory (a fresh start or a Fly wake-up) the first visitor waits for the call.
 - **One fetch at a time.** Visitors arriving together share the same pending call. After a failure the server waits 15 minutes before trying again.
@@ -109,8 +109,8 @@ Order: Month, Year, Today, Add, News, Stocks, Settings.
 - **Deletion.** The result is dropped 20 hours after it was fetched by a timer that doesn't keep the process alive, and is never shown after that. A restart or sleep drops it too.
 - **Data.** Migration 0024: `users.news_topics` (the three defaults) and the `news` flag, off by default. No story tables.
 - **Safety.** Headlines and bylines are rendered as plain text. A story whose link isn't `https://www.theguardian.com/…` is dropped. The Guardian never receives anything about the person.
-- **Connector.** `packages/connectors/src/guardian/`: real client, fake and recorded fixtures, like `stocks/`, plus a mock in `infra/mocks`.
-- **Configuration.** `GUARDIAN_API_KEY`, optional and server-side only. Without it the flag reads as off and `/news` answers 404, as Stocks does. It goes in `.env.example` and the deploy workflows. One key is enough for every environment at this volume.
+- **Connector.** `packages/connectors/src/guardian/`: real client, fake and fixtures, like `stocks/`, but with invented text in the real response shape: the Guardian allows 24 hours of storage and this repo is public, plus a mock in `infra/mocks`.
+- **Configuration.** `GUARDIAN_API_KEY`, optional and server-side only. Without it the flag reads as off and `/news/stories` answers 503 `feature_unavailable`, as Stocks does. It goes in `.env.example` and the deploy workflows. One key is enough for every environment at this volume.
 
 ## Tests
 
