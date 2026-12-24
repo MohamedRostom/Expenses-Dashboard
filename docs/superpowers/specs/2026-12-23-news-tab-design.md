@@ -63,7 +63,7 @@ Within option 1, stories are kept in process memory, never in the database. Rost
 ```
 
 - One glass panel per ticked topic, in the fixed topic order. One column on a phone, two from 768px, three from 1280px.
-- The headline is the link. It opens the Guardian in a new tab, and its accessible name says so. The byline is left out when the Guardian sends none.
+- The headline is the link. It opens the Guardian in a new tab, and its accessible name says so. (Changed 2026-12-24: it now opens a popup with the summary and the link; and each topic shows one to ten stories; see `2026-12-24-news-popup-design.md`.) The byline is left out when the Guardian sends none.
 - Text only, using existing components and tokens. No new colours.
 - A story in two topics appears once, under the first.
 

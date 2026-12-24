@@ -1083,7 +1083,19 @@ export const SCREENS: Screen[] = [
     },
   },
   {
-    // Spec 010: the topic checkboxes in Settings.
+    // Spec 010: a story's popup, over the News tab, with the longest headline of the mock.
+    name: 'news-popup',
+    route: '/news',
+    signedIn: true,
+    mock: (page) => mockNews(page),
+    panels: ['[role="dialog"]'],
+    afterLoad: async (page) => {
+      await page.getByRole('button', { name: /^How one household/ }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
+    // Spec 010: the News settings in Settings: topics and stories per topic.
     name: 'news-topics',
     route: '/settings#st-news',
     signedIn: true,
@@ -1422,6 +1434,7 @@ const mockStocks = async (page: Page, listings = true) => {
 const newsStory = (headline: string, byline: string | null, hoursAgo: number) => ({
   headline,
   byline,
+  summary: 'Invented summary text: what happened, who it affects and what comes next.',
   url: `https://www.theguardian.com/${encodeURIComponent(headline)}`,
   publishedAt: new Date(FIXED_NOW.getTime() - hoursAgo * 3_600_000).toISOString(),
 });

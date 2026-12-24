@@ -1,6 +1,6 @@
 # News tab (the Guardian)
 
-The News tab reads headlines from the Guardian's Open Platform (ADR-0013). The server makes one call for every topic when someone opens the tab and the stories are more than an hour old, and shares the result. Stories are kept in memory only and dropped after 20 hours.
+The News tab reads headlines from the Guardian's Open Platform (ADR-0013). The server makes one call for every topic when someone opens the tab and the stories are more than an hour old, and shares the result. A topic with fewer than ten stories in that answer gets a call of its own. That is about four calls per refresh, so about 100 a day if someone reads every hour, and about 216 at worst, against the key's 500. Stories are kept in memory only and dropped after 20 hours.
 
 ## Turning it on
 

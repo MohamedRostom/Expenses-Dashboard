@@ -55,6 +55,49 @@ test('topics ticked in Settings are the panels on the tab, and survive a reload'
   await expect(page.getByText('No topics chosen')).toBeVisible();
 });
 
+const stories = (page: Page, topic: string) =>
+  page.getByRole('region', { name: topic }).getByRole('listitem').getByRole('button');
+
+test('a headline opens its summary; Escape, Close and a tap outside close it', async ({ page }) => {
+  await signedIn(page, 'popup');
+  await openNews(page);
+  const headline = stories(page, 'Money').first();
+  const dialog = page.getByRole('dialog', { name: await headline.innerText() });
+  const ways = [
+    () => page.keyboard.press('Escape'),
+    () => dialog.getByRole('button', { name: 'Close' }).click(),
+    () => page.mouse.click(5, 5), // the backdrop, outside the popup
+  ];
+  for (const close of ways) {
+    await headline.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.desk-news-summary')).not.toBeEmpty();
+    // The link is read, never followed: the test stays off the real Guardian.
+    await expect(
+      dialog.getByRole('link', { name: 'Read on the Guardian (opens in a new tab)' }),
+    ).toHaveAttribute('href', /^https:\/\/www\.theguardian\.com\//);
+    await close();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(headline).toBeFocused();
+  }
+});
+
+test('ten stories per topic, chosen in Settings, survive a reload', async ({ page }) => {
+  await signedIn(page, 'ten');
+  await page.goto('/settings#st-news');
+  const select = page.locator('#st-news').getByLabel('Stories per topic');
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/me') && r.request().method() === 'PATCH'),
+    select.selectOption('10'),
+  ]);
+  await page.reload();
+  await expect(select).toHaveValue('10');
+  await openNews(page);
+  await expect(topics(page)).toHaveText(['Money', 'Business', 'World']);
+  for (const list of await page.locator('main ol').all())
+    await expect(list.getByRole('listitem')).toHaveCount(10);
+});
+
 // 'wide' stands in for a device whose system font is broad (Linux draws "Settings" 57 px wide, Windows
 // 44): the label must still fit, on any machine that runs this.
 for (const [width, font] of [
@@ -129,16 +172,26 @@ test('long headlines wrap at 320', async ({ page }) => {
   await page.locator('#st-news').getByRole('checkbox', { name: 'Culture' }).check();
   await openNews(page);
   // The mock's Culture stories hold a 182-character headline and a 60-character unbroken word.
-  const culture = page.getByRole('region', { name: 'Culture' }).getByRole('link');
+  const culture = stories(page, 'Culture');
   const texts = await culture.allInnerTexts();
   expect(texts.some((t) => t.length > 180)).toBe(true);
   expect(texts.some((t) => /\S{60}/.test(t))).toBe(true);
   const over = await page.evaluate(() =>
-    [document.documentElement, ...document.querySelectorAll('main a, main section')]
+    [document.documentElement, ...document.querySelectorAll('main a, main button, main section')]
       .filter((el) => el.scrollWidth > el.clientWidth)
       .map((el) => el.outerHTML.slice(0, 120)),
   );
   expect(over).toEqual([]);
+
+  for (const [i, text] of texts.entries()) {
+    if (text.length <= 180 && !/\S{60}/.test(text)) continue;
+    await culture.nth(i).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -147,6 +200,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await signedIn(page, `axe-${colorScheme}`);
     await openNews(page);
     await axeCheck(page);
+    await stories(page, 'Money').first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    // Mid-fade colours would be measured as the popup's own.
+    await expect(page.locator('.desk-dialog-enter-active')).toHaveCount(0);
+    await axeCheck(page, { include: '[role="dialog"]' });
     await page.goto('/settings#st-news');
     await expect(page.locator('#st-news')).toBeVisible();
     await axeCheck(page, { include: '#st-news' });

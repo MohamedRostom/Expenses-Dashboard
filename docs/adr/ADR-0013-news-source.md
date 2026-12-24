@@ -7,17 +7,19 @@
 
 ## Context
 
-The News tab shows each person the top three stories for the topics they ticked. Principle V makes the choice of provider the owner's decision, and Principle II requires plain `fetch` on both Fly.io and Cloudflare Workers. It must cost nothing.
+The News tab shows each person the newest stories for the topics they ticked, one to ten per topic (three to start). Principle V makes the choice of provider the owner's decision, and Principle II requires plain `fetch` on both Fly.io and Cloudflare Workers. It must cost nothing.
 
 ## Decision
 
 Use the Guardian's Open Platform (`GET /search` on `https://content.guardianapis.com`) on its free developer key, which allows 500 calls a day for non-commercial use. Rostom confirmed on 2026-12-23 that Desk counts as non-commercial. GDELT, Marketaux, GNews, NewsData.io and NewsAPI.org were considered and not chosen.
 
-One call covers every topic, and everyone shares its result. The server makes it when someone reads the tab and the stories are more than an hour old, so nobody reading means no calls. After a failure it waits 15 minutes. That is about 24 calls a day while the app stays up, plus one per wake-up.
+One call covers every topic, and everyone shares its result. The server makes it when someone reads the tab and the stories are more than an hour old, so nobody reading means no calls. After a failure it waits 15 minutes. A topic that comes back with fewer than ten stories is topped up with its own call, about four per refresh, so that is about 100 calls a day if someone reads every hour, plus about four per wake-up, and about 216 at worst, when every topic is topped up.
 
 The stories live in process memory and nowhere else: not in the database, a log, a backup or a committed file. They are dropped 20 hours after they were fetched, inside the 24 hours the Guardian allows. The fixtures in this public repository are invented text in the real response's shape.
 
-The Guardian's terms also shape the page: the full headline and byline, a link to the original article, the copyright notice, and their "Powered by The Guardian" image unaltered and linked to their site. The image shows only beside their stories.
+Each story also carries the Guardian's own summary (`trailText`), tags removed and otherwise unchanged, shown in a popup when its headline is tapped. Whether the Guardian's terms limit showing `trailText` is unchecked: their site couldn't be opened from the tools used to build this. Rostom checks before the `news` flag goes on for everyone.
+
+The Guardian's terms also shape the page: the full headline and byline, a link to the original article, the copyright notice, and their "Powered by The Guardian" image unaltered and linked to their site. The image shows only beside their stories, in the list and in the popup.
 
 ## Consequences
 
