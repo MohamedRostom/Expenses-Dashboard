@@ -13,7 +13,7 @@ The News tab shows each person the newest stories for the topics they ticked, on
 
 Use the Guardian's Open Platform (`GET /search` on `https://content.guardianapis.com`) on its free developer key, which allows 500 calls a day for non-commercial use. Rostom confirmed on 2026-12-23 that Desk counts as non-commercial. GDELT, Marketaux, GNews, NewsData.io and NewsAPI.org were considered and not chosen.
 
-One call covers every topic, and everyone shares its result. The server makes it when someone reads the tab and the stories are more than an hour old, so nobody reading means no calls. After a failure it waits 15 minutes. A topic that comes back with fewer than ten stories is topped up with its own call, which makes about four calls in all per refresh: about 100 a day if someone reads every hour, and about 216 at worst, when every topic is topped up. Those figures are for one running copy of the API, and preview, staging and production share one key and its 500: three copies read every hour make about 300, which fits; three at the worst case make 648, which doesn't, and the page then shows the limit note. A second free key is the fix if that ever happens. Each restart adds a refresh.
+One call covers every topic, and everyone shares its result. The server makes it when someone reads the tab and the stories are more than an hour old, so nobody reading means no calls. After a failure it waits 15 minutes. A topic that comes back with fewer than ten stories is topped up with its own call, which makes about four calls in all per refresh: about 100 a day if someone reads every hour, and about 216 at worst, when every topic is topped up. Those figures are for one running copy of the API, and preview, staging and production share one key and its 500: three copies read every hour make about 300, which fits; three at the worst case make 648, which doesn't, and the page then shows the limit note. Each open PR preview that is read is another copy. If the limit is ever hit, switch News off in preview and staging first; whether the Guardian's terms allow a second free key is unchecked. Each restart adds a refresh.
 
 The stories live in process memory and nowhere else: not in the database, a log, a backup or a committed file. They are dropped 20 hours after they were fetched, inside the 24 hours the Guardian allows. The fixtures in this public repository are invented text in the real response's shape.
 
@@ -24,7 +24,7 @@ The Guardian's terms also shape the page: the full headline and byline, a link t
 ## Consequences
 
 - The Guardian receives nothing about the person reading. The topics they pick stay in Desk's database.
-- Each API process keeps its own copy, so more machines mean more calls. At today's one machine per environment, one key serves every environment.
+- Each API process keeps its own copy, so more machines mean more calls. At today's one machine per environment, one key serves every environment in normal use, though not at the worst case above.
 - After a restart or a sleep, the first reader waits for a call of about half a second, plus the top-ups at about 50 ms each.
 - News is in English and from one publisher.
 
