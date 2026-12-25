@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   describeDevice,
+  formatAge,
   formatDate,
   formatMoney,
   formatMonth,
@@ -84,5 +85,21 @@ describe('formatTradingDay', () => {
     expect(formatTradingDay('2026-12-03', 'en-US')).toBe('Dec 3');
     expect(formatTradingDay('2026-12-03', 'en-GB')).toBe('3 Dec');
     expect(formatTradingDay('2027-01-01', 'en-US')).toBe('Jan 1');
+  });
+});
+
+describe('formatAge', () => {
+  const now = new Date('2026-12-23T12:00:00Z');
+  it.each([
+    ['2026-12-23T11:59:50Z', '1m'],
+    ['2026-12-23T12:05:00Z', '1m'], // a clock slightly behind the publisher's
+    ['2026-12-23T11:40:00Z', '20m'],
+    ['2026-12-23T11:00:01Z', '59m'],
+    ['2026-12-23T11:00:00Z', '1h'],
+    ['2026-12-22T12:00:01Z', '23h'],
+    ['2026-12-22T12:00:00Z', '1d'],
+    ['2026-12-20T10:00:00Z', '3d'],
+  ])('%s reads %s', (iso, age) => {
+    expect(formatAge(iso, now)).toBe(age);
   });
 });

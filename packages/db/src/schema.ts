@@ -55,6 +55,10 @@ export const users = pgTable(
     temperatureUnit: text('temperature_unit').notNull().default('C'),
     // Stocks tab period (migration 0022 CHECK): 1W, 1M, 6M or 1Y.
     stocksPeriod: text('stocks_period').notNull().default('1M'),
+    // News tab topics (NEWS_TOPIC_IDS), in the fixed order; empty means none chosen.
+    newsTopics: text('news_topics').array().notNull().default(['money', 'business', 'world']),
+    // Stories shown per topic, 1-10 (migration 0025 CHECK).
+    newsPerTopic: smallint('news_per_topic').notNull().default(3),
     onboardingCompletedAt: timestamp('onboarding_completed_at', { withTimezone: true }),
     lastActiveAt: timestamp('last_active_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -66,6 +70,7 @@ export const users = pgTable(
       .on(t.createdAt)
       .where(sql`email_verified_at IS NULL`),
     check('users_stocks_period_check', sql`${t.stocksPeriod} IN ('1W', '1M', '6M', '1Y')`),
+    check('users_news_per_topic_check', sql`${t.newsPerTopic} BETWEEN 1 AND 10`),
   ],
 );
 

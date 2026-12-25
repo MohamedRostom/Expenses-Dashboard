@@ -8,6 +8,7 @@ import type { RatesProvider } from '@desk/connectors/rates';
 import { FakeNotion } from '@desk/connectors/notion';
 import { OpenMeteoFake } from '@desk/connectors/open-meteo/fake';
 import { StocksFake } from '@desk/connectors/stocks/fake';
+import { GuardianFake } from '@desk/connectors/guardian/fake';
 import { createNotionMockApp } from '../../../infra/mocks/src/notion-fake-routes.js';
 import type { CalendarSource, MailSource } from '@desk/connectors/panels';
 import { createApp, type AppDeps, type Clock } from '../src/app.js';
@@ -63,6 +64,8 @@ export type Harness = {
   weatherFake: OpenMeteoFake;
   /** The StocksFake behind `stocks` (spec 008); undefined-wired when `omitStocks` is set. */
   stocksFake: StocksFake;
+  /** The GuardianFake behind `news`; unwired when `omitNews` is set. */
+  newsFake: GuardianFake;
   /** Statements sent through `db` so far. N+1 tests compare the delta for 1 row vs many: it
    * must not grow with the row count. */
   queries(): number;
@@ -121,6 +124,8 @@ export async function startHarness(
     omitPanelProviders?: boolean;
     /** Spec 008 FR-017: leaves AppDeps.stocks unset, like a deploy without STOCKS_API_KEY. */
     omitStocks?: boolean;
+    /** Leaves AppDeps.news unset, like a deploy without GUARDIAN_API_KEY. */
+    omitNews?: boolean;
     /** Spec 008 Stocks tab: the per-person list cap (STOCKS_MAX_LISTINGS); defaults to 15. */
     stocksMaxListings?: number;
   } = {},
@@ -153,6 +158,7 @@ export async function startHarness(
 
   const weatherFake = new OpenMeteoFake();
   const stocksFake = new StocksFake();
+  const newsFake = new GuardianFake();
   const notionFake = new FakeNotion([]);
   const notionMockApp = createNotionMockApp(notionFake);
   const notionFetch: typeof fetch = async (input, init) => {
@@ -180,6 +186,7 @@ export async function startHarness(
         maxListings: opts.stocksMaxListings ?? 15,
       },
     }),
+    ...(!opts.omitNews && { news: { source: newsFake } }),
     ...(opts.logger && { logger: opts.logger }),
     jobs: jobRunner,
     runJobsNow: opts.runJobsNow ? () => jobRunner!.runDueJobs() : undefined,
@@ -264,6 +271,7 @@ export async function startHarness(
     notionFake,
     weatherFake,
     stocksFake,
+    newsFake,
     queries: () => queryCount,
     async close() {
       await rawClient.end();

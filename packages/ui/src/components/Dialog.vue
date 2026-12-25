@@ -5,8 +5,11 @@ const props = withDefaults(
   defineProps<{
     open: boolean;
     title?: string;
-    /** `sheet`: a bottom sheet on phones, a side panel from 1024px. */
-    placement?: 'center' | 'bottom' | 'side' | 'sheet';
+    /** `sheet`: a bottom sheet on phones, a side panel from 1024px.
+     * `popup`: a bottom sheet on phones, centred from 1024px. */
+    placement?: 'center' | 'bottom' | 'side' | 'sheet' | 'popup';
+    /** A Close button beside the title; it takes the first focus. */
+    closable?: boolean;
     /** Catalogue mode: renders in place as a non-modal example (no Teleport, no trap). */
     inline?: boolean;
   }>(),
@@ -82,7 +85,20 @@ watch(
           :aria-labelledby="title ? titleId : undefined"
           tabindex="-1"
         >
-          <h2 v-if="title" :id="titleId" class="desk-dialog-header">{{ title }}</h2>
+          <div v-if="closable" class="desk-dialog-titlebar">
+            <h2 v-if="title" :id="titleId" class="desk-dialog-header">{{ title }}</h2>
+            <button
+              type="button"
+              class="desk-dialog-close"
+              aria-label="Close"
+              @click="emit('close')"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+          <h2 v-else-if="title" :id="titleId" class="desk-dialog-header">{{ title }}</h2>
           <div class="desk-dialog-body">
             <slot />
           </div>
@@ -121,6 +137,48 @@ watch(
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.desk-dialog-titlebar {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.desk-dialog-titlebar .desk-dialog-header {
+  flex: 1;
+  min-width: 0;
+  padding-top: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.desk-dialog-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-fg-muted);
+  cursor: pointer;
+}
+.desk-dialog-close:hover {
+  color: var(--color-fg);
+}
+.desk-dialog-close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.desk-dialog-close svg {
+  width: var(--space-5);
+  height: var(--space-5);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
 }
 .desk-dialog:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -168,6 +226,32 @@ watch(
     height: 100%;
     max-height: 100dvh;
     border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+  }
+}
+/* Popup: the bottom sheet below 1024px, the centred dialog from 1024px. */
+@media not all and (min-width: 1024px) {
+  .desk-dialog-backdrop--popup {
+    align-items: flex-end;
+  }
+  .desk-dialog--popup {
+    width: 100%;
+    max-width: 100%;
+    padding-bottom: 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+  .desk-dialog-enter-from .desk-dialog--popup,
+  .desk-dialog-leave-to .desk-dialog--popup {
+    transform: translateY(100%);
+  }
+}
+@media (min-width: 1024px) {
+  /* A long title must not stretch it past its 28rem body. */
+  .desk-dialog--popup {
+    max-width: min(90vw, calc(28rem + 2 * var(--space-4)));
+  }
+  .desk-dialog-enter-from .desk-dialog--popup,
+  .desk-dialog-leave-to .desk-dialog--popup {
+    transform: translateY(var(--space-2));
   }
 }
 /* Catalogue example: sits in the flow of its cell instead of covering the viewport. */

@@ -110,6 +110,31 @@ describe('SettingsView appearance section (spec 006 US1)', () => {
     expect(grids).toHaveLength(4);
   });
 
+  it('has a News topics panel straight after Widgets, only while the news flag is on', async () => {
+    const on = await mountSettings({ news: true });
+    const panels = [...on.querySelectorAll('#sg-preferences .desk-settings-section')];
+    expect(panels.map((p) => p.id)).toEqual([
+      'st-currency',
+      'st-timezone',
+      'st-widgets',
+      'st-news',
+    ]);
+    expect(on.querySelector('#st-news h3')!.textContent).toBe('News topics');
+    expect(on.querySelectorAll('#st-news input[type="checkbox"]')).toHaveLength(8);
+    expect((await mountSettings({})).querySelector('#st-news')).toBeNull();
+  });
+
+  it('#st-news opens the tab that holds it', async () => {
+    const scrolled = vi.fn<(this: Element) => void>();
+    // jsdom has no scrollIntoView.
+    Element.prototype.scrollIntoView = scrolled;
+    const el = await mountSettings({ news: true }, '#st-news');
+    expect(el.querySelector('[role="tab"][aria-selected="true"]')!.textContent!.trim()).toBe(
+      'Preferences',
+    );
+    expect(scrolled.mock.contexts).toEqual([el.querySelector('#st-news')]);
+  });
+
   it('puts the panels in one tabpanel per tab, in tab order', async () => {
     const el = await mountSettings({ 'appearance.motion': true });
     const tabs = [...el.querySelectorAll<HTMLElement>('[role="tab"]')];

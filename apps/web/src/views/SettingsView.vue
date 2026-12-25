@@ -27,6 +27,7 @@ import { useFeedback } from '../composables/useFeedback.js';
 import { useFlagsStore } from '../stores/flags.js';
 import { useWidgetsStore } from '../stores/widgets.js';
 import CurrencyPicker from '../components/CurrencyPicker.vue';
+import NewsTopics from '../components/NewsTopics.vue';
 import AppearanceSettings from '../components/appearance/AppearanceSettings.vue';
 import { applyTheme } from './theme.js';
 
@@ -66,6 +67,7 @@ const ALL_GROUPS = [
       { id: 'currency', title: 'Default currency' },
       { id: 'timezone', title: 'Time zone' },
       { id: 'widgets', title: 'Widgets' },
+      { id: 'news', title: 'News topics' },
     ],
   },
   {
@@ -650,6 +652,15 @@ async function confirmDelete() {
                 </label>
               </fieldset>
             </div>
+          </PanelFrame>
+
+          <PanelFrame
+            v-if="flags.isOn('news')"
+            id="st-news"
+            heading="News topics"
+            class="desk-settings-section"
+          >
+            <NewsTopics />
           </PanelFrame>
         </div>
       </div>

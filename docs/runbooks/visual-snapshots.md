@@ -20,6 +20,11 @@ content below the fold), and no `psql()` from `tests/e2e/fixtures/index.ts`, bec
 3. Unzip over the working tree, review the changed images, commit them. The `visual` job in
    `ci.yml` then compares against them on every PR.
 
+When the landing pictures changed, run the workflow a second time after pushing them: the
+landing page's own baselines (`landing.spec.ts-snapshots/`) show those pictures, and the first run
+rendered them with the old ones. Until the second set is committed, the `visual` job fails on
+those four images. From the second run take only the landing baselines.
+
 ## Updating baselines locally (Docker Desktop)
 
 Start the stack (`docker compose -f infra/docker-compose.yml up --build --wait`, flags on as

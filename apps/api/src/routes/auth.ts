@@ -10,6 +10,7 @@ import {
   type UserResponseT,
   type AccentId,
   type FontId,
+  type NewsTopicId,
   type MotionPresetId,
 } from '@desk/contracts';
 import type { AppDeps, AppVariables } from '../app.js';
@@ -42,6 +43,8 @@ function toUserResponse(user: UserRow): UserResponseT {
     groundTint: user.groundTint,
     navColour: user.navColour,
     font: user.font as FontId,
+    newsTopics: user.newsTopics as NewsTopicId[],
+    newsPerTopic: user.newsPerTopic,
     timeZone: user.timeZone,
     onboardingCompletedAt: user.onboardingCompletedAt?.toISOString() ?? null,
     emailVerified: user.emailVerifiedAt !== null,

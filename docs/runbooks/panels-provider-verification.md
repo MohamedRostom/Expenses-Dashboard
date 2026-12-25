@@ -3,12 +3,11 @@
 Gets each of the four `panels.*` production flags (`panels.google_calendar`, `panels.microsoft`,
 `panels.standards`, `panels.google_mail`) from "code merged, flag off" to "flag on in
 production", per `specs/002-mail-calendar-panels/research.md` R6 and ADR-0004. `panels.today` (the
-page-level flag) is a plain `gh variable`-style flip once Slice A is reviewed and needs no
-external verification, so it is not covered here. Executed by Rostom — this document is the
-procedure, not an authorization to run it. Every step below needs the product name, domain and
-privacy page from ADR-0002 to exist first (they are still `_pending_`; see `CLAUDE.md`'s T123/T124
-line), because both Google and Microsoft's reviewers check the requested scopes against that
-privacy page and the demo.
+page-level flag) needs no external verification: switch it on with
+`pnpm flags set panels.today --global on`. Executed by Rostom — this document is the procedure, not
+an authorization to run it. Google and Microsoft check the requested scopes against the product's
+name, domain and privacy page. The privacy page exists (`/privacy` in the app); the name and the
+domain are still open in ADR-0002.
 
 ## 0. Preconditions common to every provider
 
@@ -36,11 +35,10 @@ needed for this one).
 3. Submit the verification request with the privacy page URL from step 0 and the demo video
    link. Google's own timeline estimate (ADR-0004) is one to two weeks for a sensitive-scope-only
    app.
-4. On approval: `gh variable set` is not used for provider flags (they are rows in the `flags`
-   table, not repo variables) — flip `panels.google_calendar` to `true` for the `production`
-   environment via the existing flags admin path (`packages/db` seed/update, per
-   `apps/api/src/routes/me.ts`'s `GET /flags`), then confirm `GET /connections/providers` in
-   production lists Google with `calendar` in its capabilities.
+4. On approval, with `DATABASE_URL` pointing at the production database, run
+   `pnpm flags set panels.google_calendar --global on`. Within a minute `GET /connections/providers`
+   in production should list Google with `calendar` in its capabilities. (Provider flags are rows in
+   the `flags` table, not repo variables.)
 5. Re-verification is required if the requested scopes or the app's branding changes; re-run
    step 1–3 rather than assuming a permanent approval.
 
@@ -71,9 +69,8 @@ Yahoo, Apple (iCloud), Fastmail and self-hosted servers need no OAuth verificati
 supplies their own app-specific password (research.md R6) — so this flag is gated on Desk's own
 testing rather than an external reviewer:
 
-1. Confirm the `local-secrets` GitHub Environment has required reviewers configured (`CLAUDE.md`
-   notes it exists but had none as of 2026-09-26 — add at least Rostom before any nightly run
-   that reads its secrets).
+1. The `local-secrets` GitHub Environment has Rostom as required reviewer (checked 2026-12-22), so
+   each nightly run waits for approval before it can read the secrets.
 2. Confirm the test-account inventory below exists in `local-secrets` and that
    `tests/e2e/tests/today-inbox.local.spec.ts` / `today-calendar.local.spec.ts` have run green
    against them at least once on the `desk-local` runner.

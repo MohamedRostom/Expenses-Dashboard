@@ -185,6 +185,16 @@ describe('router auth guard', () => {
     expect(router.currentRoute.value.name).toBe('stocks');
   });
 
+  it.each([
+    [false, 'home'],
+    [true, 'news'],
+  ])('with the news flag %s, /news lands on %s', async (on, name) => {
+    const flags = signIn();
+    vi.spyOn(flags, 'isOn').mockImplementation((k: string) => on && k === 'news');
+    await router.push('/news');
+    expect(router.currentRoute.value.name).toBe(name);
+  });
+
   it('starts /flags and the route chunk before /me resolves, with one /flags request', async () => {
     const session = useSessionStore();
     let meDone!: () => void;

@@ -20,6 +20,7 @@ import {
   ChangeEmailRequest,
   ConfirmEmailRequest,
   DeleteMeRequest,
+  NEWS_TOPIC_IDS,
   type MeResponseT,
   type PatchMeResponseT,
   type SessionsResponseT,
@@ -27,6 +28,7 @@ import {
   type ConfirmEmailResponseT,
   type AccentId,
   type FontId,
+  type NewsTopicId,
   type MotionPresetId,
 } from '@desk/contracts';
 import type { AppVariables, JobsDep } from '../app.js';
@@ -74,6 +76,8 @@ function toUserResponse(u: SessionUser): MeResponseT['user'] {
     groundTint: u.groundTint,
     navColour: u.navColour,
     font: u.font as FontId,
+    newsTopics: u.newsTopics as NewsTopicId[],
+    newsPerTopic: u.newsPerTopic,
     timeZone: u.timeZone,
     temperatureUnit: u.temperatureUnit === 'F' ? 'F' : 'C',
     onboardingCompletedAt: u.onboardingCompletedAt ? u.onboardingCompletedAt.toISOString() : null,
@@ -121,6 +125,10 @@ export function createMeRoutes(deps: MeRoutesDeps) {
     if (patchBody.panelOpacity !== undefined) patch.panelOpacity = patchBody.panelOpacity;
     if (patchBody.timeZone !== undefined) patch.timeZone = patchBody.timeZone;
     if (patchBody.temperatureUnit !== undefined) patch.temperatureUnit = patchBody.temperatureUnit;
+    if (patchBody.newsPerTopic !== undefined) patch.newsPerTopic = patchBody.newsPerTopic;
+    const { newsTopics } = patchBody;
+    if (newsTopics !== undefined)
+      patch.newsTopics = NEWS_TOPIC_IDS.filter((t) => newsTopics.includes(t));
     if (patchBody.onboardingCompletedAt !== undefined) {
       patch.onboardingCompletedAt = patchBody.onboardingCompletedAt
         ? new Date(patchBody.onboardingCompletedAt)

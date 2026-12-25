@@ -125,6 +125,27 @@ describe('parseEnv', () => {
     ).toBe('https://x.test/api');
   });
 
+  it('GUARDIAN_*: both optional, an empty base means unset, a bad base is refused, on Node and Workers', () => {
+    const bindings = {
+      HYPERDRIVE: { connectionString: 'postgres://x' },
+      SESSIONS_KV: {},
+      APP_ORIGIN: 'https://app.test',
+      GIT_SHA: 'abc',
+    };
+    for (const read of [
+      (extra: object) => parseEnv({ ...required, ...extra }),
+      (extra: object) => parseWorkersBindings({ ...bindings, ...extra }),
+    ]) {
+      expect(read({}).GUARDIAN_API_KEY).toBeUndefined();
+      expect(read({ GUARDIAN_API_BASE: '' }).GUARDIAN_API_BASE).toBeUndefined();
+      expect(read({ GUARDIAN_API_KEY: 'k', GUARDIAN_API_BASE: 'https://x.test' })).toMatchObject({
+        GUARDIAN_API_KEY: 'k',
+        GUARDIAN_API_BASE: 'https://x.test',
+      });
+      expect(() => read({ GUARDIAN_API_BASE: 'not a url' })).toThrow(/GUARDIAN_API_BASE/);
+    }
+  });
+
   it('refuses an empty DATABASE_URL and a non-numeric PORT, naming each', () => {
     expect(() => parseEnv({ ...required, DATABASE_URL: '' })).toThrow(/DATABASE_URL/);
     expect(() => parseEnv({ ...required, PORT: 'eighty' })).toThrow(/PORT/);

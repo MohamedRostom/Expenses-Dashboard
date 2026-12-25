@@ -40,7 +40,7 @@ export const content = {
     {
       light: '/screenshots/add-light.png',
       dark: '/screenshots/add-dark.png',
-      alt: 'The add-expense sheet open over the month view',
+      alt: 'The add-expense form',
     },
   ] satisfies Screenshot[],
   // Relative path: landing and app are expected to share an origin in production (a reverse

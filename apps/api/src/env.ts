@@ -62,6 +62,9 @@ const envObjectSchema = z.object({
   ),
   STOCKS_DAILY_CALLS: dailyCallsSchema,
   STOCKS_MAX_LISTINGS: maxListingsSchema,
+  // ADR-0013: the Guardian's developer key. Without it the News tab is hidden.
+  GUARDIAN_API_KEY: z.string().optional(),
+  GUARDIAN_API_BASE: z.preprocess(emptyToUndefined, z.string().url().optional()),
   // T113: optional Sentry DSN — logger-node.ts/logger-worker.ts are no-ops without it.
   SENTRY_DSN: z.string().optional(),
   // T112: owner inbox for the daily feedback digest; the job skips sending when unset.
@@ -185,6 +188,9 @@ export interface WorkersBindings {
   // Parsed (unlike the key): a bad value refuses to start, as on Node; unset or empty parses to 20.
   STOCKS_DAILY_CALLS?: number | undefined;
   STOCKS_MAX_LISTINGS?: number | undefined;
+  // ADR-0013: raw key, validated base (unset: the client's own default).
+  GUARDIAN_API_KEY?: string | undefined;
+  GUARDIAN_API_BASE?: string | undefined;
 }
 
 export function parseWorkersBindings(source: unknown): Bindings & WorkersBindings {
@@ -201,18 +207,20 @@ export function parseWorkersBindings(source: unknown): Bindings & WorkersBinding
     );
   }
   const raw = source as Record<string, unknown>;
-  const stocks = z
+  const sources = z
     .object({
       STOCKS_API_BASE: z.preprocess(emptyToUndefined, z.string().url().optional()),
+      GUARDIAN_API_BASE: z.preprocess(emptyToUndefined, z.string().url().optional()),
       STOCKS_DAILY_CALLS: dailyCallsSchema,
       STOCKS_MAX_LISTINGS: maxListingsSchema,
     })
     .safeParse({
       STOCKS_API_BASE: raw.STOCKS_API_BASE,
+      GUARDIAN_API_BASE: raw.GUARDIAN_API_BASE,
       STOCKS_DAILY_CALLS: raw.STOCKS_DAILY_CALLS,
       STOCKS_MAX_LISTINGS: raw.STOCKS_MAX_LISTINGS,
     });
-  if (!stocks.success) fail(stocks.error.issues);
+  if (!sources.success) fail(sources.error.issues);
   return {
     ...bindings,
     HYPERDRIVE: env.HYPERDRIVE,
@@ -225,8 +233,10 @@ export function parseWorkersBindings(source: unknown): Bindings & WorkersBinding
     NOTION_API_BASE: env.NOTION_API_BASE,
     NOTION_AUTHORIZE_BROWSER_BASE: env.NOTION_AUTHORIZE_BROWSER_BASE,
     STOCKS_API_KEY: env.STOCKS_API_KEY,
-    STOCKS_API_BASE: stocks.data.STOCKS_API_BASE,
-    STOCKS_DAILY_CALLS: stocks.data.STOCKS_DAILY_CALLS,
-    STOCKS_MAX_LISTINGS: stocks.data.STOCKS_MAX_LISTINGS,
+    STOCKS_API_BASE: sources.data.STOCKS_API_BASE,
+    STOCKS_DAILY_CALLS: sources.data.STOCKS_DAILY_CALLS,
+    STOCKS_MAX_LISTINGS: sources.data.STOCKS_MAX_LISTINGS,
+    GUARDIAN_API_KEY: env.GUARDIAN_API_KEY,
+    GUARDIAN_API_BASE: sources.data.GUARDIAN_API_BASE,
   };
 }

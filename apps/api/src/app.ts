@@ -32,10 +32,13 @@ import { createFeedbackRoutes } from './routes/feedback.js';
 import { createWidgetsRoutes } from './routes/widgets.js';
 import { createPlacesRoutes } from './routes/places.js';
 import { createStocksRoutes } from './routes/stocks.js';
+import { createNewsRoutes } from './routes/news.js';
+import { createNewsService } from './services/news.js';
 import type { ClaimDeps } from './services/claim-account.js';
 import { createPlacesService } from './services/places.js';
 import type { WeatherSource } from '@desk/connectors/open-meteo';
 import type { StockSource } from '@desk/connectors/stocks';
+import type { NewsSource } from '@desk/connectors/guardian';
 import { createStocksService } from './services/stocks.js';
 import { createStockListService } from './services/stock-list.js';
 import { createHealthWidgetsRoutes } from './routes/health-widgets.js';
@@ -92,6 +95,8 @@ export type AppDeps = {
   weather: WeatherSource;
   /** Undefined until STOCKS_API_KEY is set (spec 008 FR-017): the stocks kind and /stocks/* are then off. */
   stocks?: { source: StockSource; dailyCalls: number; maxListings: number } | undefined;
+  /** Undefined until GUARDIAN_API_KEY is set: the news flag then reads as off. */
+  news?: { source: NewsSource; shareInFlight?: boolean } | undefined;
   jobs: JobsDep;
   clock: Clock;
   build: BuildInfo;
@@ -298,7 +303,7 @@ export function createApp(deps: AppDeps) {
     );
   }
 
-  app.route('/', createMiscRoutes(deps.db, deps.stocks !== undefined));
+  app.route('/', createMiscRoutes(deps.db, deps.stocks !== undefined, deps.news !== undefined));
   app.route('/', createSummaryRoutes(deps.db, deps.clock));
   app.route('/', createRatesRoutes(deps.db, deps.rates));
   app.route(
@@ -506,6 +511,18 @@ export function createApp(deps: AppDeps) {
             maxListings: deps.stocks.maxListings,
           })
         : undefined,
+    ),
+  );
+  app.use('/news/stories', requireFlag(deps.db, 'news'));
+  app.route(
+    '/',
+    createNewsRoutes(
+      deps.news &&
+        createNewsService({
+          ...deps.news,
+          clock: deps.clock,
+          logger: deps.logger ?? defaultLogger,
+        }),
     ),
   );
   app.route('/', createHealthWidgetsRoutes(deps.db, deps.clock));

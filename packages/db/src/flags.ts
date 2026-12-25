@@ -15,6 +15,7 @@ export const ALL_FLAGS: readonly string[] = [
   'appearance.motion',
   'appearance.event_horizon',
   'charts.year_lines',
+  'news',
   ...WIDGET_KINDS.map((k) => `widgets.${k}`),
 ];
 

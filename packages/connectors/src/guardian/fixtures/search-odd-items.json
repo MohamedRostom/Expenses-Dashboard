@@ -1,0 +1,115 @@
+{
+  "request": {
+    "path": "/search"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "response": {
+        "status": "ok",
+        "userTier": "developer",
+        "total": 6,
+        "startIndex": 1,
+        "pageSize": 200,
+        "currentPage": 1,
+        "pages": 1,
+        "orderBy": "newest",
+        "results": [
+          {
+            "id": "world/odd-good",
+            "type": "article",
+            "sectionId": "world",
+            "sectionName": "World news",
+            "webPublicationDate": "2026-12-23T10:26:00Z",
+            "webTitle": "Odd item good",
+            "webUrl": "https://www.theguardian.com/world/odd-good",
+            "apiUrl": "https://content.guardianapis.com/world/2026/dec/23/invented-story-1",
+            "fields": {
+              "byline": "Robin Invented",
+              "trailText": "<strong>Live:</strong> CO<sub>2</sub> levels fall<br>for a year, if x < 5"
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "world/odd-no-fields",
+            "type": "article",
+            "sectionId": "world",
+            "sectionName": "World news",
+            "webPublicationDate": "2026-12-23T10:26:00Z",
+            "webTitle": "Odd item no-fields",
+            "webUrl": "https://www.theguardian.com/world/odd-no-fields",
+            "apiUrl": "https://content.guardianapis.com/world/2026/dec/23/invented-story-1",
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "world/odd-no-title",
+            "type": "article",
+            "sectionId": "world",
+            "sectionName": "World news",
+            "webPublicationDate": "2026-12-23T10:26:00Z",
+            "webUrl": "https://www.theguardian.com/world/odd-no-title",
+            "apiUrl": "https://content.guardianapis.com/world/2026/dec/23/invented-story-1",
+            "fields": {
+              "byline": "Robin Invented"
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "world/odd-bad-date",
+            "type": "article",
+            "sectionId": "world",
+            "sectionName": "World news",
+            "webPublicationDate": "soon",
+            "webTitle": "Odd item bad-date",
+            "webUrl": "https://www.theguardian.com/world/odd-bad-date",
+            "apiUrl": "https://content.guardianapis.com/world/2026/dec/23/invented-story-1",
+            "fields": {
+              "byline": "Robin Invented"
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "world/odd-other-host",
+            "type": "article",
+            "sectionId": "world",
+            "sectionName": "World news",
+            "webPublicationDate": "2026-12-23T10:26:00Z",
+            "webTitle": "Odd item other-host",
+            "webUrl": "https://www.theguardian.com.evil.example/x",
+            "apiUrl": "https://content.guardianapis.com/world/2026/dec/23/invented-story-1",
+            "fields": {
+              "byline": "Robin Invented"
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          },
+          {
+            "id": "world/odd-http",
+            "type": "article",
+            "sectionId": "world",
+            "sectionName": "World news",
+            "webPublicationDate": "2026-12-23T10:26:00Z",
+            "webTitle": "Odd item http",
+            "webUrl": "http://www.theguardian.com/x",
+            "apiUrl": "https://content.guardianapis.com/world/2026/dec/23/invented-story-1",
+            "fields": {
+              "byline": "Robin Invented"
+            },
+            "isHosted": false,
+            "pillarId": "pillar/news",
+            "pillarName": "News"
+          }
+        ]
+      }
+    }
+  }
+}

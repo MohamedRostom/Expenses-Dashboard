@@ -8,8 +8,8 @@ import { NAV_ITEMS, isCurrent } from './navItems.js';
 const route = useRoute();
 const flags = useFlagsStore();
 const items = computed(() => NAV_ITEMS.filter((i) => !i.flag || flags.isOn(i.flag)));
-// The optional "middle" slot (the bottom bar's Add) always follows Year, whichever flags are on.
-const middle = computed(() => items.value.findIndex((i) => i.id === 'year') + 1);
+// The optional "middle" slot (the bottom bar's Add) splits whatever is shown in half, the larger first.
+const middle = computed(() => Math.ceil(items.value.length / 2));
 </script>
 
 <template>

@@ -29,7 +29,7 @@ Four claims, all of them true of the shipped code:
 1. **Exact multi-currency.** Every expense keeps its original amount and currency, the dated ECB rate used and its source, all in integer minor units. When a rate was missing for a weekend or holiday, the record shows which date's rate was used instead. Changing the default currency re-derives every row.
 2. **Two-way Notion sync.** The app's own database is the source of truth. Notion is an optional per-user mirror that syncs in both directions over Notion's public OAuth.
 3. **Phone auto-capture.** Each user gets a secret webhook address that generic phone automations (MacroDroid, Shortcuts) post to, so an expense is logged without opening the app. Bank integrations are excluded from v1 (ADR-0003).
-4. **A desk, not a ledger.** One calm daily view brings spending and budgets together with Today, read-only calendar and mail panels, and weather and currency widgets. The v2 panels and widgets ship behind flags (ADR-0004, ADR-0005).
+4. **A desk, not a ledger.** One calm daily view brings spending and budgets together with Today, read-only calendar and mail panels, weather and currency widgets, stock closes and a short News tab. The panels, most widgets and News ship behind flags that are off by default; Stocks is on where its key is set (ADR-0004, ADR-0005, ADR-0012, ADR-0013).
 
 ## Operating Context
 
@@ -44,6 +44,7 @@ Four claims, all of them true of the shipped code:
 - Money is stored as integer minor units and is never shown with float artefacts. Rates come from frankfurter (ECB) and are cached daily.
 - Mail and calendar panels are read-only and never linked to expenses. Google mail is gated on a CASA assessment.
 - Any user-facing feature merged before it is announced ships behind a flag. Changes to the look of existing screens need no flag.
+- Stock prices are end-of-day closes, never live. News is headlines and summaries from the Guardian on a non-commercial key, so it needs a licence, or has to go, before Desk earns money (ADR-0013).
 - The product must run on Cloudflare Workers at Stage 2, so any dependency has to be Workers-compatible.
 - **Undecided (ADR-0002):** the product name, with "Desk" a working placeholder that must not be treated as final or replaced by an invented name; the email provider (Resend chosen, ADR not yet accepted); the licence; and analytics.
 
@@ -52,7 +53,7 @@ Four claims, all of them true of the shipped code:
 - The name is "Desk (working name)". Do not invent another one.
 - The voice is plain, exact and calm. Error copy is specific to the error code, never one generic banner.
 - Every panel has designed skeleton, empty and error states (constitution VI, "Finished Surfaces").
-- The visual identity is governed by the root `DESIGN.md` (the incumbent system, captured 2026-10-05; spec 004 T028 replaces it with the approved direction), and any new identity needs the owner's approval in ADR-0006 (spec 004). This file sets no visual direction.
+- The visual identity is governed by the root `DESIGN.md` ("Glassy V2", ADR-0008, accepted 2026-11-24), and any new identity needs the owner's approval in a new ADR. This file sets no visual direction.
 
 ## Evidence on Hand
 

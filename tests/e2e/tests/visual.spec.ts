@@ -1066,6 +1066,43 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    // Spec 010: the News tab with every optional nav item on, so the phone shot holds the seven-cell bar.
+    name: 'news',
+    route: '/news',
+    signedIn: true,
+    mock: (page) => mockNews(page),
+    panels: ['.desk-news-grid', '.desk-news-foot'],
+    states: ['loading', 'empty', 'error'],
+    force: {
+      empty: { setup: (page) => mockNews(page, { topics: [], refreshing: false, cause: null }) },
+      // The source failed and nothing is in memory: the screen's own error panel.
+      error: {
+        setup: (page) =>
+          mockNews(page, { topics: null, refreshing: false, cause: 'source_unreachable' }),
+      },
+    },
+  },
+  {
+    // Spec 010: a story's popup, over the News tab, with the longest headline of the mock.
+    name: 'news-popup',
+    route: '/news',
+    signedIn: true,
+    mock: (page) => mockNews(page),
+    panels: ['[role="dialog"]'],
+    afterLoad: async (page) => {
+      await page.getByRole('button', { name: /^How one household/ }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
+    // Spec 010: the News settings in Settings: topics and stories per topic.
+    name: 'news-topics',
+    route: '/settings#st-news',
+    signedIn: true,
+    mock: (page) => withFlags(page, 'news'),
+    panels: ['#st-news'],
+  },
+  {
     // T039: the account screens. Anonymous; forced errors mock the screen's own POST.
     name: 'register',
     route: '/register',
@@ -1374,21 +1411,62 @@ const stocksBoard = (listings: boolean) => {
       : [],
   };
 };
-const mockStocks = async (page: Page, listings = true) => {
-  await page.route('**/flags', async (route) => {
+const withFlags = (page: Page, ...on: string[]) =>
+  page.route('**/flags', async (route) => {
     if (route.request().resourceType() !== 'fetch') return route.fallback();
     const res = await route.fetch();
     const body = (await res.json()) as { flags: Record<string, boolean> };
     await route.fulfill({
       response: res,
-      json: { ...body, flags: { ...body.flags, 'widgets.stocks': true } },
+      json: { ...body, flags: { ...body.flags, ...Object.fromEntries(on.map((k) => [k, true])) } },
     });
   });
+const mockStocks = async (page: Page, listings = true) => {
+  await withFlags(page, 'widgets.stocks');
   await page.route('**/stocks/list', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({ json: stocksBoard(listings) })
       : route.fallback(),
   );
+};
+
+// Spec 010: fixed stories, one of them long and one topic with none, aged from the pinned clock.
+const newsStory = (headline: string, byline: string | null, hoursAgo: number) => ({
+  headline,
+  byline,
+  summary: 'Invented summary text: what happened, who it affects and what comes next.',
+  url: `https://www.theguardian.com/${encodeURIComponent(headline)}`,
+  publishedAt: new Date(FIXED_NOW.getTime() - hoursAgo * 3_600_000).toISOString(),
+});
+const NEWS = {
+  topics: [
+    {
+      id: 'money',
+      stories: [
+        newsStory('Savers move cash as fixed rates slip again', 'Alex Example', 0.4),
+        newsStory(
+          'How one household cut its winter energy bill by a third without buying anything new, and what it would do differently next year',
+          'Sam Sample and Robin Placeholder',
+          5,
+        ),
+        newsStory('The five budget mistakes readers admit to', null, 30),
+      ],
+    },
+    {
+      id: 'business',
+      stories: [
+        newsStory('High street sales rise for a third month', 'Jo Specimen', 2),
+        newsStory('Ferry operator adds a night route', null, 9),
+      ],
+    },
+    { id: 'world', stories: [] },
+  ],
+  refreshing: false,
+  cause: null,
+};
+const mockNews = async (page: Page, body: object = NEWS) => {
+  await withFlags(page, 'news', 'panels.today', 'widgets.stocks');
+  await page.route('**/news/stories', (route) => route.fulfill({ json: body }));
 };
 
 // Ready = the app has mounted something, no skeleton is showing and the DOM has been quiet for 500 ms
@@ -1466,7 +1544,9 @@ async function targetFailures(page: Page, min: number, exempt?: string): Promise
         if ((el as HTMLButtonElement).disabled || (el as HTMLInputElement).type === 'hidden')
           continue;
         if (exempt && el.matches(exempt)) continue;
-        const r = el.getBoundingClientRect();
+        // A label around a checkbox or radio toggles it, so the label is the target.
+        const target = el.matches('[type="checkbox"], [type="radio"]') ? el.closest('label') : null;
+        const r = (target ?? el).getBoundingClientRect();
         const cs = getComputedStyle(el);
         if (r.width === 0 || r.height === 0 || cs.visibility === 'hidden' || cs.display === 'none')
           continue;

@@ -28,6 +28,15 @@ in again. Announce this in advance.
   pointing it anywhere else turns this into a data migration and this runbook no longer applies.
 - The Worker has the same `SECRET_BOX_KEY` as `ros-desk-production` (`wrangler secret put`). A
   different value makes every stored connector token (Notion) undecryptable.
+- **Google sign-in and the mail and calendar panels don't work on the Worker yet.** `worker.ts`
+  passes `google`, `googlePanels` and `microsoft` as `undefined`, so `/auth/google/*` answers 404
+  and those providers are hidden. Production has Google sign-in, so flipping DNS before this is
+  wired would take "Continue with Google" away from everyone who uses it. This needs code, not just secrets.
+- The Worker has every other secret production uses, each set with `wrangler secret put`:
+  `RESEND_API_KEY` and `MAIL_FROM` (without them no mail is sent), `NOTION_CLIENT_ID` and
+  `NOTION_CLIENT_SECRET`, `STOCKS_API_KEY`, and `GUARDIAN_API_KEY` once News is on. A missing one
+  hides its feature. `APP_ORIGIN` in `wrangler.toml` is the real domain, not the placeholder.
+- The Notion integration has `https://<custom domain>/notion/callback` as a redirect URI.
 - Background jobs: both stages may run the job queue during the overlap. That is safe — the
   runner claims jobs with `FOR UPDATE SKIP LOCKED` (`apps/api/src/jobs/runner.ts`), so no job runs
   twice — but keep Stage 2's Cron Trigger disabled until step 3 to keep the logs readable.
@@ -53,7 +62,7 @@ database — stop.
 - Registrar: **[Rostom to fill in]**. Point the app's custom domain (also a placeholder —
   ADR-0002 item 1, product name, is still open, so no domain is chosen yet) at the Cloudflare
   Pages project (`desk-web`) and the API worker's route.
-- Before flipping, add `https://<custom domain>/auth/google/callback` to the Google sign-in client's
+- Before flipping, and once the Worker supports it (step 0), add `https://<custom domain>/auth/google/callback` to the Google sign-in client's
   redirect URIs and the domain to the consent screen's authorised domains. Until then "Continue with
   Google" fails on the new domain. Keep the `ros-desk-production.fly.dev` URI for a rollback.
 - Cloudflare gives free TLS on the custom domain automatically once DNS resolves through it —
@@ -68,6 +77,8 @@ database — stop.
   users who added, edited or deleted expenses since step 1 — never a missing user or a total that
   moved without a matching change.
 - Watch the uptime check (`docs/runbooks/uptime.md`) for an hour.
+- With News on, confirm on Workers that a refresh with top-ups finishes inside `waitUntil`, because
+  stories are held only after the top-ups.
 
 ## 4. Rollback (one-hour path)
 

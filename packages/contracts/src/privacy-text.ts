@@ -109,9 +109,10 @@ export const GENERAL_PRIVACY_TEXT = {
     'Have I Been Pwned receives the first five characters of a hash of a new password, to check ' +
       'it against known leaks. It never receives the password.',
     'Notion, only if you connect it.',
-    'Exchange rates (frankfurter.dev, from the European Central Bank), weather (Open-Meteo) and ' +
-      'share prices (EODHD) are fetched without sending your account details. What you type when ' +
-      'you search for a place or a company goes to Open-Meteo or EODHD.',
+    'Exchange rates (frankfurter.dev, from the European Central Bank), weather (Open-Meteo), ' +
+      'share prices (EODHD) and news (The Guardian) are fetched without sending your account ' +
+      'details. What you type when you search for a place or a company goes to Open-Meteo or ' +
+      'EODHD. The news topics you choose stay with Desk.',
   ],
   retention:
     'Your data is kept until you delete it or your account. Deleting your account removes it from ' +

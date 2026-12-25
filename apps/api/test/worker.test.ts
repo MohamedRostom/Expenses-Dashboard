@@ -109,6 +109,14 @@ describe('worker adapter wiring (T125)', () => {
     expect(deps.rates.constructor.name).toBe('FrankfurterRates');
   });
 
+  it('wires the news source only when GUARDIAN_API_KEY is set, without sharing a pending call', async () => {
+    const buildDeps = await loadBuildDeps();
+    const jobs = () => new JobRunner(noopQueryDb);
+    expect(buildDeps(bindings, jobs(), noopQueryDb).news).toBeUndefined();
+    const on = buildDeps({ ...bindings, GUARDIAN_API_KEY: 'k' }, jobs(), noopQueryDb);
+    expect(on.news).toMatchObject({ shareInFlight: false });
+  });
+
   it('wires the stocks source only when STOCKS_API_KEY is set (spec 008 FR-017)', async () => {
     const buildDeps = await loadBuildDeps();
     const off = buildDeps(bindings, new JobRunner(noopQueryDb), noopQueryDb);
