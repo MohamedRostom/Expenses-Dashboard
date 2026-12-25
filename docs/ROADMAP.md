@@ -4,6 +4,8 @@ Companion to `docs/adr/ADR-0001-platform-and-architecture.md`. The ADR says *wha
 
 Phase numbering is what branch names, milestones and issues will use: `phase-0/…`, `phase-1/…`. Nothing from a later phase starts until the current phase's exit criteria are green in CI.
 
+**Where it stands (2026-12-25):** phases 0–4 are built and in production on Fly, released as `v0.1.x` tags. Phase 5 (beta) is running and phase 6 (Cloudflare) comes last. The phase sections below are the original plan, kept as written; where the product has moved on since (the look, the navigation), `DESIGN.md` and the ADRs are current. Features added after the plan are under "v2".
+
 ---
 
 ## Phase 0 — Foundation
@@ -153,13 +155,19 @@ Not scheduled; captured so Phase 1's OAuth design leaves room for it.
   - **`needs-rostom`:** SC-007 (three outsiders add a weather widget unaided and describe what Desk stores), the SC-005 screen-reader reorder pass, and the SC-008 alert rehearsal (runbook `docs/runbooks/widgets-weather-quota.md`, once alert routing in `docs/runbooks/uptime.md` is filled in). None of these has been run: no date, no result.
 - Web UI refresh (ADR-0006, spec `specs/004-web-ui-refresh/`): the "Concourse Board" visual identity across every signed-in screen and the landing page, one screen per change; a look change, so no flag (constitution 1.1.1).
   - **SC-001 (direction approved within two review rounds): met.** Rostom approved the direction on 2026-10-10 after reviewing the catalogue and the mock-ups on the preview; ADR-0006 accepted, constitution amended to 1.2.0.
-  - **`appearance.accent` flag (US5, accent presets in Settings):** off in production until T042 is merged, the owner has approved T059's swatches (`needs-rostom`) and SC-009 passes.
+  - **`appearance.accent` flag (US5, accent presets in Settings):** on for everyone since 2026-11-20 (migration 0014).
   - **`needs-rostom`:** SC-006 (a new contributor builds a panel from the documented blocks in under 30 minutes, timed by a person other than the agent; DESIGN.md §Building a new panel). Not yet run: the agent run recorded there is not SC-006.
   - **`needs-rostom`:** SC-002 (at least four of five outsiders pick the unlabeled "after" mock-ups as more finished; before screenshots in `docs/design/before/`, after at `/__ui/mockups/*`). Not yet run: no date, no result.
   - **`needs-rostom`:** the SC-003 screen-reader pass (the five core journeys completed keyboard-only with NVDA on Windows and VoiceOver on iPhone on the preview deployment; `specs/004-web-ui-refresh/tasks.md` T038). The automated half of SC-003 (axe, zero serious or critical at 360 and desktop in both themes) runs in CI. Not yet run: no date, no result.
   - **`needs-rostom`:** SC-008 (three people outside the project open the landing page on a phone, describe the product in one sentence and find sign-up without help). Not yet run: no date, no result.
-- Premium identity and background motion (ADR-0007, spec `specs/006-premium-motion-identity/`): translucent panels on every screen (a look change, no flag) and four appearance controls with a moving background layer (Particles, Aurora drift and others). Built on local branch `phase-5/006-premium-motion`, not pushed. Gate: `appearance.motion`, off in production; announce with `docs/runbooks/announce-motion.md`.
+- Premium identity and background motion (ADR-0007, spec `specs/006-premium-motion-identity/`): translucent panels on every screen (a look change, no flag) and four appearance controls with a moving background layer (Particles, Aurora drift and others). Shipped; `appearance.motion` is on for everyone since 2026-11-20 (migration 0014). To switch it off, see `docs/runbooks/announce-motion.md`. The look itself was replaced by "Glassy V2" (ADR-0008, accepted 2026-11-24).
   - **`needs-rostom`:** SC-001 and SC-007 (people-based checks, per `specs/006-premium-motion-identity/spec.md`). Not yet run: no date, no result.
+- Event horizon background (ADR-0009, spec `specs/007-lensed-black-hole-backdrop/`): one WebGL 2 background preset. Shipped in `v0.1.8`. Gate: `appearance.event_horizon`, off by default.
+  - **`needs-rostom`:** T043, a look on a real phone and laptop (SC-001), then the decision to turn it on. Not yet run.
+- Year view line chart (spec 009, design in `docs/superpowers/specs/2026-12-17-year-line-chart-design.md`): a Bars or Line switch. Shipped in `v0.1.9`. Gate: `charts.year_lines`, off by default in the migrations.
+- Stocks (ADR-0012, spec `specs/008-stock-charts/`): a Stocks tab and a dashboard widget with end-of-day closes from EODHD. Shipped in `v0.1.9`. Gate: `widgets.stocks`, on for everyone where `STOCKS_API_KEY` is set (runbook `docs/runbooks/widgets-stocks.md`).
+  - **`needs-rostom`:** EODHD's written answer on multi-user use of the free tier, and the SC-006 screen-reader pass. No result recorded for either.
+- News tab (ADR-0013, design in `docs/superpowers/specs/2026-12-23-news-tab-design.md`): the Guardian's newest stories for the topics a person picks. Built on PR #67. Gate: `news`, off until Rostom turns it on (runbook `docs/runbooks/news.md`).
 - Shared budgets (two users, one category set) — depends on the multi-user isolation done right in Phase 1.
 - Receipt attachments (R2 storage) and OCR of amounts.
 - Bank feeds via Open Banking (provider to be chosen; no bank integration in v1 per ADR-0003).

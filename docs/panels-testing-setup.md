@@ -55,7 +55,7 @@ Panels require **separate OAuth credentials** from sign-in:
 | **Privacy policy** | `https://ros-desk-staging.fly.dev/privacy` |
 | **Authorized domains** | `ros-desk-staging.fly.dev` (`fly.dev` is a shared domain and can't be verified) |
 
-**Scopes** (add all three):
+**Scopes** (`gmail.readonly` only while you test Google mail; it stays behind `panels.google_mail` until the CASA assessment, ADR-0004):
 ```
 openid
 email
@@ -92,102 +92,35 @@ PRODUCTION_GOOGLE_PANELS_CLIENT_SECRET
 
 ### Microsoft (if using Microsoft panels)
 ```
-PREVIEW_MICROSOFT_CLIENT_ID
-PREVIEW_MICROSOFT_CLIENT_SECRET
 STAGING_MICROSOFT_CLIENT_ID
 STAGING_MICROSOFT_CLIENT_SECRET
 PRODUCTION_MICROSOFT_CLIENT_ID
 PRODUCTION_MICROSOFT_CLIENT_SECRET
 ```
 
----
-
-## 3. Deploy Workflow Configuration
-
-### 3.1 Preview Deploy (`.github/workflows/deploy-preview.yml`)
-
-The workflow already includes this step (added previously):
-
-```yaml
-- if: steps.gate.outputs.skip != 'true'
-  name: Google OAuth secrets (panels), only when PREVIEW_GOOGLE_PANELS_CLIENT_ID is set
-  run: |
-    if [ -n "$GOOGLE_PANELS_CLIENT_ID" ]; then
-      flyctl secrets set --app "$APP" --stage GOOGLE_PANELS_CLIENT_ID="$GOOGLE_PANELS_CLIENT_ID" GOOGLE_PANELS_CLIENT_SECRET="$GOOGLE_PANELS_CLIENT_SECRET"
-    fi
-  env:
-    GOOGLE_PANELS_CLIENT_ID: ${{ secrets.PREVIEW_GOOGLE_PANELS_CLIENT_ID }}
-    GOOGLE_PANELS_CLIENT_SECRET: ${{ secrets.PREVIEW_GOOGLE_PANELS_CLIENT_SECRET }}
-```
-
-### 3.2 Staging Deploy (`.github/workflows/deploy-staging.yml`)
-
-Add this step (same pattern as Resend):
-
-```yaml
-- if: steps.gate.outputs.skip != 'true'
-  name: Google OAuth secrets (panels), only when STAGING_GOOGLE_PANELS_CLIENT_ID is set
-  run: |
-    if [ -n "$GOOGLE_PANELS_CLIENT_ID" ]; then
-      flyctl secrets set --config infra/fly/fly.toml --stage GOOGLE_PANELS_CLIENT_ID="$GOOGLE_PANELS_CLIENT_ID" GOOGLE_PANELS_CLIENT_SECRET="$GOOGLE_PANELS_CLIENT_SECRET"
-    fi
-  env:
-    GOOGLE_PANELS_CLIENT_ID: ${{ secrets.STAGING_GOOGLE_PANELS_CLIENT_ID }}
-    GOOGLE_PANELS_CLIENT_SECRET: ${{ secrets.STAGING_GOOGLE_PANELS_CLIENT_SECRET }}
-```
-
-### 3.3 Production Deploy (`.github/workflows/deploy-fly.yml`)
-
-In the `promote-production` job, add:
-
-```yaml
-- name: Google OAuth secrets (panels), only when PRODUCTION_GOOGLE_PANELS_CLIENT_ID is set
-  run: |
-    if [ -n "$GOOGLE_PANELS_CLIENT_ID" ]; then
-      flyctl secrets set --app ros-desk-production --stage GOOGLE_PANELS_CLIENT_ID="$GOOGLE_PANELS_CLIENT_ID" GOOGLE_PANELS_CLIENT_SECRET="$GOOGLE_PANELS_CLIENT_SECRET"
-    fi
-  env:
-    GOOGLE_PANELS_CLIENT_ID: ${{ secrets.PRODUCTION_GOOGLE_PANELS_CLIENT_ID }}
-    GOOGLE_PANELS_CLIENT_SECRET: ${{ secrets.PRODUCTION_GOOGLE_PANELS_CLIENT_SECRET }}
-```
+Previews don't receive Microsoft credentials, so the Microsoft panels can't be tested there.
 
 ---
 
-## 4. Database Feature Flags
+## 3. Deploy Workflows
 
-Run this SQL in your database (preview/staging/production/local) to enable panels:
+Nothing to add: `deploy-preview.yml`, `deploy-staging.yml` and `deploy-fly.yml` already copy these secrets onto the Fly app when they are set. A new or changed secret reaches the app on its next deploy. On staging and production, setting only half of a pair fails the deploy.
 
-```sql
--- Core panels flag (required for any panel)
-INSERT INTO flags (key, description, default_on) VALUES 
-  ('panels.today', 'Enable Today panel with calendar/mail', true)
-ON CONFLICT (key) DO UPDATE SET default_on = EXCLUDED.default_on;
+---
 
--- Google providers
-INSERT INTO flags (key, description, default_on) VALUES 
-  ('panels.google_calendar', 'Enable Google Calendar provider', true),
-  ('panels.google_mail', 'Enable Gmail provider (requires CASA)', true)
-ON CONFLICT (key) DO UPDATE SET default_on = EXCLUDED.default_on;
+## 4. Feature Flags
 
--- Microsoft provider
-INSERT INTO flags (key, description, default_on) VALUES 
-  ('panels.microsoft', 'Enable Microsoft provider', true)
-ON CONFLICT (key) DO UPDATE SET default_on = EXCLUDED.default_on;
+Previews turn every flag on by themselves. Anywhere else, point `DATABASE_URL` at that environment's database and switch on what you want to test, for one account:
 
--- Standards-based (CalDAV/IMAP) - no OAuth needed
-INSERT INTO flags (key, description, default_on) VALUES 
-  ('panels.standards', 'Enable standards-based (CalDAV/IMAP) providers', true)
-ON CONFLICT (key) DO UPDATE SET default_on = EXCLUDED.default_on;
+```bash
+pnpm flags set panels.today --user you@example.com on             # required for any panel
+pnpm flags set panels.google_calendar --user you@example.com on
+pnpm flags set panels.google_mail --user you@example.com on       # not in production before CASA
+pnpm flags set panels.microsoft --user you@example.com on
+pnpm flags set panels.standards --user you@example.com on         # IMAP and CalDAV
 ```
 
-**Schema reference** (`packages/db/src/schema.ts`):
-```typescript
-export const flags = pgTable('flags', {
-  key: text('key').primaryKey(),        -- e.g., 'panels.today'
-  description: text('description').notNull(),
-  defaultOn: boolean('default_on').notNull().default(false),
-});
-```
+`--global on` instead of `--user <email> on` switches it on for everyone, within a minute.
 
 ---
 
@@ -214,12 +147,9 @@ In Google Cloud Console (local client), add:
 http://localhost:5173/connections/google/callback
 ```
 
-### 5.3 Run Flags Migration Locally
+### 5.3 Turn the Flags On Locally
 
-```bash
-pnpm db:migrate
-# Then run the INSERT SQL above against your local Postgres
-```
+The API applies migrations when it starts. Then run the commands in section 4 with `DATABASE_URL=postgres://desk:desk@localhost:5432/desk`.
 
 ---
 
@@ -236,7 +166,7 @@ flyctl secrets set ... GOOGLE_PANELS_CLIENT_ID=... GOOGLE_PANELS_CLIENT_SECRET=.
 
 1. Open your deployed app: `https://ros-desk-pr-<PR>.fly.dev`
 2. Sign in (regular Google sign-in)
-3. Go to **Settings → Connected Accounts** (or `/connections`)
+3. Go to `/settings/connections`, reached from Settings
 4. You should see **Google** as an available provider (if flags enabled)
 5. Click **Google** → **Connect**
 6. Approve the **Gmail + Calendar** permissions screen
@@ -246,7 +176,7 @@ flyctl secrets set ... GOOGLE_PANELS_CLIENT_ID=... GOOGLE_PANELS_CLIENT_SECRET=.
 
 1. Click the connected account
 2. Toggle **calendars** and **mail folders** to "Enabled"
-3. Go to **Today** panel (`/panels/today`) to see events/messages
+3. Open **Today** (`/today`) to see events and messages
 
 ---
 
@@ -270,11 +200,7 @@ Same pattern as Google: `MICROSOFT_CLIENT_ID/SECRET` per environment.
 
 ### 7.3 Enable Flag
 
-```sql
-INSERT INTO flags (key, description, default_on) VALUES 
-  ('panels.microsoft', 'Enable Microsoft provider', true)
-ON CONFLICT (key) DO UPDATE SET default_on = EXCLUDED.default_on;
-```
+Switch on `panels.microsoft` (section 4).
 
 ---
 
@@ -282,14 +208,8 @@ ON CONFLICT (key) DO UPDATE SET default_on = EXCLUDED.default_on;
 
 For providers like Fastmail, iCloud, self-hosted:
 
-1. Enable flag:
-   ```sql
-   INSERT INTO flags (key, description, default_on) VALUES 
-     ('panels.standards', 'Enable standards-based (CalDAV/IMAP) providers', true)
-   ON CONFLICT (key) DO UPDATE SET default_on = EXCLUDED.default_on;
-   ```
-
-2. In UI: **Connections → Add Provider → Standards**
+1. Switch on `panels.standards` (section 4).
+2. In the app, open `/settings/connections` and choose **Add another provider**
 3. Fill in CalDAV/IMAP server details (host, port, username, password)
 4. No OAuth client needed
 
@@ -322,7 +242,7 @@ For providers like Fastmail, iCloud, self-hosted:
 | "App not verified" | Expected on staging: choose Advanced, then continue |
 | "Access blocked" for a tester | The project is still in Testing: publish it, or add the address as a test user |
 | "Redirect URI mismatch" | Ensure `/connections/google/callback` (not `/auth/`) |
-| Panels not showing | Check flags are enabled in DB (`default_on = true`) |
+| Panels not showing | Check `panels.today` and the provider's own flag are on (section 4) |
 | "Provider not configured" | Verify `GOOGLE_PANELS_CLIENT_ID` secret is set and deployed |
 | Gmail not working | CASA required for production; on staging check `panels.google_mail` and the project's publishing status |
 | Microsoft "invalid scope" | Ensure `offline_access` and `User.Read` are in token request |
@@ -336,7 +256,7 @@ For providers like Fastmail, iCloud, self-hosted:
 - [ ] Google Cloud: OAuth consent screen has gmail.readonly + calendar.readonly scopes
 - [ ] Google Cloud: staging project published (or your email added as test user)
 - [ ] GitHub: `*_GOOGLE_PANELS_CLIENT_ID/SECRET` secrets added per environment
-- [ ] Workflows: Deploy YAML files inject panels secrets (check logs)
-- [ ] Database: All 5 panel flags inserted with `default_on = true`
+- [ ] Deployed again since the secrets were added
+- [ ] Flags: `panels.today` and the provider's flag on for your account
 - [ ] Local: `.env` has `GOOGLE_PANELS_CLIENT_ID/SECRET`
 - [ ] Test: Can connect Google account in `/connections` and see calendars/mail in Today panel

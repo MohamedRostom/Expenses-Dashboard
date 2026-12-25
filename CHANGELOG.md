@@ -14,6 +14,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Changed
 
+- Documentation brought up to date with the released product: README, roadmap, product, security and design notes, and the runbooks. `.env.example` now works as a starting `.env` once its two secrets are filled in; before, its empty optional URLs stopped the API from starting.
 - pnpm 12.10.0 (GHSA-jg5c-8mvg-5wph), pinned in `package.json` and both Fly Dockerfiles.
 - Security updates for the API: hono 4.13.28 (among them GHSA-h7mg-cq63-vhpq, middleware skipped on some paths), @hono/node-server 2.1.13 and nodemailer 10.6.11, plus patched versions of transitive build and test packages.
 - The SMTP mailer logs how many recipients were accepted or rejected, no longer their addresses.

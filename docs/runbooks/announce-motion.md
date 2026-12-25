@@ -1,20 +1,17 @@
-# Announcing background motion (`appearance.motion`)
+# Background motion: switching it off and on (`appearance.motion`)
 
-The panel look ships unflagged; the four appearance controls and the moving background layer sit
-behind `appearance.motion`, off in production until Rostom announces it (ADR-0007, spec 006). There
-is no general release runbook, so this is its own page. Do the steps in order.
+Background motion is on for everyone. Rostom announced it on 2026-11-20, and migration 0014 turned `appearance.motion` on in every environment, so there is nothing left to announce. Use this page to switch it off, or back on after that. The panels' look doesn't depend on this flag (ADR-0008).
 
-1. Turn the flag on for everyone: `pnpm flags set appearance.motion on` against the production
-   database (see `docs/runbooks/` for the usual connection setup). The web app and the sign-in,
-   sign-up and reset pages pick it up on the next `GET /flags/public` or `GET /flags`; no redeploy.
-2. Set the repository variable: `gh variable set APPEARANCE_MOTION --body true`. The landing site
-   reads the flag when it is built, not at runtime, so this is the only way it reaches the landing
-   page. Unset (or any other value) means off.
-3. Redeploy the landing site: re-run the latest `deploy-staging` run on `main` in GitHub Actions (the
-   `deploy-landing` job, which needs `LANDING_ENABLED` to be `true`), or push to `main`. The job passes the variable to the
-   build as `VITE_APPEARANCE_MOTION`.
-4. Check the landing page shows Particles (the `<html>` tag carries `data-motion="particles"`) and
-   that Lighthouse still scores performance 90 or more and accessibility 95 or more.
+The app and the landing site switch separately: the app reads the flag while it runs, and the landing site is told when it is built.
 
-To switch it off again, reverse the order: `gh variable set APPEARANCE_MOTION --body false`,
-redeploy the landing site, then `pnpm flags set appearance.motion off`.
+## Switch it off
+
+1. Point `DATABASE_URL` at the environment's database and run `pnpm flags set appearance.motion --global off`. The app and the signed-out pages follow within a minute (ADR-0010), without a deploy. The warm ground stays; saved choices are kept but not applied.
+2. Run `gh variable set APPEARANCE_MOTION --body false`. Unset means on.
+3. Rebuild the landing site: re-run the latest `deploy-staging` run on `main`, or push to `main`. Its `deploy-landing` job runs only while the repo variable `LANDING_ENABLED` is `true`.
+
+## Switch it back on
+
+1. Run `pnpm flags set appearance.motion --global on` against the same database.
+2. Run `gh variable set APPEARANCE_MOTION --body true`, then rebuild the landing site as above.
+3. Check that the landing page's `<html>` tag carries `data-motion="particles"` and that Lighthouse still gives performance 90 or more and accessibility 95 or more.
