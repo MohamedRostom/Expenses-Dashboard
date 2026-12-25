@@ -20,6 +20,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    // test-worker/ needs a built web app and runs through `pnpm worker:smoke`.
+    include: ['test/**/*.test.ts'],
     testTimeout: 120_000,
     hookTimeout: 120_000,
     // Each file starts its own Postgres container; uncapped on a 12-core host that is ~11 at once,
