@@ -6,6 +6,23 @@ Phase numbering is what branch names, milestones and issues will use: `phase-0/�
 
 **Where it stands (2026-12-25):** phases 0–4 are built and in production on Fly, released as `v0.1.x` tags. Phase 5 (beta) is running and phase 6 (Cloudflare) comes last. The phase sections below are the original plan, kept as written; where the product has moved on since (the look, the navigation), `DESIGN.md` and the ADRs are current. Features added after the plan are under "v2".
 
+### Features and their specs
+
+Later features ship behind flags, listed under "Feature flags" in `docs/DEVELOPMENT.md`. Most are a Spec Kit spec in `specs/` (`spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`, `tasks.md`); the year line chart and News have a design and a plan in `docs/superpowers/` instead:
+
+| Spec | What | State |
+| --- | --- | --- |
+| `001-phased-product-baseline` | Baseline for every phase, F1–F6 | Shipped (v1); owner-only checks open |
+| `002-mail-calendar-panels` | Read-only mail and calendar panels across Google, Microsoft and standards-based providers (ADR-0004) | Built behind `panels.*` flags; Google mail gated on CASA |
+| `003-dashboard-widgets` | Weather, sunrise, place search, currency, spend pace and fixed-cost widgets on Open-Meteo (ADR-0005) | Built behind `widgets.*` flags |
+| `004-web-ui-refresh` | Design tokens, screens and landing page refresh (ADR-0006, superseded) | Shipped; checks with real people open |
+| `005-fix-found-bugs` | Living register of bugs found on deployed environments | Ongoing |
+| `006-premium-motion-identity` | Glass panels and opt-in background motion (ADR-0007, superseded by the Glassy V2 look of ADR-0008) | Shipped, on for everyone |
+| `007-lensed-black-hole-backdrop` | "Event horizon", a WebGL 2 background preset (ADR-0009) | Shipped behind `appearance.event_horizon` |
+| `008-stock-charts` | Stocks tab and widget with end-of-day closes for US and London companies (ADR-0012) | Shipped, on for everyone where a key is set |
+| 009, year line chart | A Bars or Line switch on the year view | Shipped behind `charts.year_lines` |
+| 010, News tab | The Guardian's newest stories for the topics a person picks (ADR-0013) | Built behind `news`; needs a key |
+
 ---
 
 ## Phase 0 — Foundation
