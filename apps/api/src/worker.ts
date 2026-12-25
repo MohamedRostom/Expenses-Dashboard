@@ -1,6 +1,4 @@
 import type { ExecutionContext } from 'hono';
-import postgres from 'postgres';
-import { createDb } from '@desk/db';
 import pkg from '../package.json' with { type: 'json' };
 import { createApp, type AppDeps } from './app.js';
 import { parseWorkersBindings, type Bindings, type WorkersBindings } from './env.js';
@@ -20,6 +18,9 @@ import { createSocketWorkerConnect } from './adapters/socket-worker.js';
 import { registerAllJobs, ensureWidgetJobs } from './jobs/register.js';
 import { createRatesService } from './services/rates.js';
 import type { Db as QueryDb } from './adapters/rate-limiter.js';
+import { usePrecompiledWasm } from './adapters/precompiled-wasm.js';
+import { requestDb, requestQueryDb, withRequestDb } from './lib/request-db.js';
+import { pageFallback, workerAssets } from './lib/web-app.js';
 
 // Stage 2 entry point (Cloudflare Workers). Same app object as node.ts, different adapter.
 // T117 wired db (Hyperdrive) and sessions (KV) for real. T125 wires the rest: hasher, limiter
@@ -38,7 +39,6 @@ export function buildDeps(
   jobRunner: JobRunner,
   queryDb: QueryDb,
 ): AppDeps {
-  const { db } = createDb(env.HYPERDRIVE.connectionString);
   const mailer: Mailer = env.RESEND_API_KEY
     ? new ResendMailer(env.RESEND_API_KEY, env.MAIL_FROM ?? 'noreply@example.com')
     : (new Proxy({}, { get: () => notWired('mailer') }) as Mailer);
@@ -46,7 +46,7 @@ export function buildDeps(
     ? createSecretBox(env.SECRET_BOX_KEY)
     : (new Proxy({}, { get: () => notWired('secretBox') }) as SecretBox);
   return {
-    db,
+    db: requestDb,
     hasher: passwordHasher,
     sessions: new KvSessionStore(env.SESSIONS_KV as KVNamespace),
     limiter: new PgRateLimiter(queryDb),
@@ -101,61 +101,62 @@ export function buildDeps(
   };
 }
 
-/** Bridges postgres.js (over the Hyperdrive connection string) to the `.query(sql, params)`
- * port JobRunner/PgRateLimiter want — same shape as node.ts's rawClient bridge. */
-function queryDbFor(connectionString: string): QueryDb {
-  const client = postgres(connectionString);
-  return {
-    query: async (sql, params) => ({ rows: await client.unsafe(sql, params as never[]) }),
-  };
-}
+usePrecompiledWasm();
 
-// C1: registerJob just replaces a Map entry, so calling registerAllJobs on every cold start
-// (fetch) and every cron tick (scheduled) below is idempotent — no separate registration guard.
-let app: ReturnType<typeof createApp> | undefined;
+type Runtime = { connectionString: string; app: ReturnType<typeof createApp>; jobs: JobRunner };
+let runtime: Runtime | undefined;
+
+/** Bindings are fixed per isolate, so validating and building once is safe; requests and cron runs
+ * share the result. Database connections are not in it: see lib/request-db.ts. */
+function getRuntime(env: unknown): Runtime {
+  if (runtime) return runtime;
+  const bindings = parseWorkersBindings(env);
+  const jobs = new JobRunner(requestQueryDb);
+  const deps = buildDeps(bindings, jobs, requestQueryDb);
+  registerAllJobs({
+    db: requestDb,
+    getRate: createRatesService(requestDb, deps.rates).getRate,
+    ratesProvider: deps.rates,
+    limiter: deps.limiter,
+    weather: deps.weather,
+    stocks: deps.stocks,
+    enqueue: (name, payload, opts) => jobs.enqueue(name, payload, opts),
+  });
+  const app = createApp(deps);
+  const { ASSETS } = bindings;
+  if (ASSETS) {
+    app.use('/*', workerAssets(ASSETS));
+    app.use(
+      '/*',
+      pageFallback(async () =>
+        (await ASSETS.fetch(new Request(new URL('/index.html', bindings.APP_ORIGIN)))).text(),
+      ),
+    );
+  }
+  runtime = { connectionString: bindings.HYPERDRIVE.connectionString, app, jobs };
+  return runtime;
+}
 
 export default {
   async fetch(request: Request, env: unknown, ctx?: ExecutionContext): Promise<Response> {
-    // Bindings are fixed per isolate, so validating and building once is safe.
-    if (!app) {
-      const bindings = parseWorkersBindings(env);
-      const queryDb = queryDbFor(bindings.HYPERDRIVE.connectionString);
-      const jobRunner = new JobRunner(queryDb);
-      const { db } = createDb(bindings.HYPERDRIVE.connectionString);
-      const deps = buildDeps(bindings, jobRunner, queryDb);
-      registerAllJobs({
-        db,
-        getRate: createRatesService(db, deps.rates).getRate,
-        ratesProvider: deps.rates,
-        limiter: deps.limiter,
-        weather: deps.weather,
-        stocks: deps.stocks,
-        enqueue: (name, payload, opts) => jobRunner.enqueue(name, payload, opts),
-      });
-      app = createApp(deps);
-    }
+    const { app, connectionString } = getRuntime(env);
+    // lib/client-ip.ts trusts this header first, but only Fly's proxy sets it. Cloudflare passes a
+    // visitor's own through, which would let them dodge the per-address limits.
+    const headers = new Headers(request.headers);
+    headers.delete('fly-client-ip');
     // ctx lets lib/after-response.ts finish its work once the response is out.
-    return app.fetch(request, {}, ctx);
+    return withRequestDb(connectionString, () =>
+      app.fetch(new Request(request, { headers }), {}, ctx),
+    );
   },
 
   // T117: cron trigger (see infra/cloudflare/wrangler.toml [triggers]) — runs any due jobs
   // once per invocation, same job table/handlers as the Fly `jobs:tick` scheduled machine.
   async scheduled(_event: unknown, env: unknown): Promise<void> {
-    const bindings = parseWorkersBindings(env);
-    const queryDb = queryDbFor(bindings.HYPERDRIVE.connectionString);
-    const jobRunner = new JobRunner(queryDb);
-    const { db } = createDb(bindings.HYPERDRIVE.connectionString);
-    const deps = buildDeps(bindings, jobRunner, queryDb);
-    registerAllJobs({
-      db,
-      getRate: createRatesService(db, deps.rates).getRate,
-      ratesProvider: deps.rates,
-      limiter: deps.limiter,
-      weather: deps.weather,
-      stocks: deps.stocks,
-      enqueue: (name, payload, opts) => jobRunner.enqueue(name, payload, opts),
+    const { jobs, connectionString } = getRuntime(env);
+    await withRequestDb(connectionString, async () => {
+      await ensureWidgetJobs(requestDb, new Date());
+      await jobs.runDueJobs();
     });
-    await ensureWidgetJobs(db, new Date());
-    await jobRunner.runDueJobs();
   },
 };

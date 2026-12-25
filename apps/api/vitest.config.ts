@@ -1,6 +1,17 @@
 import { defineConfig } from 'vitest/config';
 
+/** Wrangler compiles .wasm imports for the Worker; this does the same for Node tests. */
+const compiledWasm = {
+  name: 'compiled-wasm',
+  enforce: 'pre' as const,
+  load: (id: string) =>
+    id.endsWith('.wasm')
+      ? `import { readFileSync } from 'node:fs';\nexport default new WebAssembly.Module(readFileSync(${JSON.stringify(id)}));`
+      : null,
+};
+
 export default defineConfig({
+  plugins: [compiledWasm],
   resolve: {
     // worker.ts imports the Workers-only module; Node tests get a stub that refuses to dial.
     alias: {

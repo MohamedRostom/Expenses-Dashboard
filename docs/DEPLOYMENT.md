@@ -4,7 +4,7 @@ What runs on a pull request, how a change reaches staging and production, and th
 
 ## Pipelines
 
-`ci.yml` runs on every PR: `detect-changes` → `lint` → `typecheck` → `unit` → `api` → `worker-build` → `e2e-ci` and `visual`, skipping the jobs a change can't affect. Branch protection on `main` requires the CI jobs and blocks direct pushes. `deploy-preview.yml` deploys a Fly app per PR and destroys it on close; `deploy-staging.yml` deploys `main` to `ros-desk-staging.fly.dev`; `deploy-fly.yml` runs on `v0.*` tags: it deploys to staging, smoke-tests, then promotes the same build to `ros-desk-production` behind the `production` environment's required reviewer; `deploy-cf.yml` runs on `v1.*` tags for the Stage 2 cut-over (Worker + Pages, e2e-ci against the Cloudflare preview, then smoke). `jobs-safety-net.yml` runs the background jobs once an hour in case the app was asleep. `update-snapshots.yml` re-records the visual baselines and the landing page's pictures on demand. `codeql.yml` and Dependabot run on a schedule.
+`ci.yml` runs on every PR: `detect-changes` → `lint` → `typecheck` → `unit` → `api` → `worker-build` → `e2e-ci` and `visual`, skipping the jobs a change can't affect. Branch protection on `main` requires the CI jobs and blocks direct pushes. `deploy-preview.yml` deploys a Fly app per PR and destroys it on close; `deploy-staging.yml` deploys `main` to `ros-desk-staging.fly.dev`; `deploy-fly.yml` runs on `v0.*` tags: it deploys to staging, smoke-tests, then promotes the same build to `ros-desk-production` behind the `production` environment's required reviewer; `deploy-cf.yml` runs on `v1.*` tags for the Stage 2 cut-over (one Worker serving the API and the web app, ADR-0014; then the smoke tests). A trial beside Fly is in `docs/runbooks/cloudflare-trial.md`. `jobs-safety-net.yml` runs the background jobs once an hour in case the app was asleep. `update-snapshots.yml` re-records the visual baselines and the landing page's pictures on demand. `codeql.yml` and Dependabot run on a schedule.
 
 ```mermaid
 flowchart LR
@@ -14,7 +14,7 @@ flowchart LR
   main --> staging["deploy-staging.yml<br/>ros-desk-staging"]
   tag0[tag v0.*] --> fly["deploy-fly.yml<br/>staging → smoke"]
   fly -- "approval: production env" --> prod[ros-desk-production]
-  tag1[tag v1.*] --> cf["deploy-cf.yml<br/>Workers + Pages → e2e-ci → smoke"]
+  tag1[tag v1.*] --> cf["deploy-cf.yml<br/>Worker → smoke"]
   nightly[nightly / dispatch] --> local["e2e-local.yml<br/>desk-local runner, real accounts"]
 ```
 
