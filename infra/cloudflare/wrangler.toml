@@ -58,18 +58,28 @@ workers_dev = true
 
 [env.trial.vars]
 GIT_SHA = "trial"
-APP_ORIGIN = "https://desk-api-trial.REPLACE_WITH_YOUR_SUBDOMAIN.workers.dev"
+APP_ORIGIN = "https://desk-api-trial.mo-ro95.workers.dev"
 
 [[env.trial.hyperdrive]]
 binding = "HYPERDRIVE"
-id = "REPLACE_WITH_TRIAL_HYPERDRIVE_ID"
+id = "96d5be2832f7414db591a823e62f7270"
 
 [[env.trial.kv_namespaces]]
 binding = "SESSIONS_KV"
-id = "REPLACE_WITH_TRIAL_KV_NAMESPACE_ID"
+id = "dfd490bf470c4accab1647401740c01d"
 
 [env.trial.assets]
 directory = "../../apps/web/dist"
 binding = "ASSETS"
 run_worker_first = true
 html_handling = "none"
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = false
+head_sampling_rate = 1
+persist = true
