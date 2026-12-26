@@ -10,7 +10,7 @@ jobs every five minutes, so real people's Notion accounts could be synced from t
 ## 1. Create the resources (once)
 
 1. In Neon, create an **empty** database for the trial and copy its direct (not pooled) connection string.
-2. Create its tables. The Worker does not run migrations, so repeat this whenever one is added:
+2. Create its tables. The Worker does not run migrations; the automatic deploy below applies later ones:
    ```
    DATABASE_URL="<trial url>" pnpm --filter @desk/db migrate
    ```
@@ -36,9 +36,21 @@ pnpm exec wrangler secret put MAIL_FROM --config infra/cloudflare/wrangler.toml 
 `SECRET_BOX_KEY` is a new 32-byte base64 value (`openssl rand -base64 32`), not production's.
 Without `RESEND_API_KEY` no confirmation mail is sent, so new accounts can't be confirmed.
 
-From Cloudflare's Git integration instead: name the project `desk-api-trial`, leave the root
-directory empty, use `pnpm --filter @desk/web build` as the build command and
-`npx wrangler deploy --config infra/cloudflare/wrangler.toml --env trial` as the deploy command.
+### Automatic deploys
+
+`deploy-cf-trial.yml` runs on every push to `main` that changes more than docs: it builds the web app,
+migrates the trial database, deploys, then waits for `/healthz` to report the new commit. It needs
+`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and the trial's direct (not pooled) connection string:
+
+```
+gh secret set TRIAL_DATABASE_URL
+```
+
+Paste the value at the prompt. It must be the database the trial's Hyperdrive points at, never
+production's. Until all three are set the run warns and deploys nothing. The Worker secrets above stay
+as they are across deploys. To pause it: `gh variable set CLOUDFLARE_DEPLOYMENT_FLAG --body false`.
+
+Don't also connect Cloudflare's own Git integration: it would deploy without migrating.
 
 ## 3. Check
 

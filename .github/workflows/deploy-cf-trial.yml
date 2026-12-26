@@ -1,0 +1,73 @@
+name: deploy-cf-trial
+
+# main -> desk-api-trial.mo-ro95.workers.dev, the Cloudflare trial beside Fly
+# (docs/runbooks/cloudflare-trial.md). Needs repo secrets CLOUDFLARE_API_TOKEN,
+# CLOUDFLARE_ACCOUNT_ID and TRIAL_DATABASE_URL (the trial's own database, never production's);
+# without all three it warns and deploys nothing. The Worker's own secrets are set once by hand.
+# Repo variable CLOUDFLARE_DEPLOYMENT_FLAG=false pauses it (skipped, not failed).
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'specs/**'
+      - '.specify/**'
+      - '*.md'
+
+# No cancel-in-progress: a newer push must not stop a migration half way.
+concurrency:
+  group: deploy-cf-trial
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: vars.CLOUDFLARE_DEPLOYMENT_FLAG != 'false'
+    steps:
+      - id: gate
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$TRIAL_DATABASE_URL" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and TRIAL_DATABASE_URL are not all set; skipping the trial deploy"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TRIAL_DATABASE_URL: ${{ secrets.TRIAL_DATABASE_URL }}
+      - if: steps.gate.outputs.skip != 'true'
+        uses: actions/checkout@v7
+      - if: steps.gate.outputs.skip != 'true'
+        uses: ./.github/actions/setup
+      - if: steps.gate.outputs.skip != 'true'
+        run: pnpm --filter @desk/web build
+      - if: steps.gate.outputs.skip != 'true'
+        name: Migrate the trial database (the Worker never does)
+        run: pnpm --filter @desk/db migrate
+        env:
+          DATABASE_URL: ${{ secrets.TRIAL_DATABASE_URL }}
+      - if: steps.gate.outputs.skip != 'true'
+        run: >-
+          pnpm exec wrangler deploy --config infra/cloudflare/wrangler.toml --env trial
+          --var GIT_SHA:${{ github.sha }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - if: steps.gate.outputs.skip != 'true'
+        name: Check that the trial runs this commit
+        # The previous version answers 200 while the new one rolls out, so compare the commit.
+        run: |
+          for _ in $(seq 12); do
+            body=$(curl -sS --max-time 10 "$TRIAL_URL/healthz" || true)
+            if [[ "$body" == *"\"sha\":\"$EXPECTED_SHA\""* && "$body" == *'"db":"ok"'* ]]; then
+              echo "$body"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The trial does not answer with commit $EXPECTED_SHA and a working database. Last answer: $body"
+          exit 1
+        env:
+          TRIAL_URL: https://desk-api-trial.mo-ro95.workers.dev
+          EXPECTED_SHA: ${{ github.sha }}
