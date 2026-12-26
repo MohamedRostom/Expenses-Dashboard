@@ -1,11 +1,7 @@
 import type { Env, Hono } from 'hono';
 import { compress } from 'hono/compress';
 import { serveStatic } from '@hono/node-server/serve-static';
-
-/** Vite's hashed files under /assets/ never change; everything else (index.html, sw.js, ...) must revalidate. */
-export function cacheControlFor(path: string): string {
-  return path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache';
-}
+import { cacheControlFor } from './lib/web-app.js';
 
 // Node-only (Stage 1): not imported by worker.ts.
 export function mountStatic<E extends Env>(app: Hono<E>, root: string): void {

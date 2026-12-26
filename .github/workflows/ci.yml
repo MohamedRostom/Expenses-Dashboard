@@ -92,6 +92,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: pnpm worker:build
+      # The dry run only bundles; this runs the Worker in workerd against a throwaway Postgres.
+      - run: pnpm worker:smoke
 
   e2e-ci:
     timeout-minutes: 30

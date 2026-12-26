@@ -1,7 +1,7 @@
 name: deploy-cf
 
 # v1.* tags -> Stage 2 Cloudflare cut-over (roadmap Phase 6, T118): wrangler deploy the Worker,
-# Pages deploy apps/web/dist, run the full e2e-ci suite against the Cloudflare preview, then a
+# which also serves apps/web/dist (ADR-0014), run the full e2e-ci suite against the Cloudflare preview, then a
 # smoke check against the eventual custom domain.
 #
 # This IS the Phase 6 workflow, so CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required
@@ -48,6 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+      - run: pnpm --filter @desk/web build
       - id: deploy
         uses: cloudflare/wrangler-action@v4
         with:
@@ -55,38 +56,22 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy --config infra/cloudflare/wrangler.toml
 
-  deploy-pages:
-    needs: gate
-    runs-on: ubuntu-latest
-    outputs:
-      deployment-url: ${{ steps.deploy.outputs.deployment-url }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-      - run: pnpm --filter @desk/web build
-      - id: deploy
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy apps/web/dist --project-name=desk-web
-
   e2e-preview:
-    needs: [deploy-worker, deploy-pages]
+    needs: deploy-worker
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: pnpm --filter @desk/e2e exec playwright install --with-deps chromium
       # The `ci` project assumes the compose stack — mocked connectors, Mailpit reachable at
-      # MAILPIT_URL — none of which exist against a live Cloudflare Pages preview talking to the
+      # MAILPIT_URL — none of which exist against a live Cloudflare deployment talking to the
       # real Worker/Postgres/Notion/frankfurter. That mismatch made every run here fail on
       # anything touching signup email or a mocked connector. `local`'s smoke spec is built for
       # exactly this: a real, deployed environment (same pattern deploy-fly.yml's
       # smoke-staging job already uses).
       - run: pnpm --filter @desk/e2e exec playwright test smoke.spec.ts --project=local
         env:
-          E2E_LOCAL_BASE_URL: ${{ needs.deploy-pages.outputs.deployment-url }}
+          E2E_LOCAL_BASE_URL: ${{ needs.deploy-worker.outputs.deployment-url }}
           E2E_SEEDED_PASSWORD: ${{ secrets.E2E_SEEDED_PASSWORD }}
       - if: failure()
         uses: actions/upload-artifact@v7

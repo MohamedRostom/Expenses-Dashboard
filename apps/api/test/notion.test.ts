@@ -545,15 +545,7 @@ describe('Notion OAuth + connection', () => {
     });
     expect(putSame.status).toBe(200);
 
-    const expenseRes = await user.post('/expenses', {
-      description: 'Coffee',
-      amount: { minor: 350, currency: 'GBP' },
-      date: '2026-09-01',
-      categoryId: null,
-      paidWith: 'card',
-      kind: 'variable',
-    });
-    const { expense } = (await expenseRes.json()) as { expense: { id: string } };
+    const expense = await addExpense(user.userId, 'Coffee');
     await h.db
       .update((await import('@desk/db')).expenses)
       .set({ notionPageId: 'page-linked' })
@@ -667,16 +659,8 @@ describe('Notion OAuth + connection', () => {
       direction: 'both',
     });
 
-    const expenseRes = await user.post('/expenses', {
-      description: 'Lunch',
-      amount: { minor: 800, currency: 'GBP' },
-      date: '2026-09-02',
-      categoryId: null,
-      paidWith: 'card',
-      kind: 'variable',
-    });
+    const expense = await addExpense(user.userId, 'Lunch');
     const { expenses } = await import('@desk/db');
-    const { expense } = (await expenseRes.json()) as { expense: { id: string } };
     await h.db
       .update(expenses)
       .set({ notionPageId: 'page-kept' })
@@ -796,15 +780,7 @@ describe('Notion OAuth + connection', () => {
       direction: 'both',
     });
 
-    const expenseRes = await user.post('/expenses', {
-      description: 'Groceries',
-      amount: { minor: 1200, currency: 'GBP' },
-      date: '2026-09-03',
-      categoryId: null,
-      paidWith: 'card',
-      kind: 'variable',
-    });
-    const { expense } = (await expenseRes.json()) as { expense: { id: string } };
+    const expense = await addExpense(user.userId, 'Groceries');
 
     const syncRes = await user.post('/notion/sync');
     expect(syncRes.status).toBe(200);
@@ -1219,15 +1195,7 @@ describe('Notion token renewal and revoke', () => {
     const token = { access_token: 'at', refresh_token: 'rt', workspace_name: 'W', bot_id: 'b' };
     await svc.connect(u.userId, { ...token, workspace_id: 'w1' });
     await svc.setConnection(u.userId, { databaseId: 'd1', dataSourceId: 'ds1', direction: 'both' });
-    const res = await u.post('/expenses', {
-      description: 'Tea',
-      amount: { minor: 250, currency: 'GBP' },
-      date: '2026-09-03',
-      categoryId: null,
-      paidWith: 'card',
-      kind: 'variable',
-    });
-    const { expense } = (await res.json()) as { expense: { id: string } };
+    const expense = await addExpense(u.userId, 'Tea');
     await h.db
       .update(expensesTable)
       .set({ notionPageId: 'page-w1', notionLastEditedAt: new Date() })
