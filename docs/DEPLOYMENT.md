@@ -29,7 +29,7 @@ Each deploy pipeline has a kill switch, a repo **variable** set to `false` to pa
 
 ## Secrets
 
-Repo secrets: `FLY_API_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `*_DATABASE_URL`, `*_SESSION_SECRET` and `*_SECRET_BOX_KEY` for each of `PREVIEW`, `STAGING` and `PRODUCTION`. `TRIAL_DATABASE_URL` is the Cloudflare trial's own database; without it the trial isn't deployed. The `worker-build` dry-run needs none of them. Optional ones switch a feature on where they are set:
+Repo secrets: `FLY_API_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `*_DATABASE_URL`, `*_SESSION_SECRET` and `*_SECRET_BOX_KEY` for each of `PREVIEW`, `STAGING` and `PRODUCTION`. `TRIAL_DATABASE_URL` is the Cloudflare trial's own database; without it the trial isn't deployed. The trial takes its mail settings from the `STAGING_` pair; its runbook lists the optional `TRIAL_*` secrets. The `worker-build` dry-run needs none of them. Optional ones switch a feature on where they are set:
 
 | Secret | Feature | Runbook |
 | --- | --- | --- |

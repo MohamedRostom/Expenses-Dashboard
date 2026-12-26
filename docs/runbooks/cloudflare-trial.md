@@ -47,8 +47,13 @@ gh secret set TRIAL_DATABASE_URL
 ```
 
 Paste the value at the prompt. It must be the database the trial's Hyperdrive points at, never
-production's. Until all three are set the run warns and deploys nothing. The Worker secrets above stay
-as they are across deploys. To pause it: `gh variable set CLOUDFLARE_DEPLOYMENT_FLAG --body false`.
+production's. Until all three are set the run warns and deploys nothing. To pause it: `gh variable set CLOUDFLARE_DEPLOYMENT_FLAG --body false`.
+
+Each deploy also uploads the Worker's secrets from GitHub: `RESEND_API_KEY` and `MAIL_FROM` from the
+`STAGING_` pair, `GUARDIAN_API_KEY`, and, if you add them, `TRIAL_SECRET_BOX_KEY`,
+`TRIAL_NOTION_CLIENT_ID` with `TRIAL_NOTION_CLIENT_SECRET`, and `TRIAL_STOCKS_API_KEY`. One that isn't
+set on GitHub keeps the value already on the Worker, so `SECRET_BOX_KEY` stays as set by hand above.
+Changing it makes stored connection tokens unreadable.
 
 Don't also connect Cloudflare's own Git integration: it would deploy without migrating.
 

@@ -3,7 +3,10 @@ name: deploy-cf-trial
 # main -> desk-api-trial.mo-ro95.workers.dev, the Cloudflare trial beside Fly
 # (docs/runbooks/cloudflare-trial.md). Needs repo secrets CLOUDFLARE_API_TOKEN,
 # CLOUDFLARE_ACCOUNT_ID and TRIAL_DATABASE_URL (the trial's own database, never production's);
-# without all three it warns and deploys nothing. The Worker's own secrets are set once by hand.
+# without all three it warns and deploys nothing.
+# The Worker's own secrets are uploaded with each deploy: mail from STAGING_RESEND_API_KEY and
+# STAGING_MAIL_FROM, news from GUARDIAN_API_KEY, and optional TRIAL_SECRET_BOX_KEY,
+# TRIAL_NOTION_CLIENT_ID + _SECRET and TRIAL_STOCKS_API_KEY. An unset one keeps the Worker's value.
 # Repo variable CLOUDFLARE_DEPLOYMENT_FLAG=false pauses it (skipped, not failed).
 on:
   push:
@@ -48,10 +51,20 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.TRIAL_DATABASE_URL }}
       - if: steps.gate.outputs.skip != 'true'
-        run: >-
-          pnpm exec wrangler deploy --config infra/cloudflare/wrangler.toml --env trial
-          --var GIT_SHA:${{ github.sha }}
+        name: Deploy the Worker with its secrets
+        # Only non-empty values go in the file, so an unset GitHub secret never blanks the Worker's.
+        run: |
+          jq -n '$ENV | {SECRET_BOX_KEY, RESEND_API_KEY, MAIL_FROM, GUARDIAN_API_KEY, NOTION_CLIENT_ID, NOTION_CLIENT_SECRET, STOCKS_API_KEY} | with_entries(select((.value // "") != ""))' > "$RUNNER_TEMP/worker-secrets.json"
+          pnpm exec wrangler deploy --config infra/cloudflare/wrangler.toml --env trial \
+            --var "GIT_SHA:$GITHUB_SHA" --secrets-file "$RUNNER_TEMP/worker-secrets.json"
         env:
+          SECRET_BOX_KEY: ${{ secrets.TRIAL_SECRET_BOX_KEY }}
+          RESEND_API_KEY: ${{ secrets.STAGING_RESEND_API_KEY }}
+          MAIL_FROM: ${{ secrets.STAGING_MAIL_FROM }}
+          GUARDIAN_API_KEY: ${{ secrets.GUARDIAN_API_KEY }}
+          NOTION_CLIENT_ID: ${{ secrets.TRIAL_NOTION_CLIENT_ID }}
+          NOTION_CLIENT_SECRET: ${{ secrets.TRIAL_NOTION_CLIENT_SECRET }}
+          STOCKS_API_KEY: ${{ secrets.TRIAL_STOCKS_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - if: steps.gate.outputs.skip != 'true'
