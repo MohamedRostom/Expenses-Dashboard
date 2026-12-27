@@ -22,7 +22,7 @@ import {
 const DB_URL = process.env['DATABASE_URL'] ?? 'postgres://desk:desk@localhost:5432/desk';
 
 async function connectGoogle(page: Page): Promise<string> {
-  const key = await nextMockAccount('google');
+  const key = await nextMockAccount(page, 'google');
   await page.goto('/settings/connections');
   await page.getByRole('button', { name: 'Connect Calendar' }).click();
   await page.waitForURL(/\/settings\/connections\?connected=/);

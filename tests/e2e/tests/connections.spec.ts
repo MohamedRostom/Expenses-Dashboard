@@ -13,7 +13,7 @@ const DB_URL = process.env['DATABASE_URL'] ?? 'postgres://desk:desk@localhost:54
 const GOOGLE_ACCOUNT_LABEL = 'mock-google-user@example.test';
 
 async function connect(page: Page, provider: 'google' | 'microsoft'): Promise<string> {
-  const key = await nextMockAccount(provider);
+  const key = await nextMockAccount(page, provider);
   await page.goto('/settings/connections');
   const buttonName = provider === 'google' ? 'Connect Calendar' : 'Connect Microsoft';
   await page.getByRole('button', { name: buttonName }).click();
