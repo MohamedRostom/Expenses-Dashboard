@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
+import { deleteCookie, getCookie } from 'hono/cookie';
 import { GraphFake } from '@desk/connectors/microsoft/fake';
 import type { MicrosoftRawCalendar, MicrosoftRawEvent } from '@desk/connectors/microsoft/calendar';
 import type { MicrosoftRawMessage } from '@desk/connectors/microsoft/mail';
@@ -19,7 +20,6 @@ import type { MicrosoftRawMessage } from '@desk/connectors/microsoft/mail';
  *   POST /graph/__control/events       { action: 'add', calendarId, event, key? } | { action: 'delete', calendarId, eventId, key? }
  *   POST /graph/__control/messages     { action: 'add', message, key? } | { action: 'markRead', id, key? } — T052
  *   POST /graph/__control/revoke       { key? } — flips that one account into "access revoked" mode
- *   POST /graph/__control/next-account { key } — the next OAuth connect creates/reuses this account
  *
  * T052: the mail delta route for createMicrosoftMailSource (packages/connectors/src/microsoft/mail.ts)
  * follows the same deltaLink pattern as the calendar route above, at the exact path/params it fetches.
@@ -32,7 +32,6 @@ export function createGraphMockApp(fake: GraphFake = defaultFake()): Hono {
     revoked: boolean;
   }
   const accounts = new Map<string, Account>([['default', { fake, revoked: false }]]);
-  let nextKey: string | null = null;
 
   function accountFor(key: string): Account {
     let account = accounts.get(key);
@@ -54,8 +53,10 @@ export function createGraphMockApp(fake: GraphFake = defaultFake()): Hono {
     const redirectUri = c.req.query('redirect_uri');
     const state = c.req.query('state');
     if (!redirectUri) return c.text('missing redirect_uri', 400);
-    const key = nextKey ?? 'default';
-    nextKey = null;
+    // The account this browser reserved, spent on one connect. A cookie, because a server-wide "next
+    // account" let two tests connecting at the same moment take each other's.
+    const key = getCookie(c, 'mock-account') ?? 'default';
+    deleteCookie(c, 'mock-account', { path: '/graph' });
     accountFor(key);
     const url = new URL(redirectUri);
     url.searchParams.set('code', `fake-graph-auth-code:${key}`);
@@ -158,13 +159,6 @@ export function createGraphMockApp(fake: GraphFake = defaultFake()): Hono {
   app.post('/__control/revoke', async (c) => {
     const body = await c.req.json<{ key?: string }>().catch(() => ({}) as { key?: string });
     accountFor(body.key ?? 'default').revoked = true;
-    return c.json({ ok: true });
-  });
-
-  app.post('/__control/next-account', async (c) => {
-    const body = await c.req.json<{ key: string }>();
-    nextKey = body.key;
-    accountFor(body.key);
     return c.json({ ok: true });
   });
 

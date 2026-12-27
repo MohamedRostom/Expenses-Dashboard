@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
+import { deleteCookie, getCookie } from 'hono/cookie';
 import { GoogleFake } from '@desk/connectors/google/fake';
 import type { GmailMessageMetadata } from '@desk/connectors/google/gmail';
 
@@ -14,8 +15,8 @@ import type { GmailMessageMetadata } from '@desk/connectors/google/gmail';
  * than one shared GoogleFake for every connect. `fake` (the constructor argument) seeds the
  * 'default' account — the one every route falls back to when no key is otherwise given, which is
  * what every pre-T087 test and a real e2e run (server.ts calls createGoogleMockApp() with no
- * argument) still gets. A test that wants an isolated second account calls
- * `POST /__control/next-account { key }` before driving the OAuth flow (see
+ * argument) still gets. A test that wants an isolated second account sets a `mock-account=<key>`
+ * cookie in its own browser before driving the OAuth flow (see
  * `tests/e2e/fixtures/index.ts`'s `nextMockAccount`); the authorize code, and then the access and
  * refresh tokens, carry that key so every later request naturally lands on the right account's
  * fake, without any other shared state.
@@ -24,7 +25,6 @@ import type { GmailMessageMetadata } from '@desk/connectors/google/gmail';
  *   POST /google/__control/events       { action: 'add', calendarId, event, key? } | { action: 'delete', calendarId, eventId, key? }
  *   POST /google/__control/messages     { action: 'add', message, key? } | { action: 'markRead', id, key? } — T052
  *   POST /google/__control/revoke       { key? } — flips that one account into "access revoked" mode
- *   POST /google/__control/next-account { key } — the next OAuth connect creates/reuses this account
  *
  * T052: Gmail routes for createGmailSource (packages/connectors/src/google/gmail.ts) — messages.list,
  * messages.get?format=metadata, history.list, labels/INBOX and profile — served from the same
@@ -38,7 +38,6 @@ export function createGoogleMockApp(fake: GoogleFake = defaultFake()): Hono {
     revoked: boolean;
   }
   const accounts = new Map<string, Account>([['default', { fake, revoked: false }]]);
-  let nextKey: string | null = null;
   // The scope the authorize step actually saw requested, per account key — the token endpoint
   // must echo back only what was requested (real Google never grants more than the consent
   // screen was shown), not always both scopes regardless of what "Connect Calendar" vs "Add
@@ -67,8 +66,10 @@ export function createGoogleMockApp(fake: GoogleFake = defaultFake()): Hono {
     const redirectUri = c.req.query('redirect_uri');
     const state = c.req.query('state');
     if (!redirectUri) return c.text('missing redirect_uri', 400);
-    const key = nextKey ?? 'default';
-    nextKey = null;
+    // The account this browser reserved, spent on one connect. A cookie, because a server-wide "next
+    // account" let two tests connecting at the same moment take each other's.
+    const key = getCookie(c, 'mock-account') ?? 'default';
+    deleteCookie(c, 'mock-account', { path: '/google' });
     accountFor(key);
     const requestedScope = c.req.query('scope');
     if (requestedScope) requestedScopeByKey.set(key, requestedScope);
@@ -239,13 +240,6 @@ export function createGoogleMockApp(fake: GoogleFake = defaultFake()): Hono {
   app.post('/__control/revoke', async (c) => {
     const body = await c.req.json<{ key?: string }>().catch(() => ({}) as { key?: string });
     accountFor(body.key ?? 'default').revoked = true;
-    return c.json({ ok: true });
-  });
-
-  app.post('/__control/next-account', async (c) => {
-    const body = await c.req.json<{ key: string }>();
-    nextKey = body.key;
-    accountFor(body.key);
     return c.json({ ok: true });
   });
 

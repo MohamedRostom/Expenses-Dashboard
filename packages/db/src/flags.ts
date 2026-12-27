@@ -22,16 +22,17 @@ export const ALL_FLAGS: readonly string[] = [
 /** Global flag rows change only by deploy or the flags CLI, yet every flag-gated request reads
  * them, so each Db keeps them in memory for FLAG_TTL_MS. setGlobalFlag clears this process's copy
  * at once; a write from another process (the CLI, another machine) shows within the TTL, the same
- * minute GET /flags/public already allows a kill-switch flip. Per-user overrides are not cached. */
+ * minute GET /flags/public already allows a kill-switch flip. Per-user overrides are not cached.
+ * Only finished reads are kept: on Workers one request must not wait on another's query. */
 const FLAG_TTL_MS = 60_000;
-const globalCache = new WeakMap<Db, { at: number; rows: Promise<(typeof flags.$inferSelect)[]> }>();
+const globalCache = new WeakMap<Db, { at: number; rows: (typeof flags.$inferSelect)[] }>();
 
-function globalFlags(db: Db) {
+async function globalFlags(db: Db) {
   const hit = globalCache.get(db);
   if (hit && Date.now() - hit.at < FLAG_TTL_MS) return hit.rows;
-  const rows = (async () => db.select().from(flags))();
-  globalCache.set(db, { at: Date.now(), rows });
-  rows.catch(() => globalCache.delete(db)); // never keep a failed read
+  const at = Date.now();
+  const rows = await db.select().from(flags);
+  globalCache.set(db, { at, rows });
   return rows;
 }
 

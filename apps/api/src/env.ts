@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ALL_FLAGS } from '@desk/db';
+import type { AssetsBinding } from './lib/web-app.js';
 
 /** Spec 008 Stocks tab: the most listings one person may keep. Unset or empty is 15; anything else
  * must be a positive whole number, on Node and on Workers alike. */
@@ -174,6 +175,8 @@ export interface WorkersBindings {
   // `| undefined` (not just `?`) because parseWorkersBindings always sets these keys, possibly
   // to undefined — exactOptionalPropertyTypes treats a present-but-undefined value differently
   // from an absent key.
+  /** The web app's files; without it the Worker is an API only. */
+  ASSETS?: AssetsBinding | undefined;
   SECRET_BOX_KEY?: string | undefined;
   RESEND_API_KEY?: string | undefined;
   MAIL_FROM?: string | undefined;
@@ -225,6 +228,7 @@ export function parseWorkersBindings(source: unknown): Bindings & WorkersBinding
     ...bindings,
     HYPERDRIVE: env.HYPERDRIVE,
     SESSIONS_KV: env.SESSIONS_KV,
+    ASSETS: env.ASSETS,
     SECRET_BOX_KEY: env.SECRET_BOX_KEY,
     RESEND_API_KEY: env.RESEND_API_KEY,
     MAIL_FROM: env.MAIL_FROM,

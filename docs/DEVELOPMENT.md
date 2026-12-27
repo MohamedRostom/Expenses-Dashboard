@@ -99,6 +99,7 @@ pnpm format                        # prettier --write
 pnpm test:unit                     # every package, web, landing and e2e helpers (Vitest)
 pnpm test:api                      # apps/api, Vitest + Testcontainers Postgres (needs Docker)
 pnpm worker:build                  # wrangler deploy --dry-run: proves the Worker bundle
+pnpm worker:smoke                  # runs the Worker in workerd against Postgres (Docker); after worker:build
 pnpm test:e2e --project=ci         # Playwright against the compose stack on :5173
 pnpm test                          # core + api together
 pnpm --filter @desk/contracts generate:openapi   # regenerate openapi.json (CI fails if stale)

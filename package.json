@@ -21,7 +21,8 @@
     "test:unit": "pnpm -r --filter @desk/core --filter @desk/contracts --filter @desk/connectors --filter @desk/ui --filter @desk/web --filter @desk/landing test && pnpm --filter @desk/e2e test:unit",
     "test:api": "pnpm --filter @desk/api test",
     "test:e2e": "pnpm --filter @desk/e2e exec playwright test",
-    "worker:build": "wrangler deploy --dry-run --config infra/cloudflare/wrangler.toml --outdir .wrangler/dry-run",
+    "worker:smoke": "pnpm --filter @desk/api exec vitest run --config vitest.worker.config.ts",
+    "worker:build": "pnpm --filter @desk/web build && wrangler deploy --dry-run --config infra/cloudflare/wrangler.toml --outdir .wrangler/dry-run",
     "db:migrate": "pnpm --filter @desk/db migrate",
     "db:generate": "pnpm --filter @desk/db generate",
     "flags": "pnpm --filter @desk/db flags",
@@ -49,6 +50,6 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.70.1",
     "vitest": "^5.0.1",
-    "wrangler": "^4.136.3"
+    "wrangler": "^4.177.0"
   }
 }

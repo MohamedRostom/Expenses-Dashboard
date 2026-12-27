@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { Hono } from 'hono';
-import { cacheControlFor, mountStatic } from '../src/static.js';
+import { cacheControlFor } from '../src/lib/web-app.js';
+import { mountStatic } from '../src/static.js';
 
 describe('cacheControlFor', () => {
   it('marks hashed assets immutable', () => {

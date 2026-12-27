@@ -28,7 +28,7 @@ const GOOGLE_ACCOUNT_LABEL = 'mock-google-user@example.test';
 const MICROSOFT_ACCOUNT_LABEL = 'mock-graph-user@example.test';
 
 async function connect(page: Page, provider: 'google' | 'microsoft'): Promise<string> {
-  const key = await nextMockAccount(provider);
+  const key = await nextMockAccount(page, provider);
   await page.goto('/settings/connections');
   const buttonName = provider === 'google' ? 'Connect Calendar' : 'Connect Microsoft';
   await page.getByRole('button', { name: buttonName }).click();
@@ -39,15 +39,15 @@ async function connect(page: Page, provider: 'google' | 'microsoft'): Promise<st
 /** Adds the `mail` capability to the Google account `connect()` just created, through the same
  * "Add mail" link a real user would click (ConnectionsView.vue's missingCapabilities/
  * addCapabilityUrl). This is a second, independent OAuth round trip (T084's `?account=<id>`
- * flow), which rotates the stored credential to whatever mock key `/o/oauth2/v2/auth` consumes
- * next (infra/mocks/src/google.ts's `nextKey`) — so, exactly like `connect()`, this reserves a
+ * flow), which rotates the stored credential to whatever mock key `/o/oauth2/v2/auth` reads
+ * from the browser's `mock-account` cookie (infra/mocks/src/google.ts) — so, exactly like `connect()`, this reserves a
  * fresh key with `nextMockAccount` first and returns it; every `mockProvider('google', ...)` call
  * afterwards must use *this* key (the mail identity's fake), not the key `connect()` returned
  * (that one only ever backed the calendar capability and is no longer live once the credential
  * rotates — the mock still resolves both keys to the same account address, so the DB row merges
  * correctly either way, but only the new key's fake is what a mail refresh will actually read). */
 async function addGoogleMail(page: Page): Promise<string> {
-  const key = await nextMockAccount('google');
+  const key = await nextMockAccount(page, 'google');
   await page.goto('/settings/connections');
   await page.getByRole('link', { name: 'Add mail' }).click();
   await page.waitForURL(/\/settings\/connections\?connected=/);

@@ -1,6 +1,6 @@
 # Stage 1 → Stage 2 cut-over runbook (Phase 6, `v1.0.0`)
 
-Moves the live app from Fly (Stage 1) to Cloudflare Workers + Pages + Neon-via-Hyperdrive
+Moves the live app from Fly (Stage 1) to a Cloudflare Worker + Neon-via-Hyperdrive
 (Stage 2), per `docs/ROADMAP.md` Phase 6 and `.github/workflows/deploy-cf.yml` (T118). Executed
 by Rostom — this document is the procedure, not an authorization to run it.
 
@@ -19,13 +19,20 @@ in again. Announce this in advance.
 
 ## 0. Preconditions
 
-- `deploy-cf.yml` has run green at least once against a tag (proves the Worker deploys, Pages
-  deploys, and the full e2e-ci suite passes against the Cloudflare preview).
+- `deploy-cf.yml` has run green at least once against a tag (proves the Worker
+  deploys and the smoke tests pass against it).
 - `infra/cloudflare/wrangler.toml`'s `[[hyperdrive]]` and `[[kv_namespaces]]` `id` placeholders
   are replaced with real resource ids (`wrangler hyperdrive create`, `wrangler kv namespace
   create` — see the comments in that file). The Hyperdrive config's origin is the **same**
   connection string as the `PRODUCTION_DATABASE_URL` repo secret — check this before starting;
   pointing it anywhere else turns this into a data migration and this runbook no longer applies.
+  Create it with `--caching-disabled`, or people can read stale data just after saving.
+- The Workers plan allows the CPU time one password hash needs (about 56 ms on a laptop; the free
+  plan allows 10 ms per request).
+- The Worker does not run migrations; Fly applies them on start. Once Fly is scaled to zero
+  something else must.
+- `worker.ts` registers the `feedback.digest` job as `node.ts` does. Today it doesn't, so a Worker on the
+  shared database would claim that job and fail it.
 - The Worker has the same `SECRET_BOX_KEY` as `ros-desk-production` (`wrangler secret put`). A
   different value makes every stored connector token (Notion) undecryptable.
 - **Google sign-in and the mail and calendar panels don't work on the Worker yet.** `worker.ts`
@@ -61,7 +68,7 @@ database — stop.
 
 - Registrar: **[Rostom to fill in]**. Point the app's custom domain (also a placeholder —
   ADR-0002 item 1, product name, is still open, so no domain is chosen yet) at the Cloudflare
-  Pages project (`desk-web`) and the API worker's route.
+  Worker (`desk-api`), which serves the web app and the API.
 - Before flipping, and once the Worker supports it (step 0), add `https://<custom domain>/auth/google/callback` to the Google sign-in client's
   redirect URIs and the domain to the consent screen's authorised domains. Until then "Continue with
   Google" fails on the new domain. Keep the `ros-desk-production.fly.dev` URI for a rollback.

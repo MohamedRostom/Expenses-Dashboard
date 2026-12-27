@@ -168,20 +168,35 @@ describe('createGraphMockApp', () => {
     expect(full['value']).toEqual([]);
   });
 
+  it('isolation: two browsers that connect at the same moment each get the account they reserved', async () => {
+    const app = createGraphMockApp();
+    const connect = (cookie?: string) =>
+      app.request(
+        '/common/oauth2/v2.0/authorize?redirect_uri=http%3A%2F%2Fapp.example.test%2Fcallback&state=s',
+        {
+          redirect: 'manual',
+          ...(cookie && { headers: { cookie } }),
+        },
+      );
+    const codeOf = (res: Response) =>
+      new URL(res.headers.get('location')!).searchParams.get('code');
+
+    const [a, b] = await Promise.all([connect('mock-account=a'), connect('mock-account=b')]);
+    expect([codeOf(a), codeOf(b)]).toEqual(['fake-graph-auth-code:a', 'fake-graph-auth-code:b']);
+    // One reservation covers one connect, as a browser that drops the cookie shows.
+    expect(a.headers.get('set-cookie')).toMatch(/^mock-account=; Max-Age=0/);
+    expect(codeOf(await connect())).toBe('fake-graph-auth-code:default');
+  });
+
   it("isolation: two connected accounts never see each other's events, and revoking one leaves the other usable", async () => {
     const app = createGraphMockApp();
 
     async function connectAccount(key: string): Promise<Record<string, unknown>> {
-      await app.request('/__control/next-account', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ key }),
-      });
       const authRes = await app.request(
         '/common/oauth2/v2.0/authorize?redirect_uri=' +
           encodeURIComponent('http://app.example.test/callback') +
           '&state=s',
-        { redirect: 'manual' },
+        { redirect: 'manual', headers: { cookie: `mock-account=${key}` } },
       );
       const code = new URL(authRes.headers.get('location')!).searchParams.get('code')!;
       return json(
@@ -338,11 +353,6 @@ describe('createGraphMockApp: mail delta (T052)', () => {
   it("isolation: two connected accounts never see each other's messages", async () => {
     const app = createGraphMockApp(new GraphFake({ messages: [] }));
 
-    await app.request('/__control/next-account', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ key: 'account-a' }),
-    });
     await app.request('/__control/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -364,7 +374,7 @@ describe('createGraphMockApp: mail delta (T052)', () => {
       '/common/oauth2/v2.0/authorize?redirect_uri=' +
         encodeURIComponent('http://app.example.test/callback') +
         '&state=s',
-      { redirect: 'manual' },
+      { redirect: 'manual', headers: { cookie: 'mock-account=account-a' } },
     );
     const codeA = new URL(authA.headers.get('location')!).searchParams.get('code')!;
     const tokenA = await json(

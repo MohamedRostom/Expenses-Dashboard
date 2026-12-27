@@ -5,6 +5,7 @@ import { createDb, setGlobalFlag } from '@desk/db';
 import { runMigrations } from '@desk/db/migrate';
 import pkg from '../package.json' with { type: 'json' };
 import { mountStatic } from './static.js';
+import { pageFallback } from './lib/web-app.js';
 import { createApp, type Clock } from './app.js';
 import { parseEnv } from './env.js';
 import { passwordHasher } from './adapters/password.js';
@@ -178,18 +179,10 @@ const app = createApp({
 });
 
 mountStatic(app, './public');
-app.use('/*', async (c) => {
-  // SPA fallback: any route serveStatic didn't match (client routes like /login, /register, ...)
-  // gets index.html with the per-request CSP nonce substituted in. Only for page navigations
-  // (GET/HEAD accepting text/html): an API call to an unknown path gets the JSON 404 (BUG-001).
-  const wantsPage =
-    (c.req.method === 'GET' || c.req.method === 'HEAD') &&
-    (c.req.header('accept') ?? '').includes('text/html');
-  if (!wantsPage) return c.notFound();
-  const html = await readFile('./public/index.html', 'utf8');
-  c.header('Cache-Control', 'no-cache');
-  return c.html(html.replaceAll('%NONCE%', c.get('cspNonce')));
-});
+app.use(
+  '/*',
+  pageFallback(() => readFile('./public/index.html', 'utf8')),
+);
 
 serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   console.log(`desk api ${pkg.version} (${env.GIT_SHA}) listening on :${info.port}`);

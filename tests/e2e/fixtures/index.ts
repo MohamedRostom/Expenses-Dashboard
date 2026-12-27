@@ -194,12 +194,22 @@ export function mockProvider(provider: 'google' | 'microsoft' | 'imap' | 'caldav
  * Reserves a fresh, isolated mock account for `provider` (T087) — call this right before clicking
  * Connect. The mock creates a new GoogleFake/GraphFake for the returned key and routes the OAuth
  * code, then the access/refresh tokens, so the resulting connected account never sees another
- * test's events. Pass the returned key to `mockProvider()` afterwards.
+ * test's events. Pass the returned key to `mockProvider()` afterwards. The reservation is a cookie in
+ * this page's own browser context, so tests running in parallel can't take each other's.
  */
-export async function nextMockAccount(provider: 'google' | 'microsoft'): Promise<string> {
+export async function nextMockAccount(
+  page: Page,
+  provider: 'google' | 'microsoft',
+): Promise<string> {
   const key = crypto.randomUUID();
-  const base = `${MOCKS_URL}/${MOCK_MOUNTS[provider]}`;
-  await postControl(`${base}/__control/next-account`, { key });
+  await page.context().addCookies([
+    {
+      name: 'mock-account',
+      value: key,
+      domain: new URL(MOCKS_URL).hostname,
+      path: `/${MOCK_MOUNTS[provider]}`,
+    },
+  ]);
   return key;
 }
 

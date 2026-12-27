@@ -40,10 +40,46 @@ crons = ["*/5 * * * *"]
 # address is wanted. Until these exist, worker.ts serves every route that doesn't send mail or
 # touch a connector token; those fail with a clear "not wired yet" error instead of crashing.
 
-# apps/web/dist (the Vue SPA) is NOT served from this wrangler.toml — Cloudflare Pages is a
-# separate project from a Workers deploy under the classic (non-Workers-Assets) model this repo
-# uses, and this API worker has no static-asset binding here. deploy-cf.yml (T118) uploads
-# apps/web/dist to Pages with its own `wrangler pages deploy` call instead of adding
-# [assets]/[site] config to this file — keeps the API worker and the SPA independently
-# deployable, matching how they're already split on Fly (node.ts serves both together there
-# only because Stage 1 is a single container; Stage 2 does not need that constraint).
+# The web app (ADR-0014): one origin for pages and API, which the __Host- cookies and the web app's
+# relative API calls need. The Worker answers first, so files get the same security headers as on Fly
+# and index.html gets its CSP nonce; html_handling "none" keeps /index.html from redirecting to /.
+# apps/web/dist must be built before any wrangler command.
+[assets]
+directory = "../../apps/web/dist"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+
+# A trial beside Fly on a workers.dev address: docs/runbooks/cloudflare-trial.md. Named environments
+# don't inherit bindings or vars, so nothing here can reach the resources above.
+[env.trial]
+name = "desk-api-trial"
+workers_dev = true
+
+[env.trial.vars]
+GIT_SHA = "trial"
+APP_ORIGIN = "https://desk-api-trial.mo-ro95.workers.dev"
+
+[[env.trial.hyperdrive]]
+binding = "HYPERDRIVE"
+id = "96d5be2832f7414db591a823e62f7270"
+
+[[env.trial.kv_namespaces]]
+binding = "SESSIONS_KV"
+id = "dfd490bf470c4accab1647401740c01d"
+
+[env.trial.assets]
+directory = "../../apps/web/dist"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = false
+head_sampling_rate = 1
+persist = true

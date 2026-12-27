@@ -145,7 +145,7 @@ Later features ship behind flags, listed under "Feature flags" in `docs/DEVELOPM
 **Scheduled (2026-09-26):** executed last, as the final stage of `specs/005-fix-found-bugs` (T044), after specs 002–004 and the registered bug fixes. v2 features no longer wait for it.
 
 **Build**
-- `worker.ts` entry wired to Hyperdrive (Neon Postgres), sessions on Cloudflare KV via the existing `SessionStore` interface, jobs on Cron Triggers, static assets on Cloudflare Pages, custom domain with free TLS.
+- `worker.ts` entry wired to Hyperdrive (Neon Postgres), sessions on Cloudflare KV via the existing `SessionStore` interface, jobs on Cron Triggers, the web app served by the same Worker (ADR-0014), custom domain with free TLS.
 - `deploy-cf.yml` triggered by `v1.*` tags.
 - Migration runbook: `pg_dump` Fly → Neon (or skip if Neon was chosen in Phase 0), read-only window, DNS flip, both stages running in parallel for a week, Fly app scaled to zero afterwards.
 
