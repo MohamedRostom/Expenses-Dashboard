@@ -80,7 +80,35 @@ export function createOpenMeteoMockApp(fake = new OpenMeteoFake()): Hono {
     ),
   );
 
+  app.get('/v1/air-quality', (c) =>
+    serve(c, async () => {
+      const a = await fake.airQuality(
+        Number(c.req.query('latitude')),
+        Number(c.req.query('longitude')),
+      );
+      return {
+        timezone: a.timeZone,
+        current: {
+          time: a.observedAt,
+          european_aqi: a.index,
+          pm2_5: a.pm25,
+          pm10: a.pm10,
+          nitrogen_dioxide: a.no2,
+          ozone: a.ozone,
+        },
+      };
+    }),
+  );
+
   const ctl = '/__control/open-meteo';
+  app.post(`${ctl}/air/pause`, async (c) => {
+    fake.pauseAir((await c.req.json<{ ms: number }>()).ms);
+    return c.json({ ok: true });
+  });
+  app.post(`${ctl}/air/fail`, async (c) => {
+    fake.failAir((await c.req.json<{ on: boolean }>()).on);
+    return c.json({ ok: true });
+  });
   app.post(`${ctl}/temperature`, async (c) => {
     const { lat, lon, c: temp } = await c.req.json<{ lat: number; lon: number; c: number }>();
     fake.setTemperature(lat, lon, temp);

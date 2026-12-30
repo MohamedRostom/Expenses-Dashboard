@@ -216,6 +216,7 @@ describe('widgets weather jobs', () => {
         const seen = { calls: 0, inFlight: 0, most: 0 };
         const source = {
           search: h.weatherFake.search.bind(h.weatherFake),
+          airQuality: h.weatherFake.airQuality.bind(h.weatherFake),
           forecast: async (lat: number, lon: number, zone: string): Promise<Forecast> => {
             const n = seen.calls++;
             seen.most = Math.max(seen.most, ++seen.inFlight);

@@ -1,6 +1,7 @@
 import {
   SourceError,
   SourcePaused,
+  type AirQuality,
   type Forecast,
   type PlaceCandidate,
   type WeatherSource,
@@ -15,7 +16,11 @@ function round2(x: number): number {
   return r === 0 ? 0 : r;
 }
 
+const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
+
 type Rec = Record<string, unknown>;
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 export function mapSearch(body: unknown): PlaceCandidate[] {
   const results = ((body as Rec | null)?.results as Rec[] | undefined) ?? [];
@@ -33,8 +38,6 @@ export function mapForecast(body: unknown): Forecast {
   const b = body as { timezone: string; current: Rec; daily: Record<string, unknown[]> };
   const d = b.daily;
   const time = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null);
-  // Never undefined: a stored reading without these keys counts as due for a refresh.
-  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   return {
     timeZone: b.timezone,
     current: {
@@ -50,9 +53,24 @@ export function mapForecast(body: unknown): Forecast {
       sunrise: time(d.sunrise?.[i]),
       sunset: time(d.sunset?.[i]),
       daylightSeconds: d.daylight_duration![i] as number,
+      // Never undefined: a stored reading without these keys counts as due for a refresh.
       rainChancePct: num(d.precipitation_probability_max?.[i]),
       uvIndex: num(d.uv_index_max?.[i]),
     })),
+  };
+}
+
+export function mapAirQuality(body: unknown): AirQuality {
+  const b = body as { timezone: string; current: Rec };
+  const c = b.current;
+  return {
+    timeZone: b.timezone,
+    observedAt: c.time as string,
+    index: num(c.european_aqi),
+    pm25: num(c.pm2_5),
+    pm10: num(c.pm10),
+    no2: num(c.nitrogen_dioxide),
+    ozone: num(c.ozone),
   };
 }
 
@@ -87,6 +105,14 @@ export class OpenMeteoClient implements WeatherSource {
       ',precipitation_probability_max,uv_index_max' +
       `&timezone=${encodeURIComponent(timeZone)}&forecast_days=4`;
     return this.get(url).then(mapForecast);
+  }
+
+  airQuality(lat: number, lon: number): Promise<AirQuality> {
+    const base = this.baseUrl ? `${this.baseUrl}/v1/air-quality` : AIR_URL;
+    const url =
+      `${base}?latitude=${round2(lat)}&longitude=${round2(lon)}` +
+      '&current=european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone&timezone=auto';
+    return this.get(url).then(mapAirQuality);
   }
 
   private async get(url: string): Promise<unknown> {

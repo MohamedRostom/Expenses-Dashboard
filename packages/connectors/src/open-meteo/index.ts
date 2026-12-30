@@ -27,10 +27,23 @@ export interface Forecast {
   }[];
 }
 
+/** The current European air quality at a place. A null is "not available", never zero. */
+export interface AirQuality {
+  timeZone: string;
+  observedAt: string;
+  index: number | null;
+  /** µg/m³, as the other three. */
+  pm25: number | null;
+  pm10: number | null;
+  no2: number | null;
+  ozone: number | null;
+}
+
 export interface WeatherSource {
   /** Up to 5 candidates; [] when none. */
   search(query: string): Promise<PlaceCandidate[]>;
   forecast(lat: number, lon: number, timeZone: string): Promise<Forecast>;
+  airQuality(lat: number, lon: number): Promise<AirQuality>;
 }
 
 /** HTTP 429 or quota body. */

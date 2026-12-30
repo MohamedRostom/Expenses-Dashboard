@@ -99,11 +99,24 @@ describe('Open-Meteo mock (T045)', () => {
     expect(await client.search('zzy')).toEqual([candidate]);
   });
 
+  it('serves air quality, failing and pausing apart from the forecast', async () => {
+    const { client, control } = harness();
+    await expect(client.airQuality(53.48, -2.24)).resolves.toMatchObject({ index: 25, no2: 13.8 });
+    await control('air/fail', { on: true });
+    await expect(client.airQuality(53.48, -2.24)).rejects.toBeInstanceOf(SourceError);
+    await expect(client.forecast(1, 2, 'UTC')).resolves.toBeTruthy();
+    await control('air/fail', { on: false });
+    await control('air/pause', { ms: 60_000 });
+    await expect(client.airQuality(53.48, -2.24)).rejects.toBeInstanceOf(SourcePaused);
+    await control('air/pause', { ms: 0 });
+    await expect(client.airQuality(53.48, -2.24)).resolves.toBeTruthy();
+  });
+
   it('calls reports the fake counters', async () => {
     const { client, control } = harness();
     await client.search('manch');
     await client.search('manch');
     await client.forecast(53.48, -2.24, 'Europe/London');
-    expect(await control('calls')).toEqual({ search: 2, forecast: 1 });
+    expect(await control('calls')).toEqual({ search: 2, forecast: 1, air: 0 });
   });
 });

@@ -4,8 +4,9 @@ import searchEmpty from './fixtures/search-empty.json' with { type: 'json' };
 import forecastManchester from './fixtures/forecast-manchester.json' with { type: 'json' };
 import polarDay from './fixtures/forecast-polar-day.json' with { type: 'json' };
 import polarNight from './fixtures/forecast-polar-night.json' with { type: 'json' };
+import airManchester from './fixtures/air-quality-manchester.json' with { type: 'json' };
 import forecast429 from './fixtures/forecast-429.json' with { type: 'json' };
-import { mapForecast, OpenMeteoClient } from './client.js';
+import { mapAirQuality, mapForecast, OpenMeteoClient } from './client.js';
 import { OpenMeteoFake } from './fake.js';
 import { SourceError, SourcePaused, type WeatherSource } from './index.js';
 
@@ -82,6 +83,18 @@ describe.each<[string, (fixture: Fixture, polar?: 'day' | 'night') => WeatherSou
     });
   });
 
+  it('air quality returns the index and the four pollutants', async () => {
+    expect(await make(airManchester).airQuality(53.48, -2.24)).toEqual({
+      timeZone: 'Europe/London',
+      observedAt: '2026-12-30T17:00',
+      index: 25,
+      pm25: 3.3,
+      pm10: 6.2,
+      no2: 13.8,
+      ozone: 66,
+    });
+  });
+
   it.each([
     ['day', polarDay, 86400],
     ['night', polarNight, 0],
@@ -117,6 +130,39 @@ describe('OpenMeteoClient (real only)', () => {
       daily: { ...body.daily, precipitation_probability_max: values, uv_index_max: values },
     });
     for (const d of f.daily) expect(d).toMatchObject({ rainChancePct: null, uvIndex: null });
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['null', null],
+    ['not a number', '12'],
+  ])('a %s air figure becomes null', (_n, v) => {
+    const { body } = airManchester.response;
+    const air = mapAirQuality({
+      ...body,
+      current: {
+        ...body.current,
+        european_aqi: v,
+        pm2_5: v,
+        pm10: v,
+        nitrogen_dioxide: v,
+        ozone: v,
+      },
+    });
+    expect(air).toMatchObject({ index: null, pm25: null, pm10: null, no2: null, ozone: null });
+  });
+
+  it('asks the air quality host with rounded coordinates only, or the base URL', async () => {
+    const f = stub(airManchester);
+    await new OpenMeteoClient({ fetchImpl: asFetch(f) }).airQuality(53.48095, -2.23743);
+    expect(String(f.mock.calls[0]![0])).toBe(
+      'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=53.48&longitude=-2.24' +
+        '&current=european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone&timezone=auto',
+    );
+    expect(f.mock.calls[0]![1]?.headers).toEqual({ Accept: 'application/json' });
+    const g = stub(airManchester);
+    await new OpenMeteoClient({ fetchImpl: asFetch(g), baseUrl: 'http://m/' }).airQuality(1, 2);
+    expect(String(g.mock.calls[0]![0])).toMatch(/^http:\/\/m\/v1\/air-quality\?/);
   });
 
   it('429 with retry-after throws SourcePaused', async () => {
@@ -200,7 +246,23 @@ describe('OpenMeteoFake controls', () => {
     f.failAll(true);
     await expect(f.search('m')).rejects.toBeInstanceOf(SourceError);
     await expect(f.forecast(1, 2, 'UTC')).rejects.toBeInstanceOf(SourceError);
-    expect(f.calls).toEqual({ search: 1, forecast: 1 });
+    expect(f.calls).toEqual({ search: 1, forecast: 1, air: 0 });
+  });
+
+  it('air fails and pauses on its own, and the forecast on its own', async () => {
+    const f = new OpenMeteoFake();
+    f.failAir(true);
+    await expect(f.airQuality(1, 2)).rejects.toBeInstanceOf(SourceError);
+    await expect(f.forecast(1, 2, 'UTC')).resolves.toBeTruthy();
+    f.failAir(false);
+    f.pauseAir(60_000);
+    await expect(f.airQuality(1, 2)).rejects.toBeInstanceOf(SourcePaused);
+    await expect(f.forecast(1, 2, 'UTC')).resolves.toBeTruthy();
+    f.pauseAir(0);
+    f.failAll(true);
+    f.pauseSource(60_000);
+    await expect(f.airQuality(1, 2)).resolves.toMatchObject({ index: 25 });
+    expect(f.calls.air).toBe(3);
   });
 
   it('pauseSource throws SourcePaused until cleared', async () => {
