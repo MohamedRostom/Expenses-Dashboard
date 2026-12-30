@@ -1,4 +1,4 @@
-# Dials for Rain and UV and Air quality, and a lead figure for Spend pace and Fixed costs
+# Widgets that show a reading at a glance
 
 Date: 2026-12-30. Rostom asked for "any indication like the weather apps", chose option B (the dial) from mock-ups, approved its colours as an exception in `DESIGN.md`, and approved the Spend pace and Fixed costs proposals. Lines marked *(call)* are Claude's.
 
@@ -6,7 +6,7 @@ Date: 2026-12-30. Rostom asked for "any indication like the weather apps", chose
 
 A glance at the tile says whether today's UV or air is good or bad, and whether spending is ahead of the month. The widgets keep their size (12rem), place, settings, flags and phone summary lines. No new source, request, dependency or migration.
 
-Not in this version: an hourly UV curve, a pollutant rating, new icons, changes to the other widgets.
+Not in this version: an hourly UV curve, a pollutant rating, new icons, changes to Stocks or Top headlines.
 
 ## Approaches
 
@@ -63,6 +63,23 @@ Not in this version: an hourly UV curve, a pollutant rating, new icons, changes 
 
 - The total still to pay as the lead figure, "still to pay this month" under it, then the list as now.
 - When everything is recorded: "All fixed costs are in", as now.
+
+## The older widgets
+
+Asked for by Rostom on 2026-12-30, after he approved everything above. **This section waits for his approval.** The same pattern for all: one lead figure, one small drawing, then the details. No new data.
+
+- **Weather:** the icon, the temperature at the dial's figure size and the condition. Then today and up to three days, one per line: day, icon, low, a bar from low to high, high. All the bars share one scale, and a marker on today's shows the temperature now. The unit setting still applies.
+- **Sunrise:** the arc takes the dial's size and stroke and fills up to the sun. The time of the next sunrise or sunset stands inside, with its word; sunrise and sunset beside it; "Sunset in 2 h 50 min" and the day length below. The time zone line and the all-day and all-night wording stay.
+- **Currency:** "1 EUR = 1.1842 USD" leads, then the rate's date, then the day and 30-day changes side by side with arrow and word. The converter moves under the rates. Several currencies still scroll, and "not available yet" stays. No graph: the figures hold no history.
+- **Countdown:** the nearest date leads ("12 days", its name, its date); the rest are a list under a hairline. "Today" and "Tomorrow" lead as words. The empty state stays.
+- **World clock:** each city keeps one line with its difference and time, over a 24-hour bar with a marker. The coloured stretch is 6 am to 6 pm on that city's clock, not its real daylight. "Tomorrow" and "Yesterday" stay beside the difference.
+- **Stocks and Top headlines** do not change. A stock tile already leads with its close, arrow and word; headlines are text, and the Guardian's terms fix where the credit stands.
+
+Colour: this widens the exception below by two uses. The scale yellow marks sun and daytime (Sunrise, World clock); today the sun dot is Delay Amber, which should only mean pending. One fixed blue draws rain and temperature bars. Neither is used on text or elsewhere.
+
+Drawings are hidden from screen readers; the figures beside them are text. The phone summary lines do not change.
+
+Tests: unit tests for each widget's lead figure and drawing, with equal highs and lows, temperatures below zero, before sunrise, after sunset, polar days, one and several currencies, one and several dates, and a city on another day. The existing e2e and baselines follow.
 
 ## Colour rule
 
