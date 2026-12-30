@@ -289,6 +289,29 @@ describe('air quality and headlines widgets', () => {
       expect((await widgetOf(u, fine)).state).toBe('ready');
     });
 
+    it.each([
+      ['open_meteo.forecast', 'air', 'forecast'],
+      ['open_meteo.air_quality', 'forecast', 'air'],
+    ] as const)(
+      'a failure streak on %s backs the job off that source only',
+      async (source, fetched, held) => {
+        await both();
+        await h.db.execute(sql`DELETE FROM widget_source_state`);
+        await h.db
+          .execute(sql`INSERT INTO widget_source_state (source, consecutive_failures, last_failure_at)
+        VALUES (${source}, 3, ${NOW.toISOString()}::timestamptz)`);
+        await h.db.execute(
+          sql`UPDATE weather_readings SET fetched_at = fetched_at - interval '2 hours'`,
+        );
+        await h.db.execute(
+          sql`UPDATE air_readings SET fetched_at = fetched_at - interval '2 hours'`,
+        );
+        Object.assign(h.weatherFake.calls, { forecast: 0, air: 0 });
+        await job();
+        expect([h.weatherFake.calls[fetched], h.weatherFake.calls[held]]).toEqual([1, 0]);
+      },
+    );
+
     it('a paused air source stores its own pause and audit line, never the weather one', async () => {
       const audited = () =>
         rows(sql`SELECT subject FROM audit_log WHERE action = 'air.quota_pause'`);
