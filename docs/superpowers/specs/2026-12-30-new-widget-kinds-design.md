@@ -1,6 +1,6 @@
 # Rain and UV, Countdown and World clock widgets
 
-Date: 2026-12-30. Rostom asked for all three, built in PR #69. The details below are the recommended choices, not yet approved by Rostom.
+Date: 2026-12-30. Rostom asked for all three, built in PR #69. The details below are the recommended choices, approved by Rostom the same day.
 
 ## Goal
 

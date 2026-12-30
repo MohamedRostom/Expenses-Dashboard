@@ -268,7 +268,11 @@ test('air quality and top headlines: added, starred to Month, one line each on a
   await expect(links.first()).toHaveAccessibleName(/\(opens in a new tab\)$/);
   await expect(links.first()).toHaveAttribute('target', '_blank');
   await expect(links.first()).toHaveAttribute('href', /^https:\/\/www\.theguardian\.com\//);
-  await expect(headlines.getByRole('img', { name: 'Powered by The Guardian' })).toBeVisible();
+  // The credit stays in view beside the stories, scrolled or not (the Guardian's terms).
+  const credit = headlines.getByRole('img', { name: 'Powered by The Guardian' });
+  await expect(credit).toBeInViewport({ ratio: 1 });
+  await links.last().scrollIntoViewIfNeeded();
+  await expect(credit).toBeInViewport({ ratio: 1 });
 
   for (const name of ['Air quality', 'Top headlines']) {
     await frame(page, name).getByRole('button', { name: 'Show on Month' }).click();

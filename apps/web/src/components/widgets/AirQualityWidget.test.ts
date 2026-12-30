@@ -31,18 +31,23 @@ describe('AirQualityWidget', () => {
     const el = await mount(BASE);
     expect(text(el)).toContain('European AQI 25 · Fair');
     const rows = [...el.querySelectorAll('li')].map(text);
-    expect(rows).toEqual(['PM2.5 3.3 µg/m³', 'PM10 6.2 µg/m³', 'NO₂ 13.8 µg/m³', 'Ozone 66 µg/m³']);
+    expect(rows).toEqual([
+      'PM2.5 3.3 µg/m³',
+      'PM10 6.2 µg/m³',
+      'NO₂ 13.8 µg/m³',
+      'Ozone 66.0 µg/m³',
+    ]);
   });
   it('sets only the figures in the mono face', async () => {
     const el = await mount(BASE);
     const nums = [...el.querySelectorAll('.desk-air-num')].map(text);
-    expect(nums).toEqual(['25', '3.3', '6.2', '13.8', '66']);
+    expect(nums).toEqual(['25', '3.3', '6.2', '13.8', '66.0']);
   });
   it('says "not available" for what is missing, never 0', async () => {
     const el = await mount({ ...BASE, index: null, pm10: null });
     expect(text(el)).toContain('European AQI not available');
     expect([...el.querySelectorAll('li')].map(text)[1]).toBe('PM10 not available');
-    expect([...el.querySelectorAll('.desk-air-num')].map(text)).toEqual(['3.3', '13.8', '66']);
+    expect([...el.querySelectorAll('.desk-air-num')].map(text)).toEqual(['3.3', '13.8', '66.0']);
   });
   it('has a phone line with the index and its word', () => {
     expect(line(BASE)).toBe('AQI 25 Fair');

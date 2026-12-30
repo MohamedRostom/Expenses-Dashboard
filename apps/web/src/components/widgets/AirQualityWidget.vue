@@ -30,7 +30,7 @@ const pollutants = computed(() => [
         <span class="desk-air-name">{{ p.name }}</span
         >{{ ' ' }}
         <span v-if="p.value !== null"
-          ><span class="desk-air-num">{{ p.value }}</span> µg/m³</span
+          ><span class="desk-air-num">{{ p.value.toFixed(1) }}</span> µg/m³</span
         >
         <span v-else>not available</span>
       </li>
@@ -71,6 +71,12 @@ const pollutants = computed(() => [
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
+}
+/* Decimal points and units line up down the column. */
+.desk-air-list .desk-air-num {
+  display: inline-block;
+  min-inline-size: 5ch;
+  text-align: end;
 }
 .desk-air-name {
   color: var(--color-fg-muted);

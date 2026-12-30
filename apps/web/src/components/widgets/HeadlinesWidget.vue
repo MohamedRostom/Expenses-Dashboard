@@ -35,11 +35,17 @@ const stories = computed(() => {
     <PanelFrame v-if="loading" kind="loading" />
 
     <template v-else-if="error">
-      <p v-if="offline" class="desk-headlines-note" role="status">
-        You're offline. Try again when you're back online.
-      </p>
-      <PanelFrame v-else kind="error" v-bind="error" />
-      <Button type="button" variant="secondary" @click="load">Retry</Button>
+      <template v-if="offline">
+        <p class="desk-headlines-note" role="status">
+          You're offline. Try again when you're back online.
+        </p>
+        <Button type="button" variant="secondary" @click="load">Retry</Button>
+      </template>
+      <PanelFrame v-else kind="error" v-bind="error" class="desk-headlines-error">
+        <template #action>
+          <Button type="button" variant="secondary" @click="load">Retry</Button>
+        </template>
+      </PanelFrame>
     </template>
 
     <template v-else-if="topics.length === 0">
@@ -56,23 +62,29 @@ const stories = computed(() => {
       <p v-else-if="news?.cause" class="desk-headlines-note" role="status">
         {{ STALE_COPY[news.cause] }}
       </p>
-      <ol class="desk-headlines-list">
-        <li v-for="{ story, topic } in stories" :key="story.url">
-          <a :href="story.url" target="_blank" rel="noopener noreferrer" class="desk-headlines-link"
-            >{{ story.headline }}<span class="desk-sr-only"> (opens in a new tab)</span></a
-          >
-          <p class="desk-headlines-meta">
-            {{ label(topic) }} · <template v-if="story.byline">{{ story.byline }} · </template
-            ><time
-              :datetime="story.publishedAt"
-              :title="formatDateTime(story.publishedAt)"
-              class="desk-headlines-age"
-              >{{ formatAge(story.publishedAt, now) }}</time
+      <div class="desk-headlines-board">
+        <ol class="desk-headlines-list">
+          <li v-for="{ story, topic } in stories" :key="story.url">
+            <a
+              :href="story.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="desk-headlines-link"
+              >{{ story.headline }}<span class="desk-sr-only"> (opens in a new tab)</span></a
             >
-          </p>
-        </li>
-      </ol>
-      <GuardianCredit />
+            <p class="desk-headlines-meta">
+              {{ label(topic) }} · <template v-if="story.byline">{{ story.byline }} · </template
+              ><time
+                :datetime="story.publishedAt"
+                :title="formatDateTime(story.publishedAt)"
+                class="desk-headlines-age"
+                >{{ formatAge(story.publishedAt, now) }}</time
+              >
+            </p>
+          </li>
+        </ol>
+        <GuardianCredit />
+      </div>
     </template>
   </div>
 </template>
@@ -93,8 +105,24 @@ const stories = computed(() => {
   font-weight: 600;
   color: var(--color-warn);
 }
-.desk-headlines-list {
+.desk-headlines-board {
   align-self: stretch;
+}
+/* The tile is two columns wide here (WidgetFrame) and scrolls: the credit stays beside the stories,
+ * as the Guardian's terms ask. */
+@media (min-width: 768px) {
+  .desk-headlines-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 8.75rem;
+    column-gap: var(--space-4);
+    align-items: start;
+  }
+  .desk-headlines-board > :last-child {
+    position: sticky;
+    inset-block-start: 0;
+  }
+}
+.desk-headlines-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -113,6 +141,15 @@ const stories = computed(() => {
   font-weight: 600;
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+/* One line or three, a headline keeps the same distance to the rule above and its byline below. */
+.desk-headlines-list .desk-headlines-link {
+  box-sizing: border-box;
+  align-items: flex-end;
+  padding-block: var(--space-2) var(--space-1);
+}
+.desk-headlines-error {
+  align-self: stretch;
 }
 .desk-headlines > .desk-headlines-link,
 .desk-headlines-link:hover {

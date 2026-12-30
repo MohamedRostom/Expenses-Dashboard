@@ -460,6 +460,8 @@ async function onDragEnd() {
         />
       </WidgetFrame>
     </div>
+    <!-- Without panels the strip is the whole Today page: it must not start blank. -->
+    <PanelFrame v-else-if="page === 'today' && !loaded" kind="loading" />
 
     <p class="desk-sr-only" aria-live="polite" data-testid="widget-live">{{ announcement }}</p>
 

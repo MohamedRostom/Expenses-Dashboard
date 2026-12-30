@@ -180,6 +180,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
     :class="{
       'desk-widget-frame--compact': compact,
       'desk-widget-frame--stocks': w.kind === 'stocks',
+      'desk-widget-frame--wide': w.kind === 'headlines',
     }"
     data-testid="widget-frame"
     :data-state="w.state"
@@ -362,6 +363,12 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
 @media (min-width: 1024px) {
   .desk-widget-frame--stocks {
     grid-column: 1 / -1;
+  }
+}
+/* Top headlines: whole headlines with the Guardian's credit beside them need two columns. */
+@media (min-width: 768px) {
+  .desk-widget-frame--wide {
+    grid-column: span 2;
   }
 }
 /* Phones: the frame grows to its content; the page scrolls, never the widget. */

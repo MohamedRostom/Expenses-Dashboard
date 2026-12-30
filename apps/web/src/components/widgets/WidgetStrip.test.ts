@@ -101,6 +101,27 @@ describe('WidgetStrip', () => {
     app.unmount();
   });
 
+  it.each([
+    ['today', true],
+    ['month', false],
+  ] as const)(
+    'while the first list is on its way, %s shows a skeleton: %s',
+    async (page, shown) => {
+      const WidgetStrip = (await import('./WidgetStrip.vue')).default;
+      const api = await import('../../api/widgets.js');
+      vi.mocked(api.getWidgets).mockReturnValueOnce(new Promise(() => {}));
+      const pinia = createPinia();
+      setActivePinia(pinia);
+      const el = document.createElement('div');
+      document.body.appendChild(el);
+      const app = createApp(WidgetStrip, { page }).use(pinia);
+      app.mount(el);
+      await nextTick();
+      expect(el.querySelector('.desk-skeleton') !== null).toBe(shown);
+      app.unmount();
+    },
+  );
+
   it('uses the warmed requests instead of fetching again', async () => {
     const api = await import('../../api/widgets.js');
     vi.mocked(api.getWidgets).mockResolvedValue({
