@@ -135,6 +135,7 @@ describe('countdown settings', () => {
     expect(dates(item)).toEqual([]);
     expect(dates({ name: 'x', date: '1900-01-01' }, { name: 'x', date: '2199-12-31' })).toEqual([]);
     expect(dates({ name: 'y'.repeat(40), date: '2028-02-29' })).toEqual([]);
+    expect(dates({ name: 'Party \u{1F389}', date: '2028-02-29' })).toEqual([]);
     expect(settingsDescriptor('countdown')).toEqual({
       fields: [{ name: 'dates', type: 'countdown-dates', min: 1, max: 6 }],
       requiresPlace: false,
@@ -154,6 +155,7 @@ describe('countdown settings', () => {
     ['an empty name', { ...item, name: '   ' }, 'dates.0.name'],
     ['a long name', { ...item, name: 'y'.repeat(41) }, 'dates.0.name'],
     ['a control character', { ...item, name: 'a\u0007b' }, 'dates.0.name'],
+    ['a lone surrogate', { ...item, name: 'a\uD800b' }, 'dates.0.name'],
     ['a numeric name', { ...item, name: 3 }, 'dates.0.name'],
     ['an impossible date', { ...item, date: '2027-02-29' }, 'dates.0.date'],
     ['a loose date', { ...item, date: '2027-2-1' }, 'dates.0.date'],

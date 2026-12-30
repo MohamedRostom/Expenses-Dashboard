@@ -116,7 +116,7 @@ function listIssues(list: (typeof LISTS)[keyof typeof LISTS], items: unknown): S
     }
     const name = typeof item.name === 'string' ? item.name.trim() : '';
     const length = [...name].length;
-    if (length < 1 || length > nameMax || /\p{Cc}/u.test(name)) {
+    if (length < 1 || length > nameMax || /[\p{Cc}\p{Cs}]/u.test(name)) {
       issues.push({ path: `${path}.name`, message: `must be 1 to ${nameMax} characters` });
     }
     if (!list.valid(item[other])) {
