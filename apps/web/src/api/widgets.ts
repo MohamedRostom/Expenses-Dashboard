@@ -9,8 +9,10 @@ import type {
 } from '@desk/contracts';
 import { apiFetch } from './client.js';
 
-export const getWidgets = (page: WidgetPageT) =>
-  apiFetch<WidgetsResponseT>(`/widgets?page=${page}`);
+/** `fresh`: a read that follows a write must not be answered from the offline cache after the
+ * NetworkFirst timeout. The extra key misses its pattern (pwa/widgetsCache.ts). */
+export const getWidgets = (page: WidgetPageT, opts?: { fresh: boolean }) =>
+  apiFetch<WidgetsResponseT>(`/widgets?page=${page}${opts?.fresh ? '&fresh=1' : ''}`);
 
 export const getWidgetTypes = () => apiFetch<WidgetTypesResponseT>('/widgets/types');
 

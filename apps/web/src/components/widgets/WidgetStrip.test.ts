@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createApp, nextTick } from 'vue';
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Toast, useToast } from '@desk/ui';
-import type { HiddenWidgetT, WidgetT, WidgetTypeT } from '@desk/contracts';
+import type { WidgetsResponseT, HiddenWidgetT, WidgetT, WidgetTypeT } from '@desk/contracts';
 
 vi.mock('../../api/widgets.js', () => ({
   getWidgets: vi.fn(),
@@ -722,5 +722,26 @@ describe('WidgetStrip: Month and Today', () => {
     addButton(el).click();
     await flush();
     expect(dialog()!.querySelector('[aria-label="Show on Month: Weather, Paris"]')).not.toBeNull();
+  });
+});
+
+describe('WidgetStrip: left before the first load answered', () => {
+  it('starts no poller', async () => {
+    const api = await import('../../api/widgets.js');
+    let answer!: (v: WidgetsResponseT) => void;
+    vi.mocked(api.getWidgets).mockReturnValue(new Promise((r) => (answer = r)));
+    vi.mocked(api.getWidgetTypes).mockResolvedValue({ types: [] });
+    const { default: WidgetStrip } = await import('./WidgetStrip.vue');
+    const { useWidgetsStore } = await import('../../stores/widgets.js');
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const start = vi.spyOn(useWidgetsStore(), 'start');
+    const el = document.createElement('div');
+    const app = createApp(WidgetStrip, { page: 'month' }).use(pinia);
+    app.mount(el);
+    app.unmount();
+    answer({ widgets: [], limit: 8, temperatureUnit: 'C' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(start).not.toHaveBeenCalled();
   });
 });

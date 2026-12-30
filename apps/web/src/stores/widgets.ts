@@ -35,14 +35,24 @@ interface Poll {
   users: number;
 }
 const polls = new WeakMap<object, Poll>();
+/** What makes an answer out of date. `visit`: open() changed page, so earlier writes and rollbacks
+ * no longer apply. `load`: only the newest load() may finish. `writes`: a reorder or unstar saved,
+ * so a load started before it holds the old list. */
+const marks = new WeakMap<object, { visit: number; load: number; writes: number }>();
+function marksOf(store: object) {
+  const key = toRaw(store);
+  let m = marks.get(key);
+  if (!m) marks.set(key, (m = { visit: 0, load: 0, writes: 0 }));
+  return m;
+}
 /** Requests started early by warm() (the month view), handed to the strip once by takeWarm().
  * open() drops them on a page change, so they are always the current page's. */
 const warmed = new WeakMap<object, { load: Promise<void>; types: Promise<WidgetTypeT[]> }>();
 
 export const useWidgetsStore = defineStore('widgets', {
   state: () => ({
-    /** Which page's list this is. A write answered after it changed leaves the state alone;
-     * reads go through $state, which also works on the raw store (see warm()). */
+    /** Which page's list this is; reads go through $state, which also works on the raw store
+     * (see warm()). */
     page: 'month' as WidgetPageT,
     widgets: [] as WidgetT[],
     /** Month only: unstarred widgets, for its Add sheet. */
@@ -65,6 +75,9 @@ export const useWidgetsStore = defineStore('widgets', {
     /** Switch to a page's list; the same page keeps what is there. */
     open(page: WidgetPageT) {
       if (this.$state.page === page) return;
+      const m = marksOf(this);
+      m.visit++;
+      m.load++;
       this.page = page;
       this.widgets = [];
       this.hidden = [];
@@ -81,23 +94,29 @@ export const useWidgetsStore = defineStore('widgets', {
       this.temperatureUnit = res.temperatureUnit;
     },
 
-    async load() {
+    /** `fresh` after a write: see getWidgets(). */
+    async load(fresh = false) {
       const page = this.$state.page;
+      const m = marksOf(this);
+      const seq = ++m.load;
+      const writes = m.writes;
+      const current = () => seq === m.load && writes === m.writes;
       this.loading = true;
       this.error = null;
       try {
-        const res = await getWidgets(page);
-        if (this.$state.page !== page) return;
+        const res = await (fresh ? getWidgets(page, { fresh }) : getWidgets(page));
+        if (!current()) return;
         this.apply(res);
         this.networkFailed = false;
       } catch (err) {
-        if (this.$state.page === page) {
+        if (current()) {
           this.networkFailed = err instanceof TypeError;
           this.error = toPanelErrorKind(err);
         }
         throw err;
       } finally {
-        if (this.$state.page === page) this.loading = false;
+        // Not current(): a load outdated by a write still has to stop the spinner.
+        if (seq === m.load) this.loading = false;
       }
     },
 
@@ -135,9 +154,11 @@ export const useWidgetsStore = defineStore('widgets', {
 
     /** Added on Month is starred; added on Today is not. */
     async add(body: WidgetCreateT) {
-      const page = this.$state.page;
-      const { widget } = await createWidget({ ...body, starred: page === 'month' });
-      if (this.$state.page === page) this.widgets.push(widget);
+      const m = marksOf(this);
+      const visit = m.visit;
+      const starred = this.$state.page === 'month';
+      const { widget } = await createWidget({ ...body, starred });
+      if (m.visit === visit) this.widgets.push(widget);
       return widget;
     },
 
@@ -150,22 +171,27 @@ export const useWidgetsStore = defineStore('widgets', {
     /** Optimistic: the new order shows at once; a failed save puts the old one back and rethrows. */
     async reorder(ids: string[]) {
       const page = this.$state.page;
+      const m = marksOf(this);
+      const visit = m.visit;
       const previous = this.widgets;
       const byId = new Map(previous.map((w) => [w.id, w]));
       this.widgets = ids.flatMap((id) => byId.get(id) ?? []);
       try {
         const res = await putWidgetsOrder(ids, page);
-        if (this.$state.page === page) this.apply(res);
+        if (m.visit !== visit) return;
+        m.writes++;
+        this.apply(res);
       } catch (err) {
-        if (this.$state.page === page) this.widgets = previous;
+        if (m.visit === visit) this.widgets = previous;
         throw err;
       }
     },
 
     async patch(id: string, body: WidgetPatchT) {
-      const page = this.$state.page;
+      const m = marksOf(this);
+      const visit = m.visit;
       const { widget } = await patchWidget(id, body);
-      if (this.$state.page === page) {
+      if (m.visit === visit) {
         this.widgets = this.widgets.map((w) => (w.id === id ? widget : w));
       }
       return widget;
@@ -177,13 +203,14 @@ export const useWidgetsStore = defineStore('widgets', {
 
     /** Optimistic: the star flips at once and flips back if the save fails. */
     async star(id: string, on: boolean) {
-      const page = this.$state.page;
+      const m = marksOf(this);
+      const visit = m.visit;
       const before = this.widgets.find((w) => w.id === id)?.starred ?? !on;
       this.setStarred(id, on);
       try {
         await this.patch(id, { starred: on });
       } catch (err) {
-        if (this.$state.page === page) this.setStarred(id, before);
+        if (m.visit === visit) this.setStarred(id, before);
         throw err;
       }
     },
@@ -191,7 +218,8 @@ export const useWidgetsStore = defineStore('widgets', {
     /** Month's Remove: the widget leaves Month but is kept. Resolves to an undo that puts it back
      * where it was. */
     async unstar(id: string): Promise<() => Promise<void>> {
-      const page = this.$state.page;
+      const m = marksOf(this);
+      const visit = m.visit;
       const previous = this.widgets;
       const index = previous.findIndex((w) => w.id === id);
       const gone = previous[index];
@@ -199,10 +227,13 @@ export const useWidgetsStore = defineStore('widgets', {
       try {
         await patchWidget(id, { starred: false });
       } catch (err) {
-        if (this.$state.page === page) this.widgets = previous;
+        if (m.visit === visit) this.widgets = previous;
         throw err;
       }
-      if (gone && this.$state.page === page) {
+      if (gone && m.visit === visit) {
+        m.writes++;
+        // A load may have answered during the save and put the widget back.
+        this.widgets = this.widgets.filter((w) => w.id !== id);
         const place = gone.place?.name;
         this.hidden = [...this.hidden, { id, kind: gone.kind, ...(place && { place }) }];
       }
@@ -210,24 +241,32 @@ export const useWidgetsStore = defineStore('widgets', {
       return async () => {
         await patchWidget(id, { starred: true });
         if (this.$state.page === 'today') this.setStarred(id, true);
-        // Re-read: ids saved before the removal may be stale, and the API wants the exact set.
-        const res = await getWidgets('month');
-        const ids = res.widgets.map((w) => w.id).filter((other) => other !== id);
-        ids.splice(Math.max(0, Math.min(index, ids.length)), 0, id);
-        if (this.$state.page !== 'month') {
-          await putWidgetsOrder(ids, 'month');
-          return;
+        try {
+          // Re-read: ids saved before the removal may be stale, and the API wants the exact set.
+          const res = await getWidgets('month', { fresh: true });
+          const ids = res.widgets.map((w) => w.id).filter((other) => other !== id);
+          ids.splice(Math.max(0, Math.min(index, ids.length)), 0, id);
+          if (this.$state.page !== 'month') {
+            await putWidgetsOrder(ids, 'month');
+            return;
+          }
+          this.apply(res);
+          await this.reorder(ids);
+        } catch (err) {
+          // Already starred on the server: show it, whatever its place.
+          await this.load(true).catch(() => {});
+          throw err;
         }
-        this.apply(res);
-        await this.reorder(ids);
       };
     },
 
     /** From Month's Add sheet: star an unstarred widget, then reload for its figures. */
     async showHidden(id: string) {
       await patchWidget(id, { starred: true });
-      if (this.$state.page === 'month') await this.load();
-      else this.setStarred(id, true);
+      if (this.$state.page !== 'month') return this.setStarred(id, true);
+      this.hidden = this.hidden.filter((h) => h.id !== id);
+      // Starred already, so a failed reload is not a failed action; `error` shows it.
+      await this.load(true).catch(() => {});
     },
 
     /** Optimistic: the unit switches at once and switches back if the save fails. */
@@ -244,13 +283,14 @@ export const useWidgetsStore = defineStore('widgets', {
 
     /** Optimistic: the widget goes at once and returns to its place if the delete fails. */
     async remove(id: string) {
-      const page = this.$state.page;
+      const m = marksOf(this);
+      const visit = m.visit;
       const previous = this.widgets;
       this.widgets = previous.filter((w) => w.id !== id);
       try {
         await deleteWidget(id);
       } catch (err) {
-        if (this.$state.page === page) this.widgets = previous;
+        if (m.visit === visit) this.widgets = previous;
         throw err;
       }
     },
@@ -281,7 +321,7 @@ export const useWidgetsStore = defineStore('widgets', {
       } catch (err) {
         if (!(err instanceof ApiError && err.code === 'rate_limited')) throw err;
       } finally {
-        await this.load();
+        await this.load(true);
       }
     },
 
@@ -302,14 +342,14 @@ export const useWidgetsStore = defineStore('widgets', {
         // Not silent: load() records its failure in `error` (the strip shows it) before rethrowing;
         // a failed refresh is best-effort and the load that follows shows what the server has.
         void this.refreshIfStale(new Date())
-          .catch(() => {})
-          .then(() => this.load())
+          .catch(() => false)
+          .then((posted) => this.load(posted))
           .catch(() => {});
       };
       document.addEventListener('visibilitychange', poll.onVisibility);
       // R7: refresh on open too, not only when a hidden tab returns.
       void this.refreshIfStale(new Date())
-        .then((posted) => (posted ? this.load() : undefined))
+        .then((posted) => (posted ? this.load(true) : undefined))
         .catch(() => {});
     },
 

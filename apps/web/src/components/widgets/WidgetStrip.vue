@@ -100,6 +100,8 @@ onMounted(async () => {
   } catch {
     // store.error carries the kind of failure; a failed strip stays quiet, the month view is intact.
   }
+  // Left meanwhile: onUnmounted has run, so nothing started here would ever be stopped.
+  if (unmounted) return;
   loaded.value = true;
   window.addEventListener('online', bump);
   window.addEventListener('offline', bump);
