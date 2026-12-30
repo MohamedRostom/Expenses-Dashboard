@@ -1,13 +1,16 @@
 import { defineStore } from 'pinia';
 import { toRaw } from 'vue';
 import type {
+  HiddenWidgetT,
   TemperatureUnitT,
   WidgetCreateT,
+  WidgetPageT,
   WidgetPatchT,
+  WidgetsResponseT,
   WidgetT,
   WidgetTypeT,
 } from '@desk/contracts';
-import { WIDGET_LIMIT } from '@desk/core';
+import { MONTH_WIDGET_LIMIT } from '@desk/core';
 import {
   createWidget,
   deleteWidget,
@@ -32,13 +35,19 @@ interface Poll {
   users: number;
 }
 const polls = new WeakMap<object, Poll>();
-/** Requests started early by warm() (the month view), handed to the strip once by takeWarm(). */
+/** Requests started early by warm() (the month view), handed to the strip once by takeWarm().
+ * open() drops them on a page change, so they are always the current page's. */
 const warmed = new WeakMap<object, { load: Promise<void>; types: Promise<WidgetTypeT[]> }>();
 
 export const useWidgetsStore = defineStore('widgets', {
   state: () => ({
+    /** Which page's list this is. A write answered after it changed leaves the state alone;
+     * reads go through $state, which also works on the raw store (see warm()). */
+    page: 'month' as WidgetPageT,
     widgets: [] as WidgetT[],
-    limit: WIDGET_LIMIT,
+    /** Month only: unstarred widgets, for its Add sheet. */
+    hidden: [] as HiddenWidgetT[],
+    limit: MONTH_WIDGET_LIMIT,
     temperatureUnit: 'C' as TemperatureUnitT,
     loading: false,
     error: null as PanelErrorKind | null,
@@ -53,21 +62,42 @@ export const useWidgetsStore = defineStore('widgets', {
       return (typeof navigator !== 'undefined' && navigator.onLine === false) || this.networkFailed;
     },
 
+    /** Switch to a page's list; the same page keeps what is there. */
+    open(page: WidgetPageT) {
+      if (this.$state.page === page) return;
+      this.page = page;
+      this.widgets = [];
+      this.hidden = [];
+      this.limit = MONTH_WIDGET_LIMIT;
+      this.error = null;
+      this.loading = false;
+      warmed.delete(toRaw(this));
+    },
+
+    apply(res: WidgetsResponseT) {
+      this.widgets = res.widgets;
+      this.hidden = res.hidden ?? [];
+      this.limit = res.limit;
+      this.temperatureUnit = res.temperatureUnit;
+    },
+
     async load() {
+      const page = this.$state.page;
       this.loading = true;
       this.error = null;
       try {
-        const res = await getWidgets();
-        this.widgets = res.widgets;
-        this.limit = res.limit;
-        this.temperatureUnit = res.temperatureUnit;
+        const res = await getWidgets(page);
+        if (this.$state.page !== page) return;
+        this.apply(res);
         this.networkFailed = false;
       } catch (err) {
-        this.networkFailed = err instanceof TypeError;
-        this.error = toPanelErrorKind(err);
+        if (this.$state.page === page) {
+          this.networkFailed = err instanceof TypeError;
+          this.error = toPanelErrorKind(err);
+        }
         throw err;
       } finally {
-        this.loading = false;
+        if (this.$state.page === page) this.loading = false;
       }
     },
 
@@ -76,7 +106,8 @@ export const useWidgetsStore = defineStore('widgets', {
     },
 
     /** Start GET /widgets and /widgets/types before the strip mounts; once per store. */
-    warm() {
+    warm(page: WidgetPageT) {
+      this.open(page);
       // toRaw: callers reach the store both as Pinia's proxy and as the raw object
       const key = toRaw(this);
       const existing = warmed.get(key);
@@ -91,16 +122,19 @@ export const useWidgetsStore = defineStore('widgets', {
       return entry;
     },
 
-    takeWarm() {
+    takeWarm(page: WidgetPageT) {
+      if (this.$state.page !== page) return undefined;
       const key = toRaw(this);
       const w = warmed.get(key);
       warmed.delete(key);
       return w;
     },
 
+    /** Added on Month is starred; added on Today is not. */
     async add(body: WidgetCreateT) {
-      const { widget } = await createWidget(body);
-      this.widgets.push(widget);
+      const page = this.$state.page;
+      const { widget } = await createWidget({ ...body, starred: page === 'month' });
+      if (this.$state.page === page) this.widgets.push(widget);
       return widget;
     },
 
@@ -112,21 +146,85 @@ export const useWidgetsStore = defineStore('widgets', {
 
     /** Optimistic: the new order shows at once; a failed save puts the old one back and rethrows. */
     async reorder(ids: string[]) {
+      const page = this.$state.page;
       const previous = this.widgets;
       const byId = new Map(previous.map((w) => [w.id, w]));
       this.widgets = ids.flatMap((id) => byId.get(id) ?? []);
       try {
-        this.widgets = (await putWidgetsOrder(ids)).widgets;
+        const res = await putWidgetsOrder(ids, page);
+        if (this.$state.page === page) this.apply(res);
       } catch (err) {
-        this.widgets = previous;
+        if (this.$state.page === page) this.widgets = previous;
         throw err;
       }
     },
 
     async patch(id: string, body: WidgetPatchT) {
+      const page = this.$state.page;
       const { widget } = await patchWidget(id, body);
-      this.widgets = this.widgets.map((w) => (w.id === id ? widget : w));
+      if (this.$state.page === page) {
+        this.widgets = this.widgets.map((w) => (w.id === id ? widget : w));
+      }
       return widget;
+    },
+
+    setStarred(id: string, starred: boolean) {
+      this.widgets = this.widgets.map((w) => (w.id === id ? { ...w, starred } : w));
+    },
+
+    /** Optimistic: the star flips at once and flips back if the save fails. */
+    async star(id: string, on: boolean) {
+      const page = this.$state.page;
+      const before = this.widgets.find((w) => w.id === id)?.starred ?? !on;
+      this.setStarred(id, on);
+      try {
+        await this.patch(id, { starred: on });
+      } catch (err) {
+        if (this.$state.page === page) this.setStarred(id, before);
+        throw err;
+      }
+    },
+
+    /** Month's Remove: the widget leaves Month but is kept. Resolves to an undo that puts it back
+     * where it was. */
+    async unstar(id: string): Promise<() => Promise<void>> {
+      const page = this.$state.page;
+      const previous = this.widgets;
+      const index = previous.findIndex((w) => w.id === id);
+      const gone = previous[index];
+      this.widgets = previous.filter((w) => w.id !== id);
+      try {
+        await patchWidget(id, { starred: false });
+      } catch (err) {
+        if (this.$state.page === page) this.widgets = previous;
+        throw err;
+      }
+      if (gone && this.$state.page === page) {
+        const place = gone.place?.name;
+        this.hidden = [...this.hidden, { id, kind: gone.kind, ...(place && { place }) }];
+      }
+
+      return async () => {
+        await patchWidget(id, { starred: true });
+        if (this.$state.page === 'today') this.setStarred(id, true);
+        // Re-read: ids saved before the removal may be stale, and the API wants the exact set.
+        const res = await getWidgets('month');
+        const ids = res.widgets.map((w) => w.id).filter((other) => other !== id);
+        ids.splice(Math.max(0, Math.min(index, ids.length)), 0, id);
+        if (this.$state.page !== 'month') {
+          await putWidgetsOrder(ids, 'month');
+          return;
+        }
+        this.apply(res);
+        await this.reorder(ids);
+      };
+    },
+
+    /** From Month's Add sheet: star an unstarred widget, then reload for its figures. */
+    async showHidden(id: string) {
+      await patchWidget(id, { starred: true });
+      if (this.$state.page === 'month') await this.load();
+      else this.setStarred(id, true);
     },
 
     /** Optimistic: the unit switches at once and switches back if the save fails. */
@@ -143,12 +241,13 @@ export const useWidgetsStore = defineStore('widgets', {
 
     /** Optimistic: the widget goes at once and returns to its place if the delete fails. */
     async remove(id: string) {
+      const page = this.$state.page;
       const previous = this.widgets;
       this.widgets = previous.filter((w) => w.id !== id);
       try {
         await deleteWidget(id);
       } catch (err) {
-        this.widgets = previous;
+        if (this.$state.page === page) this.widgets = previous;
         throw err;
       }
     },

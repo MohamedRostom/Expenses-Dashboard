@@ -6,7 +6,10 @@ import { useTodayStore } from '../stores/today.js';
 
 vi.mock('../components/widgets/WidgetStrip.vue', () => ({
   __esModule: true,
-  default: () => h('div', { class: 'strip' }),
+  default: Object.assign(
+    (props: { page: string }) => h('div', { class: 'strip', 'data-page': props.page }),
+    { props: ['page'] },
+  ),
 }));
 vi.mock('../components/today/CalendarPanel.vue', () => ({
   default: () => h('div', { class: 'cal' }),
@@ -51,6 +54,7 @@ describe('TodayView widget strip (T063)', () => {
     await nextTick();
     const strip = m.el.querySelector('.strip');
     expect(strip).not.toBeNull();
+    expect(strip!.getAttribute('data-page')).toBe('today');
     const panels = m.el.querySelector('.panels')!;
     expect(panels.compareDocumentPosition(strip!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

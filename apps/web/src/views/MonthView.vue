@@ -177,7 +177,7 @@ onMounted(() => {
   loadCategoryNames();
   void loadNotionStatus();
   // The strip still mounts after the month renders (R7); its chunk and data start now.
-  const warmed = useWidgetsStore().warm();
+  const warmed = useWidgetsStore().warm('month');
   // A failed prefetch is forgotten so the strip's own load retries it.
   const chunk = loadStrip().catch(() => (stripChunk = undefined));
   stripReady = Promise.allSettled([warmed.load, chunk]);
@@ -549,7 +549,7 @@ const entryColumns: BoardColumn[] = [
     </Teleport>
     <!-- Mounts once the first month load settles, also when that load failed (e.g. offline), so
          cached widget figures show (spec edge case "app is offline"). -->
-    <WidgetStrip v-if="settled" />
+    <WidgetStrip v-if="settled" page="month" />
 
     <Skeleton v-if="store.loading || !settled" height="12rem" />
     <!-- A pending/rejected queue is IndexedDB-backed, independent of the failed network summary

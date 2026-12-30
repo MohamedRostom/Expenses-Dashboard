@@ -120,7 +120,7 @@ describe('Widgets store', () => {
       response([widget({ id: 'c' }), widget({ id: 'a' }), widget({ id: 'b' })]),
     );
     await store.reorder(['c', 'a', 'b']);
-    expect(api.putWidgetsOrder).toHaveBeenCalledWith(['c', 'a', 'b']);
+    expect(api.putWidgetsOrder).toHaveBeenCalledWith(['c', 'a', 'b'], 'month');
     expect(store.widgets.map((w) => w.id)).toEqual(['c', 'a', 'b']);
   });
 
@@ -167,7 +167,11 @@ describe('Widgets store', () => {
       widget: widget({ id: 'a2', kind: 'currency', position: 1 }),
     });
     await store.duplicate('a');
-    expect(api.createWidget).toHaveBeenCalledWith({ kind: 'currency', duplicateOf: 'a' });
+    expect(api.createWidget).toHaveBeenCalledWith({
+      kind: 'currency',
+      duplicateOf: 'a',
+      starred: true,
+    });
     expect(store.widgets.map((w) => w.id)).toEqual(['a', 'a2']);
   });
 
@@ -319,23 +323,23 @@ describe('Widgets store', () => {
       const { api, store } = await setup();
       vi.mocked(api.getWidgets).mockResolvedValue(response([widget()]));
       vi.mocked(api.getWidgetTypes).mockResolvedValue({ types: [] });
-      store.warm();
-      store.warm();
-      const warm = store.takeWarm();
+      store.warm('month');
+      store.warm('month');
+      const warm = store.takeWarm('month');
       expect(warm).toBeDefined();
       await Promise.all([warm!.load, warm!.types]);
       expect(api.getWidgets).toHaveBeenCalledOnce();
       expect(api.getWidgetTypes).toHaveBeenCalledOnce();
       expect(store.widgets).toHaveLength(1);
-      expect(store.takeWarm()).toBeUndefined();
+      expect(store.takeWarm('month')).toBeUndefined();
     });
 
     it('takeWarm() finds what warm() started when one caller has the raw store (seen in e2e)', async () => {
       const { api, store } = await setup();
       vi.mocked(api.getWidgets).mockResolvedValue(response([widget()]));
       vi.mocked(api.getWidgetTypes).mockResolvedValue({ types: [] });
-      toRaw(store).warm();
-      const warm = store.takeWarm();
+      toRaw(store).warm('month');
+      const warm = store.takeWarm('month');
       expect(warm).toBeDefined();
       await Promise.all([warm!.load, warm!.types]);
       expect(api.getWidgets).toHaveBeenCalledOnce();
@@ -467,6 +471,269 @@ describe('Widgets store', () => {
       await vi.advanceTimersByTimeAsync(POLL);
       expect(api.getWidgets).toHaveBeenCalledTimes(1);
       store.stop();
+    });
+  });
+
+  describe('pages', () => {
+    const three = () => [widget({ id: 'a' }), widget({ id: 'b' }), widget({ id: 'c' })];
+    const ids = (list: { id: string }[]) => list.map((w) => w.id);
+    const fail = new ApiError('internal', 'x', 500);
+    function deferred<T>() {
+      let resolve!: (v: T) => void;
+      let reject!: (e: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+
+    it('open(page) on a different page clears the list; on the same page keeps it', async () => {
+      const { api, store } = await setup();
+      expect(store.page).toBe('month');
+      vi.mocked(api.getWidgets).mockResolvedValue({
+        ...response([widget()]),
+        limit: 3,
+        hidden: [{ id: 'h', kind: 'sunrise' }],
+      });
+      await store.load();
+      expect(api.getWidgets).toHaveBeenCalledWith('month');
+      store.error = 'session_expired';
+      store.open('month');
+      expect(store.widgets).toHaveLength(1);
+      expect(store.hidden).toHaveLength(1);
+      store.open('today');
+      expect(store.page).toBe('today');
+      expect(store.widgets).toEqual([]);
+      expect(store.hidden).toEqual([]);
+      expect(store.error).toBeNull();
+      expect(store.limit).toBe(8);
+    });
+
+    it('a late answer for the page just left is ignored', async () => {
+      const { api, store } = await setup();
+      const month = deferred<WidgetsResponseT>();
+      vi.mocked(api.getWidgets).mockReturnValueOnce(month.promise);
+      const late = store.load();
+      store.open('today');
+      expect(store.loading).toBe(false);
+      vi.mocked(api.getWidgets).mockResolvedValue(response([widget({ id: 't' })]));
+      await store.load();
+      month.resolve(response([widget({ id: 'm' })]));
+      await late;
+      expect(ids(store.widgets)).toEqual(['t']);
+    });
+
+    it('a late failure for the page just left leaves no error behind', async () => {
+      const { api, store } = await setup();
+      const month = deferred<WidgetsResponseT>();
+      vi.mocked(api.getWidgets).mockReturnValueOnce(month.promise);
+      const late = store.load();
+      store.open('today');
+      month.reject(new TypeError('Failed to fetch'));
+      await expect(late).rejects.toThrow();
+      expect(store.error).toBeNull();
+      expect(store.isOffline()).toBe(false);
+    });
+
+    it("takeWarm('today') returns nothing after warm('month')", async () => {
+      const { api, store } = await setup();
+      vi.mocked(api.getWidgets).mockResolvedValue(response([]));
+      vi.mocked(api.getWidgetTypes).mockResolvedValue({ types: [] });
+      store.warm('month');
+      expect(store.takeWarm('today')).toBeUndefined();
+    });
+
+    it('warm() starts again after another page was open, even if never taken', async () => {
+      const { api, store } = await setup();
+      vi.mocked(api.getWidgets).mockResolvedValue(response([widget()]));
+      vi.mocked(api.getWidgetTypes).mockResolvedValue({ types: [] });
+      await store.warm('month').load;
+      store.open('today');
+      await store.warm('month').load;
+      expect(api.getWidgets).toHaveBeenCalledTimes(2);
+      expect(store.widgets).toHaveLength(1);
+    });
+
+    it('add and duplicate send starred true on month and false on today', async () => {
+      const { api, store } = await setup();
+      vi.mocked(api.createWidget).mockResolvedValue({ widget: widget({ id: 'n' }) });
+      store.widgets = [widget({ id: 'a', kind: 'weather' })];
+      await store.add({ kind: 'spend_pace' });
+      await store.duplicate('a');
+      store.open('today');
+      store.widgets = [widget({ id: 'a', kind: 'weather' })];
+      await store.add({ kind: 'spend_pace' });
+      await store.duplicate('a');
+      expect(vi.mocked(api.createWidget).mock.calls.map(([b]) => b.starred)).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+    });
+
+    it('a late add or patch for Month does not touch Today', async () => {
+      const { api, store } = await setup();
+      store.widgets = three();
+      const added = deferred<{ widget: WidgetT }>();
+      const patched = deferred<{ widget: WidgetT }>();
+      vi.mocked(api.createWidget).mockReturnValue(added.promise);
+      vi.mocked(api.patchWidget).mockReturnValue(patched.promise);
+      const adding = store.add({ kind: 'spend_pace' });
+      const patching = store.patch('t', { settings: {} });
+      store.open('today');
+      store.widgets = [widget({ id: 't' })];
+      added.resolve({ widget: widget({ id: 'n' }) });
+      patched.resolve({ widget: widget({ id: 't', state: 'stale' }) });
+      await Promise.all([adding, patching]);
+      expect(ids(store.widgets)).toEqual(['t']);
+      expect(store.widgets[0]?.state).toBe('ready');
+    });
+
+    it('a late Month rollback does not overwrite Today', async () => {
+      const { api, store } = await setup();
+      store.widgets = three();
+      const saves = [deferred<never>(), deferred<never>(), deferred<never>(), deferred<never>()];
+      vi.mocked(api.putWidgetsOrder).mockReturnValue(saves[0]!.promise);
+      vi.mocked(api.deleteWidget).mockReturnValue(saves[1]!.promise);
+      vi.mocked(api.patchWidget)
+        .mockReturnValueOnce(saves[2]!.promise)
+        .mockReturnValueOnce(saves[3]!.promise);
+      const writes = [
+        store.reorder(['c', 'b', 'a']),
+        store.remove('a'),
+        store.unstar('b'),
+        store.star('c', false),
+      ];
+      store.open('today');
+      store.widgets = [widget({ id: 'c', starred: true })];
+      saves.forEach((s) => s.reject(fail));
+      for (const w of writes) await expect(w).rejects.toThrow();
+      expect(ids(store.widgets)).toEqual(['c']);
+      expect(store.widgets[0]?.starred).toBe(true);
+    });
+
+    it('a late Month reorder answer does not overwrite Today', async () => {
+      const { api, store } = await setup();
+      store.widgets = three();
+      const saved = deferred<WidgetsResponseT>();
+      vi.mocked(api.putWidgetsOrder).mockReturnValue(saved.promise);
+      const writing = store.reorder(['c', 'b', 'a']);
+      store.open('today');
+      store.widgets = [widget({ id: 't' })];
+      saved.resolve(response(three()));
+      await writing;
+      expect(ids(store.widgets)).toEqual(['t']);
+    });
+
+    it('star on today updates that widget at once and puts it back if the save fails', async () => {
+      const { api, store } = await setup();
+      store.open('today');
+      store.widgets = [widget({ id: 'a', starred: false }), widget({ id: 'b', starred: false })];
+      const save = deferred<never>();
+      vi.mocked(api.patchWidget).mockReturnValue(save.promise);
+      const starring = store.star('b', true);
+      expect(api.patchWidget).toHaveBeenCalledWith('b', { starred: true });
+      expect(store.widgets.map((w) => w.starred)).toEqual([false, true]);
+      save.reject(new ApiError('month_full', 'x', 409));
+      await expect(starring).rejects.toThrow();
+      expect(store.widgets.map((w) => w.starred)).toEqual([false, false]);
+    });
+
+    it('unstar on month removes the widget; undo puts it back at its old index', async () => {
+      const { api, store } = await setup();
+      store.widgets = [
+        widget({ id: 'a' }),
+        widget({ id: 'b', kind: 'weather', place: { name: 'Leeds' } as WidgetT['place'] }),
+        widget({ id: 'c' }),
+      ];
+      vi.mocked(api.patchWidget).mockResolvedValue({ widget: widget({ id: 'b' }) });
+      const undo = await store.unstar('b');
+      expect(api.patchWidget).toHaveBeenCalledWith('b', { starred: false });
+      expect(ids(store.widgets)).toEqual(['a', 'c']);
+      expect(store.hidden).toEqual([{ id: 'b', kind: 'weather', place: 'Leeds' }]);
+
+      vi.mocked(api.getWidgets).mockResolvedValue(
+        response([widget({ id: 'a' }), widget({ id: 'c' }), widget({ id: 'b' })]),
+      );
+      vi.mocked(api.putWidgetsOrder).mockResolvedValue(response(three()));
+      await undo();
+      expect(api.patchWidget).toHaveBeenLastCalledWith('b', { starred: true });
+      expect(api.getWidgets).toHaveBeenCalledWith('month');
+      expect(api.putWidgetsOrder).toHaveBeenCalledWith(['a', 'b', 'c'], 'month');
+      expect(ids(store.widgets)).toEqual(['a', 'b', 'c']);
+      expect(store.hidden).toEqual([]);
+    });
+
+    it('undo orders the ids Month has now, with the old index clamped', async () => {
+      const { api, store } = await setup();
+      store.widgets = three();
+      vi.mocked(api.patchWidget).mockResolvedValue({ widget: widget({ id: 'c' }) });
+      const undo = await store.unstar('c');
+      vi.mocked(api.getWidgets).mockResolvedValue(
+        response([widget({ id: 'c' }), widget({ id: 'd' })]),
+      );
+      vi.mocked(api.putWidgetsOrder).mockResolvedValue(
+        response([widget({ id: 'd' }), widget({ id: 'c' })]),
+      );
+      await undo();
+      expect(api.putWidgetsOrder).toHaveBeenCalledWith(['d', 'c'], 'month');
+    });
+
+    it('undo pressed on Today saves the Month order and only stars the widget there', async () => {
+      const { api, store } = await setup();
+      store.widgets = three();
+      vi.mocked(api.patchWidget).mockResolvedValue({ widget: widget({ id: 'b' }) });
+      const undo = await store.unstar('b');
+      store.open('today');
+      store.widgets = [widget({ id: 'x', starred: true }), widget({ id: 'b', starred: false })];
+      vi.mocked(api.getWidgets).mockResolvedValue(
+        response([widget({ id: 'a' }), widget({ id: 'c' }), widget({ id: 'b' })]),
+      );
+      vi.mocked(api.putWidgetsOrder).mockResolvedValue(response(three()));
+      await undo();
+      expect(api.putWidgetsOrder).toHaveBeenCalledWith(['a', 'b', 'c'], 'month');
+      expect(ids(store.widgets)).toEqual(['x', 'b']);
+      expect(store.widgets[1]?.starred).toBe(true);
+    });
+
+    it('unstar rolls back when the save fails, and a failed undo rejects', async () => {
+      const { api, store } = await setup();
+      store.widgets = three();
+      vi.mocked(api.patchWidget).mockRejectedValueOnce(fail);
+      await expect(store.unstar('b')).rejects.toThrow();
+      expect(ids(store.widgets)).toEqual(['a', 'b', 'c']);
+      expect(store.hidden).toEqual([]);
+
+      vi.mocked(api.patchWidget).mockResolvedValueOnce({ widget: widget({ id: 'b' }) });
+      const undo = await store.unstar('b');
+      vi.mocked(api.patchWidget).mockRejectedValueOnce(fail);
+      await expect(undo()).rejects.toThrow();
+      expect(api.getWidgets).not.toHaveBeenCalled();
+    });
+
+    it('showHidden stars the widget and reloads month', async () => {
+      const { api, store } = await setup();
+      store.hidden = [{ id: 'h', kind: 'sunrise' }];
+      vi.mocked(api.patchWidget).mockResolvedValue({ widget: widget({ id: 'h' }) });
+      vi.mocked(api.getWidgets).mockResolvedValue({
+        ...response([widget({ id: 'h' })]),
+        hidden: [],
+      });
+      await store.showHidden('h');
+      expect(api.patchWidget).toHaveBeenCalledWith('h', { starred: true });
+      expect(api.getWidgets).toHaveBeenCalledWith('month');
+      expect(ids(store.widgets)).toEqual(['h']);
+      expect(store.hidden).toEqual([]);
+    });
+
+    it('reorder sends the current page', async () => {
+      const { api, store } = await setup();
+      store.open('today');
+      vi.mocked(api.putWidgetsOrder).mockResolvedValue(response([]));
+      await store.reorder(['a']);
+      expect(api.putWidgetsOrder).toHaveBeenCalledWith(['a'], 'today');
     });
   });
 

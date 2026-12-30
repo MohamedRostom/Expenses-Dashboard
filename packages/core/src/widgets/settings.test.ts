@@ -4,7 +4,6 @@ import {
   MONTH_WIDGET_LIMIT,
   WIDGET_CAP,
   WIDGET_KINDS,
-  WIDGET_LIMIT,
   isListingId,
   settingsDescriptor,
   validateSettings,
@@ -16,7 +15,6 @@ const cur = (currencies: unknown, c = ctx) => validateSettings('currency', { cur
 
 describe('constants', () => {
   it('has the limits and kinds', () => {
-    expect(WIDGET_LIMIT).toBe(8);
     expect(CURRENCY_CAP).toBe(6);
     expect(MONTH_WIDGET_LIMIT).toBe(8);
     expect(WIDGET_CAP).toBe(50);

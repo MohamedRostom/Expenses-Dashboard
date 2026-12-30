@@ -8,7 +8,6 @@ export const WIDGET_KINDS = [
   'stocks',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
-export const WIDGET_LIMIT = 8;
 export const MONTH_WIDGET_LIMIT = 8;
 export const WIDGET_CAP = 50;
 export const CURRENCY_CAP = 6;

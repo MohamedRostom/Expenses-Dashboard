@@ -61,7 +61,6 @@ export {
 } from './panels/merge.js';
 export {
   WIDGET_KINDS,
-  WIDGET_LIMIT,
   MONTH_WIDGET_LIMIT,
   WIDGET_CAP,
   CURRENCY_CAP,

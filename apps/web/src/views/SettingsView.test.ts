@@ -479,3 +479,35 @@ describe('SettingsView email-change confirmation link', () => {
     expect(calls).not.toContain('/me/email/confirm');
   });
 });
+
+describe('SettingsView widget places (Today list)', () => {
+  it('opens the Today page before loading, so unstarred widgets count too', async () => {
+    const api = await import('../api/widgets.js');
+    const { useWidgetsStore } = await import('../stores/widgets.js');
+    const { default: SettingsView } = await import('./SettingsView.vue');
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: SettingsView }],
+    });
+    await router.push('/');
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useWidgetsStore().widgets = [widget('m', 'weather', place('Leeds', 53.8))];
+    vi.mocked(api.getWidgets).mockClear();
+    vi.mocked(api.getWidgets).mockResolvedValue({
+      widgets: [{ ...widget('u', 'weather', place('York', 53.9)), starred: false }],
+      limit: 50,
+      temperatureUnit: 'C',
+    });
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    createApp(SettingsView).use(pinia).use(router).mount(el);
+    await new Promise((r) => setTimeout(r, 0));
+    await nextTick();
+
+    expect(api.getWidgets).toHaveBeenCalledWith('today');
+    expect(
+      [...el.querySelectorAll('[data-testid="widget-place"]')].map((n) => n.textContent?.trim()),
+    ).toEqual(['York']);
+  });
+});

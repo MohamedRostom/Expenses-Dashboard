@@ -248,6 +248,8 @@ onMounted(() => {
   // Sessions load after the confirm settles: confirming signs out the other sessions.
   if (typeof token === 'string' && token) void confirmEmail(token).then(loadSessions);
   else void loadSessions();
+  // Today lists every widget, so the places of unstarred ones show too.
+  widgetsStore.open('today');
   widgetsStore.load().catch(() => {});
 });
 onBeforeUnmount(() => {

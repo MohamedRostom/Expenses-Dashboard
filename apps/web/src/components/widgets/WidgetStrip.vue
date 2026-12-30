@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Button, useToast, PanelFrame } from '@desk/ui';
-import type { WidgetCreateT, WidgetTypeT } from '@desk/contracts';
+import type { WidgetCreateT, WidgetPageT, WidgetTypeT } from '@desk/contracts';
 import { ApiError } from '../../api/client.js';
 import { useWidgetsStore } from '../../stores/widgets.js';
 import CurrencyWidget from './CurrencyWidget.vue';
@@ -19,7 +19,10 @@ import WidgetFrame from './WidgetFrame.vue';
 import AddWidgetSheet from './AddWidgetSheet.vue';
 import WidgetSettingsSheet from './WidgetSettingsSheet.vue';
 
+const props = defineProps<{ page: WidgetPageT }>();
 const store = useWidgetsStore();
+// In setup, not onMounted: the first render never shows the other page's list.
+store.open(props.page);
 const toast = useToast();
 const catalogue = ref<WidgetTypeT[]>([]);
 const typesError = ref<PanelErrorKind | null>(null);
@@ -83,7 +86,7 @@ async function refresh() {
 onMounted(async () => {
   // The catalogue is independent of the widget list; fetch both at once.
   // The month view may have started both requests already (store.warm()); reuse them.
-  const warm = store.takeWarm();
+  const warm = store.takeWarm(props.page);
   const types = (warm?.types ?? store.types()).catch((err) => {
     typesError.value = toPanelErrorKind(err);
     return [];

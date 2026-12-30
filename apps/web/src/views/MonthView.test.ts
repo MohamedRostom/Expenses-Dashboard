@@ -6,7 +6,11 @@ import MonthView from './MonthView.vue';
 
 vi.mock('../components/widgets/WidgetStrip.vue', () => ({
   __esModule: true,
-  default: () => h('div', { 'data-testid': 'widget-strip-mount' }),
+  default: Object.assign(
+    (props: { page: string }) =>
+      h('div', { 'data-testid': 'widget-strip-mount', 'data-page': props.page }),
+    { props: ['page'] },
+  ),
 }));
 vi.mock('../components/ForecastTile.vue', () => ({ __esModule: true, default: () => h('div') }));
 vi.mock('../offline/queue.js', () => ({
@@ -71,7 +75,7 @@ vi.mock('../api/client.js', () => ({
           ],
         },
       };
-    if (path === '/widgets') return { widgets: [], limit: 8, temperatureUnit: 'C' };
+    if (path === '/widgets?page=month') return { widgets: [], limit: 8, temperatureUnit: 'C' };
     if (path === '/widgets/types') return { types: [] };
     if (path === '/categories')
       return {
@@ -433,7 +437,7 @@ describe('MonthView category rows (T032)', () => {
     vi.mocked(apiFetch).mockClear();
     await mount();
     const paths = vi.mocked(apiFetch).mock.calls.map((c) => c[0]);
-    expect(paths.filter((p) => p === '/widgets')).toHaveLength(1);
+    expect(paths.filter((p) => p === '/widgets?page=month')).toHaveLength(1);
     expect(paths.filter((p) => p === '/widgets/types')).toHaveLength(1);
   });
 
@@ -442,6 +446,7 @@ describe('MonthView category rows (T032)', () => {
     const hello = el.querySelector('.desk-month-view-hello')!;
     const strip = el.querySelector('[data-testid="widget-strip-mount"]')!;
     const bento = el.querySelector('.desk-month-view-bento')!;
+    expect(strip.getAttribute('data-page')).toBe('month');
     expect(hello.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(strip.compareDocumentPosition(bento) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -1059,7 +1064,7 @@ describe('MonthView holds the bento for the widget strip on first load only (spe
     const mocked = vi.mocked(apiFetch);
     const impl = mocked.getMockImplementation()!;
     mocked.mockImplementation(async (path: string, init?: RequestInit) =>
-      path === '/widgets' ? widgets() : impl(path, init),
+      path === '/widgets?page=month' ? widgets() : impl(path, init),
     );
     restore = () => mocked.mockImplementation(impl);
     vi.useFakeTimers();

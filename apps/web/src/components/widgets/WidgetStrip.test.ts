@@ -43,7 +43,7 @@ async function mount(widgets: WidgetT[], types: WidgetTypeT[] = [], typesError?:
   setActivePinia(pinia);
   const el = document.createElement('div');
   document.body.appendChild(el);
-  const app = createApp(WidgetStrip).use(pinia);
+  const app = createApp(WidgetStrip, { page: 'month' }).use(pinia);
   app.mount(el);
   for (let i = 0; i < 5; i++) await nextTick();
   await new Promise((r) => setTimeout(r, 0));
@@ -84,10 +84,10 @@ describe('WidgetStrip', () => {
     const { useWidgetsStore } = await import('../../stores/widgets.js');
     const pinia = createPinia();
     setActivePinia(pinia);
-    useWidgetsStore().warm();
+    useWidgetsStore().warm('month');
     const el = document.createElement('div');
     document.body.appendChild(el);
-    const app = createApp(WidgetStrip).use(pinia);
+    const app = createApp(WidgetStrip, { page: 'month' }).use(pinia);
     app.mount(el);
     await new Promise((r) => setTimeout(r, 0));
     await nextTick();
@@ -107,7 +107,7 @@ describe('WidgetStrip', () => {
       setActivePinia(pinia);
       const el = document.createElement('div');
       document.body.appendChild(el);
-      const app = createApp(WidgetStrip).use(pinia);
+      const app = createApp(WidgetStrip, { page: 'month' }).use(pinia);
       app.mount(el);
       for (let i = 0; i < 5; i++) await nextTick();
       await new Promise((r) => setTimeout(r, 0));
@@ -325,7 +325,7 @@ describe('WidgetStrip', () => {
       );
       down[0]?.click();
       await flush();
-      expect(api.putWidgetsOrder).toHaveBeenCalledWith(['b', 'a', 'c']);
+      expect(api.putWidgetsOrder).toHaveBeenCalledWith(['b', 'a', 'c'], 'month');
       expect(ids(el)).toEqual(['b', 'a', 'c']);
       const live = el.querySelector('[aria-live="polite"]');
       expect(live?.textContent).toBe('Fixed costs moved to position 2 of 3');
@@ -340,7 +340,11 @@ describe('WidgetStrip', () => {
         .find((b) => b.textContent?.trim() === 'Duplicate')
         ?.click();
       await flush();
-      expect(api.createWidget).toHaveBeenCalledWith({ kind: 'weather', duplicateOf: 'a' });
+      expect(api.createWidget).toHaveBeenCalledWith({
+        kind: 'weather',
+        duplicateOf: 'a',
+        starred: true,
+      });
       app.unmount();
     });
 
@@ -373,7 +377,7 @@ describe('WidgetStrip', () => {
       ev('pointerup', 150);
       await flush();
       expect(api.putWidgetsOrder).toHaveBeenCalledOnce();
-      expect(api.putWidgetsOrder).toHaveBeenCalledWith(['b', 'a', 'c']);
+      expect(api.putWidgetsOrder).toHaveBeenCalledWith(['b', 'a', 'c'], 'month');
       app.unmount();
     });
 

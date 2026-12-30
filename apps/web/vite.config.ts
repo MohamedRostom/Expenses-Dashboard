@@ -1,6 +1,7 @@
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { WIDGETS_CACHE_URL } from './src/pwa/widgetsCache.js';
 
 // Every API prefix the app calls (client.ts uses relative paths); anything else is a client
 // route. Shared between server.proxy (vite dev — the compose `web` service Playwright tests run
@@ -76,19 +77,19 @@ export default defineConfig(({ command }) => ({
         ],
         runtimeCaching: [
           // Spec edge case: an installed PWA opened offline shows the last widget figures.
-          // Exact /widgets only (not /widgets/types or /widgets/refresh); regexp, not a function,
+          // The list only, either page (not /widgets/types or /widgets/refresh); regexp, not a function,
           // because generateSW serialises this config. Build only: in the dev SW (e2e-ci) the SW
           // would fetch /widgets itself, past Playwright's page.route mocks.
           ...(command === 'build'
             ? [
                 {
-                  urlPattern: /\/widgets$/,
+                  urlPattern: WIDGETS_CACHE_URL,
                   method: 'GET' as const,
                   handler: 'NetworkFirst' as const,
                   options: {
                     cacheName: 'widgets-last',
                     networkTimeoutSeconds: 3,
-                    expiration: { maxEntries: 1 },
+                    expiration: { maxEntries: 2 },
                     cacheableResponse: { statuses: [200] },
                   },
                 },

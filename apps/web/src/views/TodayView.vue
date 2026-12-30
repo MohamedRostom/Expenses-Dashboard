@@ -30,7 +30,7 @@ onUnmounted(() => {
       <CalendarPanel />
       <InboxPanel />
     </div>
-    <WidgetStrip v-if="settled" />
+    <WidgetStrip v-if="settled" page="today" />
     <div aria-live="polite" aria-atomic="true" class="sr-only">
       {{ today.loading ? 'Loading panels...' : 'Panels loaded' }}
     </div>
