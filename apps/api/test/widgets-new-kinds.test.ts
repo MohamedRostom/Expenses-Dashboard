@@ -12,7 +12,8 @@ async function j(res: Response): Promise<any> {
   return res.json();
 }
 
-const NOW = new Date('2026-12-30T12:00:00Z');
+// The first day of the Open-Meteo fake's fixed forecast.
+const NOW = new Date('2026-10-03T12:00:00Z');
 const PLACE = {
   name: 'Manchester',
   admin1: 'England',
@@ -121,6 +122,39 @@ describe('new widget kinds', () => {
       });
     });
 
+    it("starts at today in the place's zone, just after its midnight", async () => {
+      const u = await user();
+      await h.db.execute(
+        sql`UPDATE users SET time_zone = 'America/New_York' WHERE id = ${u.userId}`,
+      );
+      await create(u, { kind: 'rain_uv', place: PLACE });
+      // 00:30 on 4 October in London; still the 3rd in UTC and for this person.
+      h.clock.set(new Date('2026-10-03T23:30:00Z'));
+      await seedReading({ fetchedAt: h.clock.now() });
+      const w = await widgetOf(u, 'rain_uv');
+      expect(w.figures.days.map((d: { date: string }) => d.date)).toEqual([
+        '2026-10-04',
+        '2026-10-05',
+        '2026-10-06',
+      ]);
+      expect(w.figures.days[0]).toMatchObject({ rainChancePct: 85 });
+    });
+
+    it('is empty, or an error with its cause, when every stored day has passed', async () => {
+      const u = await user();
+      await create(u, { kind: 'rain_uv', place: PLACE });
+      h.clock.set(new Date('2026-10-07T12:00:00Z'));
+      await seedReading();
+      const empty = await widgetOf(u, 'rain_uv');
+      expect(empty.state).toBe('empty');
+      expect(empty.figures).toBeUndefined();
+      await seedReading({ error: 'source_unreachable' });
+      expect(await widgetOf(u, 'rain_uv')).toMatchObject({
+        state: 'error',
+        cause: 'source_unreachable',
+      });
+    });
+
     it('keeps a null as null and does not fetch for it', async () => {
       await seedReading({ daily: (d) => ({ ...d, rainChancePct: null, uvIndex: null }) });
       const w = await create(await user(), { kind: 'rain_uv', place: PLACE });
@@ -205,6 +239,26 @@ describe('new widget kinds', () => {
       expect((await j(res)).widget.figures.place).toBe('Leeds');
       expect(h.weatherFake.calls.forecast).toBe(2);
     });
+  });
+
+  it('lists a row of a kind it does not know as unavailable, beside the others', async () => {
+    const u = await user();
+    await create(u, { kind: 'countdown', settings: { dates: DATES } });
+    await h.db.execute(sql`
+      INSERT INTO widgets (user_id, kind, position, month_position, settings)
+      VALUES (${u.userId}, 'tide_times', 1, 1, '{}'::jsonb),
+        (${u.userId}, 'moon_phase', 2, NULL, '{}'::jsonb)`);
+    for (const page of ['today', 'month']) {
+      const res = await u.get(`/widgets?page=${page}`);
+      expect(res.status).toBe(200);
+      const { widgets, hidden } = await j(res);
+      expect(widgets.slice(0, 2)).toMatchObject([
+        { kind: 'countdown', state: 'ready' },
+        { kind: 'tide_times', state: 'unavailable' },
+      ]);
+      if (page === 'month') expect(hidden).toMatchObject([{ kind: 'moon_phase' }]);
+    }
+    expect((await u.get('/widgets/types')).status).toBe(200);
   });
 
   it('stores no place for a kind that needs none, whatever is sent', async () => {

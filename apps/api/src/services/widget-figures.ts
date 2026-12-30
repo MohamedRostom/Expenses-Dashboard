@@ -237,8 +237,11 @@ const sunrise: Builder = async (_db, user, widget, ctx) => {
 const rain_uv: Builder = async (_db, _user, widget, ctx) => {
   const r = await reading(widget.place, ctx);
   if ('fail' in r) return r.fail;
-  // A reading stored before these fields existed is due for refresh: nothing to show until then.
-  if (!('rainChancePct' in r.daily[0]!)) {
+  // A stored forecast outlives its first days: today, in the place's zone, comes first.
+  const today = todayInTimeZone(r.timeZone, ctx.now);
+  const days = r.daily.filter((d) => d.date >= today);
+  // Nothing to show when every day has passed, or for a reading stored before these fields existed.
+  if (!days[0] || !('rainChancePct' in days[0])) {
     return r.cause ? { state: 'error', cause: r.cause } : { state: 'empty' };
   }
   return {
@@ -247,7 +250,7 @@ const rain_uv: Builder = async (_db, _user, widget, ctx) => {
     asOf: r.current.observedAt,
     figures: {
       place: widget.place!.name,
-      days: r.daily.slice(0, 4).map((d) => ({
+      days: days.slice(0, 4).map((d) => ({
         date: d.date,
         rainChancePct: d.rainChancePct === null ? null : Math.round(d.rainChancePct),
         uvIndex: d.uvIndex,
@@ -505,7 +508,12 @@ export async function figuresFor(
     }),
   };
   const built = await Promise.all(
-    widgets.map((w) => builders[w.kind as WidgetKindT](db, user, w, ctx)),
+    widgets.map(
+      // A row of a kind this release does not know (written by a newer one) must not fail the list.
+      (w): Promise<Built> =>
+        builders[w.kind as WidgetKindT]?.(db, user, w, ctx) ??
+        Promise.resolve({ state: 'unavailable' }),
+    ),
   );
   return new Map(
     widgets.map((w, i): [string, WidgetFigures] => [

@@ -46,6 +46,17 @@ describe('Open-Meteo mock (T045)', () => {
     expect(f.timeZone).toBe(p!.timeZone);
   });
 
+  it("dates the forecast from today in the place's zone, or the days would all be past", async () => {
+    const { client } = harness();
+    for (const zone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+      const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date());
+      const before = today();
+      const f = await client.forecast(1, 2, zone);
+      expect([before, today()]).toContain(f.daily[0]!.date);
+      expect(Date.parse(f.daily[3]!.date) - Date.parse(f.daily[0]!.date)).toBe(3 * 86_400_000);
+    }
+  });
+
   it('pause answers 429 with Retry-After and {ms:0} clears it', async () => {
     const { client, control } = harness();
     await control('pause', { ms: 60_000 });

@@ -4,6 +4,13 @@ import { OpenMeteoFake } from '@desk/connectors/open-meteo/fake';
 
 /** Spec 003: Open-Meteo mock. Serves the fake's data in the wire shape the real client parses. */
 
+/** The fake's four days are fixed dates; the running stack needs them to start today in the place's
+ * zone, or the API drops them all as past. Only the dates move. */
+function fromToday(timeZone: string, i: number): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+  return new Date(Date.parse(today) + i * 86_400_000).toISOString().slice(0, 10);
+}
+
 // Inverse of the client's mapForecast.
 function forecastWire(f: Forecast) {
   const col = <T>(pick: (d: Forecast['daily'][number]) => T) => f.daily.map(pick);
@@ -15,7 +22,7 @@ function forecastWire(f: Forecast) {
       weather_code: f.current.weatherCode,
     },
     daily: {
-      time: col((d) => d.date),
+      time: f.daily.map((_, i) => fromToday(f.timeZone, i)),
       temperature_2m_max: col((d) => d.maxC),
       temperature_2m_min: col((d) => d.minC),
       weather_code: col((d) => d.weatherCode),
