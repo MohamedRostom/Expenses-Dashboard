@@ -6,6 +6,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Added
 
+- Widgets on Month and Today (migration 0026): Today shows every widget a person has, up to 50, and Month the starred ones, at most eight, each page in its own order. A star on each Today widget puts it on Month. Removing a widget from Month keeps it on Today and can be undone; Month's Add sheet offers the widgets it leaves out first. Every existing widget starts starred in its current order. The stars show only where `panels.today` is on; without it Month looks and works as before. `GET /widgets` and `PUT /widgets/order` take a `page`, widgets carry `starred`, and a ninth star answers `409 month_full`.
 - The Cloudflare Worker now runs Desk end to end: it serves the web app and the API from one address (ADR-0014), hashes passwords, opens database connections per request, and ignores a `fly-client-ip` header sent by a visitor. `pnpm worker:smoke` proves it in the real Workers runtime on every PR. `docs/runbooks/cloudflare-trial.md` sets up a trial beside Fly. Google sign-in and the Google and Microsoft panels don't work there yet.
 - Pushes to `main` deploy the Cloudflare trial (`deploy-cf-trial.yml`): it migrates the trial database, deploys the Worker with its secrets from GitHub and checks that `/healthz` reports the new commit. Skipped with a warning until `TRIAL_DATABASE_URL` is set.
 - News tab (ADR-0013, behind `news`, migrations 0024 and 0025, off by default): the newest Guardian stories for each topic a person ticks in Settings (Money, Business and World to start), one to ten per topic (three to start), on one page that ends. Each headline opens a popup with the Guardian's summary and a link to the article; Back closes it. Stories are shared by everyone, kept in memory only and dropped after 20 hours. Needs `GUARDIAN_API_KEY`; without it the tab stays hidden. In the phone's bottom bar, Add now sits in the middle of the items shown.
@@ -16,6 +17,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Changed
 
+- When a Stocks tab or widget Undo toast times out, it no longer pulls keyboard focus or the scroll position back to the list unless focus was in that toast.
 - The README is now a short introduction; setup, architecture and deployment moved to `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md` and `docs/DEPLOYMENT.md`. Documentation brought up to date with the released product: README, roadmap, product, security and design notes, and the runbooks. `.env.example` now works as a starting `.env` once its two secrets are filled in; before, its empty optional URLs stopped the API from starting.
 - pnpm 12.10.0 (GHSA-jg5c-8mvg-5wph), pinned in `package.json` and both Fly Dockerfiles.
 - Security updates for the API: hono 4.13.28 (among them GHSA-h7mg-cq63-vhpq, middleware skipped on some paths), @hono/node-server 2.1.13 and nodemailer 10.6.11, plus patched versions of transitive build and test packages.

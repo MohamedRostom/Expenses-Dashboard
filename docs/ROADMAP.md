@@ -22,6 +22,7 @@ Later features ship behind flags, listed under "Feature flags" in `docs/DEVELOPM
 | `008-stock-charts` | Stocks tab and widget with end-of-day closes for US and London companies (ADR-0012) | Shipped, on for everyone where a key is set |
 | 009, year line chart | A Bars or Line switch on the year view | Shipped behind `charts.year_lines` |
 | 010, News tab | The Guardian's newest stories for the topics a person picks (ADR-0013) | Built behind `news`; needs a key |
+| 011, Widgets on Month and Today | Every widget on Today, up to eight starred ones on Month | Built on `feature/011-today-widgets`; stars need `panels.today` |
 
 ---
 
@@ -185,6 +186,9 @@ Not scheduled; captured so Phase 1's OAuth design leaves room for it.
 - Stocks (ADR-0012, spec `specs/008-stock-charts/`): a Stocks tab and a dashboard widget with end-of-day closes from EODHD. Shipped in `v0.1.9`. Gate: `widgets.stocks`, on for everyone where `STOCKS_API_KEY` is set (runbook `docs/runbooks/widgets-stocks.md`).
   - **`needs-rostom`:** EODHD's written answer on multi-user use of the free tier, and the SC-006 screen-reader pass. No result recorded for either.
 - News tab (ADR-0013, design in `docs/superpowers/specs/2026-12-23-news-tab-design.md`): the Guardian's newest stories for the topics a person picks. Built on PR #67. Gate: `news`, off until Rostom turns it on (runbook `docs/runbooks/news.md`).
+- Widgets on Month and Today (design in `docs/superpowers/specs/2026-12-30-today-widgets-design.md`): Today shows every widget a person has (50 at most), Month the starred ones (eight at most), each in its own order. Built on `feature/011-today-widgets`. No flag of its own: the stars show only where `panels.today` is on, so until that is switched on people see Month as before.
+  - **`needs-rostom`:** when to switch `panels.today` on in production.
+  - **Next (agreed by Rostom 2026-12-30):** three new kinds of widget, Rain and UV, Countdown and World clock. No design yet.
 - Shared budgets (two users, one category set) — depends on the multi-user isolation done right in Phase 1.
 - Receipt attachments (R2 storage) and OCR of amounts.
 - Bank feeds via Open Banking (provider to be chosen; no bank integration in v1 per ADR-0003).
