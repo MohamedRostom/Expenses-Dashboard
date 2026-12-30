@@ -42,6 +42,21 @@ FROM late JOIN month USING (user_id)
 WHERE widgets.id = late.id AND month.starred + late.n <= 8;
 ```
 
+v0.1.12 and older cannot read a widget of kind `rain_uv`, `countdown` or `world_clock`: `GET /widgets` fails for anyone who has one. That happens after rolling back to one of those releases, and during the rolling deploy of the newer one on the machines still running the old code. This finds the rows:
+
+```sql
+SELECT id, user_id, kind FROM widgets WHERE kind IN ('rain_uv', 'countdown', 'world_clock');
+```
+
+After a rollback, delete them. They hold only the widget's own list and place, and the person can add the widget again after the next release. The second statement removes a place no widget uses any more, as the app does.
+
+```sql
+DELETE FROM widgets WHERE kind IN ('rain_uv', 'countdown', 'world_clock');
+DELETE FROM places p WHERE NOT EXISTS (SELECT 1 FROM widgets w WHERE w.place_id = p.id);
+```
+
+During a rolling deploy, leave them: the fault ends when the deploy does.
+
 ## Tests against real accounts
 
 `e2e-local.yml` covers anything that needs real accounts, real devices or OAuth round-trips. It runs on a self-hosted runner labelled `desk-local`, on `workflow_dispatch` and nightly, only on `main` and while the repo variable `E2E_LOCAL_ENABLED` is `true`, with secrets in the approval-gated `local-secrets` environment. It never blocks a PR.
