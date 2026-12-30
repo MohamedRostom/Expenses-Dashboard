@@ -269,6 +269,8 @@ export function enableWidgetFlags(): void {
     'rain_uv',
     'countdown',
     'world_clock',
+    'air_quality',
+    'headlines',
   ]
     .map((k) => `('widgets.${k}', 'widgets.${k}', true)`)
     .join(', ');

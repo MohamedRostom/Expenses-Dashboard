@@ -8,13 +8,15 @@ import {
   setTodayFlag,
   signUpAndVerify,
 } from '../fixtures/index.js';
+import { setUserFlag } from '../fixtures/event-horizon.js';
 
 // Not a real phrase, see tests/e2e/fixtures/index.ts's signUpAndVerify comment.
 const PASSWORD = 'xk-e2e-Tr0ub4-fixture-2026';
 
 /**
- * Rain and UV, Countdown and World clock (ci, real API): added through the Add sheet, edited in
- * their settings, starred to Month, and correct across midnight from the list the browser holds.
+ * Rain and UV, Countdown, World clock, Air quality and Top headlines (ci, real API): added through
+ * the Add sheet, edited in their settings, starred to Month, and (the clock and countdown) correct
+ * across midnight from the list the browser holds. Also Today with no provider behind its panels.
  */
 test.use({ timezoneId: 'Europe/London' });
 test.beforeAll(() => enableWidgetFlags());
@@ -239,4 +241,99 @@ test('360 wide: full tiles and sheets without sideways scroll', async ({ page })
     expect(fits).toBe(true);
     await closeDialog(page);
   }
+});
+
+test('air quality and top headlines: added, starred to Month, one line each on a phone', async ({
+  page,
+}) => {
+  await signedIn(page, 'nk-air');
+  const place = await newPlace();
+  await page.goto('/today');
+
+  await choose(page, 'air_quality');
+  await addSheet(page).getByLabel('Search for a place').fill(place.name);
+  await addSheet(page).getByTestId('place-candidate').click();
+  const air = frame(page, 'Air quality');
+  await expect(air).toContainText('European AQI 25 · Fair');
+  await expect(air).toContainText('PM2.5 3.3 µg/m³');
+  await expect(page.locator('.desk-widget-attribution')).toContainText(
+    'Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com',
+  );
+
+  await choose(page, 'headlines');
+  const headlines = frame(page, 'Top headlines');
+  const links = headlines.getByRole('listitem').getByRole('link');
+  // The default topics hold more than five stories between them.
+  await expect(links).toHaveCount(5, { timeout: 20_000 });
+  await expect(links.first()).toHaveAccessibleName(/\(opens in a new tab\)$/);
+  await expect(links.first()).toHaveAttribute('target', '_blank');
+  await expect(links.first()).toHaveAttribute('href', /^https:\/\/www\.theguardian\.com\//);
+  await expect(headlines.getByRole('img', { name: 'Powered by The Guardian' })).toBeVisible();
+
+  for (const name of ['Air quality', 'Top headlines']) {
+    await frame(page, name).getByRole('button', { name: 'Show on Month' }).click();
+    await expect(page.getByTestId('widget-live')).toHaveText(`${name} shown on Month`);
+  }
+  await axeCheck(page, { include: '[data-testid="widget-strip"]' });
+  await page.goto('/');
+  await expect
+    .poll(() => page.getByTestId('widget-title').allTextContents())
+    .toEqual(['Air quality', 'Top headlines']);
+  await expect(links).toHaveCount(5);
+
+  let asked = 0;
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/news/stories') asked += 1;
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.reload();
+  await expect(air.locator('.desk-widget-summary')).toHaveText('AQI 25 Fair');
+  await expect(headlines.locator('.desk-widget-summary')).toHaveText('The newest from your topics');
+  await expect(headlines.getByRole('link')).toHaveCount(0);
+  expect(asked).toBe(0);
+  await headlines.getByTestId('widget-toggle').click();
+  await expect(links).toHaveCount(5);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  await axeCheck(page, { include: '[data-testid="widget-strip"]' });
+  // The stories are nowhere the browser keeps things.
+  const headline = (await links.first().textContent())!.replace('(opens in a new tab)', '').trim();
+  const kept = await page.evaluate(async () => {
+    const out = [JSON.stringify({ ...localStorage })];
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const req of await cache.keys()) out.push(await (await cache.match(req))!.text());
+    }
+    return out.join('');
+  });
+  expect(kept).not.toContain(headline);
+
+  await openSettings(page, 'Top headlines');
+  await settings(page).getByRole('link', { name: 'Choose news topics' }).click();
+  await expect(page).toHaveURL(/\/settings#st-news$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('#st-news')).toBeVisible();
+});
+
+test('Today with every provider off is the widgets alone', async ({ page }) => {
+  await signedIn(page, 'nk-noprov');
+  const email = (await (await page.request.get('/me')).json()).user.email as string;
+  for (const p of ['google_calendar', 'google_mail', 'microsoft', 'standards']) {
+    setUserFlag(email, `panels.${p}`, 'off');
+  }
+  const asked: string[] = [];
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/panels/')) asked.push(r.url());
+  });
+  await page.goto('/today');
+  await expect(page.getByTestId('add-widget')).toBeVisible();
+  await expect(page.getByTestId('widget-strip')).toContainText('No widgets yet.');
+  await expect(page.locator('[data-panel]')).toHaveCount(0);
+  expect(asked).toEqual([]);
+  await axeCheck(page);
+
+  await page.goto('/settings#sg-data');
+  await expect(page.getByTestId('data-tools')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Mail and calendar accounts' })).toHaveCount(0);
 });

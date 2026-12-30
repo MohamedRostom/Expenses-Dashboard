@@ -695,10 +695,12 @@ const mockWidgets = async (page: Page, many = false) => {
   await page.route('**/widgets/refresh', (route) => route.fulfill(json({ queued: 0 })));
 };
 
-// Rain and UV, Countdown and World clock get their own list, so the other widget screens keep
-// theirs. Figures are fixed; the browser works days and times out against the pinned clock.
+// Rain and UV, Countdown, World clock, Air quality and Top headlines get their own list, so the
+// other widget screens keep theirs. Figures are fixed; the browser works days, times and story ages
+// out against the pinned clock.
 const mockNewKinds = async (page: Page) => {
   await mockWidgets(page);
+  await page.route('**/news/stories', (route) => route.fulfill(json(NEWS)));
   const cities = [
     { name: 'Tokyo', timeZone: 'Asia/Tokyo' },
     { name: 'Kolkata', timeZone: 'Asia/Kolkata' },
@@ -727,6 +729,21 @@ const mockNewKinds = async (page: Page) => {
     },
     { kind: 'countdown', settings: { dates }, figures: { dates, timeZone: 'Europe/London' } },
     { kind: 'world_clock', settings: { cities }, figures: { cities, timeZone: 'Europe/London' } },
+    {
+      kind: 'air_quality',
+      settings: {},
+      figures: {
+        place: 'Leeds',
+        index: 25,
+        pm25: 3.3,
+        pm10: 6.2,
+        no2: 13.8,
+        o3: null,
+        observedAt: IN_ZONE,
+        attribution: 'Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com',
+      },
+    },
+    { kind: 'headlines', settings: {}, figures: {} },
   ].map((w, position) => ({
     ...w,
     id: `n${position + 1}`,
@@ -1139,9 +1156,9 @@ export const SCREENS: Screen[] = [
     signedIn: true,
     flags: 'widgets',
     mock: mockNewKinds,
-    panels: ['[data-widget-id="n1"]', '[data-widget-id="n2"]', '[data-widget-id="n3"]'],
+    panels: ['n1', 'n2', 'n3', 'n4', 'n5'].map((id) => `[data-widget-id="${id}"]`),
     afterLoad: async (page) => {
-      for (const id of ['n1', 'n2', 'n3']) {
+      for (const id of ['n1', 'n2', 'n3', 'n4', 'n5']) {
         const widget = page.locator(`[data-widget-id="${id}"]`);
         const toggle = widget.getByTestId('widget-toggle');
         if (await toggle.isVisible()) await toggle.click();
