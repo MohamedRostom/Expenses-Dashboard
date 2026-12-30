@@ -102,9 +102,10 @@ function toRow(
 }
 
 /** Serialises a user's widget writes so both limits and both orders hold under concurrency. Take it
- * first in the transaction. */
+ * first in the transaction. NO KEY UPDATE, so inserts referencing the user (expenses, sessions,
+ * audit) are not blocked meanwhile. */
 async function lockUser(tx: Tx, userId: string) {
-  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
 }
 
 type Stored = { w: typeof widgetsTable.$inferSelect };
@@ -247,25 +248,27 @@ export function createWidgetsService(
     return row;
   }
 
-  /** Today: every widget. Month: the starred ones, in Month's order. */
-  async function list(user: SessionUser, page: WidgetPageT): Promise<WidgetRow[]> {
-    const rows = await select(db, user.id);
-    return (page === 'month' ? monthOrder(rows) : rows).map((r) => toRow(r.w, r.p));
+  /** Today: every widget. Month: the starred ones in Month's order, plus what it leaves out (for
+   * its Add sheet). One select, so a concurrent star cannot put a widget in both or neither. */
+  async function list(
+    user: SessionUser,
+    page: WidgetPageT,
+  ): Promise<{ rows: WidgetRow[]; hidden?: HiddenWidgetT[] }> {
+    const all = await select(db, user.id);
+    const rows = (page === 'month' ? monthOrder(all) : all).map((r) => toRow(r.w, r.p));
+    if (page === 'today') return { rows };
+    const hidden = all
+      .filter((r) => r.w.monthPosition === null)
+      .map(({ w, p }) => ({
+        id: w.id,
+        kind: w.kind as WidgetKindT,
+        ...(p && { place: p.name }),
+      }));
+    return { rows, hidden };
   }
 
   return {
     list,
-
-    /** What Month leaves out, for its Add sheet. */
-    async hidden(user: SessionUser): Promise<HiddenWidgetT[]> {
-      return (await select(db, user.id))
-        .filter((r) => r.w.monthPosition === null)
-        .map(({ w, p }) => ({
-          id: w.id,
-          kind: w.kind as WidgetKindT,
-          ...(p && { place: p.name }),
-        }));
-    },
 
     async typesFor(user: SessionUser, flags: Record<string, boolean>): Promise<WidgetTypeT[]> {
       const owned = new Set(
@@ -388,7 +391,7 @@ export function createWidgetsService(
         await tx
           .update(widgetsTable)
           .set({ settings, placeId, updatedAt: new Date() })
-          .where(eq(widgetsTable.id, w.id));
+          .where(and(eq(widgetsTable.userId, user.id), eq(widgetsTable.id, w.id)));
         if (placeId !== w.placeId) await dropIfUnreferenced(tx, user.id, w.placeId);
         const keys = changedKeys(
           w.settings as Record<string, unknown>,
@@ -407,14 +410,16 @@ export function createWidgetsService(
       await db.transaction(async (tx) => {
         await lockUser(tx, user.id);
         const { w } = await load(tx, user.id, id);
-        await tx.delete(widgetsTable).where(eq(widgetsTable.id, w.id));
+        await tx
+          .delete(widgetsTable)
+          .where(and(eq(widgetsTable.userId, user.id), eq(widgetsTable.id, w.id)));
         await audit(tx, user.id, 'widget.remove', w.id, { kind: w.kind });
         await dropIfUnreferenced(tx, user.id, w.placeId);
       });
     },
 
     /** One page's widgets in `ids` order. A foreign id is 404, checked before the set check. */
-    async reorder(user: SessionUser, ids: string[], page: WidgetPageT): Promise<WidgetRow[]> {
+    async reorder(user: SessionUser, ids: string[], page: WidgetPageT) {
       await db.transaction(async (tx) => {
         await lockUser(tx, user.id);
         const rows = await select(tx, user.id);

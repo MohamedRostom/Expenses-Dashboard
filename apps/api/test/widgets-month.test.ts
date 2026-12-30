@@ -61,6 +61,9 @@ describe('widgets on Month and Today', () => {
   const ids = async (u: U, p: 'month' | 'today'): Promise<string[]> =>
     (await page(u, p)).widgets.map((w: { id: string }) => w.id);
   const code = async (res: Response) => [res.status, (await j(res)).error.code];
+  /** Opens the pool's connections; on a cold pool "concurrent" requests run one after the other. */
+  const warmPool = () =>
+    Promise.all(Array.from({ length: 10 }, () => h.db.execute(sql`select pg_sleep(0.1)`)));
 
   it('month returns only starred widgets, in Month order', async () => {
     const u = await h.asUser('m-order@example.com');
@@ -199,10 +202,24 @@ describe('widgets on Month and Today', () => {
     expect((await j(res)).error).toMatchObject({ code: 'month_full', message: FULL });
   });
 
+  it('a refused star leaves the settings sent with it unsaved', async () => {
+    const u = await h.asUser('m-ninth-settings@example.com');
+    await seed(u, 8, true);
+    const extra = await insert(u, false, 'currency');
+    const res = await u.patch(`/widgets/${extra}`, {
+      starred: true,
+      settings: { currencies: ['USD'] },
+    });
+    expect(await code(res)).toEqual([409, 'month_full']);
+    const { widgets } = await page(u, 'today');
+    expect(widgets.at(-1)).toMatchObject({ id: extra, starred: false, settings: {} });
+  });
+
   it('two stars at once at 7 starred give one 200 and one 409 month_full', async () => {
     const u = await h.asUser('m-race-star@example.com');
     await seed(u, 7, true);
     const [a, b] = await seed(u, 2, false);
+    await warmPool();
     const res = await Promise.all([a, b].map((id) => u.patch(`/widgets/${id}`, { starred: true })));
     expect(res.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(await ids(u, 'month')).toHaveLength(8);
@@ -214,12 +231,15 @@ describe('widgets on Month and Today', () => {
     const extra = await insert(u, false);
     for (let i = 0; i < 5; i++) {
       for (const on of [true, false]) {
+        // while unstarring, the reorder names the widget too: it must not write its star back
+        const listed = on ? starred : [...starred, extra];
+        await warmPool();
         const [order, star] = await Promise.all([
-          u.put('/widgets/order', { page: 'month', ids: [...starred].reverse() }),
+          u.put('/widgets/order', { page: 'month', ids: [...listed].reverse() }),
           u.patch(`/widgets/${extra}`, { starred: on }),
         ]);
         expect(star.status).toBe(200);
-        // 422 when the star landed first: the list no longer matches Month
+        // 422 when the PATCH landed first: the list no longer matches Month
         expect([200, 422]).toContain(order.status);
         expect((await ids(u, 'month')).includes(extra)).toBe(on);
       }

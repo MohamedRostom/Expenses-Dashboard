@@ -65,14 +65,14 @@ export function createWidgetsRoutes(
 
   async function listBody(
     user: SessionUser,
-    rows: WidgetRow[],
+    { rows, hidden }: Awaited<ReturnType<typeof service.list>>,
     page: WidgetPageT,
   ): Promise<WidgetsResponseT> {
     return {
       widgets: await present(user, rows, await resolveAllFlags(db, user.id)),
       limit: page === 'month' ? MONTH_WIDGET_LIMIT : WIDGET_CAP,
       temperatureUnit: user.temperatureUnit === 'F' ? 'F' : 'C',
-      ...(page === 'month' && { hidden: await service.hidden(user) }),
+      ...(hidden && { hidden }),
     };
   }
 

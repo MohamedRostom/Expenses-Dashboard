@@ -4800,8 +4800,7 @@
             "enum": ["month", "today"]
           }
         },
-        "required": ["ids", "page"],
-        "additionalProperties": false
+        "required": ["ids"]
       },
       "PaidWith": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9299,9 +9298,7 @@
             "type": "string",
             "enum": ["month", "today"]
           }
-        },
-        "required": ["page"],
-        "additionalProperties": false
+        }
       },
       "WidgetsRefreshResponse": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",

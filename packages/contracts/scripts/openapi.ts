@@ -20,7 +20,9 @@ import * as contracts from '../src/index.js';
 const schemas: Record<string, object> = {};
 for (const [name, value] of Object.entries(contracts)) {
   if (value instanceof z.ZodType) {
-    schemas[name] = z.toJSONSchema(value, { target: 'draft-2020-12' });
+    // the input side, where a defaulted field is optional
+    const io = name === 'OrderBody' || name === 'WidgetsQuery' ? 'input' : 'output';
+    schemas[name] = z.toJSONSchema(value, { target: 'draft-2020-12', io });
   }
 }
 
