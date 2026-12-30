@@ -1089,6 +1089,10 @@ async function confirmDelete() {
   .desk-settings-group-grid--thirds {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  /* Four cards (Preferences with News topics) stay two by two, so none sits alone on a row. */
+  .desk-settings-group-grid--thirds:has(> :last-child:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .desk-settings-group-grid--thirds > .desk-settings-section:last-child:nth-child(odd) {
     grid-column: auto;
   }
