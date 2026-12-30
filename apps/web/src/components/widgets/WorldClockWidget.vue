@@ -14,11 +14,15 @@ const rows = computed(() => cityRows(props.figures, props.now));
 
 <template>
   <ul class="desk-clock">
-    <li v-for="r in rows" :key="r.name">
+    <!-- Two cities can share a name (Manchester here and there), so the row is keyed by place. -->
+    <li v-for="(r, i) in rows" :key="i">
       <span class="desk-clock-name">{{ r.name }}</span>
-      <span class="desk-clock-time">{{ r.time ?? 'not available' }}</span>
+      <span v-if="r.time" class="desk-clock-time desk-clock-num">{{ r.time }}</span>
+      <span v-else class="desk-clock-time">not available</span>
       <span v-if="r.difference" class="desk-clock-diff"
-        >{{ r.difference }}<template v-if="r.day">, {{ r.day }}</template></span
+        ><span v-if="r.difference === 'Same time'">Same time</span
+        ><span v-else class="desk-clock-num">{{ r.difference }}</span
+        ><template v-if="r.day">, {{ r.day }}</template></span
       >
     </li>
   </ul>
@@ -44,16 +48,16 @@ const rows = computed(() => cityRows(props.figures, props.now));
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.desk-clock-time {
+.desk-clock-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+.desk-clock-time {
   font-weight: 600;
   text-align: end;
 }
 .desk-clock-diff {
   grid-column: 1 / -1;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   color: var(--color-fg-muted);

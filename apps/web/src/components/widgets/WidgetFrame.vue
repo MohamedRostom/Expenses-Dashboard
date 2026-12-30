@@ -48,7 +48,6 @@ const emit = defineEmits<{
 const w = computed(() => props.widget);
 const expanded = ref(false);
 const bodyId = computed(() => `widget-body-${w.value.id}`);
-const showBody = computed(() => !props.compact || expanded.value);
 
 // A <details> menu stays open by itself: close it after a choice (focus back on the summary, so a
 // dialog opened by the choice restores focus somewhere visible), on Escape, and on an outside click.
@@ -120,6 +119,7 @@ const TITLES: Record<WidgetT['kind'], string> = {
 
 // An older copy of the app can meet a kind added since: it names it and says it cannot show it.
 const known = computed(() => w.value.kind in TITLES);
+const showBody = computed(() => known.value && (!props.compact || expanded.value));
 const frameTitle = computed(() => TITLES[w.value.kind] ?? kindLabel(w.value.kind));
 // asOf is server time; formatting it never consults the device clock.
 // Stocks send a trading date (YYYY-MM-DD), shown as a day; every other widget sends a timestamp.
@@ -148,7 +148,8 @@ const staleChip = computed(
 );
 const banner = computed(() => {
   const { state, cause } = w.value;
-  if (!known.value) return null;
+  // In the banner, not the body: a phone's closed line would hide it.
+  if (!known.value) return 'This widget is unavailable right now.';
   if (props.offline && hasFigures.value && !ownList.value)
     return "You're offline — showing the last reading";
   if (state === 'unavailable') return 'This widget is unavailable right now.';
@@ -162,8 +163,7 @@ const banner = computed(() => {
 });
 // state 'empty' with no figures is a reading that has not arrived yet: show the skeleton.
 // Spend pace and fixed costs have no external source: 'empty' there means nothing to show, not pending.
-const body = computed<'figures' | 'loading' | 'error' | 'nothing' | 'unknown'>(() => {
-  if (!known.value) return 'unknown';
+const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   if (hasFigures.value) return 'figures';
   const { state, kind } = w.value;
   if (state === 'empty' && (kind === 'spend_pace' || kind === 'fixed_costs')) return 'nothing';
@@ -187,7 +187,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing' | 'unknown'>((
     <header class="desk-widget-head">
       <h3 class="desk-widget-title">
         <button
-          v-if="compact"
+          v-if="compact && known"
           type="button"
           class="desk-widget-toggle"
           data-testid="widget-toggle"
@@ -285,9 +285,6 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing' | 'unknown'>((
       :aria-label="`${frameTitle} figures`"
     >
       <slot v-if="body === 'figures'" />
-      <p v-else-if="body === 'unknown'" class="desk-widget-nothing">
-        This widget is unavailable right now.
-      </p>
       <p v-else-if="body === 'nothing'" class="desk-widget-nothing">
         {{ w.kind === 'spend_pace' ? 'No budget set.' : 'No fixed-cost categories yet.' }}
         <RouterLink to="/categories">{{

@@ -562,4 +562,9 @@ describe('WidgetFrame: the newer kinds', () => {
     expect(el.querySelector('.desk-widget-asof')).toBeNull();
     expect(btn(el, 'Remove')).toBeDefined();
   });
+  it('says an unknown kind is unavailable even while its phone line is closed', async () => {
+    const { el } = await mount({ widget: widget({ kind: 'tide_times' as never }), compact: true });
+    expect(el.querySelector('.desk-widget-banner')!.textContent).toContain('unavailable');
+    expect(el.querySelector('.desk-widget-body')).toBeNull();
+  });
 });

@@ -18,8 +18,15 @@ const rows = computed(() => upcoming(countdownRows(props.figures, props.now)));
   <ul v-if="rows.length" class="desk-countdown">
     <li v-for="r in rows" :key="`${r.name} ${r.date}`">
       <span class="desk-countdown-name">{{ r.name }}</span>
-      <span class="desk-countdown-days">{{ daysText(r.days) }}</span>
-      <span v-if="r.days !== null" class="desk-countdown-date">{{ formatDate(r.date) }}</span>
+      <!-- A count is a figure; "Today", "Tomorrow" and "not available" are words. -->
+      <span
+        class="desk-countdown-days"
+        :class="{ 'desk-countdown-num': r.days !== null && r.days > 1 }"
+        >{{ daysText(r.days) }}</span
+      >
+      <span v-if="r.days !== null" class="desk-countdown-date desk-countdown-num">{{
+        formatDate(r.date)
+      }}</span>
     </li>
   </ul>
   <div v-else class="desk-countdown-none">
@@ -48,16 +55,16 @@ const rows = computed(() => upcoming(countdownRows(props.figures, props.now)));
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.desk-countdown-days {
+.desk-countdown-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+.desk-countdown-days {
   font-weight: 600;
   text-align: end;
 }
 .desk-countdown-date {
   grid-column: 1 / -1;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   color: var(--color-fg-muted);

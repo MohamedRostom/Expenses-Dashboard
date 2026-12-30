@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { WidgetT } from '@desk/contracts';
-import { rainText, uvReading } from './widget-summary.js';
+import { uvReading } from './widget-summary.js';
 
 const props = defineProps<{
   figures: NonNullable<Extract<WidgetT, { kind: 'rain_uv' }>['figures']>;
@@ -31,12 +31,15 @@ const weekday = (iso: string) =>
     <ul class="desk-rain-days">
       <li v-for="d in figures.days.slice(1, 4)" :key="d.date">
         <span class="desk-rain-day">{{ weekday(d.date) }}</span>
-        <span class="desk-rain-num">{{ rainText(d) }}</span>
-        <span class="desk-rain-num">{{
-          d.uvIndex === null
-            ? 'UV not available'
-            : `UV ${uv(d.uvIndex)!.index} · ${uv(d.uvIndex)!.band}`
-        }}</span>
+        <span v-if="d.rainChancePct !== null"
+          >Rain <span class="desk-rain-num">{{ d.rainChancePct }}%</span></span
+        >
+        <span v-else>Rain not available</span>
+        <span v-if="d.uvIndex !== null"
+          >UV <span class="desk-rain-num">{{ uv(d.uvIndex)!.index }}</span> ·
+          {{ uv(d.uvIndex)!.band }}</span
+        >
+        <span v-else>UV not available</span>
       </li>
     </ul>
   </div>

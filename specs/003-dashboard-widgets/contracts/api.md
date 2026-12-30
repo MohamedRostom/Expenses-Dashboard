@@ -45,10 +45,10 @@ creates or reuses the user's `places` row (unique per user on rounded `lat, lon`
 
 - Ownership: every `:id` route and `PUT /widgets/order` resolve ids with `user_id = current`.
 - States: `state` is `unavailable` when the kind's flag is off; `stale` when `asOf` is older
-  than one hour (weather, sunrise) or the rate date is older than the source's latest
+  than one hour (weather, sunrise, rain_uv) or the rate date is older than the source's latest
   published date (currency); `error` with `cause` in `rate_unavailable | source_unreachable |
   source_limit_reached | place_not_found`; `empty` for spend pace without budgets and fixed
   costs with no fixed categories. "Today" and "this month" are computed in the user's
   `time_zone`. A 401 is the app-wide `session_expired`, never a widget `cause`.
-- Attribution: weather and sunrise `figures` include `attribution: "Weather data by
+- Attribution: weather, sunrise and rain_uv `figures` include `attribution: "Weather data by
   Open-Meteo.com"` so the client renders it without hard-coding the source.

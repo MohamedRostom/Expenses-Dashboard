@@ -158,6 +158,25 @@ describe('ListSettings: countdown', () => {
   });
 });
 
+describe('ListSettings: entries that share a name', () => {
+  const uk = { name: 'Manchester', timeZone: 'Europe/London' };
+  const us = { name: 'Manchester', timeZone: 'America/New_York' };
+
+  it('names each Remove apart and removes the right one', async () => {
+    const { el, patch } = await mount('world_clock', { cities: [uk, us] });
+    remove(el, 'Manchester, America/New_York').click();
+    await flush();
+    expect(patch).toHaveBeenCalledWith({ settings: { cities: [uk] } });
+    expect(rows(el)).toHaveLength(1);
+    expect(rows(el)[0]!.textContent).toContain('Europe/London');
+  });
+
+  it('opens with a date it cannot read, saying so', async () => {
+    const { el } = await mount('countdown', { dates: [date('Broken', 'soon')] });
+    expect(rows(el)[0]!.textContent).toContain('not available');
+  });
+});
+
 describe('ListSettings: world clock', () => {
   const york = { name: 'New York', timeZone: 'America/New_York' };
   async function pick(el: Element) {

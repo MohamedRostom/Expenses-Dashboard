@@ -27,6 +27,17 @@ const passed = computed(() => {
   return new Set(rows.filter((r) => r.days !== null && r.days < 0).map((r) => r.name + r.date));
 });
 
+// A date the browser cannot read must not break the sheet.
+const detail = (e: Entry) => {
+  if (!e.date) return e.timeZone ?? '';
+  return Number.isNaN(Date.parse(e.date)) ? 'not available' : formatDate(e.date);
+};
+// Two entries can share a name; their Remove buttons then say which is which.
+const removeLabel = (e: Entry) =>
+  entries.value.filter((o) => o.name === e.name).length > 1
+    ? `Remove ${e.name}, ${detail(e)}`
+    : `Remove ${e.name}`;
+
 const root = ref<HTMLElement | null>(null);
 const count = ref<HTMLElement | null>(null);
 const failed = ref<PanelErrorKind | null>(null);
@@ -88,14 +99,13 @@ async function remove(index: number) {
         <div class="desk-list-entry">
           <span class="desk-list-name">{{ e.name }}</span>
           <span class="desk-list-detail"
-            >{{ e.date ? formatDate(e.date) : e.timeZone
-            }}<template v-if="passed.has(e.name + e.date)"> · Passed</template></span
+            >{{ detail(e) }}<template v-if="passed.has(e.name + e.date)"> · Passed</template></span
           >
         </div>
         <Button
           variant="ghost"
           data-remove
-          :aria-label="`Remove ${e.name}`"
+          :aria-label="removeLabel(e)"
           :disabled="entries.length === 1"
           @click="remove(i)"
           >Remove</Button

@@ -125,6 +125,38 @@ describe('WorldClockWidget', () => {
   });
 });
 
+describe('words and figures', () => {
+  // DESIGN.md: figures in the mono face, words in the UI face.
+  const mono = (el: Element, c: string) =>
+    [...el.querySelectorAll(c)].map((n) => n.textContent!.replace(/\s+/g, ' ').trim());
+
+  it('rain and UV', async () => {
+    const el = await mount(RainUvWidget, { figures: RAIN });
+    for (const text of mono(el, '.desk-rain-num')) expect(text).toMatch(/^\d+%?$/);
+  });
+  it('countdown', async () => {
+    const el = await mount(CountdownWidget, { figures: DATES, now: NOW });
+    expect(mono(el, '.desk-countdown-num')).toContain('12 days');
+    expect(mono(el, '.desk-countdown-num').join()).not.toMatch(/Today|Tomorrow|available/);
+  });
+  it('world clock', async () => {
+    const el = await mount(WorldClockWidget, { figures: CITIES, now: NOW });
+    expect(mono(el, '.desk-clock-num')).toContain('+9 h');
+    expect(mono(el, '.desk-clock-num').join()).not.toMatch(/Same|tomorrow|available/);
+  });
+  it('keeps two cities of one name as two rows', async () => {
+    const cities = [
+      { name: 'Manchester', timeZone: 'Europe/London' },
+      { name: 'Manchester', timeZone: 'America/New_York' },
+    ];
+    const warn = vi.spyOn(console, 'warn');
+    const el = await mount(WorldClockWidget, { figures: { ...CITIES, cities }, now: NOW });
+    expect(rows(el)).toHaveLength(2);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
 describe('phone lines and names', () => {
   const line = (kind: WidgetT['kind'], figures: unknown) =>
     summary({ kind, figures: figures as WidgetT['figures'] }, 'C', '2026-12-30T22:24', NOW);
