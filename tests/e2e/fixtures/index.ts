@@ -260,7 +260,16 @@ export function mockOpenMeteo() {
  * (there is no per-user row to create without the flag row existing).
  */
 export function enableWidgetFlags(): void {
-  const rows = ['currency', 'weather', 'sunrise', 'spend_pace', 'fixed_costs']
+  const rows = [
+    'currency',
+    'weather',
+    'sunrise',
+    'spend_pace',
+    'fixed_costs',
+    'rain_uv',
+    'countdown',
+    'world_clock',
+  ]
     .map((k) => `('widgets.${k}', 'widgets.${k}', true)`)
     .join(', ');
   psql(

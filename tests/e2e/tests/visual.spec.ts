@@ -695,6 +695,53 @@ const mockWidgets = async (page: Page, many = false) => {
   await page.route('**/widgets/refresh', (route) => route.fulfill(json({ queued: 0 })));
 };
 
+// Rain and UV, Countdown and World clock get their own list, so the other widget screens keep
+// theirs. Figures are fixed; the browser works days and times out against the pinned clock.
+const mockNewKinds = async (page: Page) => {
+  await mockWidgets(page);
+  const cities = [
+    { name: 'Tokyo', timeZone: 'Asia/Tokyo' },
+    { name: 'Kolkata', timeZone: 'Asia/Kolkata' },
+    { name: 'New York', timeZone: 'America/New_York' },
+  ];
+  const dates = [
+    { name: 'Lisbon trip', date: '2026-11-28' },
+    { name: 'Passport renewal', date: '2027-03-01' },
+    { name: 'Old holiday', date: '2026-06-01' },
+  ];
+  const widgets = [
+    {
+      kind: 'rain_uv',
+      settings: {},
+      figures: {
+        place: 'Leeds',
+        days: [
+          { date: '2026-11-16', rainChancePct: 70, uvIndex: 2.2 },
+          { date: '2026-11-17', rainChancePct: 40, uvIndex: 3.4 },
+          { date: '2026-11-18', rainChancePct: null, uvIndex: null },
+          { date: '2026-11-19', rainChancePct: 0, uvIndex: 6 },
+        ],
+        observedAt: IN_ZONE,
+        attribution: 'Weather data by Open-Meteo.com',
+      },
+    },
+    { kind: 'countdown', settings: { dates }, figures: { dates, timeZone: 'Europe/London' } },
+    { kind: 'world_clock', settings: { cities }, figures: { cities, timeZone: 'Europe/London' } },
+  ].map((w, position) => ({
+    ...w,
+    id: `n${position + 1}`,
+    position,
+    starred: true,
+    state: 'ready',
+    asOf: IN_ZONE,
+  }));
+  await page.route(WIDGETS_URL, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json(widgetsBody(route.request().url(), widgets)))
+      : route.fallback(),
+  );
+};
+
 export const SCREENS: Screen[] = [
   {
     // T031: the shared header and the open Feedback panel. The trigger is a sidebar-footer button
@@ -1082,6 +1129,36 @@ export const SCREENS: Screen[] = [
     panels: ['[role="dialog"]'],
     afterLoad: async (page) => {
       await page.locator('summary[aria-label="Weather menu"]').click();
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
+    name: 'widgets-new-kinds',
+    route: '/',
+    signedIn: true,
+    flags: 'widgets',
+    mock: mockNewKinds,
+    panels: ['[data-widget-id="n1"]', '[data-widget-id="n2"]', '[data-widget-id="n3"]'],
+    afterLoad: async (page) => {
+      for (const id of ['n1', 'n2', 'n3']) {
+        const widget = page.locator(`[data-widget-id="${id}"]`);
+        const toggle = widget.getByTestId('widget-toggle');
+        if (await toggle.isVisible()) await toggle.click();
+        await expect(widget.getByRole('listitem').first()).toBeVisible();
+      }
+    },
+  },
+  {
+    // The Countdown settings: the list, a passed date and the add form.
+    name: 'widgets-countdown-settings',
+    route: '/',
+    signedIn: true,
+    flags: 'widgets',
+    mock: mockNewKinds,
+    panels: ['[role="dialog"]'],
+    afterLoad: async (page) => {
+      await page.locator('summary[aria-label="Countdown menu"]').click();
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
     },
