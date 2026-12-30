@@ -349,3 +349,30 @@ export async function axeCheck(
     throw new Error(`axeCheck: ${blocking.length} serious/critical violation(s):\n${summary}`);
   }
 }
+
+/** GET /widgets as the app asks for it: `?page=month|today`, plus `&fresh=1` after a write. */
+export const WIDGETS_URL = /\/widgets(\?page=\w+(&fresh=1)?)?$/;
+
+/** A mocked GET /widgets answer: Month gets the starred widgets and the rest as `hidden`. */
+export function widgetsBody(url: string, widgets: object[]) {
+  if (new URL(url).searchParams.get('page') !== 'month')
+    return { widgets, limit: 50, temperatureUnit: 'C' };
+  const all = widgets as { id: string; kind: string; starred?: boolean }[];
+  return {
+    widgets: all.filter((w) => w.starred),
+    limit: 8,
+    temperatureUnit: 'C',
+    hidden: all.filter((w) => !w.starred).map(({ id, kind }) => ({ id, kind })),
+  };
+}
+
+/** Sets panels.today for one user with the flags CLI: without it there is no Today and no stars. */
+export function setTodayFlag(email: string, state: 'on' | 'off'): void {
+  execSync(`pnpm --filter @desk/db flags set panels.today --user "${email}" ${state}`, {
+    env: {
+      ...process.env,
+      DATABASE_URL: process.env['DATABASE_URL'] ?? 'postgres://desk:desk@localhost:5432/desk',
+    },
+    stdio: 'pipe',
+  });
+}

@@ -6,7 +6,10 @@ import {
   enableWidgetFlags,
   mockOpenMeteo,
   psql,
+  setTodayFlag,
   signUpAndVerify,
+  WIDGETS_URL,
+  widgetsBody,
 } from '../fixtures/index.js';
 
 // Not a real phrase, see tests/e2e/fixtures/index.ts's signUpAndVerify comment.
@@ -48,20 +51,21 @@ const widget = (state: string, over: Record<string, unknown> = {}) => ({
   id: 'w1',
   kind: 'spend_pace',
   position: 0,
+  starred: true,
   settings: {},
   state,
   asOf: new Date().toISOString(),
   ...over,
 });
 
-const list = (widgets: unknown[]) => ({ widgets, limit: 8, temperatureUnit: 'C' });
+const list = (route: Route, widgets: object[]) => widgetsBody(route.request().url(), widgets);
 
 async function mockWidgets(
   page: Page,
   handler: (route: Route) => Promise<void> | void,
 ): Promise<void> {
   await page.route('**/widgets/types', (route) => route.fulfill({ json: TYPES }));
-  await page.route(/\/widgets$/, (route) =>
+  await page.route(WIDGETS_URL, (route) =>
     route.request().method() === 'GET' ? handler(route) : route.fallback(),
   );
 }
@@ -85,7 +89,7 @@ async function addExpense(page: Page, description: string): Promise<void> {
 test('the month view renders its expenses before the strip appears', async ({ page }) => {
   await mockWidgets(page, async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
-    await route.fulfill({ json: list([]) });
+    await route.fulfill({ json: list(route, []) });
   });
   await signUpAndVerify(page, uniqueEmail('widgets-order'), PASSWORD);
   await expect(page).toHaveURL('/');
@@ -99,7 +103,7 @@ test('the month view renders its expenses before the strip appears', async ({ pa
 });
 
 test('with no widgets the strip shows only a quiet add button', async ({ page }) => {
-  await mockWidgets(page, (route) => route.fulfill({ json: list([]) }));
+  await mockWidgets(page, (route) => route.fulfill({ json: list(route, []) }));
   await signUpAndVerify(page, uniqueEmail('widgets-empty'), PASSWORD);
   await addExpense(page, 'Empty strip');
 
@@ -117,7 +121,7 @@ test('on a wide screen the widgets fill the row and split it again when one is a
 }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   let widgets = [widget('empty'), widget('empty', { id: 'w2', position: 1 })];
-  await mockWidgets(page, (route) => route.fulfill({ json: list(widgets) }));
+  await mockWidgets(page, (route) => route.fulfill({ json: list(route, widgets) }));
   await signUpAndVerify(page, uniqueEmail('widgets-wide'), PASSWORD);
   await addExpense(page, 'Wide strip');
 
@@ -159,7 +163,7 @@ test('a failed widgets load shows the error copy, not the empty state', async ({
 });
 
 test('add widget lists each kind with a description and a preview', async ({ page }) => {
-  await mockWidgets(page, (route) => route.fulfill({ json: list([]) }));
+  await mockWidgets(page, (route) => route.fulfill({ json: list(route, []) }));
   await signUpAndVerify(page, uniqueEmail('widgets-add'), PASSWORD);
   await addExpense(page, 'Add sheet');
 
@@ -179,7 +183,7 @@ test('a widget with no figures holds a fixed-height frame and nothing below move
   await mockWidgets(page, (route) => {
     calls += 1;
     return route.fulfill({
-      json: list([
+      json: list(route, [
         calls === 1
           ? widget('empty')
           : widget('ready', {
@@ -223,7 +227,7 @@ for (const [name, size] of [
     await page.setViewportSize(size);
     await mockWidgets(page, (route) =>
       route.fulfill({
-        json: list([
+        json: list(route, [
           widget('empty', { id: 'w1' }),
           widget('unavailable', { id: 'w2', kind: 'currency' }),
         ]),
@@ -270,12 +274,12 @@ const currencyWidget = (rows: unknown[], over: Record<string, unknown> = {}) =>
 async function openCurrencyScene(
   page: Page,
   tag: string,
-  widgets: () => unknown[],
+  widgets: () => object[],
   size = { width: 1280, height: 800 },
 ): Promise<void> {
   await page.setViewportSize(size);
   await page.route('**/currencies', (route) => route.fulfill({ json: CURRENCIES }));
-  await mockWidgets(page, (route) => route.fulfill({ json: list(widgets()) }));
+  await mockWidgets(page, (route) => route.fulfill({ json: list(route, widgets()) }));
   await signUpAndVerify(page, uniqueEmail(tag), PASSWORD);
   await addExpense(page, `Currency ${tag}`);
 }
@@ -283,7 +287,7 @@ async function openCurrencyScene(
 test('adding a currency widget shows rate, date and both changes with direction', async ({
   page,
 }) => {
-  let widgets: unknown[] = [];
+  let widgets: object[] = [];
   await page.route('**/widgets', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     widgets = [currencyWidget([eurRow])];
@@ -642,7 +646,8 @@ test.describe('weather and sunrise (shared mock state, serial)', () => {
   test('removing the widget removes the place from Settings and from the export', async ({
     page,
   }) => {
-    await signedIn(page, 'wx-remove');
+    // With Today on, Month's Remove only takes the star off; deleting from Month needs Today off.
+    setTodayFlag(await signedIn(page, 'wx-remove'), 'off');
     const place = uniquePlace();
     await addWeatherAt(page, place);
     await expect(frame(page, 'Weather')).toContainText(place.name, { timeout: 5000 });
@@ -1009,7 +1014,9 @@ test.describe('widget menu is reachable by a person', () => {
       page,
     }) => {
       await page.setViewportSize(size);
-      await signedIn(page, `menu-hit-${size.width}`);
+      // Today off: Month's Remove deletes, after the confirmation.
+      setTodayFlag(await signedIn(page, `menu-hit-${size.width}`), 'off');
+      await page.reload();
       await addWidget(page, 'Spend pace');
       await addWidget(page, 'Fixed costs');
       // The worst place for a menu: the last frame with the page scrolled to its end.
@@ -1043,7 +1050,9 @@ test('widget menu closes after a choice, on Escape and on a click outside; Cance
   page,
 }) => {
   page.on('dialog', failOnNativeDialog);
-  await signedIn(page, 'menu-close');
+  // Today off: Month's Remove asks before it deletes.
+  setTodayFlag(await signedIn(page, 'menu-close'), 'off');
+  await page.reload();
   await addWidget(page, 'Spend pace');
   const f = frame(page, 'Spend pace');
   const menu = f.locator('details.desk-widget-menu');

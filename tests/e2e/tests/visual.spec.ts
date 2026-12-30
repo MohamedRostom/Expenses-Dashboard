@@ -3,7 +3,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { axeCheck, csrfHeaders, signUpAndVerify } from '../fixtures/index.js';
+import {
+  axeCheck,
+  csrfHeaders,
+  signUpAndVerify,
+  WIDGETS_URL,
+  widgetsBody,
+} from '../fixtures/index.js';
 
 // Baselines need a deterministic page. AuthBackdrop shuffles its scene order with Math.random while
 // appearance.motion is on (default on since migration 0014), so signed-out screens drew a random
@@ -585,7 +591,7 @@ const seedBin = async (page: Page) => {
 // T042 helpers. The strip's own API answers are pinned (fixed figures, no Open-Meteo or rate
 // fetch), so the baselines hold on any day; the real widget flows are covered in widgets.spec.ts.
 const IN_ZONE = '2026-03-14T09:12:00Z';
-const mockWidgets = async (page: Page) => {
+const mockWidgets = async (page: Page, many = false) => {
   const base = { settings: {}, state: 'ready', asOf: IN_ZONE, position: 0 };
   const widgets = [
     {
@@ -649,10 +655,27 @@ const mockWidgets = async (page: Page) => {
         allRecorded: false,
       },
     },
-  ].map((w, position) => ({ ...w, position }));
+  ].map((w, position) => ({ ...w, position, starred: true }));
+  // `widgets-today-many`: twelve widgets (weather repeats), the first five of them starred.
+  if (many) {
+    const weather = widgets[1]!;
+    ['York', 'Bath', 'Hull', 'Derby', 'Wells', 'Ripon', 'Ely', 'Truro'].forEach((place, i) =>
+      widgets.push({
+        ...weather,
+        id: `w${i + 5}`,
+        position: i + 4,
+        starred: i === 0,
+        figures: { ...weather.figures, place },
+      } as typeof weather),
+    );
+  }
   const get = (body: unknown) => (route: Route) =>
     route.request().method() === 'GET' ? route.fulfill(json(body)) : route.fallback();
-  await page.route('**/widgets', get({ widgets, limit: 6, temperatureUnit: 'C' }));
+  await page.route(WIDGETS_URL, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json(widgetsBody(route.request().url(), widgets)))
+      : route.fallback(),
+  );
   await page.route(
     '**/widgets/types',
     get({
@@ -995,7 +1018,7 @@ export const SCREENS: Screen[] = [
     mock: mockWidgets,
     panels: ['[data-testid="widget-strip"]'],
     states: ['loading', 'error'],
-    force: { error: { setup: (page) => failGet(page, '**/widgets') } },
+    force: { error: { setup: (page) => failGet(page, WIDGETS_URL) } },
   },
   {
     // T042: the same strip on Today.
@@ -1005,6 +1028,18 @@ export const SCREENS: Screen[] = [
     flags: 'widgets',
     mock: async (page) => {
       await mockWidgets(page);
+      await mockToday(page);
+    },
+    panels: ['[data-testid="widget-strip"]'],
+  },
+  {
+    // Today holds more than Month: the grid wraps, and stars show both states.
+    name: 'widgets-today-many',
+    route: '/today',
+    signedIn: true,
+    flags: 'widgets',
+    mock: async (page) => {
+      await mockWidgets(page, true);
       await mockToday(page);
     },
     panels: ['[data-testid="widget-strip"]'],
@@ -1345,7 +1380,7 @@ const holdFetches = (page: Page) =>
   page.route('**/*', (route) =>
     route.request().resourceType() === 'fetch' ? new Promise<void>(() => {}) : route.fallback(),
   );
-const failGet = (page: Page, glob: string) =>
+const failGet = (page: Page, glob: string | RegExp) =>
   page.route(glob, (route) =>
     route.request().resourceType() === 'fetch' && route.request().method() === 'GET'
       ? route.fulfill({

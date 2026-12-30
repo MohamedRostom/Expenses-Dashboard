@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signUpAndVerify } from '../fixtures/index.js';
+import { signUpAndVerify, WIDGETS_URL } from '../fixtures/index.js';
 
 test('manifest declares an /add shortcut and installable icons', async ({ page, request }) => {
   await page.goto('/login');
@@ -64,7 +64,7 @@ test('offline reload shows the last widget figures with the offline copy', async
     dailyToBudgetMinor: null,
     overBudget: false,
   };
-  await context.route(/\/widgets$/, (route) =>
+  await context.route(WIDGETS_URL, (route) =>
     route.fulfill({
       json: {
         widgets: [
@@ -72,6 +72,7 @@ test('offline reload shows the last widget figures with the offline copy', async
             id: 'w1',
             kind: 'spend_pace',
             position: 0,
+            starred: true,
             settings: {},
             state: 'ready',
             asOf: new Date().toISOString(),
