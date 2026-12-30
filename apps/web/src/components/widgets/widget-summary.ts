@@ -111,13 +111,13 @@ export interface CityRow {
   day: 'tomorrow' | 'yesterday' | null;
 }
 
-/** Each city's time now and how far it is from the person's own zone. */
 /** A name as it can be saved: a control character (a pasted tab) becomes a space. */
 export const plainName = (name: string): string => name.replace(/\p{Cc}/gu, ' ').trim();
 
 /** A found city's name, cut to 80 characters by code point so that no emoji is halved. */
 export const cityName = (name: string): string => [...plainName(name)].slice(0, 80).join('').trim();
 
+/** Each city's time now and how far it is from the person's own zone. */
 export function cityRows(f: FiguresOf<'world_clock'>, now: Date): CityRow[] {
   return f.cities.map(({ name, timeZone }) => {
     const row: CityRow = { name, time: null, difference: null, day: null };

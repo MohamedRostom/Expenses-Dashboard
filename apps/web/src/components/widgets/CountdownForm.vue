@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** A name and a native date field. Shared by the Add sheet (the first date) and settings. */
-import { nextTick, ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { Button, Input } from '@desk/ui';
 import { plainName } from './widget-summary.js';
 
@@ -22,6 +22,8 @@ const name = ref('');
 const date = ref('');
 type Field = 'name' | 'date';
 const error = ref<{ field: Field; message: string } | null>(null);
+// An edit answers the message, so it goes.
+watch([name, date], () => (error.value = null));
 const root = ref<HTMLFormElement | null>(null);
 const errorOf = (field: Field) => (error.value?.field === field ? error.value.message : '');
 const focusField = (field: Field) =>

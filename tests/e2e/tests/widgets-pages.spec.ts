@@ -218,3 +218,23 @@ test('at 360 wide: the star is at least 44 by 44 and the page has no sideways sc
     true,
   );
 });
+
+test("at 360 wide: the last widget's whole menu can be reached above the bottom bar", async ({
+  page,
+}) => {
+  await signedIn(page, 'pages-menu');
+  await create(page, { kind: 'spend_pace' });
+  await create(page, { kind: 'fixed_costs' });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/today');
+
+  await frame(page, 'Fixed costs').getByLabel('Fixed costs menu').click();
+  const last = frame(page, 'Fixed costs').getByRole('button', { name: 'Remove' });
+  await expect(last).toBeVisible();
+  await page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)');
+  const item = (await last.boundingBox())!;
+  const bar = (await page.getByRole('navigation').last().boundingBox())!;
+  expect(item.y + item.height).toBeLessThanOrEqual(bar.y);
+  await last.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});

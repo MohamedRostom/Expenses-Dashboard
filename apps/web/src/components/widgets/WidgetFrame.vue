@@ -480,6 +480,18 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   box-shadow: var(--shadow-overlay);
   border-radius: var(--radius-field);
 }
+/* Room to scroll the last widget's open menu clear of the floating bottom bar (App.vue's inset):
+ * the menu hangs below the page's own padding. */
+@media (max-width: 1023px) {
+  .desk-widget-menu-items::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 100%;
+    inline-size: 1px;
+    block-size: calc(var(--space-24) + env(safe-area-inset-bottom));
+    pointer-events: none;
+  }
+}
 .desk-widget-menu-items button {
   background: none;
   border: none;

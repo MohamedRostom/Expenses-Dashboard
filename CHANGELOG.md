@@ -19,6 +19,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Changed
 
+- On a phone, the last widget's menu can be scrolled clear of the bottom bar, so Remove is reachable.
 - Feature flags are remembered per person for offline opening, so Today opens offline.
 - When a Stocks tab or widget Undo toast times out, it no longer pulls keyboard focus or the scroll position back to the list unless focus was in that toast.
 - The README is now a short introduction; setup, architecture and deployment moved to `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md` and `docs/DEPLOYMENT.md`. Documentation brought up to date with the released product: README, roadmap, product, security and design notes, and the runbooks. `.env.example` now works as a starting `.env` once its two secrets are filled in; before, its empty optional URLs stopped the API from starting.

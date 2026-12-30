@@ -102,6 +102,15 @@ describe('ListSettings: countdown', () => {
     expect(document.activeElement).toBe(field(el, 'Name'));
   });
 
+  it('drops the error once the field is edited', async () => {
+    const { el } = await mount('countdown', { dates: [date('Trip')] });
+    await submit(el);
+    expect(alert(el)).toBe('Enter a name.');
+    await type(field(el, 'Name'), 'P');
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.textContent).not.toContain('Enter a name.');
+  });
+
   it.each([
     ['', '2150-02-02', 'Enter a name.'],
     ['x'.repeat(41), '2150-02-02', 'Use 40 characters or fewer.'],
