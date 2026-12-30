@@ -940,3 +940,111 @@ describe('WidgetStrip: left before the first load answered', () => {
     expect(start).not.toHaveBeenCalled();
   });
 });
+
+describe('WidgetStrip: rain and UV, countdown, world clock', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Only the clock and timers: the strip's own setup waits on real microtasks.
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(new Date('2026-12-30T23:58:30Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+
+  const asOf = '2026-12-30T23:00:00Z';
+  const rain = widget('r1', {
+    kind: 'rain_uv',
+    asOf,
+    figures: {
+      place: 'Leeds',
+      days: [{ date: '2026-12-30', rainChancePct: 70, uvIndex: 2 }],
+      observedAt: asOf,
+      attribution: 'Weather data by Open-Meteo.com',
+    },
+  });
+  const countdown = widget('c1', {
+    kind: 'countdown',
+    asOf,
+    settings: { dates: [{ name: 'Party', date: '2026-12-31' }] },
+    figures: { timeZone: 'Europe/London', dates: [{ name: 'Party', date: '2026-12-31' }] },
+  });
+  const clock = widget('k1', {
+    kind: 'world_clock',
+    asOf,
+    figures: { timeZone: 'Europe/London', cities: [{ name: 'Tokyo', timeZone: 'Asia/Tokyo' }] },
+  });
+
+  async function start(widgets: WidgetT[]) {
+    const api = await import('../../api/widgets.js');
+    vi.mocked(api.getWidgets).mockResolvedValue({ widgets, limit: 8, temperatureUnit: 'C' });
+    vi.mocked(api.getWidgetTypes).mockResolvedValue({ types: [] });
+    const { default: WidgetStrip } = await import('./WidgetStrip.vue');
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const app = createApp(WidgetStrip, { page: 'month' }).use(pinia);
+    app.mount(el);
+    await vi.advanceTimersByTimeAsync(0);
+    await nextTick();
+    return { el, app };
+  }
+  const text = (el: Element) => el.textContent!.replace(/\s+/g, ' ');
+
+  it('draws the three widgets, with the Open-Meteo credit for rain', async () => {
+    const { el, app } = await start([rain, countdown, clock]);
+    expect(text(el)).toContain('70% chance of rain');
+    expect(text(el)).toContain('Party');
+    expect(text(el)).toContain('Tokyo');
+    expect(el.querySelector('.desk-widget-attribution')!.textContent).toContain('Open-Meteo');
+    app.unmount();
+  });
+
+  it('moves the clock on the minute and the countdown past midnight from the list it has', async () => {
+    const { el, app } = await start([countdown, clock]);
+    expect(text(el)).toContain('Tomorrow');
+    expect(text(el)).toMatch(/08:58/);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(text(el)).toMatch(/08:59/);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(text(el)).toContain('Today');
+    app.unmount();
+  });
+
+  it('opens the settings from "No dates coming up"', async () => {
+    const past = { ...countdown, figures: { timeZone: 'Europe/London', dates: [] } } as WidgetT;
+    const { el, app } = await start([past]);
+    const add = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Add a date')!;
+    // Vue ignores an event stamped no later than its listener: move the frozen clock on.
+    vi.setSystemTime(Date.now() + 1);
+    add.click();
+    await vi.advanceTimersByTimeAsync(0);
+    await nextTick();
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Widget settings');
+    app.unmount();
+  });
+
+  it('survives an unreadable zone or date, and a kind it does not know', async () => {
+    const broken = [
+      {
+        ...countdown,
+        figures: { timeZone: 'No/Zone', dates: [{ name: 'Party', date: 'x' }] },
+      },
+      {
+        ...clock,
+        figures: { timeZone: 'Europe/London', cities: [{ name: 'Atlantis', timeZone: 'No/Zone' }] },
+      },
+      widget('u1', { kind: 'tide_times' as never, asOf, figures: {} as never }),
+      widget('w1', { asOf }),
+    ] as WidgetT[];
+    const { el, app } = await start(broken);
+    expect(el.querySelectorAll('[data-testid="widget-frame"]')).toHaveLength(4);
+    expect(text(el)).toContain('Atlantis');
+    expect(text(el)).toContain('not available');
+    expect(text(el)).toContain('Tide times');
+    expect(text(el)).toContain('This widget is unavailable right now.');
+    app.unmount();
+  });
+});

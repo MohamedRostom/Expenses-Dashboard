@@ -1,7 +1,7 @@
 /** Pure helpers for the widget strip: the one-line summary each widget shows on a phone, and the
- * sun times relative to now in the place's own zone. No DOM, no stores. */
+ * times and days relative to now. No DOM, no stores. */
 import type { TemperatureUnitT, WidgetT } from '@desk/contracts';
-import { change, formatPercent, formatPrice } from '@desk/core';
+import { change, daysUntil, formatPercent, formatPrice, uvBand, zoneOffset } from '@desk/core';
 
 type Sun = NonNullable<Extract<WidgetT, { kind: 'sunrise' }>['figures']>;
 type FiguresOf<K extends WidgetT['kind']> = NonNullable<Extract<WidgetT, { kind: K }>['figures']>;
@@ -53,9 +53,89 @@ export function daylightFraction(sun: Sun, now: string): number {
   return Math.min(1, Math.max(0, f));
 }
 
+const KIND_LABELS: Record<string, string> = { rain_uv: 'Rain and UV' };
+
+/** A kind in words, for announcements and dialogs; also for a kind this build does not know. */
+export function kindLabel(kind: string): string {
+  const s = KIND_LABELS[kind] ?? kind.replaceAll('_', ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+type RainDay = FiguresOf<'rain_uv'>['days'][number];
+
+/** A missing value says so: it is never shown as 0. */
+export const rainText = (d: RainDay) =>
+  d.rainChancePct === null ? 'Rain not available' : `Rain ${d.rainChancePct}%`;
+
+/** The index the WHO band was chosen on (rounded), and the band. */
+export const uvReading = (index: number) => ({ index: Math.round(index), band: uvBand(index) });
+
+export interface CountdownRow {
+  name: string;
+  date: string;
+  /** Days left, negative once passed; null when the date cannot be read. */
+  days: number | null;
+}
+
+/** Every date with its days left from the person's own today, soonest first, unreadable ones last. */
+export function countdownRows(f: FiguresOf<'countdown'>, now: Date): CountdownRow[] {
+  let today = '';
+  try {
+    today = clockIn(f.timeZone, now).slice(0, 10);
+  } catch {
+    // An unreadable zone: every row says "not available".
+  }
+  return f.dates
+    .map(({ name, date }) => {
+      const days = daysUntil(date, today);
+      return { name, date, days: Number.isNaN(days) ? null : days };
+    })
+    .sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity) || 0);
+}
+
+export const upcoming = (rows: CountdownRow[]) =>
+  rows.filter((r) => r.days === null || r.days >= 0);
+
+export function daysText(days: number | null): string {
+  if (days === null) return 'not available';
+  if (days === 0) return 'Today';
+  return days === 1 ? 'Tomorrow' : `${days} days`;
+}
+
+export interface CityRow {
+  name: string;
+  /** Null when the city's zone cannot be read. */
+  time: string | null;
+  /** "+9 h", "Same time"; null when either zone cannot be read. */
+  difference: string | null;
+  day: 'tomorrow' | 'yesterday' | null;
+}
+
+/** Each city's time now and how far it is from the person's own zone. */
+export function cityRows(f: FiguresOf<'world_clock'>, now: Date): CityRow[] {
+  return f.cities.map(({ name, timeZone }) => {
+    const row: CityRow = { name, time: null, difference: null, day: null };
+    try {
+      row.time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone });
+      const { minutes: m, dayDiff } = zoneOffset(timeZone, f.timeZone, now);
+      row.difference = m === 0 ? 'Same time' : `${m > 0 ? '+' : '\u2212'}${duration(Math.abs(m))}`;
+      row.day = dayDiff > 0 ? 'tomorrow' : dayDiff < 0 ? 'yesterday' : null;
+    } catch {
+      // What could not be read stays null.
+    }
+    return row;
+  });
+}
+
 type Summarisable = { kind: WidgetT['kind']; figures?: WidgetT['figures'] };
 
-export function summary(w: Summarisable, unit: TemperatureUnitT, now: string): string | null {
+/** `now` is wall time in the widget's place (sunrise); `at` is the instant (countdown, clock). */
+export function summary(
+  w: Summarisable,
+  unit: TemperatureUnitT,
+  now: string,
+  at: Date = new Date(),
+): string | null {
   if (!w.figures) return null;
   const deg = (c: number) => `${Math.round(unit === 'F' ? (c * 9) / 5 + 32 : c)}°`;
   switch (w.kind) {
@@ -96,10 +176,24 @@ export function summary(w: Summarisable, unit: TemperatureUnitT, now: string): s
       const move = d ? ` ${d.direction} ${formatPercent(d.bp)}` : '';
       return `${first.ticker} ${price}${move}${rest.length ? ` · +${rest.length}` : ''}`;
     }
-    // No phone line for these yet.
-    case 'rain_uv':
-    case 'countdown':
-    case 'world_clock':
+    case 'rain_uv': {
+      const d = (w.figures as FiguresOf<'rain_uv'>).days[0];
+      if (!d) return 'Forecast not available';
+      const uv = d.uvIndex === null ? null : uvReading(d.uvIndex);
+      return `${rainText(d)} · ${uv ? `UV ${uv.index} ${uv.band}` : 'UV not available'}`;
+    }
+    case 'countdown': {
+      const [next] = upcoming(countdownRows(w.figures as FiguresOf<'countdown'>, at));
+      return next ? `${next.name} · ${daysText(next.days)}` : 'No dates coming up';
+    }
+    case 'world_clock': {
+      const rows = cityRows(w.figures as FiguresOf<'world_clock'>, at);
+      const shown = rows.slice(0, 2).map((r) => `${r.name} ${r.time ?? 'not available'}`);
+      if (rows.length > 2) shown.push(`+${rows.length - 2}`);
+      return shown.join(' · ');
+    }
+    // A kind this build does not know.
+    default:
       return null;
   }
 }

@@ -7,6 +7,7 @@ import { PanelFrame } from '@desk/ui';
 import type { WidgetT } from '@desk/contracts';
 import { formatTradingDay } from '../../utils/format.js';
 import { CAUSE_COPY } from './cause-copy.js';
+import { kindLabel } from './widget-summary.js';
 
 // The explicit undefined default stops Vue casting an absent `starred` to false: undefined means
 // no star button at all.
@@ -117,7 +118,9 @@ const TITLES: Record<WidgetT['kind'], string> = {
   world_clock: 'World clock',
 };
 
-const frameTitle = computed(() => TITLES[w.value.kind]);
+// An older copy of the app can meet a kind added since: it names it and says it cannot show it.
+const known = computed(() => w.value.kind in TITLES);
+const frameTitle = computed(() => TITLES[w.value.kind] ?? kindLabel(w.value.kind));
 // asOf is server time; formatting it never consults the device clock.
 // Stocks send a trading date (YYYY-MM-DD), shown as a day; every other widget sends a timestamp.
 const asOf = computed(() => {
@@ -134,8 +137,10 @@ const emptyStocks = computed(() => {
   return w.value.kind === 'stocks' && f?.listings?.length === 0;
 });
 const hasFigures = computed(() => w.value.figures !== undefined);
-// Sunrise and sunset times do not go out of date, so that widget has no as-of chip or stale note.
-const timeless = computed(() => w.value.kind === 'sunrise');
+// Countdown and World clock work from the user's own list: nothing to be a "last reading".
+const ownList = computed(() => w.value.kind === 'countdown' || w.value.kind === 'world_clock');
+// Nor do sunrise and sunset times go out of date: none of these has an as-of chip or stale note.
+const timeless = computed(() => w.value.kind === 'sunrise' || ownList.value);
 // A stale reading with no specific cause is said once, in the as-of chip (lamp and words).
 const staleChip = computed(
   () =>
@@ -143,7 +148,9 @@ const staleChip = computed(
 );
 const banner = computed(() => {
   const { state, cause } = w.value;
-  if (props.offline && hasFigures.value) return "You're offline — showing the last reading";
+  if (!known.value) return null;
+  if (props.offline && hasFigures.value && !ownList.value)
+    return "You're offline — showing the last reading";
   if (state === 'unavailable') return 'This widget is unavailable right now.';
   if (state === 'stale') return timeless.value || !cause ? null : (CAUSE_COPY[cause] ?? null);
   if (state === 'error' && hasFigures.value) {
@@ -155,7 +162,8 @@ const banner = computed(() => {
 });
 // state 'empty' with no figures is a reading that has not arrived yet: show the skeleton.
 // Spend pace and fixed costs have no external source: 'empty' there means nothing to show, not pending.
-const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
+const body = computed<'figures' | 'loading' | 'error' | 'nothing' | 'unknown'>(() => {
+  if (!known.value) return 'unknown';
   if (hasFigures.value) return 'figures';
   const { state, kind } = w.value;
   if (state === 'empty' && (kind === 'spend_pace' || kind === 'fixed_costs')) return 'nothing';
@@ -206,7 +214,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
         </template>
       </h3>
       <span
-        v-if="asOf && !timeless && !emptyStocks && (!compact || expanded || staleChip)"
+        v-if="known && asOf && !timeless && !emptyStocks && (!compact || expanded || staleChip)"
         class="desk-widget-asof"
         :data-stale="staleChip || undefined"
         ><span v-if="staleChip" class="desk-widget-lamp" aria-hidden="true"></span
@@ -277,6 +285,9 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
       :aria-label="`${frameTitle} figures`"
     >
       <slot v-if="body === 'figures'" />
+      <p v-else-if="body === 'unknown'" class="desk-widget-nothing">
+        This widget is unavailable right now.
+      </p>
       <p v-else-if="body === 'nothing'" class="desk-widget-nothing">
         {{ w.kind === 'spend_pace' ? 'No budget set.' : 'No fixed-cost categories yet.' }}
         <RouterLink to="/categories">{{

@@ -537,3 +537,29 @@ describe('WidgetFrame star: show on Month', () => {
     expect(el.querySelector('[data-testid="widget-subtitle"]')).toBeNull();
   });
 });
+
+describe('WidgetFrame: the newer kinds', () => {
+  afterEach(() => (document.body.innerHTML = ''));
+  const figures = {} as never;
+
+  it.each(['countdown', 'world_clock'] as const)(
+    '%s reads no source: no as-of chip and no "last reading" offline',
+    async (kind) => {
+      const { el } = await mount({ widget: widget({ kind, figures }), offline: true });
+      expect(el.querySelector('.desk-widget-asof')).toBeNull();
+      expect(el.querySelector('.desk-widget-banner')).toBeNull();
+    },
+  );
+  it('rain and UV is a reading: dated, and said to be the last one offline', async () => {
+    const { el } = await mount({ widget: widget({ kind: 'rain_uv', figures }), offline: true });
+    expect(el.querySelector('.desk-widget-asof')).not.toBeNull();
+    expect(el.querySelector('.desk-widget-banner')!.textContent).toContain('offline');
+  });
+  it('a kind this build does not know is named and shown as unavailable', async () => {
+    const { el } = await mount({ widget: widget({ kind: 'tide_times' as never }) });
+    expect(el.querySelector('[data-testid="widget-title"]')!.textContent).toBe('Tide times');
+    expect(el.textContent).toContain('This widget is unavailable right now.');
+    expect(el.querySelector('.desk-widget-asof')).toBeNull();
+    expect(btn(el, 'Remove')).toBeDefined();
+  });
+});

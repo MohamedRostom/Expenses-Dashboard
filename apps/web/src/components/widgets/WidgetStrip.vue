@@ -11,10 +11,14 @@ import SunriseWidget from './SunriseWidget.vue';
 import SpendPaceWidget from './SpendPaceWidget.vue';
 import FixedCostsWidget from './FixedCostsWidget.vue';
 import StocksWidget from './StocksWidget.vue';
+import RainUvWidget from './RainUvWidget.vue';
+import CountdownWidget from './CountdownWidget.vue';
+import WorldClockWidget from './WorldClockWidget.vue';
+import { onEachMinute } from '../../utils/minute-tick.js';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
 import { WEATHER_ATTRIBUTION } from '@desk/contracts';
 import { useSessionStore } from '../../stores/session.js';
-import { clockIn, summary } from './widget-summary.js';
+import { clockIn, kindLabel, summary } from './widget-summary.js';
 import { heldByToast } from '../../utils/toast-focus.js';
 import ConfirmDialog from '../ConfirmDialog.vue';
 import WidgetFrame from './WidgetFrame.vue';
@@ -40,19 +44,26 @@ const session = useSessionStore();
 const phone = typeof matchMedia === 'function' ? matchMedia('(max-width: 767px)') : null;
 const compact = ref(phone?.matches ?? false);
 const onPhone = (e: MediaQueryListEvent) => (compact.value = e.matches);
-// Sun times are relative to now, so the strip ticks once a minute.
+// Sun times, days left and city clocks are relative to now: the strip ticks on each minute.
 const now = ref(new Date());
-let tick: ReturnType<typeof setInterval> | undefined;
+let stopTick: (() => void) | undefined;
 type Placed = { figures?: { place?: string; placeTimeZone?: string } };
 const placeOf = (w: unknown) => (w as Placed).figures?.place;
 const zoneOf = (w: unknown) =>
   (w as Placed).figures?.placeTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-const wall = (w: unknown) => clockIn(zoneOf(w), now.value);
+// An unreadable zone must cost one widget its times, never the whole strip its render.
+const wall = (w: unknown) => {
+  try {
+    return clockIn(zoneOf(w), now.value);
+  } catch {
+    return '';
+  }
+};
 // The Open-Meteo credit (CC-BY) is said once for the strip, not inside every widget.
 // Likewise "Data by EODHD" once, when a stocks widget has figures.
 const credit = computed(() => {
   const parts = [
-    store.widgets.some((w) => (w.kind === 'weather' || w.kind === 'sunrise') && w.figures)
+    store.widgets.some((w) => ['weather', 'sunrise', 'rain_uv'].includes(w.kind) && w.figures)
       ? WEATHER_ATTRIBUTION
       : null,
     store.widgets.some((w) => w.kind === 'stocks' && w.figures) ? 'Data by EODHD' : null,
@@ -89,6 +100,7 @@ async function refresh() {
 }
 
 onMounted(async () => {
+  stopTick = onEachMinute(() => (now.value = new Date()));
   // The catalogue is independent of the widget list; fetch both at once.
   // The month view may have started both requests already (store.warm()); reuse them.
   const warm = store.takeWarm(props.page);
@@ -108,7 +120,6 @@ onMounted(async () => {
   window.addEventListener('offline', bump);
   store.start();
   phone?.addEventListener('change', onPhone);
-  tick = setInterval(() => (now.value = new Date()), 60_000);
   catalogue.value = await types;
 });
 let unmounted = false;
@@ -118,7 +129,7 @@ onUnmounted(() => {
   window.removeEventListener('offline', bump);
   store.stop();
   phone?.removeEventListener('change', onPhone);
-  clearInterval(tick);
+  stopTick?.();
 });
 
 function message(err: unknown, fallback: string) {
@@ -134,7 +145,7 @@ async function showOnMonth(id: string) {
   const kind = store.hidden.find((h) => h.id === id)?.kind;
   announcement.value = '';
   await store.showHidden(id);
-  if (kind) announcement.value = `${label(kind)} shown on Month`;
+  if (kind) announcement.value = `${kindLabel(kind)} shown on Month`;
   await closeSheet(id);
 }
 
@@ -147,6 +158,8 @@ async function closeSheet(id: string) {
 // `removing` keeps its value after close so the title does not blank while the dialog fades out.
 const removing = ref<{ id: string; name: string } | null>(null);
 const removeOpen = ref(false);
+// Only the first letter: "Rain and UV" keeps its capitals.
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 function askRemove(id: string, name: string) {
   if (props.page === 'month' && starsOn.value) return void removeFromMonth(id);
   removing.value = { id, name };
@@ -234,7 +247,7 @@ async function undoRemove(undo: () => Promise<void>, index: number, kind: string
   const held = heldByToast(toastId);
   try {
     await undo();
-    announcement.value = `${label(kind)} shown on Month`;
+    announcement.value = `${kindLabel(kind)} shown on Month`;
   } catch (err) {
     // The star may be back already (only the re-read or reorder failed): claim nothing more.
     toast.push(message(err, 'Could not undo.'), 'critical');
@@ -252,7 +265,7 @@ async function onStar(id: string, kind: string, on: boolean) {
   announcement.value = ''; // Two Weathers read the same: empty first, so both are heard.
   try {
     await store.star(id, on);
-    announcement.value = `${label(kind)} ${on ? 'shown on' : 'removed from'} Month`;
+    announcement.value = `${kindLabel(kind)} ${on ? 'shown on' : 'removed from'} Month`;
   } catch (err) {
     toast.push(
       err instanceof ApiError && err.code === 'month_full'
@@ -264,11 +277,6 @@ async function onStar(id: string, kind: string, on: boolean) {
     starring.delete(id);
   }
 }
-
-const label = (kind: string) => {
-  const s = kind.replace('_', ' ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
 
 async function save(ids: string[]) {
   try {
@@ -288,7 +296,7 @@ async function onMove(id: string, dir: -1 | 1) {
   ids.splice(to, 0, ids.splice(from, 1)[0]!);
   const w = store.widgets[from]!;
   if (await save(ids))
-    announcement.value = `${label(w.kind)} moved to position ${to + 1} of ${ids.length}`;
+    announcement.value = `${kindLabel(w.kind)} moved to position ${to + 1} of ${ids.length}`;
 }
 
 async function onDuplicate(id: string) {
@@ -383,7 +391,7 @@ async function onDragEnd() {
         :offline="offline"
         :subtitle="placeOf(w)"
         :compact="compact"
-        :summary="summary(w, store.temperatureUnit, wall(w))"
+        :summary="summary(w, store.temperatureUnit, wall(w), now)"
         :starred="page === 'today' && starsOn ? w.starred : undefined"
         @star="onStar(w.id, w.kind, $event)"
         @move="onMove(w.id, $event)"
@@ -392,7 +400,7 @@ async function onDragEnd() {
         @drag-move="onDragMove"
         @drag-end="onDragEnd"
         @settings="settingsId = w.id"
-        @remove="askRemove(w.id, label(w.kind))"
+        @remove="askRemove(w.id, kindLabel(w.kind))"
       >
         <!-- WidgetFrame shows the skeleton/error when figures are absent. -->
         <CurrencyWidget
@@ -413,6 +421,18 @@ async function onDragEnd() {
         <SpendPaceWidget v-else-if="w.kind === 'spend_pace' && w.figures" :figures="w.figures" />
         <FixedCostsWidget v-else-if="w.kind === 'fixed_costs' && w.figures" :figures="w.figures" />
         <StocksWidget v-else-if="w.kind === 'stocks' && w.figures" :figures="w.figures" />
+        <RainUvWidget v-else-if="w.kind === 'rain_uv' && w.figures" :figures="w.figures" />
+        <CountdownWidget
+          v-else-if="w.kind === 'countdown' && w.figures"
+          :figures="w.figures"
+          :now="now"
+          @settings="settingsId = w.id"
+        />
+        <WorldClockWidget
+          v-else-if="w.kind === 'world_clock' && w.figures"
+          :figures="w.figures"
+          :now="now"
+        />
       </WidgetFrame>
     </div>
 
@@ -435,7 +455,7 @@ async function onDragEnd() {
     />
     <ConfirmDialog
       :open="removeOpen"
-      :title="`Remove the ${removing?.name.toLowerCase() ?? ''} widget?`"
+      :title="`Remove the ${lowerFirst(removing?.name ?? '')} widget?`"
       confirm-label="Remove"
       @confirm="confirmRemove"
       @cancel="removeOpen = false"
