@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   CURRENCY_CAP,
+  MONTH_WIDGET_LIMIT,
+  WIDGET_CAP,
   WIDGET_KINDS,
   WIDGET_LIMIT,
   isListingId,
@@ -16,6 +18,8 @@ describe('constants', () => {
   it('has the limits and kinds', () => {
     expect(WIDGET_LIMIT).toBe(8);
     expect(CURRENCY_CAP).toBe(6);
+    expect(MONTH_WIDGET_LIMIT).toBe(8);
+    expect(WIDGET_CAP).toBe(50);
     expect([...WIDGET_KINDS]).toEqual([
       'currency',
       'weather',

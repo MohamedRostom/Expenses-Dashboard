@@ -9,6 +9,8 @@ export const WIDGET_KINDS = [
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export const WIDGET_LIMIT = 8;
+export const MONTH_WIDGET_LIMIT = 8;
+export const WIDGET_CAP = 50;
 export const CURRENCY_CAP = 6;
 const LISTING_ID = /^[A-Z0-9.-]{1,20}\.(US|LSE)$/;
 export const isListingId = (id: string): boolean => LISTING_ID.test(id);

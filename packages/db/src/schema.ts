@@ -635,6 +635,8 @@ export const widgets = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     kind: text('kind').notNull(),
     position: integer('position').notNull(),
+    // Set = starred on Month, and Month's order. Also UNIQUE per user, DEFERRABLE (0026).
+    monthPosition: integer('month_position'),
     settings: jsonb('settings').notNull().default({}),
     placeId: uuid('place_id').references(() => places.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
