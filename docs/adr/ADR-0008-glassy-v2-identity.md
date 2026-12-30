@@ -88,6 +88,10 @@ Decided on acceptance (2026-11-24), as built: they are three nullable columns on
 
 The owner decided on 2026-12-17 that the year view's line chart (spec 009, behind `charts.year_lines`) draws each category line in that category's own stored colour, and the Total line in Board Ink. This is an exception to the single-hue chart rule: the month chart and the budget bars stay single hue. The Status Is Not a Series Rule is clarified: the app never assigns Delay Amber or Cancel Red to a series or category and seeded category colours avoid that band, but a colour a user picks for a category is drawn as they chose it; the over-budget diamond keeps its own shape, and colour never carries a line's identity alone, since every line has a named chip and a table column.
 
+## Amendment, 2026-12-30: health scale colours on two dials
+
+The owner approved coloured bands on the UV and air quality dials: six fixed scale colours of their own, used on those two dials only and always beside the figure and its word. Delay Amber and Cancel Red keep their single meanings everywhere. Design: `docs/superpowers/specs/2026-12-30-widget-dials-design.md`.
+
 ## Alternatives considered
 
 - **Soften the tokens only.** Raise the radii and thin the glass under ADR-0007 and leave layout and navigation alone. Cheapest, and offered to the owner, who chose all four parts.

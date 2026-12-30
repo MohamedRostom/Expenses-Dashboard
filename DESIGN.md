@@ -266,6 +266,8 @@ A person may pick any colour for three things: the accent, the ground's tint (bo
 
 **The Status Is Not a Series Rule.** Delay Amber and Cancel Red appear only as a row lamp, a status word, an over-budget fill or an error, never as a chart series, category, account colour, motion tint or ground tint: the app never assigns them to a series or category, seeded category colours avoid that band, and a colour a user picks for a category is drawn as they chose it (the year line chart, ADR-0008 amendment 2026-12-17). Amber always means pending and red always means over or broken.
 
+**The Health Scale Exception** (approved by the owner 2026-12-30). The UV and air quality dials draw their bands in six fixed scale colours (teal, green, yellow, orange, red, purple), because that is how these scales are read everywhere. The colours are their own tokens, never Delay Amber or Cancel Red, and appear on those two dials only: never on text, another widget, a chart or a status. The figure and the band's word always stand beside the dial, so colour never carries the meaning alone.
+
 **The Focus Is Blue Rule.** The focus ring is Focus Blue, 2px, with a 2px offset, on every interactive element in both themes.
 
 ## Typography
