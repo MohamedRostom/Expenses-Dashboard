@@ -14,7 +14,7 @@ Later features ship behind flags, listed under "Feature flags" in `docs/DEVELOPM
 | --- | --- | --- |
 | `001-phased-product-baseline` | Baseline for every phase, F1–F6 | Shipped (v1); owner-only checks open |
 | `002-mail-calendar-panels` | Read-only mail and calendar panels across Google, Microsoft and standards-based providers (ADR-0004) | Built behind `panels.*` flags; Google mail gated on CASA |
-| `003-dashboard-widgets` | Weather, sunrise, place search, currency, spend pace and fixed-cost widgets on Open-Meteo (ADR-0005) | Built behind `widgets.*` flags |
+| `003-dashboard-widgets` | Weather, sunrise, place search, currency, spend pace and fixed-cost widgets on Open-Meteo (ADR-0005) | Built; `widgets.*` flags on for everyone since migration 0027 |
 | `004-web-ui-refresh` | Design tokens, screens and landing page refresh (ADR-0006, superseded) | Shipped; checks with real people open |
 | `005-fix-found-bugs` | Living register of bugs found on deployed environments | Ongoing |
 | `006-premium-motion-identity` | Glass panels and opt-in background motion (ADR-0007, superseded by the Glassy V2 look of ADR-0008) | Shipped, on for everyone |

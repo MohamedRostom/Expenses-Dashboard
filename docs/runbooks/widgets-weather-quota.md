@@ -19,7 +19,7 @@ Only do this if Open-Meteo has confirmed the limit is reset. The `pnpm flags set
 
 ## Switching a kind off
 
-Each widget kind has its own flag, off in production until announced: `widgets.currency`, `widgets.weather`, `widgets.sunrise`, `widgets.spend_pace`, `widgets.fixed_costs`. To turn weather off for everyone while the source is down, run `pnpm flags set widgets.weather --global off` with `DATABASE_URL` pointing at the target environment; it takes effect on the next request. The same command with `--user <email>` limits it to one account.
+Each widget kind has its own flag, on for everyone since migration 0027 (2026-12-30): `widgets.currency`, `widgets.weather`, `widgets.sunrise`, `widgets.spend_pace`, `widgets.fixed_costs`. To turn weather off for everyone while the source is down, run `pnpm flags set widgets.weather --global off` with `DATABASE_URL` pointing at the target environment; it takes effect on the next request. The same command with `--user <email>` limits it to one account.
 
 ## What users see
 

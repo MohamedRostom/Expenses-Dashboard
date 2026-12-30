@@ -111,9 +111,8 @@ jobs:
       - run: for f in today google_calendar google_mail microsoft standards; do pnpm flags set "panels.$f" --global on; done
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
-      # The seed adds the widgets.* flags off; e2e-ci runs with them on (spec 003 T003). Spec 008:
-      # stocks too, set here because the stocks specs' own psql write can sit behind the API's 60 s
-      # flag cache (ADR-0010).
+      # The widgets.* flags are on by default (migrations 0021, 0027). Set here too, before any test,
+      # because the stocks specs' own psql write can sit behind the API's 60 s flag cache (ADR-0010).
       - run: for f in currency weather sunrise spend_pace fixed_costs stocks; do pnpm flags set "widgets.$f" --global on; done
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk

@@ -87,7 +87,7 @@ pnpm flags set news --global on                  # everyone, within a minute
 | `charts.year_lines` | The year view's line chart | Off |
 | `news` | News tab; also needs `GUARDIAN_API_KEY` | Off |
 | `panels.today`, `panels.google_calendar`, `panels.google_mail`, `panels.microsoft`, `panels.standards` | The Today page and each mail and calendar provider | Off |
-| `widgets.currency`, `widgets.weather`, `widgets.sunrise`, `widgets.spend_pace`, `widgets.fixed_costs` | Each dashboard widget | Off |
+| `widgets.currency`, `widgets.weather`, `widgets.sunrise`, `widgets.spend_pace`, `widgets.fixed_costs` | Each dashboard widget | On |
 
 The defaults come from the migrations and the seed that runs on start; an environment can differ once someone has used `--global`. PR previews turn every flag on (`FLAGS_ON=all`).
 

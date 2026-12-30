@@ -78,7 +78,7 @@ describe('db seed', () => {
       'widgets.stocks',
     ];
 
-    it('seeds the widgets.* flags off but stocks, once, plus the paused_until value row', async () => {
+    it('has every widgets.* flag on by default, once, plus the paused_until value rows', async () => {
       const url = container.getConnectionUri();
       await seed(url);
       await seed(url);
@@ -88,8 +88,14 @@ describe('db seed', () => {
         expect(rows.map((r) => r.key).sort()).toEqual(
           [...WIDGET_FLAGS, 'widgets.weather_paused_until', 'widgets.stocks_paused_until'].sort(),
         );
-        // Stocks on for every user in every environment (Rostom, 2026-12-19, migration 0021).
-        expect(rows.filter((r) => r.defaultOn).map((r) => r.key)).toEqual(['widgets.stocks']);
+        // On for every user in every environment (Rostom: stocks 2026-12-19, migration 0021; the
+        // rest 2026-12-30, migration 0027).
+        expect(
+          rows
+            .filter((r) => r.defaultOn)
+            .map((r) => r.key)
+            .sort(),
+        ).toEqual([...WIDGET_FLAGS].sort());
         expect(rows.find((r) => r.key === 'widgets.weather_paused_until')?.value).toBeNull();
         expect(rows.find((r) => r.key === 'widgets.stocks_paused_until')?.value).toBeNull();
 

@@ -76,7 +76,7 @@ exported, never cascaded.
 - `fx_rates`: no schema change; `widgets.rates_backfill` upserts rows for the 31 days before
   the add date for `(base = currency, quote = default_currency)`.
 - `flags`: rows `widgets.currency`, `widgets.weather`, `widgets.sunrise`, `widgets.spend_pace`,
-  `widgets.fixed_costs` (default off in production, on locally and in e2e-ci) plus a value row
+  `widgets.fixed_costs` (on for everyone since migration 0027, 2026-12-30) plus a value row
   `widgets.weather_paused_until` (timestamp or null) set on a 429/quota error.
 - `audit_log`: entries for widget add, remove, reorder, place chosen, place removed, device
   location used (event only, no coordinates), quota pause.
