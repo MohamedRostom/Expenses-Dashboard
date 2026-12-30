@@ -73,7 +73,7 @@ const weekday = (iso: string) =>
   line-height: var(--leading-xs);
   /* The three days share their columns; the last takes what is left and wraps inside it. */
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto auto 1fr;
   column-gap: var(--space-4);
 }
 .desk-rain-days li {
