@@ -913,9 +913,14 @@ test.describe('expense widgets (US4)', () => {
     await signedIn(page, 'exp');
     const { expense, today } = await seedMonth(page);
     await page.reload();
+    // Only this page's traffic: the mock's call counter is shared with every parallel test.
+    const outside: string[] = [];
+    page.on('request', (r) => {
+      const { pathname } = new URL(r.url());
+      if (pathname === '/widgets/refresh' || pathname.startsWith('/places')) outside.push(pathname);
+    });
     await addWidget(page, 'Spend pace');
     await addWidget(page, 'Fixed costs');
-    const calls = await mockOpenMeteo().calls();
 
     const pace = frame(page, 'Spend pace');
     const tile = (label: string) =>
@@ -961,7 +966,7 @@ test.describe('expense widgets (US4)', () => {
     await expect(frame(page, 'Spend pace')).toContainText(await tile('Spent').innerText());
     await expect(frame(page, 'Spend pace').locator('.desk-over')).toBeVisible();
     expect(await colour()).not.toBe(before);
-    expect(await mockOpenMeteo().calls()).toEqual(calls); // no external call for these widgets
+    expect(outside).toEqual([]); // these widgets need no outside call
     await axeBoth(page);
   });
 

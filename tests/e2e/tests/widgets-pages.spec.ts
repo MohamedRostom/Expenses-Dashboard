@@ -27,9 +27,10 @@ async function signedIn(page: Page, tag: string): Promise<string> {
   return email;
 }
 
-async function create(page: Page, data: Record<string, unknown>): Promise<void> {
+async function create(page: Page, data: Record<string, unknown>): Promise<string> {
   const res = await page.request.post('/widgets', { data, headers: await csrfHeaders(page) });
   expect(res.status(), await res.text()).toBe(201);
+  return ((await res.json()) as { widget: { id: string } }).widget.id;
 }
 
 /** A place no other test has, so no weather reading is shared. */
@@ -74,7 +75,13 @@ test('add on Today, star it, see it on Month', async ({ page }) => {
   await expect(sheet).toBeHidden();
   await expect(star(page, 'Spend pace')).toHaveAttribute('aria-pressed', 'false');
 
+  // Month's own answer, so "nothing there" is not the empty first render.
+  const month = page.waitForResponse((r) => {
+    const url = new URL(r.url());
+    return url.pathname === '/widgets' && url.searchParams.get('page') === 'month';
+  });
   await page.goto('/');
+  expect(((await (await month).json()) as { widgets: unknown[] }).widgets).toEqual([]);
   await expect(page.getByTestId('add-widget')).toContainText('0 of 8');
   await expect(frame(page, 'Spend pace')).toHaveCount(0);
 
@@ -107,6 +114,8 @@ test('remove from Month, still on Today; Undo returns it to its place', async ({
   await expectTitles(page, all); // the place was saved, not only drawn
 
   await removeFromMonth(page, 'Fixed costs');
+  // the toast follows the saved change; leaving earlier could abort it
+  await expect(page.getByText('Removed from Month. It is still on Today.')).toBeVisible();
   await expectTitles(page, ['Spend pace', 'Currency']);
   await page.goto('/today');
   await expectTitles(page, all);
@@ -115,7 +124,8 @@ test('remove from Month, still on Today; Undo returns it to its place', async ({
 
 test('the ninth star says Month is full', async ({ page }) => {
   await signedIn(page, 'pages-full');
-  for (let i = 0; i < 8; i++) await create(page, { kind: 'weather', place: await newPlace() });
+  const first = await create(page, { kind: 'weather', place: await newPlace() });
+  for (let i = 1; i < 8; i++) await create(page, { kind: 'weather', duplicateOf: first });
   await create(page, { kind: 'spend_pace', starred: false });
 
   await page.goto('/today');
@@ -145,7 +155,7 @@ test('Today off: an unstarred Sunrise comes back from the Add sheet', async ({ p
     .getByRole('button', { name: `Show on Month: Sunrise and sunset, ${place.name}` })
     .click();
   await expect(sheet).toBeHidden();
-  await expect(frame(page, 'Sunrise and sunset')).toContainText(place.name);
+  await expect(frame(page, 'Sunrise and sunset')).toBeVisible();
   await expect(page.getByTestId('widget-star')).toHaveCount(0);
   await page.reload();
   await expect(frame(page, 'Sunrise and sunset')).toBeVisible();

@@ -97,6 +97,19 @@ describe('widgets on Month and Today', () => {
     expect(strip(await j(await u.get('/widgets')))).toEqual(strip(await page(u, 'today')));
   });
 
+  it('fresh=1 is ignored: the web app adds it to skip its offline copy', async () => {
+    const u = await h.asUser('m-fresh@example.com');
+    await insert(u, true, 'spend_pace');
+    await insert(u, false, 'fixed_costs');
+    const strip = (b: { widgets: object[] }) => ({
+      ...b,
+      widgets: b.widgets.map((w) => ({ ...w, asOf: '' })),
+    });
+    const res = await u.get('/widgets?page=month&fresh=1');
+    expect(res.status).toBe(200);
+    expect(strip(await j(res))).toEqual(strip(await page(u, 'month')));
+  });
+
   it('an unknown page is 422', async () => {
     const u = await h.asUser('m-badpage@example.com');
     expect(await code(await u.get('/widgets?page=year'))).toEqual([422, 'validation_failed']);
