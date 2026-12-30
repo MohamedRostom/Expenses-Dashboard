@@ -151,7 +151,8 @@ const currency: Builder = async (db, user, widget, ctx) => {
 const STALE_AFTER_MS = 3600_000;
 const RATE_STALE_AFTER_DAYS = 5;
 
-/** T044/T059: the shared reading for the widget's rounded place plus its state and cause. */
+/** T044/T059: the shared reading for the widget's rounded place plus its state and cause. `daily`
+ * starts at today and is never empty. */
 async function reading(place: WidgetPlace | undefined, ctx: FigureContext) {
   if (!place) return { fail: { state: 'error', cause: 'place_not_found' } as Built };
   const r = (await ctx.readings()).get(coordKey(place));
@@ -161,14 +162,17 @@ async function reading(place: WidgetPlace | undefined, ctx: FigureContext) {
     : r?.error
       ? 'source_unreachable'
       : undefined;
-  if (!r?.current || !r.daily) {
-    return { fail: (cause ? { state: 'error', cause } : { state: 'empty' }) as Built };
-  }
+  const none = (cause ? { state: 'error', cause } : { state: 'empty' }) as Built;
+  if (!r?.current || !r.daily) return { fail: none };
+  // A stored forecast outlives its first days: today, in the place's zone, comes first.
+  const today = todayInTimeZone(r.timeZone, ctx.now);
+  const daily = (r.daily as Forecast['daily']).filter((d) => d.date >= today);
+  if (!daily[0]) return { fail: none };
   const stale = ctx.now.getTime() - r.fetchedAt.getTime() > STALE_AFTER_MS;
   return {
     timeZone: r.timeZone,
     current: r.current as Forecast['current'],
-    daily: r.daily as Forecast['daily'],
+    daily,
     state: (stale || cause ? 'stale' : 'ready') as WidgetStateT,
     ...(cause && { cause }),
     ...(stale && { staleSince: r.fetchedAt.toISOString() }),
@@ -237,11 +241,8 @@ const sunrise: Builder = async (_db, user, widget, ctx) => {
 const rain_uv: Builder = async (_db, _user, widget, ctx) => {
   const r = await reading(widget.place, ctx);
   if ('fail' in r) return r.fail;
-  // A stored forecast outlives its first days: today, in the place's zone, comes first.
-  const today = todayInTimeZone(r.timeZone, ctx.now);
-  const days = r.daily.filter((d) => d.date >= today);
-  // Nothing to show when every day has passed, or for a reading stored before these fields existed.
-  if (!days[0] || !('rainChancePct' in days[0])) {
+  // Nothing to show for a reading stored before these fields existed.
+  if (!('rainChancePct' in r.daily[0]!)) {
     return r.cause ? { state: 'error', cause: r.cause } : { state: 'empty' };
   }
   return {
@@ -250,7 +251,7 @@ const rain_uv: Builder = async (_db, _user, widget, ctx) => {
     asOf: r.current.observedAt,
     figures: {
       place: widget.place!.name,
-      days: days.slice(0, 4).map((d) => ({
+      days: r.daily.slice(0, 4).map((d) => ({
         date: d.date,
         rainChancePct: d.rainChancePct === null ? null : Math.round(d.rainChancePct),
         uvIndex: d.uvIndex,

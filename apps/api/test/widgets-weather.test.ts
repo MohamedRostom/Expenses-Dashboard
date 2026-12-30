@@ -203,6 +203,62 @@ describe('weather figures', () => {
     }
   });
 
+  describe("after the place's midnight", () => {
+    // 00:30 on 4 October in London; still the 3rd in UTC and for this person.
+    const AFTER = new Date('2026-10-03T23:30:00Z');
+
+    async function both(email: string) {
+      const u = await h.asUser(email);
+      await h.db.execute(
+        sql`UPDATE users SET time_zone = 'America/New_York' WHERE id = ${u.userId}`,
+      );
+      for (const kind of ['weather', 'sunrise'])
+        expect((await u.post('/widgets', { kind, place: PLACE })).status).toBe(201);
+      return async () => {
+        const { widgets } = await j(await u.get('/widgets'));
+        return widgets as { kind: string; state: string; figures?: Record<string, unknown> }[];
+      };
+    }
+
+    it('weather and sunrise start at the new day, and the outlook shifts', async () => {
+      const read = await both('ww-midnight@example.com');
+      h.clock.set(AFTER);
+      const f = await seedReading({ fetchedAt: AFTER });
+      const [w, s] = await read();
+      expect(w!.figures).toMatchObject({
+        todayMaxC: f.daily[1]!.maxC,
+        todayMinC: f.daily[1]!.minC,
+      });
+      expect((w!.figures!['outlook'] as { date: string }[]).map((d) => d.date)).toEqual([
+        '2026-10-05',
+        '2026-10-06',
+      ]);
+      expect(s!.figures).toMatchObject({
+        sunrise: f.daily[1]!.sunrise,
+        sunset: f.daily[1]!.sunset,
+      });
+    });
+
+    it.each([
+      ['every stored day has passed', new Date('2026-10-07T12:00:00Z'), false],
+      ['the stored forecast has no days', NOW, true],
+    ])('is empty, or an error with its cause, when %s', async (_name, at, noDays) => {
+      const read = await both(`ww-nodays-${String(noDays)}@example.com`);
+      h.clock.set(at);
+      for (const [error, expected] of [
+        [null, { state: 'empty' }],
+        ['source_unreachable', { state: 'error', cause: 'source_unreachable' }],
+      ] as const) {
+        await seedReading({ fetchedAt: at, error });
+        if (noDays) await h.db.execute(sql`UPDATE weather_readings SET daily = '[]'::jsonb`);
+        for (const w of await read()) {
+          expect(w).toMatchObject(expected);
+          expect(w.figures).toBeUndefined();
+        }
+      }
+    });
+  });
+
   it('temperatureUnit round-trips PATCH /me to GET /widgets', async () => {
     const u = await h.asUser('ww-unit@example.com');
     expect((await u.patch('/me', { temperatureUnit: 'F' })).status).toBe(200);

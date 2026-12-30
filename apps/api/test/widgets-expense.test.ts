@@ -209,6 +209,7 @@ describe('expense and sunrise widgets', () => {
 
   it('polar day: polar day, no times, 24 h, still ready', async () => {
     await seedReading({ polar: 'day' });
+    h.clock.set(new Date('2026-06-21T12:00:00Z')); // the fixture's first day
     const u = await user('we-polar@example.com');
     await widget(u, 'sunrise', { place: PLACE });
     const w = await figures(u, 'sunrise');
