@@ -6,6 +6,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Added
 
+- Three more widgets, on for everyone (migration 0028): Rain and UV (chance of rain and UV index for a place, today and three days ahead), Countdown (days left until up to six dates) and World clock (the time in up to six cities and the difference from yours).
 - The currency, weather, sunrise, spend pace and fixed costs widgets are on for everyone by default (migration 0027); stocks already was.
 - Widgets on Month and Today (migration 0026): Today shows every widget a person has, up to 50, and Month the starred ones, at most eight, each page in its own order. A star on each Today widget puts it on Month. Removing a widget from Month keeps it on Today and can be undone; Month's Add sheet offers the widgets it leaves out first. Every existing widget starts starred in its current order. The stars show only where `panels.today` is on; without it Month looks and works as before. `GET /widgets` and `PUT /widgets/order` take a `page`, widgets carry `starred`, and a ninth star answers `409 month_full`.
 - The Cloudflare Worker now runs Desk end to end: it serves the web app and the API from one address (ADR-0014), hashes passwords, opens database connections per request, and ignores a `fly-client-ip` header sent by a visitor. `pnpm worker:smoke` proves it in the real Workers runtime on every PR. `docs/runbooks/cloudflare-trial.md` sets up a trial beside Fly. Google sign-in and the Google and Microsoft panels don't work there yet.

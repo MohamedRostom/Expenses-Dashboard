@@ -188,7 +188,7 @@ Not scheduled; captured so Phase 1's OAuth design leaves room for it.
 - News tab (ADR-0013, design in `docs/superpowers/specs/2026-12-23-news-tab-design.md`): the Guardian's newest stories for the topics a person picks. Built on PR #67. Gate: `news`, off until Rostom turns it on (runbook `docs/runbooks/news.md`).
 - Widgets on Month and Today (design in `docs/superpowers/specs/2026-12-30-today-widgets-design.md`): Today shows every widget a person has (50 at most), Month the starred ones (eight at most), each in its own order. Built on `feature/011-today-widgets`. No flag of its own: the stars show only where `panels.today` is on, so until that is switched on people see Month as before.
   - **`needs-rostom`:** when to switch `panels.today` on in production.
-  - **Next (agreed by Rostom 2026-12-30):** three new kinds of widget, Rain and UV, Countdown and World clock. No design yet.
+  - **Three new kinds (built 2026-12-30, same branch):** Rain and UV, Countdown and World clock, design in `docs/superpowers/specs/2026-12-30-new-widget-kinds-design.md`. Gates: `widgets.rain_uv`, `widgets.countdown`, `widgets.world_clock`, on (migration 0028). `needs-rostom`: review the design choices and look at the three on a phone and a laptop.
 - Shared budgets (two users, one category set) — depends on the multi-user isolation done right in Phase 1.
 - Receipt attachments (R2 storage) and OCR of amounts.
 - Bank feeds via Open Banking (provider to be chosen; no bank integration in v1 per ADR-0003).

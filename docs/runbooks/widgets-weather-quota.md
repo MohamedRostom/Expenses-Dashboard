@@ -1,6 +1,6 @@
 # Weather source quota and outages (spec 003)
 
-The weather, sunrise and place-search widgets read Open-Meteo (ADR-0005), a keyless free tier with a daily call limit shared by every user. This runbook covers what happens when that limit is hit or the source goes down, how to read the logs, and how to switch things off.
+The weather, sunrise and rain and UV widgets and the place search (which World clock also uses) read Open-Meteo (ADR-0005), a keyless free tier with a daily call limit shared by every user. This runbook covers what happens when that limit is hit or the source goes down, how to read the logs, and how to switch things off.
 
 ## How the pause is set
 
@@ -19,11 +19,11 @@ Only do this if Open-Meteo has confirmed the limit is reset. The `pnpm flags set
 
 ## Switching a kind off
 
-Each widget kind has its own flag, on for everyone since migration 0027 (2026-12-30): `widgets.currency`, `widgets.weather`, `widgets.sunrise`, `widgets.spend_pace`, `widgets.fixed_costs`. To turn weather off for everyone while the source is down, run `pnpm flags set widgets.weather --global off` with `DATABASE_URL` pointing at the target environment; it takes effect on the next request. The same command with `--user <email>` limits it to one account.
+Each widget kind has its own flag, on for everyone since migration 0027 (2026-12-30): `widgets.currency`, `widgets.weather`, `widgets.sunrise`, `widgets.spend_pace`, `widgets.fixed_costs`, and since migration 0028 `widgets.rain_uv`, `widgets.countdown`, `widgets.world_clock` (the last two read no source). To turn weather off for everyone while the source is down, run `pnpm flags set widgets.weather --global off` with `DATABASE_URL` pointing at the target environment; it takes effect on the next request. The same command with `--user <email>` limits it to one account.
 
 ## What users see
 
-A weather or sunrise widget with a previous reading keeps showing it, marked stale, with "Data source limit reached. Showing the last reading." (quota pause) or "Data source unreachable. Showing the last reading." (source failing). With no reading yet it shows its loading frame, and a widget that cannot show anything shows "This widget is unavailable right now." Place search says "Place search is unavailable, try again later." Currency widgets are unaffected by Open-Meteo: they use the cached ECB rates.
+A weather, sunrise or rain and UV widget with a previous reading keeps showing it, marked stale, with "Data source limit reached. Showing the last reading." (quota pause) or "Data source unreachable. Showing the last reading." (source failing). With no reading yet it shows its loading frame, and a widget that cannot show anything shows "This widget is unavailable right now." Place search says "Place search is unavailable, try again later." Currency widgets are unaffected by Open-Meteo: they use the cached ECB rates.
 
 ## SC-008 rehearsal on staging
 

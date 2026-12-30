@@ -11,7 +11,7 @@ shapes per kind are in `data-model.md` §Derived payload.
 |--------|------|--------------|----------|-------|
 | GET | `/widgets` | `?page=month\|today` (default `today`) | `{ widgets: [{ id, kind, position, starred, settings, place?, state, asOf, figures }], limit, temperatureUnit, hidden? }` | `today`: every widget in Today's order, `limit` 50. `month`: starred widgets in Month's order, `limit` 8, plus `hidden: [{ id, kind, place? }]`, the unstarred ones without figures. Another `page` is 422 |
 | GET | `/widgets/types` | | `{ types: [{ kind, name, description, enabled, needsPlace, settingsSchema }] }` | Reflects the `widgets.*` flags; a disabled kind is listed with `enabled: false` only if the user already has one |
-| POST | `/widgets` | `{ kind, settings?, placeId?, place?, duplicateOf?, starred? }` | 201 `{ widget }` | Appends at the last position; without `starred` it is starred while Month has room; 409 `limit_reached` at 50, then 409 `month_full` for `starred: true` with eight starred; 422 `validation_failed` on settings (seventh currency, default currency, unknown code, missing place); enqueues `widgets.rates_backfill` for new currency codes; a `sunrise` widget with neither `placeId` nor `place` takes the lowest-position weather widget's place, else 422 `validation_failed` (`place_required`) |
+| POST | `/widgets` | `{ kind, settings?, placeId?, place?, duplicateOf?, starred? }` | 201 `{ widget }` | Appends at the last position; without `starred` it is starred while Month has room; 409 `limit_reached` at 50, then 409 `month_full` for `starred: true` with eight starred; 422 `validation_failed` on settings (seventh currency, default currency, unknown code, missing place); enqueues `widgets.rates_backfill` for new currency codes; a `sunrise` or `rain_uv` widget with neither `placeId` nor `place` takes the lowest-position weather widget's place, else 422 `validation_failed` (`place_required`); a place sent for a kind that needs none is ignored (kinds added since: `rain_uv`, `countdown`, `world_clock`, see `docs/superpowers/specs/2026-12-30-new-widget-kinds-design.md`) |
 | PATCH | `/widgets/:id` | `{ settings?, placeId?, place?, starred? }` | 200 `{ widget }` | `starred: true` puts it last on Month (409 `month_full` at eight; repeating it changes nothing), `false` takes it off Month and keeps it; same validation, applied only to currency codes added in this patch (a stored code that has since become the default is kept); changing the place repoints this widget only and drops the old place row if unreferenced |
 | PUT | `/widgets/order` | `{ ids: string[], page? }` (default `today`) | 200, as `GET /widgets` for that page | Orders that page only; must contain exactly that page's widget ids, each once; otherwise 422; last save wins |
 | DELETE | `/widgets/:id` | | 204 | Removes the place if no other widget references it; audit entry |
@@ -37,7 +37,7 @@ creates or reuses the user's `places` row (unique per user on rounded `lat, lon`
 ## Baseline routes extended
 
 - `PATCH /me`: accepts `temperatureUnit: 'C' | 'F'`; `GET /me` returns it.
-- `GET /flags`: returns the five `widgets.*` flags.
+- `GET /flags`: returns the `widgets.*` flags.
 - `GET /me/export`: gains `widgets` per data-model.md.
 - `DELETE /me`: unchanged; the cascade covers `widgets` and `places`.
 
