@@ -151,6 +151,20 @@ const routes: [string, string, string, string | null, string | null][] = [
   ['GET', '/healthz/widgets', 'Widget source health probe', null, 'HealthWidgetsResponse'],
 ];
 
+/** A GET has no body: each property of its request schema is a query parameter. */
+function queryParameters(name: string) {
+  const { properties = {}, required = [] } = schemas[name] as {
+    properties?: Record<string, object>;
+    required?: string[];
+  };
+  return Object.entries(properties).map(([key, schema]) => ({
+    name: key,
+    in: 'query',
+    required: required.includes(key),
+    schema,
+  }));
+}
+
 const paths: Record<string, Record<string, object>> = {};
 for (const [method, path, summary, reqSchema, resSchema] of routes) {
   const openapiPath = path.replace(/:([a-zA-Z]+)/g, '{$1}');
@@ -158,13 +172,15 @@ for (const [method, path, summary, reqSchema, resSchema] of routes) {
   paths[openapiPath][method.toLowerCase()] = {
     summary,
     ...(reqSchema && schemas[reqSchema]
-      ? {
-          requestBody: {
-            content: {
-              'application/json': { schema: { $ref: `#/components/schemas/${reqSchema}` } },
+      ? method === 'GET'
+        ? { parameters: queryParameters(reqSchema) }
+        : {
+            requestBody: {
+              content: {
+                'application/json': { schema: { $ref: `#/components/schemas/${reqSchema}` } },
+              },
             },
-          },
-        }
+          }
       : {}),
     responses: {
       ...(resSchema && schemas[resSchema]
