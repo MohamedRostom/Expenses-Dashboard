@@ -61,7 +61,10 @@ export function daylightFraction(sun: Sun, now: string): number {
   return Math.min(1, Math.max(0, f));
 }
 
-const KIND_LABELS: Record<string, string> = { rain_uv: 'Rain and UV' };
+const KIND_LABELS: Record<string, string> = {
+  rain_uv: 'Rain and UV',
+  headlines: 'Top headlines',
+};
 
 /** A kind in words, for announcements and dialogs; also for a kind this build does not know. */
 export function kindLabel(kind: string): string {
@@ -200,6 +203,9 @@ export function summary(
       const { index } = w.figures as FiguresOf<'air_quality'>;
       return index === null ? 'AQI not available' : `AQI ${index} ${aqiBand(index)}`;
     }
+    // Never a headline: the Guardian's credit has to stand beside every story.
+    case 'headlines':
+      return 'The newest from your topics';
     case 'countdown': {
       const [next] = upcoming(countdownRows(w.figures as FiguresOf<'countdown'>, at));
       return next ? `${next.name} · ${daysText(next.days)}` : 'No dates coming up';

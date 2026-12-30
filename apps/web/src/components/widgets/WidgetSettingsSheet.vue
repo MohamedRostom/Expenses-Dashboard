@@ -61,6 +61,9 @@ async function toggle(code: string) {
           >Manage companies on the Stocks tab</RouterLink
         >
       </p>
+      <p v-else-if="widget.kind === 'headlines'">
+        <RouterLink to="/settings#st-news" @click="$emit('close')">Choose news topics</RouterLink>
+      </p>
       <p v-else>This widget has no options.</p>
     </template>
   </Dialog>

@@ -4,6 +4,13 @@ import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vite
 import { Toast, useToast } from '@desk/ui';
 import type { WidgetsResponseT, HiddenWidgetT, WidgetT, WidgetTypeT } from '@desk/contracts';
 
+vi.mock('../../api/news.js', () => ({
+  getNews: vi.fn(async () => ({
+    topics: [{ id: 'world', stories: [] }],
+    refreshing: false,
+    cause: null,
+  })),
+}));
 vi.mock('../../api/widgets.js', () => ({
   getWidgets: vi.fn(),
   getWidgetTypes: vi.fn(),
@@ -950,6 +957,7 @@ describe('WidgetStrip: rain and UV, countdown, world clock', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     document.body.innerHTML = '';
   });
 
@@ -1027,6 +1035,28 @@ describe('WidgetStrip: rain and UV, countdown, world clock', () => {
     const none = await start([widget('a2', { kind: 'air_quality', asOf }), countdown]);
     expect(none.el.querySelector('.desk-widget-attribution')).toBeNull();
     none.app.unmount();
+  });
+
+  it('asks for headlines only when a phone tile is opened, under its own closed line', async () => {
+    const { getNews } = await import('../../api/news.js');
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    const headlines = widget('h1', { kind: 'headlines', asOf, figures: {} });
+    const { el, app } = await start([headlines]);
+    expect(text(el)).toContain('Top headlines');
+    expect(el.querySelector('.desk-widget-summary')!.textContent).toBe(
+      'The newest from your topics',
+    );
+    expect(getNews).not.toHaveBeenCalled();
+    vi.setSystemTime(Date.now() + 1);
+    el.querySelector<HTMLButtonElement>('[data-testid="widget-toggle"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    await nextTick();
+    expect(getNews).toHaveBeenCalledTimes(1);
+    app.unmount();
   });
 
   it('moves the clock on the minute and the countdown past midnight from the list it has', async () => {

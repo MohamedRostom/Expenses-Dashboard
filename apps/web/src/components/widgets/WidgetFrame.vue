@@ -139,10 +139,11 @@ const emptyStocks = computed(() => {
   return w.value.kind === 'stocks' && f?.listings?.length === 0;
 });
 const hasFigures = computed(() => w.value.figures !== undefined);
-// Countdown and World clock work from the user's own list: nothing to be a "last reading".
-const ownList = computed(() => w.value.kind === 'countdown' || w.value.kind === 'world_clock');
+// Countdown and World clock work from the user's own list, and Top headlines reads its stories
+// itself and says when they are old: none has a "last reading" for the frame to speak of.
+const noReading = computed(() => ['countdown', 'world_clock', 'headlines'].includes(w.value.kind));
 // Nor do sunrise and sunset times go out of date: none of these has an as-of chip or stale note.
-const timeless = computed(() => w.value.kind === 'sunrise' || ownList.value);
+const timeless = computed(() => w.value.kind === 'sunrise' || noReading.value);
 // A stale reading with no specific cause is said once, in the as-of chip (lamp and words).
 const staleChip = computed(
   () =>
@@ -152,7 +153,7 @@ const banner = computed(() => {
   const { state, cause } = w.value;
   // In the banner, not the body: a phone's closed line would hide it.
   if (!known.value) return 'This widget is unavailable right now.';
-  if (props.offline && hasFigures.value && !ownList.value)
+  if (props.offline && hasFigures.value && !noReading.value)
     return "You're offline — showing the last reading";
   if (state === 'unavailable') return 'This widget is unavailable right now.';
   if (state === 'stale') return timeless.value || !cause ? null : (CAUSE_COPY[cause] ?? null);
@@ -179,6 +180,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
     :class="{
       'desk-widget-frame--compact': compact,
       'desk-widget-frame--stocks': w.kind === 'stocks',
+      'desk-widget-frame--headlines': w.kind === 'headlines',
     }"
     data-testid="widget-frame"
     :data-state="w.state"
@@ -362,6 +364,11 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   .desk-widget-frame--stocks {
     grid-column: 1 / -1;
   }
+}
+/* Headlines: twice the height, so that a few full headlines and the credit show together. Fixed
+ * too, so the stories arriving move nothing. */
+.desk-widget-frame--headlines {
+  height: 24rem;
 }
 /* Phones: the frame grows to its content; the page scrolls, never the widget. */
 .desk-widget-frame--compact {

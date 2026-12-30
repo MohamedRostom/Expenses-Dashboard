@@ -88,6 +88,29 @@ describe('WidgetSettingsSheet errors', () => {
     expect(document.body.textContent).not.toContain('This widget has no options.');
   });
 
+  it('top headlines settings link to News topics and close the sheet', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:rest(.*)*', component: {} }],
+    });
+    const { default: Sheet } = await import('./WidgetSettingsSheet.vue');
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const onClose = vi.fn();
+    const headlines = { ...widget, kind: 'headlines', settings: {} };
+    createApp(Sheet, { open: true, widget: headlines, onClose }).use(pinia).use(router).mount(el);
+    await nextTick();
+    const a = [...document.querySelectorAll('a')].find((x) =>
+      x.textContent?.includes('Choose news topics'),
+    )!;
+    expect(a.getAttribute('href')).toBe('/settings#st-news');
+    a.click();
+    await nextTick();
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('a full currency widget offers no second-widget button', async () => {
     const pinia = createPinia();
     setActivePinia(pinia);

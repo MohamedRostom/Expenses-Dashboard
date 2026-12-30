@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockIn, daylightFraction, nextSunEvent, summary } from './widget-summary.js';
+import { clockIn, daylightFraction, kindLabel, nextSunEvent, summary } from './widget-summary.js';
 
 const SUN = {
   place: 'Cambridge',
@@ -143,6 +143,12 @@ describe('summary: one line per widget for the compact phone strip', () => {
       'AAPL no prices yet',
     );
     expect(summary({ kind: 'stocks' }, 'C', now)).toBeNull();
+  });
+  it('headlines: never a headline on the closed line, and a name of its own', () => {
+    expect(summary({ kind: 'headlines', figures: {} }, 'C', now)).toBe(
+      'The newest from your topics',
+    );
+    expect(kindLabel('headlines')).toBe('Top headlines');
   });
   it('no figures yet: no summary', () => {
     expect(summary({ kind: 'weather' }, 'C', now)).toBeNull();

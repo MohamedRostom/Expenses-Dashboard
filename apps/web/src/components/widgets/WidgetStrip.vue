@@ -15,6 +15,7 @@ import RainUvWidget from './RainUvWidget.vue';
 import CountdownWidget from './CountdownWidget.vue';
 import WorldClockWidget from './WorldClockWidget.vue';
 import AirQualityWidget from './AirQualityWidget.vue';
+import HeadlinesWidget from './HeadlinesWidget.vue';
 import { onEachMinute } from '../../utils/minute-tick.js';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
 import { AIR_ATTRIBUTION, WEATHER_ATTRIBUTION } from '@desk/contracts';
@@ -446,6 +447,11 @@ async function onDragEnd() {
           :now="now"
         />
         <AirQualityWidget v-else-if="w.kind === 'air_quality' && w.figures" :figures="w.figures" />
+        <HeadlinesWidget
+          v-else-if="w.kind === 'headlines' && w.figures"
+          :now="now"
+          :offline="offline"
+        />
       </WidgetFrame>
     </div>
 

@@ -273,6 +273,14 @@ describe('AddWidgetSheet', () => {
     expect(body().querySelector('[data-testid="use-location"]')).not.toBeNull();
   });
 
+  it('top headlines is added at once', async () => {
+    const add = vi.fn(async () => {});
+    await mount(add, false, [...ALL, type('headlines')]);
+    addFor('headlines').click();
+    await flush();
+    expect(add).toHaveBeenCalledWith({ kind: 'headlines' });
+  });
+
   it('offers no kind this build does not know, and names a hidden one', async () => {
     const hidden = [
       { id: 'h1', kind: 'rain_uv' },

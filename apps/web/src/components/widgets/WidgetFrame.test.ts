@@ -568,3 +568,16 @@ describe('WidgetFrame: the newer kinds', () => {
     expect(el.querySelector('.desk-widget-body')).toBeNull();
   });
 });
+
+describe('WidgetFrame: Top headlines', () => {
+  afterEach(() => (document.body.innerHTML = ''));
+
+  it('has no as-of chip and no last-reading note: the widget speaks for itself', async () => {
+    const headlines = widget({ kind: 'headlines', state: 'stale', figures: {} });
+    const { el } = await mount({ widget: headlines, offline: true });
+    expect(el.querySelector('.desk-widget-asof')).toBeNull();
+    expect(el.querySelector('.desk-widget-banner')).toBeNull();
+    expect(el.querySelector('[data-testid="widget-title"]')!.textContent).toBe('Top headlines');
+    expect(el.querySelector('.figs')).not.toBeNull();
+  });
+});

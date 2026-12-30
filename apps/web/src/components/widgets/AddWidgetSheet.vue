@@ -134,6 +134,7 @@ const ORDER = [
   'countdown',
   'world_clock',
   'air_quality',
+  'headlines',
 ];
 const taken = (kind: WidgetKindT) => kind !== 'weather' && props.ownedKinds.includes(kind);
 const offered = computed(() =>
