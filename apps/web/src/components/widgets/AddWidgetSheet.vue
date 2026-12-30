@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { Dialog, Button, EmptyState, PanelFrame } from '@desk/ui';
-import type { WidgetCreateT, WidgetKindT, WidgetTypeT } from '@desk/contracts';
+import type { HiddenWidgetT, WidgetCreateT, WidgetKindT, WidgetTypeT } from '@desk/contracts';
 import { ApiError } from '../../api/client.js';
 import { CURRENCY_CAP } from '@desk/core';
 import CurrencyPicker from './CurrencyPicker.vue';
@@ -19,8 +19,12 @@ const props = defineProps<{
   ownedKinds: WidgetKindT[];
   /** Adds the widget; rejects with the server's error, shown here. */
   add: (body: WidgetCreateT) => Promise<void>;
+  /** Month only: widgets the user has but Month does not show. */
+  hidden: HiddenWidgetT[];
+  /** Puts a hidden widget back on Month; rejects with the server's error, shown here. */
+  show: (id: string) => Promise<void>;
 }>();
-defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: [] }>();
 
 const configuring = ref<WidgetKindT | null>(null);
 const codes = ref<string[]>([]);
@@ -49,9 +53,26 @@ async function submit(body: WidgetCreateT) {
   }
 }
 
+async function showOnMonth(id: string) {
+  error.value = '';
+  try {
+    await props.show(id);
+    emit('close');
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Failed to add widget.';
+  }
+}
+
+// The catalogue may have failed to load; a hidden widget still needs a name.
+const nameOf = (kind: WidgetKindT) =>
+  props.types.find((t) => t.kind === kind)?.name ??
+  kind.charAt(0).toUpperCase() + kind.slice(1).replace('_', ' ');
+const hiddenKind = (kind: WidgetKindT) => props.hidden.some((h) => h.kind === kind);
+
 function choose(kind: WidgetKindT) {
   error.value = '';
-  if (kind === 'currency' || kind === 'weather' || (kind === 'sunrise' && !props.hasWeather)) {
+  const borrowsPlace = props.hasWeather || hiddenKind('weather');
+  if (kind === 'currency' || kind === 'weather' || (kind === 'sunrise' && !borrowsPlace)) {
     configuring.value = kind;
   } else {
     void submit({ kind });
@@ -81,7 +102,8 @@ const ORDER = ['spend_pace', 'fixed_costs', 'currency', 'weather', 'sunrise', 's
 const taken = (kind: WidgetKindT) => kind !== 'weather' && props.ownedKinds.includes(kind);
 const offered = computed(() =>
   props.types
-    .filter((x) => x.enabled)
+    // A hidden one-per-person widget is offered above, as itself.
+    .filter((x) => x.enabled && (x.kind === 'weather' || !hiddenKind(x.kind)))
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)),
 );
 </script>
@@ -102,30 +124,60 @@ const offered = computed(() =>
         </Button>
       </div>
     </div>
-    <PanelFrame v-else-if="typesError" kind="error" :code="typesError" />
-    <EmptyState
-      v-else-if="!types.some((x) => x.enabled)"
-      title="No widgets available yet"
-      description="New widget types appear here as they are switched on."
-    />
-    <ul v-else class="desk-add-widget-list">
-      <li v-for="t in offered" :key="t.kind" class="desk-add-widget-item" :data-kind="t.kind">
-        <div class="desk-add-widget-text">
-          <p class="desk-add-widget-name">{{ t.name }}</p>
-          <p class="desk-add-widget-desc">{{ t.description }}</p>
-          <p class="desk-add-widget-preview" aria-label="Example">{{ PREVIEW[t.kind] }}</p>
-        </div>
-        <p v-if="taken(t.kind)" class="desk-add-widget-taken" data-unavailable>
-          Already on your dashboard
-        </p>
-        <Button v-else @click="choose(t.kind)">Add</Button>
-      </li>
-    </ul>
+    <section v-if="!configuring && hidden.length" class="desk-add-widget-hidden">
+      <h3 class="desk-add-widget-heading">Hidden from Month</h3>
+      <ul class="desk-add-widget-list">
+        <li v-for="h in hidden" :key="h.id" class="desk-add-widget-item">
+          <div class="desk-add-widget-text">
+            <p class="desk-add-widget-name">{{ nameOf(h.kind) }}</p>
+            <p v-if="h.place" class="desk-add-widget-desc">{{ h.place }}</p>
+          </div>
+          <Button
+            variant="secondary"
+            :aria-label="`Show on Month: ${[nameOf(h.kind), h.place].filter(Boolean).join(', ')}`"
+            @click="showOnMonth(h.id)"
+          >
+            Show on Month
+          </Button>
+        </li>
+      </ul>
+    </section>
+    <template v-if="!configuring">
+      <PanelFrame v-if="typesError" kind="error" :code="typesError" />
+      <EmptyState
+        v-else-if="!types.some((x) => x.enabled)"
+        title="No widgets available yet"
+        description="New widget types appear here as they are switched on."
+      />
+      <ul v-else-if="offered.length" class="desk-add-widget-list">
+        <li v-for="t in offered" :key="t.kind" class="desk-add-widget-item" :data-kind="t.kind">
+          <div class="desk-add-widget-text">
+            <p class="desk-add-widget-name">{{ t.name }}</p>
+            <p class="desk-add-widget-desc">{{ t.description }}</p>
+            <p class="desk-add-widget-preview" aria-label="Example">{{ PREVIEW[t.kind] }}</p>
+          </div>
+          <p v-if="taken(t.kind)" class="desk-add-widget-taken" data-unavailable>
+            Already on your dashboard
+          </p>
+          <Button v-else @click="choose(t.kind)">Add</Button>
+        </li>
+      </ul>
+    </template>
     <p v-if="error" role="alert">{{ error }}</p>
   </Dialog>
 </template>
 
 <style scoped>
+.desk-add-widget-hidden {
+  margin-block-end: var(--space-6);
+}
+.desk-add-widget-heading {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: 600;
+  color: var(--color-fg-muted);
+}
 .desk-add-widget-list {
   list-style: none;
   margin: 0;

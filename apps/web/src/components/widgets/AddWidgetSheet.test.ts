@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, h, nextTick } from 'vue';
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { WidgetCreateT, WidgetKindT, WidgetTypeT } from '@desk/contracts';
+import type { HiddenWidgetT, WidgetCreateT, WidgetKindT, WidgetTypeT } from '@desk/contracts';
 import type { PanelErrorKind } from '../../utils/errors.js';
 
 vi.mock('../../api/client.js', async (orig: () => Promise<Record<string, unknown>>) => ({
@@ -59,6 +59,8 @@ async function mount(
   types = TYPES,
   typesError: PanelErrorKind | null = null,
   ownedKinds: WidgetKindT[] = [],
+  hidden: HiddenWidgetT[] = [],
+  show: (id: string) => Promise<void> = async () => {},
 ) {
   const { default: AddWidgetSheet } = await import('./AddWidgetSheet.vue');
   const { useSessionStore } = await import('../../stores/session.js');
@@ -67,6 +69,7 @@ async function mount(
   (useSessionStore() as unknown as { user: unknown }).user = { defaultCurrency: 'GBP' };
   const el = document.createElement('div');
   document.body.appendChild(el);
+  const onClose = vi.fn();
   const app = createApp({
     render: () =>
       h(AddWidgetSheet, {
@@ -76,12 +79,14 @@ async function mount(
         hasWeather,
         ownedKinds,
         add,
-        onClose: vi.fn(),
+        hidden,
+        show,
+        onClose,
       }),
   }).use(pinia);
   app.mount(el);
   await flush();
-  return { app };
+  return { app, onClose };
 }
 
 const body = () => document.body;
@@ -245,5 +250,81 @@ describe('AddWidgetSheet', () => {
     expect(body().querySelector('[role="alert"]')?.textContent).toContain(
       'You already have this widget.',
     );
+  });
+
+  describe('hidden widgets', () => {
+    const HIDDEN: HiddenWidgetT[] = [
+      { id: 'h1', kind: 'weather', place: 'Paris' },
+      { id: 'h2', kind: 'spend_pace' },
+    ];
+    const named = TYPES.map((t) => ({
+      ...t,
+      name: t.kind === 'weather' ? 'Weather' : t.kind === 'spend_pace' ? 'Spend pace' : t.name,
+    }));
+    const showButton = (label: string) =>
+      body().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    const open = (
+      show?: (id: string) => Promise<void>,
+      add: (b: WidgetCreateT) => Promise<void> = vi.fn(),
+      types = named,
+      typesError: PanelErrorKind | null = null,
+    ) => mount(add, false, types, typesError, ['weather', 'spend_pace'], HIDDEN, show);
+
+    it('come first, each with its name, its place and a "Show on Month" button', async () => {
+      await open();
+      const rows = [...body().querySelectorAll('li')];
+      expect(rows[0]!.textContent).toContain('Weather');
+      expect(rows[0]!.textContent).toContain('Paris');
+      expect(rows[0]!.querySelector('button')!.textContent?.trim()).toBe('Show on Month');
+      expect(showButton('Show on Month: Weather, Paris')).not.toBeNull();
+      expect(showButton('Show on Month: Spend pace')).not.toBeNull();
+      expect(rows[0]!.closest('section')!.querySelector('h3')!.textContent).toBe(
+        'Hidden from Month',
+      );
+    });
+
+    it('a kind that is only hidden is not offered again and does not read "Already on your dashboard"', async () => {
+      await open();
+      const offered = [...body().querySelectorAll('.desk-add-widget-list [data-kind]')].map((li) =>
+        li.getAttribute('data-kind'),
+      );
+      expect(offered).not.toContain('spend_pace');
+      expect(offered).toContain('weather');
+      expect(body().textContent).not.toContain('Already on your dashboard');
+    });
+
+    it('choosing one calls show with its id and closes the sheet', async () => {
+      const show = vi.fn(async () => {});
+      const { onClose } = await open(show);
+      showButton('Show on Month: Weather, Paris').click();
+      await flush();
+      expect(show).toHaveBeenCalledWith('h1');
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it('a failure is shown in the sheet, which stays open', async () => {
+      const { ApiError } = await import('../../api/client.js');
+      const { onClose } = await open(async () => {
+        throw new ApiError('month_full', 'Month is full.', 409);
+      });
+      showButton('Show on Month: Spend pace').click();
+      await flush();
+      expect(body().querySelector('[role="alert"]')?.textContent).toBe('Month is full.');
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('a hidden weather widget counts for hasWeather, so Sunrise borrows its place', async () => {
+      const add = vi.fn(async () => {});
+      await open(undefined, add);
+      addFor('sunrise').click();
+      await flush();
+      expect(add).toHaveBeenCalledWith({ kind: 'sunrise' });
+    });
+
+    it('are still offered when the catalogue failed', async () => {
+      await open(undefined, vi.fn(), [], 'server_error');
+      expect(showButton('Show on Month: Spend pace')).not.toBeNull();
+      expect(body().textContent).toContain('Something went wrong');
+    });
   });
 });
