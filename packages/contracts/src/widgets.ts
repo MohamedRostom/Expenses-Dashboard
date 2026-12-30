@@ -9,6 +9,9 @@ export const WidgetKind = z.enum([
   'spend_pace',
   'fixed_costs',
   'stocks',
+  'rain_uv',
+  'countdown',
+  'world_clock',
 ]);
 export type WidgetKindT = z.infer<typeof WidgetKind>;
 
@@ -99,6 +102,30 @@ export const FixedCostsFigures = z.object({
   allRecorded: z.boolean(),
 });
 
+export const RainUvFigures = z.object({
+  place: z.string(),
+  /** Today first, up to four. A null is "not available", never zero. */
+  days: z.array(
+    z.object({
+      date: z.string(),
+      rainChancePct: z.number().int().nullable(),
+      uvIndex: z.number().nullable(),
+    }),
+  ),
+  observedAt: z.string(),
+  staleSince: z.string().optional(),
+  attribution: z.literal(WEATHER_ATTRIBUTION),
+});
+/** The browser works out days left and city times from these, against `timeZone` (the person's). */
+export const CountdownFigures = z.object({
+  dates: z.array(z.object({ name: z.string(), date: z.string() })),
+  timeZone: z.string(),
+});
+export const WorldClockFigures = z.object({
+  cities: z.array(z.object({ name: z.string(), timeZone: z.string() })),
+  timeZone: z.string(),
+});
+
 const base = {
   id: z.string(),
   position: z.number().int(),
@@ -118,6 +145,9 @@ export const Widget = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('spend_pace'), figures: SpendPaceFigures.optional() }),
   z.object({ ...base, kind: z.literal('fixed_costs'), figures: FixedCostsFigures.optional() }),
   z.object({ ...base, kind: z.literal('stocks'), figures: StocksWidgetFigures.optional() }),
+  z.object({ ...base, kind: z.literal('rain_uv'), figures: RainUvFigures.optional() }),
+  z.object({ ...base, kind: z.literal('countdown'), figures: CountdownFigures.optional() }),
+  z.object({ ...base, kind: z.literal('world_clock'), figures: WorldClockFigures.optional() }),
 ]);
 export type WidgetT = z.infer<typeof Widget>;
 

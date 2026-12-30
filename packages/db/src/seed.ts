@@ -41,6 +41,9 @@ const DEFAULT_FLAGS: { key: string; description: string }[] = [
   { key: 'widgets.spend_pace', description: 'Spend pace dashboard widget' },
   { key: 'widgets.fixed_costs', description: 'Fixed costs remaining dashboard widget' },
   { key: 'widgets.stocks', description: 'Stock charts dashboard widget' },
+  { key: 'widgets.rain_uv', description: 'Rain and UV dashboard widget' },
+  { key: 'widgets.countdown', description: 'Countdown dashboard widget' },
+  { key: 'widgets.world_clock', description: 'World clock dashboard widget' },
   { key: 'news', description: 'News tab (Guardian)' },
 ];
 

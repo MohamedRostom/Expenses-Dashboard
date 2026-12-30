@@ -3507,7 +3507,17 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs", "stocks"]
+            "enum": [
+              "currency",
+              "weather",
+              "sunrise",
+              "spend_pace",
+              "fixed_costs",
+              "stocks",
+              "rain_uv",
+              "countdown",
+              "world_clock"
+            ]
           },
           "place": {
             "type": "string"
@@ -8196,6 +8206,367 @@
             },
             "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "starred": {
+                "type": "boolean"
+              },
+              "settings": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "place": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "admin1": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "country": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lon": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                "additionalProperties": false
+              },
+              "state": {
+                "type": "string",
+                "enum": ["ready", "empty", "stale", "error", "unavailable"]
+              },
+              "asOf": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": [
+                  "rate_unavailable",
+                  "source_unreachable",
+                  "source_limit_reached",
+                  "place_not_found"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "rain_uv"
+              },
+              "figures": {
+                "type": "object",
+                "properties": {
+                  "place": {
+                    "type": "string"
+                  },
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "rainChancePct": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "uvIndex": {
+                          "type": ["number", "null"]
+                        }
+                      },
+                      "required": ["date", "rainChancePct", "uvIndex"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "observedAt": {
+                    "type": "string"
+                  },
+                  "staleSince": {
+                    "type": "string"
+                  },
+                  "attribution": {
+                    "type": "string",
+                    "const": "Weather data by Open-Meteo.com"
+                  }
+                },
+                "required": ["place", "days", "observedAt", "attribution"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "starred": {
+                "type": "boolean"
+              },
+              "settings": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "place": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "admin1": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "country": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lon": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                "additionalProperties": false
+              },
+              "state": {
+                "type": "string",
+                "enum": ["ready", "empty", "stale", "error", "unavailable"]
+              },
+              "asOf": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": [
+                  "rate_unavailable",
+                  "source_unreachable",
+                  "source_limit_reached",
+                  "place_not_found"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "countdown"
+              },
+              "figures": {
+                "type": "object",
+                "properties": {
+                  "dates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "date": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["name", "date"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "timeZone": {
+                    "type": "string"
+                  }
+                },
+                "required": ["dates", "timeZone"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "starred": {
+                "type": "boolean"
+              },
+              "settings": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "place": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "admin1": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "country": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lon": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                "additionalProperties": false
+              },
+              "state": {
+                "type": "string",
+                "enum": ["ready", "empty", "stale", "error", "unavailable"]
+              },
+              "asOf": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": [
+                  "rate_unavailable",
+                  "source_unreachable",
+                  "source_limit_reached",
+                  "place_not_found"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "world_clock"
+              },
+              "figures": {
+                "type": "object",
+                "properties": {
+                  "cities": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["name", "timeZone"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "timeZone": {
+                    "type": "string"
+                  }
+                },
+                "required": ["cities", "timeZone"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+            "additionalProperties": false
           }
         ]
       },
@@ -8215,7 +8586,17 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs", "stocks"]
+            "enum": [
+              "currency",
+              "weather",
+              "sunrise",
+              "spend_pace",
+              "fixed_costs",
+              "stocks",
+              "rain_uv",
+              "countdown",
+              "world_clock"
+            ]
           },
           "settings": {
             "type": "object",
@@ -8282,7 +8663,17 @@
       "WidgetKind": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string",
-        "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs", "stocks"]
+        "enum": [
+          "currency",
+          "weather",
+          "sunrise",
+          "spend_pace",
+          "fixed_costs",
+          "stocks",
+          "rain_uv",
+          "countdown",
+          "world_clock"
+        ]
       },
       "WidgetPage": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9271,6 +9662,367 @@
                 },
                 "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "starred": {
+                    "type": "boolean"
+                  },
+                  "settings": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "admin1": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "country": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lon": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                    "additionalProperties": false
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                  },
+                  "asOf": {
+                    "type": "string"
+                  },
+                  "cause": {
+                    "type": "string",
+                    "enum": [
+                      "rate_unavailable",
+                      "source_unreachable",
+                      "source_limit_reached",
+                      "place_not_found"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "rain_uv"
+                  },
+                  "figures": {
+                    "type": "object",
+                    "properties": {
+                      "place": {
+                        "type": "string"
+                      },
+                      "days": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string"
+                            },
+                            "rainChancePct": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "uvIndex": {
+                              "type": ["number", "null"]
+                            }
+                          },
+                          "required": ["date", "rainChancePct", "uvIndex"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "observedAt": {
+                        "type": "string"
+                      },
+                      "staleSince": {
+                        "type": "string"
+                      },
+                      "attribution": {
+                        "type": "string",
+                        "const": "Weather data by Open-Meteo.com"
+                      }
+                    },
+                    "required": ["place", "days", "observedAt", "attribution"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "starred": {
+                    "type": "boolean"
+                  },
+                  "settings": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "admin1": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "country": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lon": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                    "additionalProperties": false
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                  },
+                  "asOf": {
+                    "type": "string"
+                  },
+                  "cause": {
+                    "type": "string",
+                    "enum": [
+                      "rate_unavailable",
+                      "source_unreachable",
+                      "source_limit_reached",
+                      "place_not_found"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "countdown"
+                  },
+                  "figures": {
+                    "type": "object",
+                    "properties": {
+                      "dates": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "date": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["name", "date"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "timeZone": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["dates", "timeZone"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "starred": {
+                    "type": "boolean"
+                  },
+                  "settings": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "admin1": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "country": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lon": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                    "additionalProperties": false
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                  },
+                  "asOf": {
+                    "type": "string"
+                  },
+                  "cause": {
+                    "type": "string",
+                    "enum": [
+                      "rate_unavailable",
+                      "source_unreachable",
+                      "source_limit_reached",
+                      "place_not_found"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "world_clock"
+                  },
+                  "figures": {
+                    "type": "object",
+                    "properties": {
+                      "cities": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "timeZone": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["name", "timeZone"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "timeZone": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["cities", "timeZone"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+                "additionalProperties": false
               }
             ]
           }
@@ -9289,7 +10041,17 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs", "stocks"]
+            "enum": [
+              "currency",
+              "weather",
+              "sunrise",
+              "spend_pace",
+              "fixed_costs",
+              "stocks",
+              "rain_uv",
+              "countdown",
+              "world_clock"
+            ]
           },
           "name": {
             "type": "string"
@@ -9325,7 +10087,17 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs", "stocks"]
+                  "enum": [
+                    "currency",
+                    "weather",
+                    "sunrise",
+                    "spend_pace",
+                    "fixed_costs",
+                    "stocks",
+                    "rain_uv",
+                    "countdown",
+                    "world_clock"
+                  ]
                 },
                 "name": {
                   "type": "string"
@@ -10314,6 +11086,367 @@
                   },
                   "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "starred": {
+                      "type": "boolean"
+                    },
+                    "settings": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "place": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "admin1": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "country": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "lon": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "timeZone": {
+                          "type": "string",
+                          "maxLength": 64
+                        }
+                      },
+                      "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                      "additionalProperties": false
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                    },
+                    "asOf": {
+                      "type": "string"
+                    },
+                    "cause": {
+                      "type": "string",
+                      "enum": [
+                        "rate_unavailable",
+                        "source_unreachable",
+                        "source_limit_reached",
+                        "place_not_found"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "rain_uv"
+                    },
+                    "figures": {
+                      "type": "object",
+                      "properties": {
+                        "place": {
+                          "type": "string"
+                        },
+                        "days": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "rainChancePct": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "uvIndex": {
+                                "type": ["number", "null"]
+                              }
+                            },
+                            "required": ["date", "rainChancePct", "uvIndex"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "observedAt": {
+                          "type": "string"
+                        },
+                        "staleSince": {
+                          "type": "string"
+                        },
+                        "attribution": {
+                          "type": "string",
+                          "const": "Weather data by Open-Meteo.com"
+                        }
+                      },
+                      "required": ["place", "days", "observedAt", "attribution"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "starred": {
+                      "type": "boolean"
+                    },
+                    "settings": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "place": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "admin1": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "country": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "lon": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "timeZone": {
+                          "type": "string",
+                          "maxLength": 64
+                        }
+                      },
+                      "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                      "additionalProperties": false
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                    },
+                    "asOf": {
+                      "type": "string"
+                    },
+                    "cause": {
+                      "type": "string",
+                      "enum": [
+                        "rate_unavailable",
+                        "source_unreachable",
+                        "source_limit_reached",
+                        "place_not_found"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "countdown"
+                    },
+                    "figures": {
+                      "type": "object",
+                      "properties": {
+                        "dates": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "date": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["name", "date"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["dates", "timeZone"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "starred": {
+                      "type": "boolean"
+                    },
+                    "settings": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "place": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "admin1": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "country": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "lon": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "timeZone": {
+                          "type": "string",
+                          "maxLength": 64
+                        }
+                      },
+                      "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                      "additionalProperties": false
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                    },
+                    "asOf": {
+                      "type": "string"
+                    },
+                    "cause": {
+                      "type": "string",
+                      "enum": [
+                        "rate_unavailable",
+                        "source_unreachable",
+                        "source_limit_reached",
+                        "place_not_found"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "world_clock"
+                    },
+                    "figures": {
+                      "type": "object",
+                      "properties": {
+                        "cities": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "timeZone": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["name", "timeZone"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["cities", "timeZone"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+                  "additionalProperties": false
                 }
               ]
             }
@@ -10337,7 +11470,17 @@
                 },
                 "kind": {
                   "type": "string",
-                  "enum": ["currency", "weather", "sunrise", "spend_pace", "fixed_costs", "stocks"]
+                  "enum": [
+                    "currency",
+                    "weather",
+                    "sunrise",
+                    "spend_pace",
+                    "fixed_costs",
+                    "stocks",
+                    "rain_uv",
+                    "countdown",
+                    "world_clock"
+                  ]
                 },
                 "place": {
                   "type": "string"

@@ -95,10 +95,23 @@ const PREVIEW: Record<WidgetKindT, string> = {
   spend_pace: '62% of budget, 9 days left',
   fixed_costs: '3 fixed costs still to pay',
   stocks: 'AAPL $188.50 USD up +0.8 %',
+  rain_uv: 'Rain 70% · UV 2 Low',
+  countdown: 'Lisbon trip · 12 days',
+  world_clock: 'Tokyo 22:24 · New York 08:24',
 };
 
 // Money first: the widgets about the user's own spending lead, then the outside-world ones.
-const ORDER = ['spend_pace', 'fixed_costs', 'currency', 'weather', 'sunrise', 'stocks'];
+const ORDER = [
+  'spend_pace',
+  'fixed_costs',
+  'currency',
+  'weather',
+  'sunrise',
+  'stocks',
+  'rain_uv',
+  'countdown',
+  'world_clock',
+];
 const taken = (kind: WidgetKindT) => kind !== 'weather' && props.ownedKinds.includes(kind);
 const offered = computed(() =>
   props.types

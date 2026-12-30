@@ -234,6 +234,43 @@ const sunrise: Builder = async (_db, user, widget, ctx) => {
   };
 };
 
+const rain_uv: Builder = async (_db, _user, widget, ctx) => {
+  const r = await reading(widget.place, ctx);
+  if ('fail' in r) return r.fail;
+  // A reading stored before these fields existed is due for refresh: nothing to show until then.
+  if (!('rainChancePct' in r.daily[0]!)) {
+    return r.cause ? { state: 'error', cause: r.cause } : { state: 'empty' };
+  }
+  return {
+    state: r.state,
+    ...(r.cause && { cause: r.cause }),
+    asOf: r.current.observedAt,
+    figures: {
+      place: widget.place!.name,
+      days: r.daily.slice(0, 4).map((d) => ({
+        date: d.date,
+        rainChancePct: d.rainChancePct === null ? null : Math.round(d.rainChancePct),
+        uvIndex: d.uvIndex,
+      })),
+      observedAt: r.current.observedAt,
+      ...(r.staleSince && { staleSince: r.staleSince }),
+      attribution: WEATHER_ATTRIBUTION,
+    },
+  };
+};
+
+/** Countdown and World clock hand the stored list back with the person's time zone; the browser
+ * does the arithmetic, so it stays right offline and after midnight. */
+const ownList =
+  (key: 'dates' | 'cities'): Builder =>
+  async (_db, user, widget) => ({
+    state: 'ready',
+    figures: {
+      [key]: (widget.settings as Record<string, unknown>)[key],
+      timeZone: user.timeZone,
+    },
+  });
+
 /** T059: the month rollups `/summary/month` serves, for the user's current and previous month. */
 async function monthRollups(
   db: Db,
@@ -406,6 +443,9 @@ const builders: Record<WidgetKindT, Builder> = {
   spend_pace,
   fixed_costs,
   stocks,
+  rain_uv,
+  countdown: ownList('dates'),
+  world_clock: ownList('cities'),
 };
 
 function monthWindow(day: string): { monthStart: string; monthEnd: string } {

@@ -11,7 +11,7 @@ import {
   type WidgetsResponseT,
   type WidgetTypesResponseT,
 } from '@desk/contracts';
-import { MONTH_WIDGET_LIMIT, WIDGET_CAP } from '@desk/core';
+import { MONTH_WIDGET_LIMIT, settingsDescriptor, WIDGET_CAP } from '@desk/core';
 import type { WeatherSource } from '@desk/connectors/open-meteo';
 import type { AppVariables } from '../app.js';
 import type { Logger } from '../adapters/logger.js';
@@ -39,7 +39,7 @@ export function createWidgetsRoutes(
 
   /** Best-effort first reading for a new/changed place; the job and refresh cover the rest. */
   async function firstReading(user: SessionUser, row: WidgetRow) {
-    if (!row.place || (row.kind !== 'weather' && row.kind !== 'sunrise')) return;
+    if (!row.place || !settingsDescriptor(row.kind).requiresPlace) return;
     // Same budget as /places/*: a PATCH loop over fresh cells must not drain the shared quota.
     if (!(await limiter.hit(`widgets.place:${user.id}`, 10, 60_000))) return;
     try {

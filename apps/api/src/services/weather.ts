@@ -36,8 +36,8 @@ type Due = { lat: string; lon: string; active: string | null };
 
 /**
  * Fetches one forecast per distinct rounded (lat, lon). Job path: places of users active in the
- * last 24h whose reading is missing or older than 1h. Inline path (`userId`): that user's places
- * with no reading yet (plus stale ones with `includeStale`), five at a time, stopping after
+ * last 24h whose reading is missing, outdated or older than 1h. Inline path (`userId`): that user's places
+ * with no reading yet or an outdated one (plus stale ones with `includeStale`), five at a time, stopping after
  * `FAILING_AFTER` failures in a row. Source failures never throw; a refusal (SourcePaused) pauses
  * the source and ends the run. Only rounded coordinates reach the source, and the
  * stored zone is always the one the source returns for them (`auto`), never a client-sent one.
@@ -55,13 +55,14 @@ export async function refreshReadings(
   const iso = now.toISOString();
   const staleBefore = new Date(now.getTime() - STALE_MS).toISOString();
   const activeSince = new Date(now.getTime() - ACTIVE_MS).toISOString();
+  // A reading stored before the rain and UV fields (no key at all; a stored null has one). An
+  // empty or absent forecast is not "old": that row follows the age rule.
+  const outdated = sql`(r.daily->0 IS NOT NULL AND r.daily->0->'rainChancePct' IS NULL)`;
+  const missing = sql`r.lat IS NULL OR ${outdated}`;
+  const old = sql`${missing} OR r.fetched_at < ${staleBefore}::timestamptz`;
   const scope = opts.userId
-    ? opts.includeStale
-      ? sql`p.user_id = ${opts.userId}
-            AND (r.lat IS NULL OR r.fetched_at < ${staleBefore}::timestamptz)`
-      : sql`p.user_id = ${opts.userId} AND r.lat IS NULL`
-    : sql`u.last_active_at > ${activeSince}::timestamptz
-          AND (r.lat IS NULL OR r.fetched_at < ${staleBefore}::timestamptz)`;
+    ? sql`p.user_id = ${opts.userId} AND (${opts.includeStale ? old : missing})`
+    : sql`u.last_active_at > ${activeSince}::timestamptz AND (${old})`;
   const due = (await db.execute(sql`
     SELECT p.lat::text AS lat, p.lon::text AS lon,
            max(u.last_active_at)::text AS active

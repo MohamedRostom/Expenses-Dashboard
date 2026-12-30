@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { auditLog, places as placesTable, setGlobalFlag } from '@desk/db';
+import { WIDGET_KINDS } from '@desk/core';
 import { startHarness, type Harness } from './harness.js';
 
 // T007: foundational widgets API (spec 003 contracts/api.md).
@@ -63,10 +64,8 @@ describe('widgets', () => {
   it('GET /widgets/types lists enabled kinds with name, description, needsPlace and schema', async () => {
     const u = await h.asUser('w-types@example.com');
     const { types } = await j(await u.get('/widgets/types'));
-    expect(types.map((t: { kind: string }) => t.kind).sort()).toEqual(
-      // stocks is on by default since 2026-12-19 (migration 0021).
-      ['currency', 'fixed_costs', 'spend_pace', 'stocks', 'sunrise', 'weather'].sort(),
-    );
+    // every widget is on by default (migrations 0021, 0027, 0028).
+    expect(types.map((t: { kind: string }) => t.kind).sort()).toEqual([...WIDGET_KINDS].sort());
     const weather = types.find((t: { kind: string }) => t.kind === 'weather');
     expect(weather).toMatchObject({ enabled: true, needsPlace: true });
     expect(weather.name).toBeTruthy();

@@ -112,6 +112,9 @@ const TITLES: Record<WidgetT['kind'], string> = {
   spend_pace: 'Spend pace',
   fixed_costs: 'Fixed costs',
   stocks: 'Stocks',
+  rain_uv: 'Rain and UV',
+  countdown: 'Countdown',
+  world_clock: 'World clock',
 };
 
 const frameTitle = computed(() => TITLES[w.value.kind]);

@@ -70,7 +70,7 @@ export const PROVIDER_PRIVACY_TEXT: Record<ProviderIdT, ProviderPrivacyText> = {
   },
 };
 
-/** T048: privacy text for the weather, sunrise and place-search widgets (ADR-0005). Rendered by
+/** T048: privacy text for the weather, sunrise, rain and UV, and place-search widgets (ADR-0005). Rendered by
  * `apps/landing/src/pages/privacy.vue`. */
 export const WEATHER_PRIVACY_TEXT = {
   sent:

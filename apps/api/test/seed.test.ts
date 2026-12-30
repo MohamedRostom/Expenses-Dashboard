@@ -76,6 +76,9 @@ describe('db seed', () => {
       'widgets.spend_pace',
       'widgets.fixed_costs',
       'widgets.stocks',
+      'widgets.rain_uv',
+      'widgets.countdown',
+      'widgets.world_clock',
     ];
 
     it('has every widgets.* flag on by default, once, plus the paused_until value rows', async () => {
@@ -89,7 +92,7 @@ describe('db seed', () => {
           [...WIDGET_FLAGS, 'widgets.weather_paused_until', 'widgets.stocks_paused_until'].sort(),
         );
         // On for every user in every environment (Rostom: stocks 2026-12-19, migration 0021; the
-        // rest 2026-12-30, migration 0027).
+        // rest 2026-12-30, migration 0027; the three newest 0028).
         expect(
           rows
             .filter((r) => r.defaultOn)
@@ -126,7 +129,7 @@ describe('db seed', () => {
       }
     });
 
-    it('flagsOn switches the six widgets.* flags on but not paused_until', async () => {
+    it('flagsOn switches the nine widgets.* flags on but not paused_until', async () => {
       const url = container.getConnectionUri();
       const { db, close } = createDb(url);
       try {

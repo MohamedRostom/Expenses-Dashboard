@@ -96,5 +96,10 @@ export function summary(w: Summarisable, unit: TemperatureUnitT, now: string): s
       const move = d ? ` ${d.direction} ${formatPercent(d.bp)}` : '';
       return `${first.ticker} ${price}${move}${rest.length ? ` · +${rest.length}` : ''}`;
     }
+    // No phone line for these yet.
+    case 'rain_uv':
+    case 'countdown':
+    case 'world_clock':
+      return null;
   }
 }

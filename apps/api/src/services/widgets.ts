@@ -21,6 +21,7 @@ import {
   MONTH_WIDGET_LIMIT,
   WIDGET_CAP,
   WIDGET_KINDS,
+  normaliseSettings,
   roundCoord,
   settingsDescriptor,
   validateSettings,
@@ -62,6 +63,9 @@ const TYPE_INFO: Record<WidgetKindT, { name: string; description: string }> = {
     name: 'Stocks',
     description: 'Last close and daily change for the companies on your Stocks tab.',
   },
+  rain_uv: { name: 'Rain and UV', description: 'Chance of rain and UV index for a place.' },
+  countdown: { name: 'Countdown', description: 'Days left until dates you choose.' },
+  world_clock: { name: 'World clock', description: 'The time in cities you choose.' },
 };
 
 const convertible: ReadonlySet<string> = new Set(CURRENCIES.map((c) => c.code));
@@ -190,6 +194,7 @@ async function dropIfUnreferenced(q: Q, userId: string, placeId: string | null) 
   await audit(q, userId, 'place.removed', placeId);
 }
 
+/** Throws 422 for invalid settings; answers what to store. */
 function check(
   user: SessionUser,
   kind: WidgetKindT,
@@ -204,6 +209,7 @@ function check(
     placeId,
   });
   if (issues.length > 0) throw validationError(issues, 'Invalid widget settings');
+  return normaliseSettings(kind, settings);
 }
 
 const codesOf = (settings: unknown): string[] => {
@@ -326,8 +332,9 @@ export function createWidgetsService(
         const monthPosition = starred ? nextStar(rows) : null;
         if (body.place) placeId = await ensurePlace(tx, user.id, body.place);
         else if (body.placeId) placeId = await ownedPlaceId(tx, user.id, body.placeId);
-        if (body.kind === 'sunrise' && !placeId) {
-          // contracts/api.md: a sunrise widget with no place takes the first weather widget's.
+        if (body.kind !== 'weather' && settingsDescriptor(body.kind).requiresPlace && !placeId) {
+          // contracts/api.md: a sunrise or rain_uv widget with no place takes the first weather
+          // widget's.
           placeId = rows.find((r) => r.w.kind === 'weather' && r.w.placeId)?.w.placeId ?? null;
           if (!placeId) {
             throw new ApiError('validation_failed', 'Invalid widget settings', 422, {
@@ -337,7 +344,7 @@ export function createWidgetsService(
         }
 
         settings ??= {};
-        check(user, body.kind, settings, previous, placeId);
+        const stored = check(user, body.kind, settings, previous, placeId);
 
         const position = rows.reduce((m, r) => Math.max(m, r.w.position + 1), 0);
         const [w] = await tx
@@ -347,7 +354,7 @@ export function createWidgetsService(
             kind: body.kind,
             position,
             monthPosition,
-            settings,
+            settings: stored,
             placeId,
           })
           .returning();
@@ -385,8 +392,13 @@ export function createWidgetsService(
         if (body.place) placeId = await ensurePlace(tx, user.id, body.place);
         else if (body.placeId) placeId = await ownedPlaceId(tx, user.id, body.placeId);
 
-        const settings = body.settings ?? w.settings;
-        check(user, kind, settings, codesOf(w.settings), placeId);
+        const settings = check(
+          user,
+          kind,
+          body.settings ?? w.settings,
+          codesOf(w.settings),
+          placeId,
+        );
 
         await tx
           .update(widgetsTable)

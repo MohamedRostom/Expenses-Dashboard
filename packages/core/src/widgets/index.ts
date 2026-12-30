@@ -4,6 +4,8 @@ export {
   WIDGET_CAP,
   CURRENCY_CAP,
   isListingId,
+  LIST_CAP,
+  normaliseSettings,
   settingsDescriptor,
   validateSettings,
   type WidgetKind,
