@@ -22,6 +22,8 @@ function forecastWire(f: Forecast) {
       sunrise: col((d) => d.sunrise ?? ''),
       sunset: col((d) => d.sunset ?? ''),
       daylight_duration: col((d) => d.daylightSeconds),
+      precipitation_probability_max: col((d) => d.rainChancePct),
+      uv_index_max: col((d) => d.uvIndex),
     },
   };
 }

@@ -42,6 +42,7 @@ describe('Open-Meteo mock (T045)', () => {
     const f = await client.forecast(p!.lat, p!.lon, p!.timeZone);
     expect(f.current.temperatureC).toBe(21.5);
     expect(f.daily).toHaveLength(4);
+    expect(f.daily[0]).toMatchObject({ rainChancePct: 70, uvIndex: 1.6 });
     expect(f.timeZone).toBe(p!.timeZone);
   });
 

@@ -22,6 +22,8 @@ export interface Forecast {
     sunrise: string | null;
     sunset: string | null;
     daylightSeconds: number;
+    rainChancePct: number | null;
+    uvIndex: number | null;
   }[];
 }
 

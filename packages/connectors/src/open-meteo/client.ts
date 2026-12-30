@@ -33,6 +33,8 @@ export function mapForecast(body: unknown): Forecast {
   const b = body as { timezone: string; current: Rec; daily: Record<string, unknown[]> };
   const d = b.daily;
   const time = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null);
+  // Never undefined: a stored reading without these keys counts as due for a refresh.
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   return {
     timeZone: b.timezone,
     current: {
@@ -48,6 +50,8 @@ export function mapForecast(body: unknown): Forecast {
       sunrise: time(d.sunrise?.[i]),
       sunset: time(d.sunset?.[i]),
       daylightSeconds: d.daylight_duration![i] as number,
+      rainChancePct: num(d.precipitation_probability_max?.[i]),
+      uvIndex: num(d.uv_index_max?.[i]),
     })),
   };
 }
@@ -78,7 +82,9 @@ export class OpenMeteoClient implements WeatherSource {
     const url =
       `${base}?latitude=${round2(lat)}&longitude=${round2(lon)}` +
       '&current=temperature_2m,weather_code' +
+      // Ten variables with the two above: Open-Meteo bills more than ten as more than one call.
       '&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,daylight_duration' +
+      ',precipitation_probability_max,uv_index_max' +
       `&timezone=${encodeURIComponent(timeZone)}&forecast_days=4`;
     return this.get(url).then(mapForecast);
   }

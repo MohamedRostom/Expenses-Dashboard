@@ -5,7 +5,7 @@ import forecastManchester from './fixtures/forecast-manchester.json' with { type
 import polarDay from './fixtures/forecast-polar-day.json' with { type: 'json' };
 import polarNight from './fixtures/forecast-polar-night.json' with { type: 'json' };
 import forecast429 from './fixtures/forecast-429.json' with { type: 'json' };
-import { OpenMeteoClient } from './client.js';
+import { mapForecast, OpenMeteoClient } from './client.js';
 import { OpenMeteoFake } from './fake.js';
 import { SourceError, SourcePaused, type WeatherSource } from './index.js';
 
@@ -77,6 +77,8 @@ describe.each<[string, (fixture: Fixture, polar?: 'day' | 'night') => WeatherSou
       sunrise: '2026-10-03T07:05',
       sunset: '2026-10-03T18:42',
       daylightSeconds: 41820.5,
+      rainChancePct: 70,
+      uvIndex: 1.6,
     });
   });
 
@@ -94,6 +96,29 @@ describe.each<[string, (fixture: Fixture, polar?: 'day' | 'night') => WeatherSou
 });
 
 describe('OpenMeteoClient (real only)', () => {
+  // Open-Meteo counts more than ten variables as more than one call.
+  it('asks for at most ten variables, the rain chance and UV index among them', async () => {
+    const f = stub(forecastManchester);
+    await new OpenMeteoClient({ fetchImpl: asFetch(f) }).forecast(1, 2, 'UTC');
+    const q = new URL(String(f.mock.calls[0]![0])).searchParams;
+    const names = ['current', 'daily'].flatMap((k) => q.get(k)!.split(','));
+    expect(names.length).toBeLessThanOrEqual(10);
+    expect(names).toContain('precipitation_probability_max');
+    expect(names).toContain('uv_index_max');
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['null or not a number', [null, '70', null, null]],
+  ])('%s rain chance and UV index become null, never absent', (_n, values) => {
+    const { body } = forecastManchester.response;
+    const f = mapForecast({
+      ...body,
+      daily: { ...body.daily, precipitation_probability_max: values, uv_index_max: values },
+    });
+    for (const d of f.daily) expect(d).toMatchObject({ rainChancePct: null, uvIndex: null });
+  });
+
   it('429 with retry-after throws SourcePaused', async () => {
     const c = new OpenMeteoClient({ fetchImpl: asFetch(stub(forecast429)) });
     const err = await c.forecast(53.48, -2.24, 'Europe/London').catch((e) => e);
