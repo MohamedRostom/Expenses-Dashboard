@@ -143,11 +143,16 @@ describe('stocks widgets', () => {
     expect((await u.patch(`/widgets/${widgets[0].id}`, { settings: {} })).status).toBe(200);
   });
 
-  it('holds eight widgets and refuses the ninth with limit_reached', async () => {
+  it('stars eight widgets, keeps the ninth off Month and refuses the fifty-first', async () => {
     const u = await h.asUser('ws-cap8@example.com');
     for (let i = 0; i < 8; i++) {
       expect((await u.post('/widgets', { kind: 'weather', place: LONDON })).status).toBe(201);
     }
+    const ninth = await u.post('/widgets', { kind: 'weather', place: LONDON });
+    expect(ninth.status).toBe(201);
+    expect((await j(ninth)).widget.starred).toBe(false);
+    await h.db.execute(sql`INSERT INTO widgets (user_id, kind, position, settings)
+      SELECT ${u.userId}, 'weather', g, '{}'::jsonb FROM generate_series(9, 49) g`);
     const res = await u.post('/widgets', { kind: 'weather', place: LONDON });
     expect(res.status).toBe(409);
     expect((await j(res)).error.code).toBe('limit_reached');
@@ -178,7 +183,7 @@ describe('stocks widgets', () => {
     const u = await h.asUser('ws-export@example.com');
     await u.post('/widgets', { kind: 'stocks' });
     const doc = await j(await u.get('/me/export'));
-    expect(doc.widgets).toEqual([{ kind: 'stocks', position: 0, settings: {} }]);
+    expect(doc.widgets).toEqual([{ kind: 'stocks', position: 0, monthPosition: 0, settings: {} }]);
   });
 });
 

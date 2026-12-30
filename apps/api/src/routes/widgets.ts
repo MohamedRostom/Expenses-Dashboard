@@ -4,12 +4,14 @@ import {
   OrderBody,
   WidgetCreate,
   WidgetPatch,
+  WidgetsQuery,
+  type WidgetPageT,
   type WidgetsRefreshResponseT,
   type WidgetResponseT,
   type WidgetsResponseT,
   type WidgetTypesResponseT,
 } from '@desk/contracts';
-import { WIDGET_LIMIT } from '@desk/core';
+import { MONTH_WIDGET_LIMIT, WIDGET_CAP } from '@desk/core';
 import type { WeatherSource } from '@desk/connectors/open-meteo';
 import type { AppVariables } from '../app.js';
 import type { Logger } from '../adapters/logger.js';
@@ -61,17 +63,23 @@ export function createWidgetsRoutes(
     return rows.map((r) => ({ ...r, ...figures.get(r.id)! })) as WidgetsResponseT['widgets'];
   }
 
-  async function listBody(user: SessionUser, rows: WidgetRow[]): Promise<WidgetsResponseT> {
+  async function listBody(
+    user: SessionUser,
+    rows: WidgetRow[],
+    page: WidgetPageT,
+  ): Promise<WidgetsResponseT> {
     return {
       widgets: await present(user, rows, await resolveAllFlags(db, user.id)),
-      limit: WIDGET_LIMIT,
+      limit: page === 'month' ? MONTH_WIDGET_LIMIT : WIDGET_CAP,
       temperatureUnit: user.temperatureUnit === 'F' ? 'F' : 'C',
+      ...(page === 'month' && { hidden: await service.hidden(user) }),
     };
   }
 
   app.get('/widgets', async (c) => {
     const user = requireAuth(c);
-    return c.json(await listBody(user, await service.list(user)));
+    const { page } = parse(WidgetsQuery, c.req.query());
+    return c.json(await listBody(user, await service.list(user, page), page));
   });
 
   app.get('/widgets/types', async (c) => {
@@ -94,8 +102,8 @@ export function createWidgetsRoutes(
 
   app.put('/widgets/order', async (c) => {
     const user = requireAuth(c);
-    const { ids } = parse(OrderBody, await c.req.json());
-    return c.json(await listBody(user, await service.reorder(user, ids)));
+    const { ids, page } = parse(OrderBody, await c.req.json());
+    return c.json(await listBody(user, await service.reorder(user, ids, page), page));
   });
 
   app.post('/widgets/refresh', async (c) => {

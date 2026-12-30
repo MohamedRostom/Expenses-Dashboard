@@ -32,8 +32,10 @@ describe('widgets', () => {
   const seedSpendPace = async (userId: string, n: number) => {
     const ids: string[] = [];
     for (let i = 0; i < n; i++) {
-      const [row] = (await h.db.execute(sql`INSERT INTO widgets (user_id, kind, position, settings)
-        SELECT ${userId}, 'spend_pace', coalesce(max(position) + 1, 0), '{}'::jsonb
+      const [row] = (await h.db
+        .execute(sql`INSERT INTO widgets (user_id, kind, position, month_position, settings)
+        SELECT ${userId}, 'spend_pace', coalesce(max(position) + 1, 0),
+          CASE WHEN count(month_position) < 8 THEN coalesce(max(month_position) + 1, 0) END, '{}'::jsonb
         FROM widgets WHERE user_id = ${userId} RETURNING id`)) as unknown as { id: string }[];
       ids.push(row!.id);
     }
@@ -55,7 +57,7 @@ describe('widgets', () => {
     const u = await h.asUser('w-empty@example.com');
     const res = await u.get('/widgets');
     expect(res.status).toBe(200);
-    expect(await j(res)).toEqual({ widgets: [], limit: 8, temperatureUnit: 'C' });
+    expect(await j(res)).toEqual({ widgets: [], limit: 50, temperatureUnit: 'C' });
   });
 
   it('GET /widgets/types lists enabled kinds with name, description, needsPlace and schema', async () => {
@@ -109,14 +111,6 @@ describe('widgets', () => {
     expect(list.map((w: { id: string }) => w.id)).toEqual([wa.id, b.id]);
     expect(list[0]).toMatchObject({ state: 'error', cause: 'rate_unavailable' }); // no fx_rates row yet
     expect(list[1].state).toBe('empty');
-  });
-
-  it('the ninth widget answers 409 limit_reached', async () => {
-    const u = await h.asUser('w-limit@example.com');
-    await seedSpendPace(u.userId, 8);
-    const res = await u.post('/widgets', { kind: 'weather', place: LONDON });
-    expect(res.status).toBe(409);
-    expect((await j(res)).error.code).toBe('limit_reached');
   });
 
   it('a second widget of a kind other than weather answers 409 kind_taken', async () => {
@@ -225,6 +219,7 @@ describe('widgets', () => {
       {
         kind: 'weather',
         position: 0,
+        monthPosition: 0,
         settings: {},
         place: {
           name: 'London',
@@ -237,6 +232,7 @@ describe('widgets', () => {
       {
         kind: 'sunrise',
         position: 1,
+        monthPosition: 1,
         settings: {},
         place: {
           name: 'London',
@@ -246,7 +242,7 @@ describe('widgets', () => {
           lon: -0.13,
         },
       },
-      { kind: 'currency', position: 2, settings: { currencies: ['USD'] } },
+      { kind: 'currency', position: 2, monthPosition: 2, settings: { currencies: ['USD'] } },
     ]);
     expect(JSON.stringify(doc)).not.toContain('weather_readings');
   });
@@ -301,7 +297,7 @@ describe('widgets', () => {
       expect(await order(u)).toEqual([a, b]);
     });
 
-    it('duplicateOf copies kind, settings and place at the last position and counts toward the limit', async () => {
+    it('duplicateOf copies kind, settings and place at the last position and is not starred once Month is full', async () => {
       const u = await h.asUser('w-dup@example.com');
       const w = (await j(await u.post('/widgets', { kind: 'weather', place: LONDON }))).widget;
       const res = await u.post('/widgets', { kind: 'weather', duplicateOf: w.id });
@@ -319,7 +315,9 @@ describe('widgets', () => {
         duplicateOf: w.id,
       });
       await seed(u, 6);
-      expect((await u.post('/widgets', { kind: 'weather', duplicateOf: w.id })).status).toBe(409);
+      const ninth = await u.post('/widgets', { kind: 'weather', duplicateOf: w.id });
+      expect(ninth.status).toBe(201);
+      expect((await j(ninth)).widget.starred).toBe(false);
     });
 
     it('duplicating a currency widget answers kind_taken, even when its code became the default (T070, T050)', async () => {

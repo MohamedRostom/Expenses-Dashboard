@@ -148,6 +148,7 @@ describe('currency settings', () => {
       id: 'w1',
       kind: 'currency',
       position: 0,
+      starred: true,
       settings: { currencies: codes },
       state: 'ready',
       asOf: '2026-10-03T12:00:00Z',

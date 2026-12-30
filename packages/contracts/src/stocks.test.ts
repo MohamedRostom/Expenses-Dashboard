@@ -73,6 +73,7 @@ describe('Widget kind stocks', () => {
     const base = {
       id: 'w',
       position: 0,
+      starred: true,
       settings: {},
       kind: 'stocks',
       state: 'ready',

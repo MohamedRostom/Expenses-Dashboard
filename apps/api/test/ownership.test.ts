@@ -206,6 +206,14 @@ const routes: Row[] = [
     },
   },
   {
+    method: 'PATCH',
+    path: '/widgets/:id',
+    body: { starred: true },
+    async createForeignId(userB) {
+      return (await createWidget(userB, { kind: 'spend_pace' })).id;
+    },
+  },
+  {
     method: 'DELETE',
     path: '/stocks/list/:id',
     async createForeignId(userB) {
@@ -693,6 +701,23 @@ describe('ownership matrix', () => {
       const after = (await (await userA.get('/widgets')).json()) as { widgets: { id: string }[] };
       expect(after.widgets.map((w) => w.id)).toEqual(before.widgets.map((w) => w.id));
       expect(after.widgets.map((w) => w.id)).toContain(aWidget.id);
+    });
+
+    it("PUT /widgets/order page:month with user B's id answers not_found and changes nothing", async () => {
+      const bWidget = await createWidget(userB, { kind: 'spend_pace' });
+      const month = async () =>
+        (
+          (await (await userA.get('/widgets?page=month')).json()) as { widgets: { id: string }[] }
+        ).widgets.map((w) => w.id);
+      await createWidget(userA, { kind: 'spend_pace' });
+      const before = await month();
+      const res = await userA.put('/widgets/order', {
+        page: 'month',
+        ids: [...before, bWidget.id],
+      });
+      expect(res.status).toBe(404);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe('not_found');
+      expect(await month()).toEqual(before);
     });
 
     it("POST /widgets/refresh marks only the caller's places due", async () => {

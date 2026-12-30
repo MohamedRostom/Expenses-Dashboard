@@ -281,6 +281,12 @@ export {
   WEATHER_ATTRIBUTION,
   HealthWidgetsResponse,
   type HealthWidgetsResponseT,
+  WidgetPage,
+  type WidgetPageT,
+  WidgetsQuery,
+  type WidgetsQueryT,
+  HiddenWidget,
+  type HiddenWidgetT,
 } from './widgets.js';
 export {
   PlaceCandidate,

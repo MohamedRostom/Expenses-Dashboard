@@ -15,6 +15,10 @@ export type WidgetKindT = z.infer<typeof WidgetKind>;
 export const WidgetState = z.enum(['ready', 'empty', 'stale', 'error', 'unavailable']);
 export type WidgetStateT = z.infer<typeof WidgetState>;
 
+/** Today lists every widget; Month lists the starred ones, in its own order. */
+export const WidgetPage = z.enum(['month', 'today']);
+export type WidgetPageT = z.infer<typeof WidgetPage>;
+
 /** Why a widget is in `error` state; a 401 is the app-wide session_expired, never a cause. */
 export const WidgetCause = z.enum([
   'rate_unavailable',
@@ -98,6 +102,7 @@ export const FixedCostsFigures = z.object({
 const base = {
   id: z.string(),
   position: z.number().int(),
+  starred: z.boolean(),
   settings: z.record(z.string(), z.unknown()),
   place: PlaceCandidate.optional(),
   state: WidgetState,
@@ -122,6 +127,7 @@ export const WidgetCreate = z.object({
   placeId: z.string().optional(),
   place: PlaceCandidate.optional(),
   duplicateOf: z.string().optional(),
+  starred: z.boolean().optional(),
 });
 export type WidgetCreateT = z.infer<typeof WidgetCreate>;
 
@@ -129,11 +135,26 @@ export const WidgetPatch = z.object({
   settings: z.record(z.string(), z.unknown()).optional(),
   placeId: z.string().optional(),
   place: PlaceCandidate.optional(),
+  starred: z.boolean().optional(),
 });
 export type WidgetPatchT = z.infer<typeof WidgetPatch>;
 
-export const OrderBody = z.object({ ids: z.array(z.string()) });
-export type OrderBodyT = z.infer<typeof OrderBody>;
+export const OrderBody = z.object({
+  ids: z.array(z.string()),
+  page: WidgetPage.default('today'),
+});
+export type OrderBodyT = z.input<typeof OrderBody>;
+
+export const WidgetsQuery = z.object({ page: WidgetPage.default('today') });
+export type WidgetsQueryT = z.input<typeof WidgetsQuery>;
+
+/** An unstarred widget as Month's Add sheet sees it: no settings, no figures. */
+export const HiddenWidget = z.object({
+  id: z.string(),
+  kind: WidgetKind,
+  place: z.string().optional(),
+});
+export type HiddenWidgetT = z.infer<typeof HiddenWidget>;
 
 export const TemperatureUnit = z.enum(['C', 'F']);
 export type TemperatureUnitT = z.infer<typeof TemperatureUnit>;
@@ -142,6 +163,8 @@ export const WidgetsResponse = z.object({
   widgets: z.array(Widget),
   limit: z.number().int(),
   temperatureUnit: TemperatureUnit,
+  /** Month only. */
+  hidden: z.array(HiddenWidget).optional(),
 });
 export type WidgetsResponseT = z.infer<typeof WidgetsResponse>;
 

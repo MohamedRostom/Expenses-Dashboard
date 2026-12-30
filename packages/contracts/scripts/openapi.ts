@@ -130,7 +130,7 @@ const routes: [string, string, string, string | null, string | null][] = [
     'GenericWebhookResponse',
   ],
   // spec 003 (specs/003-dashboard-widgets/contracts/api.md)
-  ['GET', '/widgets', 'List dashboard widgets with figures', null, 'WidgetsResponse'],
+  ['GET', '/widgets', 'List dashboard widgets with figures', 'WidgetsQuery', 'WidgetsResponse'],
   ['GET', '/widgets/types', 'Widget kinds the user can add', null, 'WidgetTypesResponse'],
   ['POST', '/widgets', 'Add a widget', 'WidgetCreate', 'WidgetResponse'],
   ['PATCH', '/widgets/:id', 'Change a widget', 'WidgetPatch', 'WidgetResponse'],
