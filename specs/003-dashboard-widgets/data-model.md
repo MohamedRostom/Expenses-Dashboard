@@ -10,10 +10,11 @@ exported, never cascaded.
 
 - `id`, `user_id`, `kind text` (`currency` | `weather` | `sunrise` | `spend_pace` |
   `fixed_costs`), `position int NOT NULL`, `settings jsonb NOT NULL DEFAULT '{}'`,
-  `place_id uuid NULL REFERENCES places(id) ON DELETE SET NULL`, timestamps.
-- UNIQUE `(user_id, position)` DEFERRABLE INITIALLY DEFERRED so a full reorder is one
-  transaction. Rule: at most eight rows per user, enforced in the service and asserted in the
-  API suite.
+  `place_id uuid NULL REFERENCES places(id) ON DELETE SET NULL`, `month_position int NULL`
+  (set = starred on Month, and Month's order; migration 0026), timestamps.
+- UNIQUE `(user_id, position)` and UNIQUE `(user_id, month_position)`, both DEFERRABLE
+  INITIALLY DEFERRED so a full reorder is one transaction. Rule: at most 50 rows per user, at
+  most 8 of them on Month, enforced in the service and asserted in the API suite.
 - `settings` is validated per kind by `packages/core/src/widgets/settings.ts`:
   - `currency`: `{ currencies: string[] }` — one to six ISO 4217 codes, none equal to the
     user's default, each convertible by the rates source.
