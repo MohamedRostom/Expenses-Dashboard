@@ -180,7 +180,6 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
     :class="{
       'desk-widget-frame--compact': compact,
       'desk-widget-frame--stocks': w.kind === 'stocks',
-      'desk-widget-frame--headlines': w.kind === 'headlines',
     }"
     data-testid="widget-frame"
     :data-state="w.state"
@@ -364,11 +363,6 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   .desk-widget-frame--stocks {
     grid-column: 1 / -1;
   }
-}
-/* Headlines: twice the height, so that a few full headlines and the credit show together. Fixed
- * too, so the stories arriving move nothing. */
-.desk-widget-frame--headlines {
-  height: 24rem;
 }
 /* Phones: the frame grows to its content; the page scrolls, never the widget. */
 .desk-widget-frame--compact {

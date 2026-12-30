@@ -62,11 +62,15 @@ const pollutants = computed(() => [
   padding: 0;
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
+  /* The figures line up beside their names, however wide the tile is. */
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-4);
 }
 .desk-air-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 .desk-air-name {
   color: var(--color-fg-muted);

@@ -36,7 +36,7 @@ const stories = computed(() => {
 
     <template v-else-if="error">
       <p v-if="offline" class="desk-headlines-note" role="status">
-        You're offline. Headlines show when you're back online.
+        You're offline. Try again when you're back online.
       </p>
       <PanelFrame v-else kind="error" v-bind="error" />
       <Button type="button" variant="secondary" @click="load">Retry</Button>
@@ -78,13 +78,11 @@ const stories = computed(() => {
 </template>
 
 <style scoped>
-/* The list scrolls and the credit stays under it, so the credit is beside every story. */
 .desk-headlines {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
-  block-size: 100%;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
@@ -96,11 +94,7 @@ const stories = computed(() => {
   color: var(--color-warn);
 }
 .desk-headlines-list {
-  flex: 1;
   align-self: stretch;
-  min-block-size: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -125,7 +119,7 @@ const stories = computed(() => {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-/* Inside the list: the scroll box would cut an outline drawn outside the link. */
+/* Drawn inside: the frame's scrolling body would cut an outline outside the link. */
 .desk-headlines-link:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;

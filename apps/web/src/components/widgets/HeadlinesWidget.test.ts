@@ -122,7 +122,7 @@ describe('HeadlinesWidget', () => {
   it('offline with nothing read says it in its own words', async () => {
     vi.mocked(getNews).mockRejectedValue(new TypeError('offline'));
     const el = await mount({ offline: true });
-    expect(text(el)).toContain("You're offline. Headlines show when you're back online.");
+    expect(text(el)).toContain("You're offline. Try again when you're back online.");
     expect(retry(el)).toBeTruthy();
   });
 
