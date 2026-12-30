@@ -38,7 +38,8 @@ function onKeydown(e: KeyboardEvent): void {
   const first = items[0]!;
   const last = items[items.length - 1]!;
   const active = document.activeElement;
-  if (e.shiftKey && (active === first || active === dialogEl.value)) {
+  // Shift+Tab also wraps from anything outside `items`, such as a focused tabindex="-1" heading.
+  if (e.shiftKey && (active === first || !items.includes(active as HTMLElement))) {
     e.preventDefault();
     last.focus();
   } else if (!e.shiftKey && active === last) {

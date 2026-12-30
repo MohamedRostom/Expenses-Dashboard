@@ -7,7 +7,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function mount(props: Record<string, unknown> = {}) {
+function mount(
+  props: Record<string, unknown> = {},
+  body = () => [h('input', { id: 'first' }), h('button', { id: 'last' }, 'ok')],
+) {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const open = ref(false);
@@ -17,10 +20,7 @@ function mount(props: Record<string, unknown> = {}) {
       () => () =>
         h('div', [
           h('button', { id: 'opener' }, 'open'),
-          h(Dialog, { open: open.value, title: 'T', onClose: () => closed.n++, ...props }, () => [
-            h('input', { id: 'first' }),
-            h('button', { id: 'last' }, 'ok'),
-          ]),
+          h(Dialog, { open: open.value, title: 'T', onClose: () => closed.n++, ...props }, body),
         ]),
     ),
   ).mount(host);
@@ -53,6 +53,22 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(first);
     first.dispatchEvent(key('Tab', true));
     expect(document.activeElement).toBe(last);
+  });
+
+  it('wraps Shift+Tab from something that is not in the tab order, such as a focused heading', async () => {
+    const { open } = mount({}, () => [
+      h('h3', { id: 'count', tabindex: '-1' }, '1 of 6'),
+      h('button', { id: 'last' }, 'ok'),
+    ]);
+    open.value = true;
+    await nextTick();
+    await nextTick();
+    const heading = document.getElementById('count')!;
+    heading.focus();
+    const ev = key('Tab', true);
+    heading.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(document.getElementById('last'));
   });
 
   it('Esc closes', async () => {
