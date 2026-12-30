@@ -98,3 +98,4 @@ export {
   type PeriodStats,
 } from './stocks/price.js';
 export { groupByTopic, pickStories, type NewsItem, type TopicSections } from './news/index.js';
+export { daysUntil, uvBand, zoneOffset, type UvBand } from './widgets/index.js';

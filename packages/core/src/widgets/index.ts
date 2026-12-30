@@ -15,3 +15,4 @@ export { rateChanges, type RatePoint, type RateChange, type RateChanges } from '
 export { roundCoord, cacheKey, normaliseQuery, nearest } from './place.js';
 export { spendPace, type SpendPace } from './spend-pace.js';
 export { fixedCosts, type FixedCostRow, type FixedCosts } from './fixed-costs.js';
+export { daysUntil, uvBand, zoneOffset, type UvBand } from './derive.js';
