@@ -780,6 +780,59 @@ describe('WidgetStrip: Month and Today', () => {
     expect(live(el)).toBe('Weather shown on Month');
   });
 
+  it('today: a second Weather star is announced again', async () => {
+    const api = await import('../../api/widgets.js');
+    const star = (id: string) => ({ widget: widget(id, { kind: 'weather', starred: true }) });
+    vi.mocked(api.patchWidget).mockResolvedValueOnce(star('a'));
+    const { el } = await strip(
+      [
+        widget('a', { kind: 'weather', starred: false }),
+        widget('b', { kind: 'weather', starred: false }),
+      ],
+      todayPage,
+    );
+    stars(el)[0]!.click();
+    await flush();
+    const save = deferred();
+    vi.mocked(api.patchWidget).mockReturnValueOnce(save.promise);
+    stars(el)[1]!.click();
+    await flush();
+    expect(live(el)).toBe('');
+    save.resolve(star('b') as never);
+    await flush();
+    expect(live(el)).toBe('Weather shown on Month');
+  });
+
+  it('month: a second Weather shown from the sheet is announced again', async () => {
+    const api = await import('../../api/widgets.js');
+    const { el } = await strip(two(), {
+      hidden: [
+        { id: 'h', kind: 'weather', place: 'Paris' },
+        { id: 'i', kind: 'weather', place: 'Oslo' },
+      ],
+    });
+    const show = async (place: string) => {
+      addButton(el).click();
+      await flush();
+      dialog()!
+        .querySelector<HTMLButtonElement>(`[aria-label="Show on Month: Weather, ${place}"]`)!
+        .click();
+      await flush();
+    };
+    vi.mocked(api.getWidgets).mockResolvedValue({
+      widgets: two(),
+      limit: 8,
+      temperatureUnit: 'C',
+      hidden: [{ id: 'i', kind: 'weather', place: 'Oslo' }],
+    });
+    await show('Paris');
+    expect(live(el)).toBe('Weather shown on Month');
+    const save = deferred();
+    vi.mocked(api.patchWidget).mockReturnValueOnce(save.promise);
+    await show('Oslo');
+    expect(live(el)).toBe('');
+  });
+
   it('month: Undo is announced, each time', async () => {
     const api = await import('../../api/widgets.js');
     vi.mocked(api.putWidgetsOrder).mockResolvedValue({

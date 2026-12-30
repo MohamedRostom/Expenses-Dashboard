@@ -132,6 +132,7 @@ async function onAdd(body: WidgetCreateT) {
 
 async function showOnMonth(id: string) {
   const kind = store.hidden.find((h) => h.id === id)?.kind;
+  announcement.value = '';
   await store.showHidden(id);
   if (kind) announcement.value = `${label(kind)} shown on Month`;
   await closeSheet(id);
@@ -248,6 +249,7 @@ const starring = new Set<string>();
 async function onStar(id: string, kind: string, on: boolean) {
   if (starring.has(id)) return;
   starring.add(id);
+  announcement.value = ''; // Two Weathers read the same: empty first, so both are heard.
   try {
     await store.star(id, on);
     announcement.value = `${label(kind)} ${on ? 'shown on' : 'removed from'} Month`;
