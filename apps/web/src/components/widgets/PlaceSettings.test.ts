@@ -15,7 +15,7 @@ vi.mock('./PlacePicker.vue', () => ({
 /** The file's single createApp call site (vue/one-component-per-file counts each call). */
 const newApp = (c: Component, props: Record<string, unknown>) => createApp(c, props);
 
-describe('SunriseSettings', () => {
+describe('PlaceSettings', () => {
   it('patches the chosen place', async () => {
     const widget = {
       id: 's1',
@@ -23,7 +23,7 @@ describe('SunriseSettings', () => {
       place: { name: 'Manchester' } as PlaceCandidateT,
     } as WidgetT;
     const patch = vi.fn().mockResolvedValue(widget);
-    const { default: S } = await import('./SunriseSettings.vue');
+    const { default: S } = await import('./PlaceSettings.vue');
     const el = document.createElement('div');
     newApp(S, { widget, patch }).mount(el);
     await nextTick();
@@ -32,12 +32,12 @@ describe('SunriseSettings', () => {
   });
 });
 
-describe('SunriseSettings errors', () => {
+describe('PlaceSettings errors', () => {
   it('a 401 saving the place shows the sign-in prompt, not a generic line', async () => {
     const { ApiError } = await import('../../api/client.js');
     const widget = { id: 's1', kind: 'sunrise' } as WidgetT;
     const patch = vi.fn().mockRejectedValue(new ApiError('unauthenticated', 'x', 401));
-    const { default: S } = await import('./SunriseSettings.vue');
+    const { default: S } = await import('./PlaceSettings.vue');
     const el = document.createElement('div');
     newApp(S, { widget, patch }).mount(el);
     await nextTick();

@@ -196,6 +196,78 @@ describe('AddWidgetSheet', () => {
     });
   });
 
+  const ALL = [...TYPES, type('rain_uv'), type('countdown'), type('world_clock')];
+  const fill = async (label: string, value: string) => {
+    const input = [...body().querySelectorAll('label')]
+      .find((l) => l.textContent!.includes(label))!
+      .querySelector('input')!;
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+  };
+
+  it('countdown asks for its first date before adding', async () => {
+    const add = vi.fn(async () => {});
+    await mount(add, false, ALL);
+    addFor('countdown').click();
+    await flush();
+    expect(add).not.toHaveBeenCalled();
+    await fill('Name', 'Party');
+    await fill('Date', '2150-02-02');
+    body()
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    expect(add).toHaveBeenCalledWith({
+      kind: 'countdown',
+      settings: { dates: [{ name: 'Party', date: '2150-02-02' }] },
+    });
+  });
+
+  it('world clock asks for its first city, and sends no place or coordinates', async () => {
+    const add = vi.fn(async () => {});
+    await mount(add, true, ALL);
+    addFor('world_clock').click();
+    await flush();
+    expect(body().querySelector('[data-testid="use-location"]')).toBeNull();
+    await fill('Search for a place', 'Manch');
+    await vi.waitFor(() => expect(button('Manchester, England, United Kingdom')).toBeTruthy());
+    button('Manchester, England, United Kingdom')!.click();
+    await flush();
+    expect(add).toHaveBeenCalledWith({
+      kind: 'world_clock',
+      settings: { cities: [{ name: 'Manchester', timeZone: 'Europe/London' }] },
+    });
+  });
+
+  it('rain and UV borrows the weather place, else asks for one', async () => {
+    const add = vi.fn(async () => {});
+    await mount(add, true, ALL);
+    addFor('rain_uv').click();
+    await flush();
+    expect(add).toHaveBeenCalledWith({ kind: 'rain_uv' });
+    document.body.innerHTML = '';
+    add.mockClear();
+    await mount(add, false, ALL);
+    addFor('rain_uv').click();
+    await flush();
+    expect(add).not.toHaveBeenCalled();
+    expect(body().querySelector('[data-testid="use-location"]')).not.toBeNull();
+  });
+
+  it('offers no kind this build does not know, and names a hidden one', async () => {
+    const hidden = [
+      { id: 'h1', kind: 'rain_uv' },
+      { id: 'h2', kind: 'tide_times' },
+    ] as unknown as HiddenWidgetT[];
+    await mount(vi.fn(), false, [...TYPES, type('moon_phase' as never)], null, [], hidden);
+    expect(body().querySelector('li[data-kind="moon_phase"]')).toBeNull();
+    const names = [...body().querySelectorAll('.desk-add-widget-hidden .desk-add-widget-name')].map(
+      (n) => n.textContent,
+    );
+    expect(names).toEqual(['Rain and UV', 'Tide times']);
+  });
+
   it('shows the server message in an alert when adding fails', async () => {
     const { ApiError } = await import('../../api/client.js');
     const add = vi.fn(async () => {

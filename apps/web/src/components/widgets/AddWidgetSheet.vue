@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { Dialog, Button, EmptyState, PanelFrame } from '@desk/ui';
-import type { HiddenWidgetT, WidgetCreateT, WidgetKindT, WidgetTypeT } from '@desk/contracts';
+import type {
+  HiddenWidgetT,
+  PlaceCandidateT,
+  WidgetCreateT,
+  WidgetKindT,
+  WidgetTypeT,
+} from '@desk/contracts';
 import { ApiError } from '../../api/client.js';
 import { CURRENCY_CAP } from '@desk/core';
 import CurrencyPicker from './CurrencyPicker.vue';
 import PlacePicker from './PlacePicker.vue';
+import CountdownForm, { type DateEntry } from './CountdownForm.vue';
+import { kindLabel } from './widget-summary.js';
 import type { PanelErrorKind } from '../../utils/errors.js';
 
 const props = defineProps<{
@@ -65,19 +73,30 @@ async function showOnMonth(id: string) {
 
 // The catalogue may have failed to load; a hidden widget still needs a name.
 const nameOf = (kind: WidgetKindT) =>
-  props.types.find((t) => t.kind === kind)?.name ??
-  kind.charAt(0).toUpperCase() + kind.slice(1).replace('_', ' ');
+  props.types.find((t) => t.kind === kind)?.name ?? kindLabel(kind);
 const hiddenKind = (kind: WidgetKindT) => props.hidden.some((h) => h.kind === kind);
 
 function choose(kind: WidgetKindT) {
   error.value = '';
   const borrowsPlace = props.hasWeather || hiddenKind('weather');
-  if (kind === 'currency' || kind === 'weather' || (kind === 'sunrise' && !borrowsPlace)) {
+  const needsPlace = (kind === 'sunrise' || kind === 'rain_uv') && !borrowsPlace;
+  // An empty list is refused, so the two list kinds ask for their first entry.
+  const needsEntry = kind === 'countdown' || kind === 'world_clock';
+  if (kind === 'currency' || kind === 'weather' || needsPlace || needsEntry) {
     configuring.value = kind;
   } else {
     void submit({ kind });
   }
 }
+
+function choosePlace(place: PlaceCandidateT) {
+  const kind = configuring.value!;
+  // A city is its name and time zone only: coordinates are never sent for it.
+  const city = { name: place.name.slice(0, 80), timeZone: place.timeZone };
+  void submit(kind === 'world_clock' ? { kind, settings: { cities: [city] } } : { kind, place });
+}
+
+const addDate = (entry: DateEntry) => submit({ kind: 'countdown', settings: { dates: [entry] } });
 
 function toggle(code: string) {
   codes.value = codes.value.includes(code)
@@ -101,6 +120,7 @@ const PREVIEW: Record<WidgetKindT, string> = {
 };
 
 // Money first: the widgets about the user's own spending lead, then the outside-world ones.
+// A kind missing here is one this build does not know, and is not offered.
 const ORDER = [
   'spend_pace',
   'fixed_costs',
@@ -116,7 +136,8 @@ const taken = (kind: WidgetKindT) => kind !== 'weather' && props.ownedKinds.incl
 const offered = computed(() =>
   props.types
     // A hidden one-per-person widget is offered above, as itself.
-    .filter((x) => x.enabled && (x.kind === 'weather' || !hiddenKind(x.kind)))
+    .filter((x) => x.enabled && ORDER.includes(x.kind))
+    .filter((x) => x.kind === 'weather' || !hiddenKind(x.kind))
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)),
 );
 </script>
@@ -125,7 +146,12 @@ const offered = computed(() =>
   <Dialog :open="open" title="Add widget" @close="$emit('close')">
     <div v-if="configuring">
       <CurrencyPicker v-if="configuring === 'currency'" :chosen="codes" @toggle="toggle" />
-      <PlacePicker v-else @select="(place) => submit({ kind: configuring!, place })" />
+      <CountdownForm
+        v-else-if="configuring === 'countdown'"
+        submit-label="Add widget"
+        :add="addDate"
+      />
+      <PlacePicker v-else :search-only="configuring === 'world_clock'" @select="choosePlace" />
       <div class="desk-add-widget-actions">
         <Button variant="secondary" @click="configuring = null">Back</Button>
         <Button

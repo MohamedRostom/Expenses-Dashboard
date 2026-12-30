@@ -19,7 +19,7 @@ async function choose(place: PlaceCandidateT) {
 </script>
 
 <template>
-  <div class="desk-sunrise-settings">
+  <div class="desk-place-settings">
     <p v-if="widget.place">Current place: {{ widget.place.name }}</p>
     <PlacePicker :previous="widget.place?.name" @select="choose" />
     <PanelFrame v-if="error" kind="error" :code="error" />

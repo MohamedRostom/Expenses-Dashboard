@@ -5,7 +5,8 @@ import type { PlaceCandidateT } from '@desk/contracts';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
 import { resolvePlace, searchPlaces } from '../../api/places.js';
 
-const props = defineProps<{ previous?: string | undefined }>();
+/** `searchOnly`: no device location, which would send coordinates (World clock never does). */
+const props = defineProps<{ previous?: string | undefined; searchOnly?: boolean }>();
 const emit = defineEmits<{ select: [place: PlaceCandidateT] }>();
 
 const DEBOUNCE_MS = 400;
@@ -89,7 +90,13 @@ function useLocation() {
       placeholder="Type at least 3 letters"
       @update:model-value="onInput"
     />
-    <Button type="button" variant="secondary" data-testid="use-location" @click="useLocation">
+    <Button
+      v-if="!searchOnly"
+      type="button"
+      variant="secondary"
+      data-testid="use-location"
+      @click="useLocation"
+    >
       Use my current location (we will ask your device once)
     </Button>
     <p v-if="near" role="status">Near {{ near }} — tap to confirm.</p>

@@ -6,7 +6,8 @@ import type { WidgetPatchT, WidgetT } from '@desk/contracts';
 import { useWidgetsStore } from '../../stores/widgets.js';
 import CurrencyPicker from './CurrencyPicker.vue';
 import WeatherSettings from './WeatherSettings.vue';
-import SunriseSettings from './SunriseSettings.vue';
+import PlaceSettings from './PlaceSettings.vue';
+import ListSettings from './ListSettings.vue';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
 
 const props = defineProps<{ open: boolean; widget: WidgetT | null }>();
@@ -45,7 +46,16 @@ async function toggle(code: string) {
         <PanelFrame v-if="error" kind="error" :code="error" />
       </div>
       <WeatherSettings v-else-if="widget.kind === 'weather'" :widget="widget" :patch="patch" />
-      <SunriseSettings v-else-if="widget.kind === 'sunrise'" :widget="widget" :patch="patch" />
+      <PlaceSettings
+        v-else-if="widget.kind === 'sunrise' || widget.kind === 'rain_uv'"
+        :widget="widget"
+        :patch="patch"
+      />
+      <ListSettings
+        v-else-if="widget.kind === 'countdown' || widget.kind === 'world_clock'"
+        :widget="widget"
+        :patch="patch"
+      />
       <p v-else-if="widget.kind === 'stocks'">
         <RouterLink to="/stocks" @click="$emit('close')"
           >Manage companies on the Stocks tab</RouterLink
