@@ -39,6 +39,7 @@ async function mount(props: Record<string, unknown>) {
           atLimit: false,
           offline: false,
           onMove: on('move'),
+          onStar: on('star'),
           onDuplicate: on('duplicate'),
           onDragStart: on('dragStart'),
           onDragMove: on('dragMove'),
@@ -464,5 +465,56 @@ describe('WidgetFrame stocks as-of chip', () => {
       widget: widget({ kind: 'stocks', figures: { attribution: 'EODHD', listings: [{}] } }),
     });
     expect(full.el.querySelector('.desk-widget-asof')).toBeTruthy();
+  });
+});
+
+describe('WidgetFrame star: show on Month', () => {
+  afterEach(() => (document.body.innerHTML = ''));
+  const star = (el: HTMLElement) =>
+    el.querySelector<HTMLButtonElement>('[data-testid="widget-star"]');
+
+  it('no star button when starred is undefined', async () => {
+    const { el } = await mount({});
+    expect(star(el)).toBeNull();
+  });
+
+  it('starred false: a button named "Show on Month", not pressed; clicking emits star [true]', async () => {
+    const { el, events } = await mount({ starred: false });
+    const b = star(el)!;
+    expect(b.tagName).toBe('BUTTON');
+    expect(b.getAttribute('type')).toBe('button');
+    expect(b.getAttribute('aria-label')).toBe('Show on Month');
+    expect(b.getAttribute('aria-pressed')).toBe('false');
+    expect(b.querySelector('svg')?.getAttribute('fill')).toBe('none');
+    b.click();
+    expect(events.star).toEqual([[true]]);
+  });
+
+  it('starred true: pressed, a filled star; clicking emits star [false]', async () => {
+    const { el, events } = await mount({ starred: true });
+    const b = star(el)!;
+    expect(b.getAttribute('aria-label')).toBe('Show on Month');
+    expect(b.getAttribute('aria-pressed')).toBe('true');
+    expect(b.querySelector('svg')?.getAttribute('fill')).toBe('currentColor');
+    b.click();
+    expect(events.star).toEqual([[false]]);
+  });
+
+  it('compact: the star is there and clicking it does not expand the widget', async () => {
+    const { el, events } = await mount({ compact: true, summary: 'x', starred: false });
+    star(el)!.click();
+    await nextTick();
+    expect(events.star).toEqual([[true]]);
+    const toggle = el.querySelector('[data-testid="widget-toggle"]')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelector('.figs')).toBeNull();
+  });
+
+  it('the star is a touch target', () => {
+    const start = source.indexOf('\n.desk-widget-star {');
+    expect(start).toBeGreaterThan(-1);
+    const rule = source.slice(start, source.indexOf('}', start));
+    expect(rule).toContain('min-block-size: var(--target-min)');
+    expect(rule).toContain('min-inline-size: var(--target-min)');
   });
 });

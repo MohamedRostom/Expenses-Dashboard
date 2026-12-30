@@ -8,20 +8,34 @@ import type { WidgetT } from '@desk/contracts';
 import { formatTradingDay } from '../../utils/format.js';
 import { CAUSE_COPY } from './cause-copy.js';
 
-const props = defineProps<{
-  widget: Pick<WidgetT, 'id' | 'kind' | 'state' | 'cause' | 'asOf' | 'figures' | 'settings'>;
-  index?: number;
-  count?: number;
-  atLimit?: boolean;
-  offline?: boolean;
-  /** The widget's place, shown beside the title instead of inside the figures. */
-  subtitle?: string | undefined;
-  /** Phones: the frame is one tappable line (`summary`) that expands to the full figures. */
-  compact?: boolean;
-  summary?: string | null;
-}>();
+// The explicit undefined default stops Vue casting an absent `starred` to false: undefined means
+// no star button at all.
+const props = withDefaults(
+  defineProps<{
+    widget: Pick<WidgetT, 'id' | 'kind' | 'state' | 'cause' | 'asOf' | 'figures' | 'settings'>;
+    index?: number | undefined;
+    count?: number | undefined;
+    atLimit?: boolean;
+    offline?: boolean;
+    /** The widget's place, shown beside the title instead of inside the figures. */
+    subtitle?: string | undefined;
+    /** Phones: the frame is one tappable line (`summary`) that expands to the full figures. */
+    compact?: boolean;
+    summary?: string | null | undefined;
+    /** Whether the widget also shows on the Month page; the star button toggles it. */
+    starred?: boolean | undefined;
+  }>(),
+  {
+    index: undefined,
+    count: undefined,
+    subtitle: undefined,
+    summary: undefined,
+    starred: undefined,
+  },
+);
 const emit = defineEmits<{
   settings: [];
+  star: [on: boolean];
   remove: [];
   move: [dir: -1 | 1];
   duplicate: [];
@@ -187,6 +201,29 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
         ><span v-if="staleChip" class="desk-widget-lamp" aria-hidden="true"></span
         >{{ staleChip ? `${asOf} · last reading` : `as of ${asOf}` }}</span
       >
+      <button
+        v-if="starred !== undefined"
+        type="button"
+        class="desk-widget-star"
+        data-testid="widget-star"
+        aria-label="Show on Month"
+        title="Show on Month"
+        :aria-pressed="starred"
+        @click="$emit('star', !starred)"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          :fill="starred ? 'currentColor' : 'none'"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z" />
+        </svg>
+      </button>
       <details ref="menu" class="desk-widget-menu" @keydown.esc="closeMenu(true)">
         <summary
           :aria-label="`${frameTitle} menu`"
@@ -360,6 +397,24 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   line-height: var(--leading-xs);
   color: var(--color-fg-muted);
 }
+/* Show on Month: outline when off, filled when on. Same reach into the padding as the menu. */
+.desk-widget-star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--target-min);
+  min-inline-size: var(--target-min);
+  margin-block: calc(var(--space-2) * -1);
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  color: var(--color-fg-muted);
+}
+.desk-widget-star[aria-pressed='true'] {
+  color: var(--color-fg);
+}
 /* The 44px button reaches into the frame's top-right padding: same hit area, shorter header. */
 .desk-widget-menu {
   position: relative;
@@ -380,6 +435,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   -webkit-touch-callout: none;
   color: var(--color-fg-muted);
 }
+.desk-widget-star:hover,
 .desk-widget-menu summary:hover,
 .desk-widget-menu[open] summary {
   background: color-mix(in srgb, var(--color-fg) 8%, transparent);
