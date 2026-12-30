@@ -141,6 +141,13 @@ jobs:
           # T082: global-setup.ts waits for Mailpit + the API before any test runs; docker
           # compose --wait doesn't cover this since mailpit has no healthcheck.
           E2E_WAIT_FOR_STACK: 'true'
+      # Offline reloads need the built service worker, which only web-preview serves; the run above
+      # skips them.
+      - run: pnpm test:e2e --project=ci pwa.spec.ts
+        env:
+          CI: 'true'
+          E2E_SW_BUILD: '1'
+          E2E_BASE_URL: http://localhost:4173
       # Spec 008 T032: the stocks failure scenarios fail and pause the shared mock, so they run alone.
       - run: pnpm test:e2e --project=ci-stocks-failures
         env:
