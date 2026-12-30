@@ -395,6 +395,44 @@ describe('StocksView', () => {
       vi.mocked(api.removeFromStockList).mockResolvedValue();
     });
 
+    const expire = async (i: number) => {
+      useToast().dismiss(useToast().toasts[i]!.id);
+      await flush();
+    };
+
+    it('an expiring toast that holds focus hands it to the next panel', async () => {
+      mountToast();
+      await mount();
+      rmAapl().click();
+      await flush();
+      expect(document.activeElement?.hasAttribute('data-toast-undo')).toBe(true);
+      await expire(0);
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove VOD Inc');
+    });
+
+    it('an expiring toast leaves focus alone when the user has moved on', async () => {
+      mountToast();
+      await mount();
+      rmAapl().click();
+      await flush();
+      (document.activeElement as HTMLElement).blur();
+      await expire(0);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it("one removal's expiring toast leaves focus on another's Undo", async () => {
+      mountToast();
+      await mount();
+      rmAapl().click();
+      await flush();
+      q<HTMLButtonElement>('[aria-label="Remove VOD Inc"]')!.click();
+      await flush();
+      const second = document.activeElement;
+      expect(second?.getAttribute('data-toast-undo')).toBe(String(useToast().toasts[1]!.id));
+      await expire(0);
+      expect(document.activeElement).toBe(second);
+    });
+
     it('sends the delete only after six seconds', async () => {
       await mount();
       rmAapl().click();

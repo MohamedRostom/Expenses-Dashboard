@@ -802,7 +802,12 @@ describe('Widgets store', () => {
       const { api, store } = await setup();
       store.widgets = three();
       const poll = deferred<WidgetsResponseT>();
-      vi.mocked(api.getWidgets).mockReturnValue(poll.promise);
+      // The read that follows the write gets what the server has by then.
+      vi.mocked(api.getWidgets)
+        .mockReturnValueOnce(poll.promise)
+        .mockResolvedValue(
+          response([widget({ id: 'c' }), widget({ id: 'b' }), widget({ id: 'a' })]),
+        );
       const polling = store.load();
       vi.mocked(api.putWidgetsOrder).mockResolvedValue(
         response([widget({ id: 'c' }), widget({ id: 'b' }), widget({ id: 'a' })]),
@@ -821,7 +826,9 @@ describe('Widgets store', () => {
         store.widgets = three();
         const poll = deferred<WidgetsResponseT>();
         const save = deferred<{ widget: WidgetT }>();
-        vi.mocked(api.getWidgets).mockReturnValue(poll.promise);
+        vi.mocked(api.getWidgets)
+          .mockReturnValueOnce(poll.promise)
+          .mockResolvedValue(response([widget({ id: 'a' }), widget({ id: 'c' })]));
         vi.mocked(api.patchWidget).mockReturnValue(save.promise);
         const polling = store.load();
         const unstarring = store.unstar('b');
@@ -918,5 +925,125 @@ describe('Widgets store', () => {
     for (const f of ['expenses.ts', 'today.ts']) {
       expect(fs.readFileSync(`${process.cwd()}/src/stores/${f}`, 'utf8')).not.toMatch(/widgets/);
     }
+  });
+});
+
+describe('Widgets store: a write outdates a load already under way', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.resetAllMocks();
+  });
+  const later = <T>() => {
+    let resolve!: (v: T) => void;
+    let reject!: (e: unknown) => void;
+    const promise = new Promise<T>((res, rej) => ((resolve = res), (reject = rej)));
+    return { promise, resolve, reject };
+  };
+  const ids = (store: { widgets: WidgetT[] }) => store.widgets.map((w) => w.id);
+
+  it.each(['answers', 'fails'])(
+    'add: a first load that %s late is replaced by a fresh one',
+    async (how) => {
+      const { api, store } = await setup();
+      const first = later<WidgetsResponseT>();
+      vi.mocked(api.getWidgets)
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValue(response([widget({ id: 'old' }), widget({ id: 'new' })]));
+      vi.mocked(api.createWidget).mockResolvedValue({ widget: widget({ id: 'new' }) });
+      const loading = store.load();
+      await store.add({ kind: 'spend_pace' });
+      if (how === 'answers') first.resolve(response([widget({ id: 'old' })]));
+      else first.reject(new TypeError('offline'));
+      await loading;
+      expect(ids(store)).toEqual(['old', 'new']);
+      expect(store.loading).toBe(false);
+      expect(store.error).toBeNull();
+    },
+  );
+
+  it('add: a load that already brought the new widget does not double it', async () => {
+    const { api, store } = await setup();
+    const save = later<{ widget: WidgetT }>();
+    vi.mocked(api.createWidget).mockReturnValue(save.promise);
+    vi.mocked(api.getWidgets).mockResolvedValue(response([widget({ id: 'new' })]));
+    const adding = store.add({ kind: 'spend_pace' });
+    await store.load();
+    save.resolve({ widget: widget({ id: 'new' }) });
+    await adding;
+    expect(ids(store)).toEqual(['new']);
+  });
+
+  it('remove: an old answer cannot bring the widget back', async () => {
+    const { api, store } = await setup();
+    const poll = later<WidgetsResponseT>();
+    vi.mocked(api.getWidgets)
+      .mockReturnValueOnce(poll.promise)
+      .mockResolvedValue(response([widget({ id: 'b' })]));
+    vi.mocked(api.deleteWidget).mockResolvedValue(undefined as never);
+    store.widgets = [widget({ id: 'a' }), widget({ id: 'b' })];
+    const loading = store.load();
+    await store.remove('a');
+    poll.resolve(response([widget({ id: 'a' }), widget({ id: 'b' })]));
+    await loading;
+    expect(ids(store)).toEqual(['b']);
+  });
+
+  it('remove: an answer that lands while the delete is saving is filtered again', async () => {
+    const { api, store } = await setup();
+    const del = later<never>();
+    vi.mocked(api.deleteWidget).mockReturnValue(del.promise);
+    vi.mocked(api.getWidgets).mockResolvedValue(
+      response([widget({ id: 'a' }), widget({ id: 'b' })]),
+    );
+    store.widgets = [widget({ id: 'a' }), widget({ id: 'b' })];
+    const removing = store.remove('a');
+    await store.load();
+    del.resolve(undefined as never);
+    await removing;
+    expect(ids(store)).toEqual(['b']);
+  });
+
+  it.each(['patch', 'star', 'showHidden'] as const)(
+    '%s: an old answer is dropped and a fresh load follows',
+    async (action) => {
+      const { api, store } = await setup();
+      const poll = later<WidgetsResponseT>();
+      const after = response([widget({ id: 'a', state: 'stale' })]);
+      vi.mocked(api.getWidgets).mockReturnValueOnce(poll.promise).mockResolvedValue(after);
+      vi.mocked(api.patchWidget).mockResolvedValue({ widget: after.widgets[0]! });
+      store.open('today');
+      store.widgets = [widget({ id: 'a' })];
+      const loading = store.load();
+      if (action === 'patch') await store.patch('a', {});
+      else if (action === 'star') await store.star('a', true);
+      else await store.showHidden('a');
+      poll.resolve(response([widget({ id: 'a' })]));
+      await loading;
+      expect(store.widgets[0]!.state).toBe('stale');
+      expect(api.getWidgets).toHaveBeenCalledTimes(2);
+    },
+  );
+});
+
+describe('Widgets store: refreshNow reads past the offline cache only if the server was reached', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.resetAllMocks();
+  });
+
+  it.each([
+    ['succeeded', undefined, true],
+    ['answered 429', new ApiError('rate_limited', 'x', 429), true],
+    ['failed on the network', new TypeError('offline'), false],
+  ])('the POST %s', async (_, failure, fresh) => {
+    const { api, store } = await setup();
+    vi.mocked(api.getWidgets).mockResolvedValue(response([widget()]));
+    if (failure) vi.mocked(api.postWidgetsRefresh).mockRejectedValue(failure);
+    else vi.mocked(api.postWidgetsRefresh).mockResolvedValue({ queued: 1 });
+    await store.refreshNow().catch(() => {});
+    expect(vi.mocked(api.getWidgets).mock.calls).toEqual([
+      fresh ? ['month', { fresh: true }] : ['month'],
+    ]);
+    expect(store.widgets).toHaveLength(1);
   });
 });

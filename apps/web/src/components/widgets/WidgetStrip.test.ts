@@ -40,6 +40,7 @@ interface Opts {
   hidden?: HiddenWidgetT[];
   /** `panels.today`; off unless a test turns it on. */
   today?: boolean;
+  types?: WidgetTypeT[];
 }
 
 async function mount(
@@ -536,7 +537,7 @@ describe('WidgetStrip: Month and Today', () => {
     document.body.appendChild(host);
     const toasts = createApp(Toast);
     toasts.mount(host);
-    const m = await mount(widgets, [], undefined, { today: true, ...opts });
+    const m = await mount(widgets, opts.types ?? [], undefined, { today: true, ...opts });
     apps.push(toasts, m.app);
     return m;
   }
@@ -715,13 +716,154 @@ describe('WidgetStrip: Month and Today', () => {
     expect(document.activeElement).toBe(grips(el)[0]);
   });
 
-  it('month: the sheet offers hidden widgets and counts their kinds as owned', async () => {
+  it('month: the sheet offers the hidden widgets', async () => {
     const { el } = await strip([widget('a', { kind: 'spend_pace', starred: true })], {
       hidden: [{ id: 'h', kind: 'weather', place: 'Paris' }],
     });
     addButton(el).click();
     await flush();
     expect(dialog()!.querySelector('[aria-label="Show on Month: Weather, Paris"]')).not.toBeNull();
+  });
+
+  const live = (el: HTMLElement) => el.querySelector('[data-testid="widget-live"]')!.textContent;
+  const focusedId = () =>
+    document.activeElement?.closest('[data-widget-id]')?.getAttribute('data-widget-id');
+  const deferred = () => {
+    let reject!: (e: unknown) => void;
+    let resolve!: (v: never) => void;
+    const promise = new Promise<never>((res, rej) => ((resolve = res), (reject = rej)));
+    return { promise, resolve, reject };
+  };
+
+  it('month: an expiring toast leaves focus alone when the user has moved on', async () => {
+    const { el } = await strip(two());
+    await remove(el, 0, 1);
+    (document.activeElement as HTMLElement).blur();
+    useToast().dismiss(useToast().toasts[0]!.id);
+    await flush();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("month: one removal's expiring toast leaves focus on another's Undo", async () => {
+    const { el } = await strip([...two(), widget('c', { starred: true })]);
+    await remove(el, 0);
+    await remove(el, 0);
+    const second = document.activeElement;
+    expect(second?.getAttribute('data-toast-undo')).toBe(String(useToast().toasts[1]!.id));
+    useToast().dismiss(useToast().toasts[0]!.id);
+    await flush();
+    expect(document.activeElement).toBe(second);
+  });
+
+  async function showFromSheet(widgets: WidgetT[], opts: Opts = {}) {
+    const api = await import('../../api/widgets.js');
+    const { el } = await strip(widgets, {
+      hidden: [{ id: 'h', kind: 'weather', place: 'Paris' }],
+      ...opts,
+    });
+    vi.mocked(api.getWidgets).mockResolvedValue({
+      widgets: [...widgets, widget('h', { kind: 'weather', starred: true })],
+      limit: 8,
+      temperatureUnit: 'C',
+      hidden: [],
+    });
+    addButton(el).click();
+    await flush();
+    dialog()!.querySelector<HTMLButtonElement>('[aria-label^="Show on Month"]')!.click();
+    await flush();
+    await flush();
+    return el;
+  }
+
+  it('month: showing a hidden widget is announced', async () => {
+    const el = await showFromSheet(two());
+    expect(live(el)).toBe('Weather shown on Month');
+  });
+
+  it('month: Undo is announced, each time', async () => {
+    const api = await import('../../api/widgets.js');
+    vi.mocked(api.putWidgetsOrder).mockResolvedValue({
+      widgets: two(),
+      limit: 8,
+      temperatureUnit: 'C',
+    });
+    const { el } = await strip(two());
+    await remove(el, 0);
+    expect(live(el)).toBe('');
+    undoButton()!.click();
+    await flush();
+    await flush();
+    expect(live(el)).toBe('Weather shown on Month');
+    useToast().toasts.splice(0);
+    await flush();
+    await remove(el, 0);
+    expect(live(el)).toBe('');
+  });
+
+  const seven = () => Array.from({ length: 7 }, (_, i) => widget(`w${i}`, { starred: true }));
+
+  it('month: showing the 8th widget focuses its menu, as the Add button is now disabled', async () => {
+    const el = await showFromSheet(seven());
+    expect(addButton(el).disabled).toBe(true);
+    expect(focusedId()).toBe('h');
+  });
+
+  it('month: adding the 8th widget focuses its menu', async () => {
+    const api = await import('../../api/widgets.js');
+    vi.mocked(api.createWidget).mockResolvedValue({ widget: widget('new') });
+    const { el } = await strip(seven(), {
+      types: [type('spend_pace', 'Spend pace'), type('stocks', 'Stocks')],
+    });
+    addButton(el).focus();
+    addButton(el).click();
+    await flush();
+    dialog()!.querySelector<HTMLButtonElement>('[data-kind="stocks"] button')!.click();
+    await flush();
+    await flush();
+    expect(focusedId()).toBe('new');
+  });
+
+  it('month: a failed unstar puts focus back on the widget that returned', async () => {
+    const api = await import('../../api/widgets.js');
+    const save = deferred();
+    vi.mocked(api.patchWidget).mockReturnValue(save.promise);
+    const { el } = await strip(two());
+    await remove(el, 0);
+    expect(focusedId()).toBe('b');
+    save.reject(new TypeError('offline'));
+    await flush();
+    expect(focusedId()).toBe('a');
+  });
+
+  it('today: a failed delete puts focus back on the widget that returned', async () => {
+    const api = await import('../../api/widgets.js');
+    const del = deferred();
+    vi.mocked(api.deleteWidget).mockReturnValue(del.promise);
+    const { el } = await strip(two(), todayPage);
+    await remove(el, 0);
+    await confirm();
+    expect(focusedId()).toBe('b');
+    del.reject(new TypeError('offline'));
+    await flush();
+    expect(focusedId()).toBe('a');
+  });
+
+  it('today: a second click on a star is ignored while the first is saving', async () => {
+    const api = await import('../../api/widgets.js');
+    const save = deferred();
+    vi.mocked(api.patchWidget).mockReturnValueOnce(save.promise);
+    const { el } = await strip(two(false), todayPage);
+    stars(el)[0]!.click();
+    await flush();
+    stars(el)[0]!.click();
+    await flush();
+    expect(api.patchWidget).toHaveBeenCalledTimes(1);
+    expect(stars(el)[0]!.disabled).toBe(false);
+    save.resolve({ widget: widget('a', { starred: true }) } as never);
+    await flush();
+    stars(el)[0]!.click();
+    await flush();
+    expect(api.patchWidget).toHaveBeenCalledTimes(2);
   });
 });
 

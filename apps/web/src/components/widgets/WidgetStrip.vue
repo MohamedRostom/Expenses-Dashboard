@@ -15,6 +15,7 @@ import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
 import { WEATHER_ATTRIBUTION } from '@desk/contracts';
 import { useSessionStore } from '../../stores/session.js';
 import { clockIn, summary } from './widget-summary.js';
+import { heldByToast } from '../../utils/toast-focus.js';
 import ConfirmDialog from '../ConfirmDialog.vue';
 import WidgetFrame from './WidgetFrame.vue';
 import AddWidgetSheet from './AddWidgetSheet.vue';
@@ -125,8 +126,21 @@ function message(err: unknown, fallback: string) {
 }
 
 async function onAdd(body: WidgetCreateT) {
-  await store.add(body); // rejections surface inside the sheet
+  const widget = await store.add(body); // rejections surface inside the sheet
+  await closeSheet(widget.id);
+}
+
+async function showOnMonth(id: string) {
+  const kind = store.hidden.find((h) => h.id === id)?.kind;
+  await store.showHidden(id);
+  if (kind) announcement.value = `${label(kind)} shown on Month`;
+  await closeSheet(id);
+}
+
+/** At the cap the Add button that opened the sheet is disabled and cannot take focus back. */
+async function closeSheet(id: string) {
   adding.value = false;
+  if (atLimit.value) await focusAt(indexOf(id));
 }
 
 // `removing` keeps its value after close so the title does not blank while the dialog fades out.
@@ -144,11 +158,12 @@ async function confirmRemove() {
   const index = indexOf(target.id);
   const gone = store.remove(target.id);
   // The dialog handed focus back to a menu button that has now left the grid.
-  void focusAt(index);
+  const parked = focusAt(index);
   try {
     await gone;
   } catch (err) {
     toast.push(message(err, 'Failed to remove widget.'), 'critical');
+    await followBack(target.id, parked);
   }
 }
 
@@ -168,10 +183,13 @@ async function focusAt(index: number) {
   return target;
 }
 
-/** Focus is lost (body) or still in the toast stack: it may be sent back to the strip. */
-function focusLost() {
-  const a = document.activeElement;
-  return !a || a === document.body || !!a.closest('.desk-toast-stack');
+/** Focus is nowhere, or still where the strip put it: the user has not moved on. */
+const adrift = (at?: Element | null) =>
+  document.activeElement === document.body || document.activeElement === at;
+
+/** A failed Remove brings the widget back, and focus follows it. */
+async function followBack(id: string, parked: ReturnType<typeof focusAt>) {
+  if (adrift(await parked)) await focusAt(indexOf(id));
 }
 
 // The frame's `remove` carries no event: a click with detail 0 came from the keyboard.
@@ -182,6 +200,9 @@ const noteActivation = (e: MouseEvent) => (byKeyboard = e.detail === 0);
 async function removeFromMonth(id: string) {
   const keyboard = byKeyboard;
   const index = indexOf(id);
+  const kind = store.widgets[index]!.kind;
+  // Cleared, so that the same "shown on Month" is heard again after an Undo.
+  announcement.value = '';
   const pending = store.unstar(id);
   const parked = focusAt(index);
   let undo: () => Promise<void>;
@@ -189,37 +210,44 @@ async function removeFromMonth(id: string) {
     undo = await pending;
   } catch (err) {
     toast.push(message(err, 'Failed to remove widget.'), 'critical');
+    await followBack(id, parked);
     return;
   }
   const at = await parked;
-  const toastId = toast.push(
+  const toastId: number = toast.push(
     'Removed from Month. It is still on Today.',
     'info',
     undefined,
-    () => void undoRemove(undo, index),
+    () => void undoRemove(undo, index, kind, toastId),
     (undone) => {
-      if (!undone && !unmounted && focusLost()) void focusAt(index);
+      if (!undone && !unmounted && heldByToast(toastId)) void focusAt(index);
     },
   );
   if (!keyboard || unmounted) return;
   // The toast is at the end of the tab order and closes on a timer, which the focus pauses.
   await nextTick();
-  if (document.activeElement === at || focusLost()) {
-    document.querySelector<HTMLElement>(`[data-toast-undo="${toastId}"]`)?.focus();
-  }
+  if (adrift(at)) document.querySelector<HTMLElement>(`[data-toast-undo="${toastId}"]`)?.focus();
 }
 
-async function undoRemove(undo: () => Promise<void>, index: number) {
+async function undoRemove(undo: () => Promise<void>, index: number, kind: string, toastId: number) {
+  const held = heldByToast(toastId);
   try {
     await undo();
+    announcement.value = `${label(kind)} shown on Month`;
   } catch (err) {
     // The star may be back already (only the re-read or reorder failed): claim nothing more.
     toast.push(message(err, 'Could not undo.'), 'critical');
   }
-  if (!unmounted && focusLost()) await focusAt(index);
+  if (!unmounted && (adrift() || held?.())) await focusAt(index);
 }
 
+// A second click while the first is saving is ignored: answers can arrive out of order. The star
+// is not disabled, which would drop focus.
+const starring = new Set<string>();
+
 async function onStar(id: string, kind: string, on: boolean) {
+  if (starring.has(id)) return;
+  starring.add(id);
   try {
     await store.star(id, on);
     announcement.value = `${label(kind)} ${on ? 'shown on' : 'removed from'} Month`;
@@ -230,6 +258,8 @@ async function onStar(id: string, kind: string, on: boolean) {
         : message(err, 'Failed to update the widget.'),
       'critical',
     );
+  } finally {
+    starring.delete(id);
   }
 }
 
@@ -395,10 +425,10 @@ async function onDragEnd() {
       :types="catalogue"
       :types-error="typesError"
       :has-weather="store.widgets.some((w) => w.kind === 'weather')"
-      :owned-kinds="[...store.widgets, ...store.hidden].map((w) => w.kind)"
+      :owned-kinds="store.widgets.map((w) => w.kind)"
       :hidden="store.hidden"
       :add="onAdd"
-      :show="store.showHidden"
+      :show="showOnMonth"
       @close="adding = false"
     />
     <ConfirmDialog

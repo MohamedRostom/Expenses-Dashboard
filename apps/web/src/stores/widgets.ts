@@ -36,8 +36,8 @@ interface Poll {
 }
 const polls = new WeakMap<object, Poll>();
 /** What makes an answer out of date. `visit`: open() changed page, so earlier writes and rollbacks
- * no longer apply. `load`: only the newest load() may finish. `writes`: a reorder or unstar saved,
- * so a load started before it holds the old list. */
+ * no longer apply. `load`: only the newest load() may finish. `writes`: a write saved, so a load
+ * started before it holds the old list and is asked again. */
 const marks = new WeakMap<object, { visit: number; load: number; writes: number }>();
 function marksOf(store: object) {
   const key = toRaw(store);
@@ -95,27 +95,30 @@ export const useWidgetsStore = defineStore('widgets', {
     },
 
     /** `fresh` after a write: see getWidgets(). */
-    async load(fresh = false) {
+    async load(fresh = false): Promise<void> {
       const page = this.$state.page;
       const m = marksOf(this);
       const seq = ++m.load;
       const writes = m.writes;
       const current = () => seq === m.load && writes === m.writes;
+      /** Still the newest load, but a write landed: ask again, or the strip gets no answer. */
+      const outdated = () => seq === m.load && writes !== m.writes;
       this.loading = true;
       this.error = null;
       try {
         const res = await (fresh ? getWidgets(page, { fresh }) : getWidgets(page));
+        if (outdated()) return await this.load(true);
         if (!current()) return;
         this.apply(res);
         this.networkFailed = false;
       } catch (err) {
+        if (outdated()) return await this.load(true);
         if (current()) {
           this.networkFailed = err instanceof TypeError;
           this.error = toPanelErrorKind(err);
         }
         throw err;
       } finally {
-        // Not current(): a load outdated by a write still has to stop the spinner.
         if (seq === m.load) this.loading = false;
       }
     },
@@ -158,7 +161,11 @@ export const useWidgetsStore = defineStore('widgets', {
       const visit = m.visit;
       const starred = this.$state.page === 'month';
       const { widget } = await createWidget({ ...body, starred });
-      if (m.visit === visit) this.widgets.push(widget);
+      if (m.visit === visit) {
+        m.writes++;
+        // A load may have answered during the save and brought the widget already.
+        this.widgets = [...this.widgets.filter((w) => w.id !== widget.id), widget];
+      }
       return widget;
     },
 
@@ -192,6 +199,7 @@ export const useWidgetsStore = defineStore('widgets', {
       const visit = m.visit;
       const { widget } = await patchWidget(id, body);
       if (m.visit === visit) {
+        m.writes++;
         this.widgets = this.widgets.map((w) => (w.id === id ? widget : w));
       }
       return widget;
@@ -240,6 +248,7 @@ export const useWidgetsStore = defineStore('widgets', {
 
       return async () => {
         await patchWidget(id, { starred: true });
+        m.writes++;
         if (this.$state.page === 'today') this.setStarred(id, true);
         try {
           // Re-read: ids saved before the removal may be stale, and the API wants the exact set.
@@ -262,7 +271,9 @@ export const useWidgetsStore = defineStore('widgets', {
 
     /** From Month's Add sheet: star an unstarred widget, then reload for its figures. */
     async showHidden(id: string) {
+      const m = marksOf(this);
       await patchWidget(id, { starred: true });
+      m.writes++;
       if (this.$state.page !== 'month') return this.setStarred(id, true);
       this.hidden = this.hidden.filter((h) => h.id !== id);
       // Starred already, so a failed reload is not a failed action; `error` shows it.
@@ -293,6 +304,11 @@ export const useWidgetsStore = defineStore('widgets', {
         if (m.visit === visit) this.widgets = previous;
         throw err;
       }
+      if (m.visit === visit) {
+        m.writes++;
+        // A load may have answered during the delete and put the widget back.
+        this.widgets = this.widgets.filter((w) => w.id !== id);
+      }
     },
 
     /** POST /widgets/refresh only when a reading is stale or older than its window.
@@ -314,14 +330,18 @@ export const useWidgetsStore = defineStore('widgets', {
     },
 
     /** The strip's refresh button: ask the server to re-fetch the sources now (a 429 "just
-     * asked" is fine), then reload what it has. */
+     * asked" is fine), then reload what it has. Unless the server answered, the reload may come
+     * from the offline cache. */
     async refreshNow() {
+      let reached = false;
       try {
         await postWidgetsRefresh();
+        reached = true;
       } catch (err) {
         if (!(err instanceof ApiError && err.code === 'rate_limited')) throw err;
+        reached = true;
       } finally {
-        await this.load(true);
+        await this.load(reached);
       }
     },
 
