@@ -1,6 +1,6 @@
 # Widgets on Month and Today: design
 
-Date: 2026-12-30. Status: waiting for Rostom's approval. Branch: `feature/011-today-widgets`.
+Date: 2026-12-30. Status: approved by Rostom 2026-12-30. Branch: `feature/011-today-widgets`.
 
 ## Why
 
@@ -68,7 +68,7 @@ Migration 0026, hand-written like 0012 onwards:
 
 - `GET /widgets?page=month|today`. `month` returns starred widgets in Month order, and works out figures for those only. `today`, the default, returns all of them.
 - Each widget gains `starred: boolean`. The response's `limit` is 8 for `month` and 50 for `today`.
-- `POST /widgets` takes an optional `starred` (default false). `PATCH /widgets/:id` takes `starred`; starring twice changes nothing.
+- `POST /widgets` takes an optional `starred`. Left out, the widget is starred while Month has room (changed while planning: an old cached app adding on Month would otherwise see its widget vanish after the update). The new app always sends it. `PATCH /widgets/:id` takes `starred`; starring twice changes nothing.
 - `PUT /widgets/order` takes an optional `page` (default `today`) and must list every widget on that page exactly once.
 - A ninth star is `409 month_full`. A fifty-first widget is `409 limit_reached`.
 - The Add sheet on Month needs the unstarred widgets' kinds and places without their figures, so `GET /widgets?page=month` also returns `hidden: [{ id, kind, place }]`.
@@ -79,6 +79,7 @@ The defaults keep an old cached copy of the app working: it asks for no page and
 ## Constraints
 
 - **The safety cap of 50** isn't shown until someone reaches it. Desk is public and every weather place uses a shared free allowance.
+- The installed app must still show the last widgets offline. Its cache rule matches `/widgets` exactly and keeps one entry, so it has to accept `?page=` and keep one entry per page.
 - No new feature flag: the stars appear only where `panels.today` is on. Without it, Month looks and works as before.
 - Month must keep its load budget (SC-004 in spec 003), and the strip must still not delay Today's calendar and inbox panels.
 
