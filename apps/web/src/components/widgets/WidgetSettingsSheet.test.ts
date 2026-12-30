@@ -75,6 +75,19 @@ describe('WidgetSettingsSheet errors', () => {
     expect(document.querySelector('input')).toBeNull();
   });
 
+  it('air quality settings change the place', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const { default: Sheet } = await import('./WidgetSettingsSheet.vue');
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const air = { ...widget, kind: 'air_quality', settings: {}, place: { name: 'Leeds' } };
+    createApp(Sheet, { open: true, widget: air }).use(pinia).mount(el);
+    await nextTick();
+    expect(document.body.textContent).toContain('Current place: Leeds');
+    expect(document.body.textContent).not.toContain('This widget has no options.');
+  });
+
   it('a full currency widget offers no second-widget button', async () => {
     const pinia = createPinia();
     setActivePinia(pinia);

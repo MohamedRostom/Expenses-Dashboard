@@ -1,7 +1,15 @@
 /** Pure helpers for the widget strip: the one-line summary each widget shows on a phone, and the
  * times and days relative to now. No DOM, no stores. */
 import type { TemperatureUnitT, WidgetT } from '@desk/contracts';
-import { change, daysUntil, formatPercent, formatPrice, uvBand, zoneOffset } from '@desk/core';
+import {
+  aqiBand,
+  change,
+  daysUntil,
+  formatPercent,
+  formatPrice,
+  uvBand,
+  zoneOffset,
+} from '@desk/core';
 
 type Sun = NonNullable<Extract<WidgetT, { kind: 'sunrise' }>['figures']>;
 type FiguresOf<K extends WidgetT['kind']> = NonNullable<Extract<WidgetT, { kind: K }>['figures']>;
@@ -187,6 +195,10 @@ export function summary(
       if (!d) return 'Forecast not available';
       const uv = d.uvIndex === null ? null : uvReading(d.uvIndex);
       return `${rainText(d)} · ${uv ? `UV ${uv.index} ${uv.band}` : 'UV not available'}`;
+    }
+    case 'air_quality': {
+      const { index } = w.figures as FiguresOf<'air_quality'>;
+      return index === null ? 'AQI not available' : `AQI ${index} ${aqiBand(index)}`;
     }
     case 'countdown': {
       const [next] = upcoming(countdownRows(w.figures as FiguresOf<'countdown'>, at));

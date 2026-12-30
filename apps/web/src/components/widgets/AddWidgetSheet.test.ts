@@ -257,6 +257,22 @@ describe('AddWidgetSheet', () => {
     expect(body().querySelector('[data-testid="use-location"]')).not.toBeNull();
   });
 
+  it('air quality borrows the weather place, else asks for one', async () => {
+    const add = vi.fn(async () => {});
+    const types = [...ALL, type('air_quality')];
+    await mount(add, true, types);
+    addFor('air_quality').click();
+    await flush();
+    expect(add).toHaveBeenCalledWith({ kind: 'air_quality' });
+    document.body.innerHTML = '';
+    add.mockClear();
+    await mount(add, false, types);
+    addFor('air_quality').click();
+    await flush();
+    expect(add).not.toHaveBeenCalled();
+    expect(body().querySelector('[data-testid="use-location"]')).not.toBeNull();
+  });
+
   it('offers no kind this build does not know, and names a hidden one', async () => {
     const hidden = [
       { id: 'h1', kind: 'rain_uv' },

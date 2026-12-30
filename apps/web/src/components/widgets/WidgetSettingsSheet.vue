@@ -47,7 +47,7 @@ async function toggle(code: string) {
       </div>
       <WeatherSettings v-else-if="widget.kind === 'weather'" :widget="widget" :patch="patch" />
       <PlaceSettings
-        v-else-if="widget.kind === 'sunrise' || widget.kind === 'rain_uv'"
+        v-else-if="['sunrise', 'rain_uv', 'air_quality'].includes(widget.kind)"
         :widget="widget"
         :patch="patch"
       />

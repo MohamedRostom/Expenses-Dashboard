@@ -14,9 +14,10 @@ import StocksWidget from './StocksWidget.vue';
 import RainUvWidget from './RainUvWidget.vue';
 import CountdownWidget from './CountdownWidget.vue';
 import WorldClockWidget from './WorldClockWidget.vue';
+import AirQualityWidget from './AirQualityWidget.vue';
 import { onEachMinute } from '../../utils/minute-tick.js';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
-import { WEATHER_ATTRIBUTION } from '@desk/contracts';
+import { AIR_ATTRIBUTION, WEATHER_ATTRIBUTION } from '@desk/contracts';
 import { useSessionStore } from '../../stores/session.js';
 import { clockIn, kindLabel, summary } from './widget-summary.js';
 import { heldByToast } from '../../utils/toast-focus.js';
@@ -66,6 +67,7 @@ const credit = computed(() => {
     store.widgets.some((w) => ['weather', 'sunrise', 'rain_uv'].includes(w.kind) && w.figures)
       ? WEATHER_ATTRIBUTION
       : null,
+    store.widgets.some((w) => w.kind === 'air_quality' && w.figures) ? AIR_ATTRIBUTION : null,
     store.widgets.some((w) => w.kind === 'stocks' && w.figures) ? 'Data by EODHD' : null,
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : null;
@@ -443,6 +445,7 @@ async function onDragEnd() {
           :figures="w.figures"
           :now="now"
         />
+        <AirQualityWidget v-else-if="w.kind === 'air_quality' && w.figures" :figures="w.figures" />
       </WidgetFrame>
     </div>
 

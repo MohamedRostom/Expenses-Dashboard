@@ -1002,6 +1002,33 @@ describe('WidgetStrip: rain and UV, countdown, world clock', () => {
     app.unmount();
   });
 
+  it('draws air quality, and credits CAMS only when it has figures', async () => {
+    const air = widget('a1', {
+      kind: 'air_quality',
+      asOf,
+      figures: {
+        place: 'Leeds',
+        index: 25,
+        pm25: 3.3,
+        pm10: 6.2,
+        no2: 13.8,
+        o3: 66,
+        observedAt: asOf,
+        attribution: 'Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com',
+      },
+    });
+    const { el, app } = await start([air]);
+    expect(text(el)).toContain('European AQI 25 · Fair');
+    expect(el.querySelector('.desk-widget-attribution')!.textContent).toBe(
+      'Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com',
+    );
+    app.unmount();
+    document.body.innerHTML = '';
+    const none = await start([widget('a2', { kind: 'air_quality', asOf }), countdown]);
+    expect(none.el.querySelector('.desk-widget-attribution')).toBeNull();
+    none.app.unmount();
+  });
+
   it('moves the clock on the minute and the countdown past midnight from the list it has', async () => {
     const { el, app } = await start([countdown, clock]);
     expect(text(el)).toContain('Tomorrow');
