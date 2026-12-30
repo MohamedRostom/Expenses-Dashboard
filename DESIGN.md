@@ -268,6 +268,8 @@ A person may pick any colour for three things: the accent, the ground's tint (bo
 
 **The Health Scale Exception** (approved by the owner 2026-12-30). The UV and air quality dials draw their bands in six fixed scale colours (teal, green, yellow, orange, red, purple), because that is how these scales are read everywhere. The colours are their own tokens, never Delay Amber or Cancel Red, and appear on those two dials only: never on text, another widget, a chart or a status. The figure and the band's word always stand beside the dial, so colour never carries the meaning alone.
 
+**The Weather Colours** (owner, 2026-12-30). Three fixed colours draw weather and daytime in the Weather, Sunrise, Rain and UV and World clock widgets: yellow for sun, lightning and daytime, blue for rain, snow and temperature bars, grey for clouds and fog. They colour icons, bars and the sun's arc, never text, a status or another widget, and the figure or word always stands beside them.
+
 **The Focus Is Blue Rule.** The focus ring is Focus Blue, 2px, with a 2px offset, on every interactive element in both themes.
 
 ## Typography

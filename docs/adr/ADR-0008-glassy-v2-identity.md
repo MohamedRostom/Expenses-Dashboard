@@ -90,7 +90,7 @@ The owner decided on 2026-12-17 that the year view's line chart (spec 009, behin
 
 ## Amendment, 2026-12-30: health scale colours on two dials
 
-The owner approved coloured bands on the UV and air quality dials: six fixed scale colours of their own, used on those two dials only and always beside the figure and its word. Delay Amber and Cancel Red keep their single meanings everywhere. Design: `docs/superpowers/specs/2026-12-30-widget-dials-design.md`.
+The owner approved coloured bands on the UV and air quality dials: six fixed scale colours of their own, used on those two dials only and always beside the figure and its word. The same day the owner chose coloured weather icons, which adds three weather colours (yellow, blue, cloud grey) for the drawings in the Weather, Sunrise, Rain and UV and World clock widgets. Delay Amber and Cancel Red keep their single meanings everywhere. Design: `docs/superpowers/specs/2026-12-30-widget-dials-design.md`.
 
 ## Alternatives considered
 
