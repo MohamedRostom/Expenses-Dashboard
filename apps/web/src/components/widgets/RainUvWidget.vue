@@ -72,7 +72,7 @@ const weekday = (iso: string) =>
 .desk-rain-days li {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-2);
+  gap: 0 var(--space-4);
 }
 .desk-rain-day {
   min-inline-size: 2.5rem;
