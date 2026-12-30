@@ -17,6 +17,18 @@ export function uvBand(index: number): UvBand {
   return i <= 10 ? 'Very high' : 'Extreme';
 }
 
+export type AqiBand = 'Good' | 'Fair' | 'Moderate' | 'Poor' | 'Very poor' | 'Extremely poor';
+
+/** European AQI bands on the rounded index. */
+export function aqiBand(index: number): AqiBand {
+  const i = Math.round(index);
+  if (i <= 20) return 'Good';
+  if (i <= 40) return 'Fair';
+  if (i <= 60) return 'Moderate';
+  if (i <= 80) return 'Poor';
+  return i <= 100 ? 'Very poor' : 'Extremely poor';
+}
+
 /** The wall clock in `timeZone`, to the minute, as if it were UTC. */
 function wallClock(timeZone: string, now: Date): number {
   const parts = new Intl.DateTimeFormat('en-US', {

@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { daysUntil, uvBand, zoneOffset } from './derive.js';
+import { aqiBand, daysUntil, uvBand, zoneOffset } from './derive.js';
 
 describe('daysUntil', () => {
   it.each([
@@ -20,6 +20,26 @@ describe('daysUntil', () => {
     const iso = (day: number) => new Date(day * 86_400_000).toISOString().slice(0, 10);
     const day = fc.integer({ min: -25_000, max: 80_000 });
     fc.assert(fc.property(day, day, (a, b) => daysUntil(iso(a), iso(b)) === a - b));
+  });
+});
+
+describe('aqiBand', () => {
+  it.each([
+    [0, 'Good'],
+    [20, 'Good'],
+    [20.4, 'Good'],
+    [21, 'Fair'],
+    [40, 'Fair'],
+    [41, 'Moderate'],
+    [60, 'Moderate'],
+    [61, 'Poor'],
+    [80, 'Poor'],
+    [81, 'Very poor'],
+    [100, 'Very poor'],
+    [101, 'Extremely poor'],
+    [500, 'Extremely poor'],
+  ])('%s is %s', (index, band) => {
+    expect(aqiBand(index)).toBe(band);
   });
 });
 
