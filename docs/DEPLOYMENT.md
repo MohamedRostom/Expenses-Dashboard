@@ -57,6 +57,21 @@ DELETE FROM places p WHERE NOT EXISTS (SELECT 1 FROM widgets w WHERE w.place_id 
 
 During a rolling deploy, leave them: the fault ends when the deploy does.
 
+The same holds for `air_quality` and `headlines` (migration 0029): v0.1.12 and older, and any build from before these two kinds, cannot read a widget of either.
+
+```sql
+SELECT id, user_id, kind FROM widgets WHERE kind IN ('air_quality', 'headlines');
+```
+
+After a rollback, delete them; the person can add them again after the next release.
+
+```sql
+DELETE FROM widgets WHERE kind IN ('air_quality', 'headlines');
+DELETE FROM places p WHERE NOT EXISTS (SELECT 1 FROM widgets w WHERE w.place_id = p.id);
+```
+
+The `air_readings` table needs nothing: older code never reads it.
+
 ## Tests against real accounts
 
 `e2e-local.yml` covers anything that needs real accounts, real devices or OAuth round-trips. It runs on a self-hosted runner labelled `desk-local`, on `workflow_dispatch` and nightly, only on `main` and while the repo variable `E2E_LOCAL_ENABLED` is `true`, with secrets in the approval-gated `local-secrets` environment. It never blocks a PR.

@@ -6,6 +6,8 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Added
 
+- Two more widgets, on for everyone (migration 0029): Air quality (the European air quality index with its word, and PM2.5, PM10, NO₂ and ozone, for a place, from Open-Meteo with CAMS data) and Top headlines (the five newest Guardian stories from the topics chosen for News, each linking to the article; needs `GUARDIAN_API_KEY`). The News topics settings show for either, and the News tab itself stays behind `news`.
+- The Today page is on for everyone (`panels.today`, migration 0029). The calendar and inbox panels, and the link to connect accounts, show only where a mail or calendar provider is switched on; without one, Today is the widgets.
 - Three more widgets, on for everyone (migration 0028): Rain and UV (chance of rain and UV index for a place, today and three days ahead), Countdown (days left until up to six dates) and World clock (the time in up to six cities and the difference from yours).
 - The currency, weather, sunrise, spend pace and fixed costs widgets are on for everyone by default (migration 0027); stocks already was.
 - Widgets on Month and Today (migration 0026): Today shows every widget a person has, up to 50, and Month the starred ones, at most eight, each page in its own order. A star on each Today widget puts it on Month. Removing a widget from Month keeps it on Today and can be undone; Month's Add sheet offers the widgets it leaves out first. Every existing widget starts starred in its current order. The stars show only where `panels.today` is on; without it Month looks and works as before. `GET /widgets` and `PUT /widgets/order` take a `page`, widgets carry `starred`, and a ninth star answers `409 month_full`.
@@ -19,6 +21,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Changed
 
+- A page left open on News reads the stories again once an hour, and drops them after four hours without a successful read, hidden or not.
 - On a phone, the last widget's menu can be scrolled clear of the bottom bar, so Remove is reachable.
 - Feature flags are remembered per person for offline opening, so Today opens offline.
 - When a Stocks tab or widget Undo toast times out, it no longer pulls keyboard focus or the scroll position back to the list unless focus was in that toast.
@@ -96,6 +99,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Fixed
 
+- Weather, Sunrise and Rain and UV no longer show the previous day's figures after midnight in the place.
 - Sign-up, resending a confirmation link and Forgot password answer at once and send their mail afterwards, so a slow or failing mail service no longer holds them up; on Workers such after-response work is now kept alive.
 - A refused sign-in puts the keyboard focus back on the password field instead of the top of the page, and sign-in does the same work whatever the address.
 - The link in the email-change mail works: it opens Settings, confirms the change there and says which address the account now uses. It also confirms the address, and says so when the link has expired or another account has taken the address.

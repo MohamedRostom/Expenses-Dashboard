@@ -76,3 +76,7 @@ sent once and never stored. Owner decision 2026-09-17: no third-party reverse ge
   anywhere.
 - **Browser-side calls from the PWA:** would call the source once per device, leak the place to
   the client's network and break the shared cache; rejected by the spec.
+
+## Amendment 2026-12-30: air quality
+
+The air quality widget reads a second Open-Meteo endpoint, the air quality API (`air-quality-api.open-meteo.com/v1/air-quality`), on the same keyless non-commercial tier. Its data comes from CAMS, so it carries its own credit: "Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com". It adds one call an hour for each place with an air quality widget, counted and paused apart from the forecast calls.
