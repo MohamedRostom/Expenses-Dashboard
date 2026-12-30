@@ -135,9 +135,15 @@ test('offline, Today opens with its last widgets, the unstarred one too', async 
     kind: 'fixed_costs',
     figures: { remaining: [], totalExpectedMinor: 0, allRecorded: true },
   };
-  await context.route(WIDGETS_URL, (route) =>
-    route.fulfill({ json: widgetsBody(route.request().url(), [pace('w1', true), fixed]) }),
-  );
+  // Only a fresh read has the third widget. The service worker never caches that URL, so it can
+  // come back offline only if the app stored the answer itself.
+  const later = { ...pace('w3', false), kind: 'currency', figures: { rows: [] } };
+  await context.route(WIDGETS_URL, (route) => {
+    const url = route.request().url();
+    const list = [pace('w1', true), fixed, ...(url.includes('fresh=1') ? [later] : [])];
+    return route.fulfill({ json: widgetsBody(url, list) });
+  });
+  await context.route(/\/widgets\/refresh$/, (route) => route.fulfill({ json: {} }));
   const email = `e2e-pwa-today-${Date.now()}@example.test`;
   await signUpAndVerify(page, email);
   await page.waitForURL(/\/$/);
@@ -152,11 +158,20 @@ test('offline, Today opens with its last widgets, the unstarred one too', async 
   await page.reload(); // now controlled by the SW, which caches this list
   await expect(frames).toHaveCount(2);
 
+  const cached = () =>
+    page.evaluate(async () => (await (await caches.match('/widgets?page=today'))?.text()) ?? '');
+  await expect.poll(cached).toContain('"w2"');
+  expect(await cached()).not.toContain('"w3"');
+  await page.getByTestId('refresh-widgets').click(); // reads with fresh=1
+  await expect(frames).toHaveCount(3);
+  // The put is not awaited by the page: wait for it.
+  await expect.poll(cached).toContain('"w3"');
+
   await context.unroute(WIDGETS_URL);
   await context.setOffline(true);
   await page.reload();
   await expect(page).toHaveURL(/\/today$/);
-  await expect(frames).toHaveCount(2);
+  await expect(frames).toHaveCount(3);
   await expect(page.getByRole('article', { name: 'Fixed costs' })).toContainText(/offline/i);
   await expect(
     page.getByRole('article', { name: 'Fixed costs' }).getByTestId('widget-star'),
