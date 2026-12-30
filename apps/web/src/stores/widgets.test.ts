@@ -346,6 +346,19 @@ describe('Widgets store', () => {
     });
   });
 
+  it('warm() on the raw store switches page like the proxy does', async () => {
+    const { api, store } = await setup();
+    vi.mocked(api.getWidgets).mockResolvedValue(response([widget()]));
+    vi.mocked(api.getWidgetTypes).mockResolvedValue({ types: [] });
+    store.open('today');
+    await toRaw(store).warm('month').load;
+    expect(api.getWidgets).toHaveBeenLastCalledWith('month');
+    expect(store.page).toBe('month');
+    expect(store.$state.page).toBe('month');
+    expect(store.widgets).toHaveLength(1);
+    expect(store.takeWarm('month')).toBeDefined();
+  });
+
   describe('refresh on open (spec 003 R7)', () => {
     it('start() posts when a reading is stale or old, then reloads once', async () => {
       const { api, store } = await setup();

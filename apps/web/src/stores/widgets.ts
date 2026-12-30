@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { toRaw } from 'vue';
+import { reactive, toRaw } from 'vue';
 import type {
   HiddenWidgetT,
   TemperatureUnitT,
@@ -107,13 +107,16 @@ export const useWidgetsStore = defineStore('widgets', {
 
     /** Start GET /widgets and /widgets/types before the strip mounts; once per store. */
     warm(page: WidgetPageT) {
-      this.open(page);
       // toRaw: callers reach the store both as Pinia's proxy and as the raw object
       const key = toRaw(this);
+      // Writing through the raw object would cut its refs loose from the state; reactive()
+      // hands back the existing proxy.
+      const store = reactive(key) as unknown as typeof this;
+      store.open(page);
       const existing = warmed.get(key);
       if (existing) return existing;
-      const load = this.load();
-      const types = this.types();
+      const load = store.load();
+      const types = store.types();
       // The strip handles these when it takes them; this only keeps an unused rejection quiet.
       load.catch(() => {});
       types.catch(() => {});
