@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import { defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue';
 import { useTodayStore } from '../stores/today.js';
+import { useFlagsStore } from '../stores/flags.js';
 import CalendarPanel from '../components/today/CalendarPanel.vue';
 import InboxPanel from '../components/today/InboxPanel.vue';
 
 const WidgetStrip = defineAsyncComponent(() => import('../components/widgets/WidgetStrip.vue'));
 
 const today = useTodayStore();
+/** A panel no provider can fill is not shown: with neither, Today is the widgets. */
+const panels = useFlagsStore().todayPanels;
 /** The strip waits for the panels to settle (loaded or failed) so it never delays them (R14). */
-const settled = ref(false);
+const settled = ref(!panels.any);
 
 onMounted(async () => {
+  if (!panels.any) return;
   try {
     await today.load();
   } finally {
@@ -26,12 +30,12 @@ onUnmounted(() => {
 
 <template>
   <main class="today-view">
-    <div class="panels board-grid">
-      <CalendarPanel />
-      <InboxPanel />
+    <div v-if="panels.any" class="panels board-grid">
+      <CalendarPanel v-if="panels.calendar" />
+      <InboxPanel v-if="panels.mail" />
     </div>
     <WidgetStrip v-if="settled" page="today" />
-    <div aria-live="polite" aria-atomic="true" class="sr-only">
+    <div v-if="panels.any" aria-live="polite" aria-atomic="true" class="sr-only">
       {{ today.loading ? 'Loading panels...' : 'Panels loaded' }}
     </div>
   </main>

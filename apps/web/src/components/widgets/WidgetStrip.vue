@@ -368,6 +368,12 @@ async function onDragEnd() {
           ({{ store.widgets.length }} of {{ store.limit }})</template
         >
       </Button>
+      <p
+        v-if="page === 'today' && loaded && !store.error && store.widgets.length === 0"
+        class="desk-widget-none"
+      >
+        No widgets yet.
+      </p>
       <Button
         v-if="store.widgets.length > 0"
         data-testid="refresh-widgets"
@@ -500,6 +506,14 @@ async function onDragEnd() {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+/* Beside Add widget, not pushed to the far edge. */
+.desk-widget-none {
+  margin: 0;
+  margin-inline-end: auto;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--color-fg-muted);
 }
 .desk-widget-refresh {
   inline-size: var(--target-min);

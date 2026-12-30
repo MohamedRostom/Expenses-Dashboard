@@ -521,6 +521,21 @@ describe('WidgetStrip: refresh button', () => {
 });
 
 describe('WidgetStrip: Month and Today', () => {
+  it('Today with no widgets says so beside Add widget; Month and a failed load do not', async () => {
+    const line = 'No widgets yet.';
+    const today = await mount([], [], undefined, { page: 'today' });
+    expect(today.el.querySelector('.desk-widget-strip-head')!.textContent).toContain(line);
+    today.app.unmount();
+    const month = await mount([]);
+    expect(month.el.textContent).not.toContain(line);
+    month.app.unmount();
+    const api = await import('../../api/widgets.js');
+    vi.mocked(api.getWidgets).mockRejectedValueOnce(new Error('boom'));
+    const failed = await mount([], [], undefined, { page: 'today' });
+    expect(failed.el.textContent).not.toContain(line);
+    failed.app.unmount();
+  });
+
   let apps: ReturnType<typeof createApp>[] = [];
   beforeEach(() => vi.resetAllMocks());
   afterEach(() => {

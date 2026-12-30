@@ -16,6 +16,17 @@ export const useFlagsStore = defineStore('flags', {
     fromServer: false,
   }),
 
+  getters: {
+    /** Which of Today's panels a provider flag that is on could fill. */
+    todayPanels: (state) => {
+      const on = (p: string) => state.flags[`panels.${p}`] === true;
+      const either = on('microsoft') || on('standards');
+      const calendar = either || on('google_calendar');
+      const mail = either || on('google_mail');
+      return { calendar, mail, any: calendar || mail };
+    },
+  },
+
   actions: {
     /** Signed in: GET /flags. Signed out: GET /flags/public (never both). A repeat call in the
      * same auth state is a no-op, so App.vue and the router guard can both call it. An explicit

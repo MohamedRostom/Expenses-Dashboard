@@ -189,7 +189,7 @@ const TOOLS = computed(() => [
     label: 'Notion sync',
     hint: 'Link Notion to keep expenses in sync.',
   },
-  ...(flags.isOn('panels.today')
+  ...(flags.isOn('panels.today') && flags.todayPanels.any
     ? [
         {
           to: '/settings/connections',
@@ -657,7 +657,7 @@ async function confirmDelete() {
           </PanelFrame>
 
           <PanelFrame
-            v-if="flags.isOn('news')"
+            v-if="flags.isOn('news') || flags.isOn('widgets.headlines')"
             id="st-news"
             heading="News topics"
             class="desk-settings-section"

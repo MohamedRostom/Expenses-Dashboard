@@ -196,4 +196,16 @@ describe('FlagsStore: flags remembered per person (offline)', () => {
     await store.load();
     expect(store.flags).toEqual({});
   });
+
+  it.each([
+    [[], false, false],
+    [['google_calendar'], true, false],
+    [['google_mail'], false, true],
+    [['microsoft'], true, true],
+    [['standards'], true, true],
+  ])('providers %s can fill: calendar %s, mail %s', (on, calendar, mail) => {
+    const store = useFlagsStore();
+    store.flags = Object.fromEntries(on.map((p) => [`panels.${p}`, true]));
+    expect(store.todayPanels).toEqual({ calendar, mail, any: calendar || mail });
+  });
 });
