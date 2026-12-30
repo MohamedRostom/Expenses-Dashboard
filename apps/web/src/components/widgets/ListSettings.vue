@@ -9,7 +9,7 @@ import CountdownForm, { type DateEntry } from './CountdownForm.vue';
 import PlacePicker from './PlacePicker.vue';
 import { formatDate } from '../../utils/format.js';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
-import { countdownRows } from './widget-summary.js';
+import { cityName, countdownRows } from './widget-summary.js';
 
 type Entry = { name: string; date?: string; timeZone?: string };
 
@@ -28,9 +28,10 @@ const passed = computed(() => {
 });
 
 // A date the browser cannot read must not break the sheet.
+const readable = (e: Entry) => !!e.date && !Number.isNaN(Date.parse(e.date));
 const detail = (e: Entry) => {
-  if (!e.date) return e.timeZone ?? '';
-  return Number.isNaN(Date.parse(e.date)) ? 'not available' : formatDate(e.date);
+  if (!e.date) return e.timeZone?.replace(/_/g, ' ') ?? '';
+  return readable(e) ? formatDate(e.date) : 'not available';
 };
 // Two entries can share a name; their Remove buttons then say which is which.
 const removeLabel = (e: Entry) =>
@@ -49,6 +50,7 @@ async function save(next: Entry[]): Promise<boolean> {
   if (saving) return false;
   saving = true;
   failed.value = null;
+  duplicate.value = false;
   try {
     await props.patch({ settings: { [key.value]: next } });
     return true;
@@ -70,7 +72,7 @@ async function addDate(entry: DateEntry) {
 
 async function addCity(place: PlaceCandidateT) {
   // The name and zone only: a city's coordinates are never sent or stored.
-  const city = { name: place.name.slice(0, 80), timeZone: place.timeZone };
+  const city = { name: cityName(place.name), timeZone: place.timeZone };
   duplicate.value = entries.value.some((e) => e.name === city.name && e.timeZone === city.timeZone);
   if (duplicate.value || !(await save([...entries.value, city]))) return;
   searches.value++;
@@ -99,7 +101,8 @@ async function remove(index: number) {
         <div class="desk-list-entry">
           <span class="desk-list-name">{{ e.name }}</span>
           <span class="desk-list-detail"
-            >{{ detail(e) }}<template v-if="passed.has(e.name + e.date)"> · Passed</template></span
+            ><span :class="{ 'desk-list-num': readable(e) }">{{ detail(e) }}</span
+            ><template v-if="passed.has(e.name + e.date)"> · Passed</template></span
           >
         </div>
         <Button
@@ -175,6 +178,10 @@ async function remove(index: number) {
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   color: var(--color-fg-muted);
+}
+.desk-list-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .desk-list-error {
   margin: 0;

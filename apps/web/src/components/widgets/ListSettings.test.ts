@@ -19,6 +19,15 @@ vi.mock('../../api/places.js', () => ({
   resolvePlace: vi.fn(),
 }));
 
+const tokyoPlace = {
+  name: 'Tokyo',
+  admin1: null,
+  country: 'Japan',
+  lat: 35.68,
+  lon: 139.69,
+  timeZone: 'Asia/Tokyo',
+};
+
 const flush = async () => {
   for (let i = 0; i < 6; i++) await nextTick();
 };
@@ -82,6 +91,7 @@ describe('ListSettings: countdown', () => {
 
   it('adds a date, clears the form and puts focus back on the name', async () => {
     const { el, patch } = await mount('countdown', { dates: [date('Trip')] });
+    expect(el.querySelector('button[type="submit"]')!.classList).toContain('secondary');
     await type(field(el, 'Name'), ' Party ');
     await type(field(el, 'Date'), '2150-02-02');
     await submit(el);
@@ -105,6 +115,42 @@ describe('ListSettings: countdown', () => {
     await submit(el);
     expect(alert(el)).toBe(message);
     expect(patch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['', '2150-02-02', 'Name', 'Enter a name.'],
+    ['Party', '', 'Date', 'Choose a date from 1900 to 2199.'],
+    ['Trip', '2150-01-01', 'Date', 'That date is already in the list.'],
+  ])('puts the error for "%s" on "%s" under the %s field and focuses it', async (...args) => {
+    const [name, when, label, message] = args;
+    const { el } = await mount('countdown', { dates: [date('Trip')] });
+    await type(field(el, 'Name'), name);
+    await type(field(el, 'Date'), when);
+    await submit(el);
+    const input = field(el, label);
+    const described = input.getAttribute('aria-describedby');
+    expect(described).not.toBeNull();
+    expect(document.getElementById(described!)!.textContent).toBe(message);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(input);
+    expect(el.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1);
+  });
+
+  it('saves a pasted tab as a space', async () => {
+    const { el, patch } = await mount('countdown', { dates: [date('Trip')] });
+    await type(field(el, 'Name'), '\tLisbon\ttrip ');
+    await type(field(el, 'Date'), '2150-02-02');
+    await submit(el);
+    expect(patch).toHaveBeenCalledWith({
+      settings: { dates: [date('Trip'), date('Lisbon trip', '2150-02-02')] },
+    });
+  });
+
+  it('shows the date in the figure face, and the words beside it in the system face', async () => {
+    const { el } = await mount('countdown', { dates: [date('Gone', '2000-01-01')] });
+    const figure = rows(el)[0]!.querySelector('.desk-list-num')!;
+    expect(figure.textContent).toContain('2000');
+    expect(figure.textContent).not.toContain('Passed');
   });
 
   it('keeps what was typed when the save fails', async () => {
@@ -164,11 +210,18 @@ describe('ListSettings: entries that share a name', () => {
 
   it('names each Remove apart and removes the right one', async () => {
     const { el, patch } = await mount('world_clock', { cities: [uk, us] });
-    remove(el, 'Manchester, America/New_York').click();
+    remove(el, 'Manchester, America/New York').click();
     await flush();
     expect(patch).toHaveBeenCalledWith({ settings: { cities: [uk] } });
     expect(rows(el)).toHaveLength(1);
     expect(rows(el)[0]!.textContent).toContain('Europe/London');
+    expect(rows(el)[0]!.querySelector('.desk-list-num')).toBeNull();
+  });
+
+  it('writes a time zone with spaces, not underscores', async () => {
+    const { el } = await mount('world_clock', { cities: [us] });
+    expect(rows(el)[0]!.textContent).toContain('America/New York');
+    expect(rows(el)[0]!.textContent).not.toContain('_');
   });
 
   it('opens with a date it cannot read, saying so', async () => {
@@ -198,6 +251,31 @@ describe('ListSettings: world clock', () => {
     // The search starts again, empty and focused.
     expect(el.querySelector('input')!.value).toBe('');
     expect(document.activeElement).toBe(el.querySelector('input'));
+  });
+
+  it.each([
+    ['a control character', 'To\tkyo', 'To kyo'],
+    ['an emoji at the limit', `${'a'.repeat(79)}\u{1F389}b`, `${'a'.repeat(79)}\u{1F389}`],
+  ])('cleans a city name with %s', async (_n, sent, saved) => {
+    const { searchPlaces } = await import('../../api/places.js');
+    vi.mocked(searchPlaces).mockResolvedValueOnce({
+      candidates: [{ ...tokyoPlace, name: sent }],
+    });
+    const { el, patch } = await mount('world_clock', { cities: [york] });
+    await pick(el);
+    expect(patch).toHaveBeenCalledWith({
+      settings: { cities: [york, { name: saved, timeZone: 'Asia/Tokyo' }] },
+    });
+  });
+
+  it('drops the "already in the list" message at the next change', async () => {
+    const tokyo = { name: 'Tokyo', timeZone: 'Asia/Tokyo' };
+    const { el } = await mount('world_clock', { cities: [tokyo, york] });
+    await pick(el);
+    expect(alert(el)).toBe('That city is already in the list.');
+    remove(el, 'New York').click();
+    await flush();
+    expect(alert(el)).toBeNull();
   });
 
   it('refuses a city already in the list', async () => {

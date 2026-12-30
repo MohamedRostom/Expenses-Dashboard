@@ -212,6 +212,8 @@ describe('AddWidgetSheet', () => {
     addFor('countdown').click();
     await flush();
     expect(add).not.toHaveBeenCalled();
+    // The step's one main action, unlike the same form in settings.
+    expect(button('Add widget')!.classList).toContain('primary');
     await fill('Name', 'Party');
     await fill('Date', '2150-02-02');
     body()

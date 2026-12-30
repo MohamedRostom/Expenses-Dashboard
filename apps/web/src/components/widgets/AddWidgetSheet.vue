@@ -13,7 +13,7 @@ import { CURRENCY_CAP } from '@desk/core';
 import CurrencyPicker from './CurrencyPicker.vue';
 import PlacePicker from './PlacePicker.vue';
 import CountdownForm, { type DateEntry } from './CountdownForm.vue';
-import { kindLabel } from './widget-summary.js';
+import { cityName, kindLabel } from './widget-summary.js';
 import type { PanelErrorKind } from '../../utils/errors.js';
 
 const props = defineProps<{
@@ -92,7 +92,7 @@ function choose(kind: WidgetKindT) {
 function choosePlace(place: PlaceCandidateT) {
   const kind = configuring.value!;
   // A city is its name and time zone only: coordinates are never sent for it.
-  const city = { name: place.name.slice(0, 80), timeZone: place.timeZone };
+  const city = { name: cityName(place.name), timeZone: place.timeZone };
   void submit(kind === 'world_clock' ? { kind, settings: { cities: [city] } } : { kind, place });
 }
 
@@ -149,6 +149,7 @@ const offered = computed(() =>
       <CountdownForm
         v-else-if="configuring === 'countdown'"
         submit-label="Add widget"
+        primary
         :add="addDate"
       />
       <PlacePicker v-else :search-only="configuring === 'world_clock'" @select="choosePlace" />

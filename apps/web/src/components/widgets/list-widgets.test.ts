@@ -173,10 +173,17 @@ describe('phone lines and names', () => {
     expect(line('countdown', { ...DATES, dates: [DATES.dates[1]] })).toBe('No dates coming up');
   });
   it('world clock shows two cities and counts the rest', () => {
-    expect(line('world_clock', CITIES)).toMatch(/^Tokyo 0?7:24.* · Kolkata .* · \+3$/);
+    expect(line('world_clock', CITIES)).toMatch(/^Tokyo 0?7:24.* · Kolkata .* · \+3 more$/);
     expect(line('world_clock', { ...CITIES, cities: [CITIES.cities[4]] })).toBe(
       'Nowhere not available',
     );
+  });
+  it('never breaks a clock time across lines', () => {
+    const time = vi.spyOn(Date.prototype, 'toLocaleTimeString').mockReturnValue('10:24 PM');
+    expect(line('world_clock', { ...CITIES, cities: [CITIES.cities[0]] })).toBe(
+      'Tokyo 10:24\u00a0PM',
+    );
+    time.mockRestore();
   });
   it('has no line for a kind this build does not know', () => {
     expect(line('tide_times' as never, {})).toBeNull();

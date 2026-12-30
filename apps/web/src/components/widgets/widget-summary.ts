@@ -112,6 +112,12 @@ export interface CityRow {
 }
 
 /** Each city's time now and how far it is from the person's own zone. */
+/** A name as it can be saved: a control character (a pasted tab) becomes a space. */
+export const plainName = (name: string): string => name.replace(/\p{Cc}/gu, ' ').trim();
+
+/** A found city's name, cut to 80 characters by code point so that no emoji is halved. */
+export const cityName = (name: string): string => [...plainName(name)].slice(0, 80).join('').trim();
+
 export function cityRows(f: FiguresOf<'world_clock'>, now: Date): CityRow[] {
   return f.cities.map(({ name, timeZone }) => {
     const row: CityRow = { name, time: null, difference: null, day: null };
@@ -188,8 +194,11 @@ export function summary(
     }
     case 'world_clock': {
       const rows = cityRows(w.figures as FiguresOf<'world_clock'>, at);
-      const shown = rows.slice(0, 2).map((r) => `${r.name} ${r.time ?? 'not available'}`);
-      if (rows.length > 2) shown.push(`+${rows.length - 2}`);
+      // A no-break space keeps "10:24 PM" on one line.
+      const shown = rows
+        .slice(0, 2)
+        .map((r) => `${r.name} ${r.time?.replace(/\s/g, '\u00a0') ?? 'not available'}`);
+      if (rows.length > 2) shown.push(`+${rows.length - 2} more`);
       return shown.join(' · ');
     }
     // A kind this build does not know.
