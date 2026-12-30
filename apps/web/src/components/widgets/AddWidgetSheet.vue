@@ -117,6 +117,8 @@ const PREVIEW: Record<WidgetKindT, string> = {
   rain_uv: 'Rain 70% · UV 2 Low',
   countdown: 'Lisbon trip · 12 days',
   world_clock: 'Tokyo 22:24 · New York 08:24',
+  air_quality: 'AQI 25 Fair',
+  headlines: 'The newest from your topics',
 };
 
 // Money first: the widgets about the user's own spending lead, then the outside-world ones.

@@ -1,5 +1,6 @@
 import { and, asc, eq, gte, inArray, lte, max, or, sql } from 'drizzle-orm';
 import {
+  airReadings,
   categories,
   expenses,
   fxRates,
@@ -9,6 +10,7 @@ import {
   type Db,
 } from '@desk/db';
 import {
+  AIR_ATTRIBUTION,
   WEATHER_ATTRIBUTION,
   type CurrencyRowT,
   type WidgetCauseT,
@@ -16,7 +18,7 @@ import {
   type StocksListingFiguresT,
   type WidgetStateT,
 } from '@desk/contracts';
-import type { Forecast } from '@desk/connectors/open-meteo';
+import type { AirQuality, Forecast } from '@desk/connectors/open-meteo';
 import {
   fixedCosts,
   monthSummary,
@@ -56,6 +58,9 @@ type FigureContext = {
   rollups: () => ReturnType<typeof monthRollups>;
   /** Weather readings for every place in the request, keyed by `coordKey`. */
   readings: () => Promise<Map<string, typeof weatherReadings.$inferSelect>>;
+  /** As `readings`, for the air quality widgets' places. */
+  airReadings: () => Promise<Map<string, typeof airReadings.$inferSelect>>;
+  airPausedUntil: () => Promise<Date | null>;
 };
 
 const coordKey = (p: { lat: number; lon: number }) =>
@@ -263,6 +268,35 @@ const rain_uv: Builder = async (_db, _user, widget, ctx) => {
   };
 };
 
+const air_quality: Builder = async (_db, _user, widget, ctx) => {
+  if (!widget.place) return { state: 'error', cause: 'place_not_found' };
+  const r = (await ctx.airReadings()).get(coordKey(widget.place));
+  const cause: WidgetCauseT | undefined = (await ctx.airPausedUntil())
+    ? 'source_limit_reached'
+    : r?.error
+      ? 'source_unreachable'
+      : undefined;
+  if (!r?.current || !r.fetchedAt) return cause ? { state: 'error', cause } : { state: 'empty' };
+  const current = r.current as AirQuality;
+  const stale = ctx.now.getTime() - r.fetchedAt.getTime() > STALE_AFTER_MS;
+  return {
+    state: stale || cause ? 'stale' : 'ready',
+    ...(cause && { cause }),
+    asOf: current.observedAt,
+    figures: {
+      place: widget.place.name,
+      index: current.index === null ? null : Math.round(current.index),
+      pm25: current.pm25,
+      pm10: current.pm10,
+      no2: current.no2,
+      o3: current.ozone,
+      observedAt: current.observedAt,
+      ...(stale && { staleSince: r.fetchedAt.toISOString() }),
+      attribution: AIR_ATTRIBUTION,
+    },
+  };
+};
+
 /** Countdown and World clock hand the stored list back with the person's time zone; the browser
  * does the arithmetic, so it stays right offline and after midnight. */
 const ownList =
@@ -450,7 +484,33 @@ const builders: Record<WidgetKindT, Builder> = {
   rain_uv,
   countdown: ownList('dates'),
   world_clock: ownList('cities'),
+  air_quality,
+  // Nothing here: the browser reads GET /news/stories, so no story reaches an offline copy.
+  headlines: async () => ({ state: 'ready', figures: {} }),
 };
+
+/** The stored rows of `table` for the widgets' rounded places, keyed by `coordKey`. */
+async function rowsAt<T extends typeof weatherReadings | typeof airReadings>(
+  db: Db,
+  table: T,
+  widgets: { place?: WidgetPlace }[],
+): Promise<Map<string, T['$inferSelect']>> {
+  const cells = new Map(
+    widgets.flatMap((w) => (w.place ? [[coordKey(w.place), w.place] as const] : [])),
+  );
+  if (cells.size === 0) return new Map();
+  const at = or(
+    ...[...cells.values()].map((p) =>
+      and(eq(table.lat, roundCoord(p.lat).toFixed(2)), eq(table.lon, roundCoord(p.lon).toFixed(2))),
+    ),
+  );
+  // Drizzle cannot type a select from a union of tables; both are keyed by (lat, lon).
+  const rows = (await db
+    .select()
+    .from(table as typeof weatherReadings)
+    .where(at)) as T['$inferSelect'][];
+  return new Map(rows.map((r) => [`${r.lat}:${r.lon}`, r]));
+}
 
 function monthWindow(day: string): { monthStart: string; monthEnd: string } {
   const [y, m] = day.split('-').map(Number) as [number, number];
@@ -487,26 +547,12 @@ export async function figuresFor(
     pausedUntil: once(() => weatherPausedUntil(db, now)),
     stocksCause: once(() => stocksCause(db, now, stocks)),
     rollups: once(() => monthRollups(db, user, month)),
-    readings: once(async () => {
-      const cells = new Map(
-        widgets.flatMap((w) => (w.place ? [[coordKey(w.place), w.place] as const] : [])),
-      );
-      if (cells.size === 0) return new Map();
-      const rows = await db
-        .select()
-        .from(weatherReadings)
-        .where(
-          or(
-            ...[...cells.values()].map((p) =>
-              and(
-                eq(weatherReadings.lat, roundCoord(p.lat).toFixed(2)),
-                eq(weatherReadings.lon, roundCoord(p.lon).toFixed(2)),
-              ),
-            ),
-          ),
-        );
-      return new Map(rows.map((r) => [`${r.lat}:${r.lon}`, r]));
+    readings: once(() => rowsAt(db, weatherReadings, widgets)),
+    airReadings: once(() => {
+      const air = widgets.filter((w) => w.kind === 'air_quality');
+      return rowsAt(db, airReadings, air);
     }),
+    airPausedUntil: once(() => pausedUntil(db, 'air', now)),
   };
   const built = await Promise.all(
     widgets.map(

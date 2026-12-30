@@ -204,6 +204,13 @@
       "when": 1793800000000,
       "tag": "0028_new_widget_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1793900000000,
+      "tag": "0029_air_headlines_today",
+      "breakpoints": true
     }
   ]
 }

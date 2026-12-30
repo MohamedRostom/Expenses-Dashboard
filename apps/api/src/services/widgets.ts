@@ -1,5 +1,6 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import {
+  airReadings,
   auditLog,
   places as placesTable,
   users,
@@ -66,6 +67,11 @@ const TYPE_INFO: Record<WidgetKindT, { name: string; description: string }> = {
   rain_uv: { name: 'Rain and UV', description: 'Chance of rain and UV index for a place.' },
   countdown: { name: 'Countdown', description: 'Days left until dates you choose.' },
   world_clock: { name: 'World clock', description: 'The time in cities you choose.' },
+  air_quality: { name: 'Air quality', description: 'European air quality index for a place.' },
+  headlines: {
+    name: 'Top headlines',
+    description: 'The newest Guardian stories from your topics.',
+  },
 };
 
 const convertible: ReadonlySet<string> = new Set(CURRENCIES.map((c) => c.code));
@@ -336,8 +342,8 @@ export function createWidgetsService(
         else if (requiresPlace && body.placeId)
           placeId = await ownedPlaceId(tx, user.id, body.placeId);
         if (body.kind !== 'weather' && requiresPlace && !placeId) {
-          // contracts/api.md: a sunrise or rain_uv widget with no place takes the first weather
-          // widget's.
+          // contracts/api.md: a sunrise, rain_uv or air_quality widget with no place takes the
+          // first weather widget's.
           placeId = rows.find((r) => r.w.kind === 'weather' && r.w.placeId)?.w.placeId ?? null;
           if (!placeId) {
             throw new ApiError('validation_failed', 'Invalid widget settings', 422, {
@@ -478,7 +484,23 @@ export function createWidgetsService(
         .set({ fetchedAt: sql`least(${weatherReadings.fetchedAt}, ${due}::timestamptz)` })
         .where(inArray(sql`(${weatherReadings.lat}, ${weatherReadings.lon})`, mine))
         .returning({ lat: weatherReadings.lat });
-      return rows.length;
+      const withAir = db
+        .select({ lat: placesTable.lat, lon: placesTable.lon })
+        .from(widgetsTable)
+        .innerJoin(placesTable, eq(widgetsTable.placeId, placesTable.id))
+        .where(and(eq(widgetsTable.userId, user.id), eq(widgetsTable.kind, 'air_quality')));
+      const air = await db
+        .update(airReadings)
+        .set({ fetchedAt: sql`least(${airReadings.fetchedAt}, ${due}::timestamptz)` })
+        // A row with no fetch time is already due; least() would invent one for it.
+        .where(
+          and(
+            isNotNull(airReadings.fetchedAt),
+            inArray(sql`(${airReadings.lat}, ${airReadings.lon})`, withAir),
+          ),
+        )
+        .returning({ lat: airReadings.lat });
+      return rows.length + air.length;
     },
 
     /** GET /me/export: place details repeated per widget, never cached readings. */

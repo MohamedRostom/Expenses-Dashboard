@@ -12,6 +12,8 @@ export const WidgetKind = z.enum([
   'rain_uv',
   'countdown',
   'world_clock',
+  'air_quality',
+  'headlines',
 ]);
 export type WidgetKindT = z.infer<typeof WidgetKind>;
 
@@ -32,6 +34,7 @@ export const WidgetCause = z.enum([
 export type WidgetCauseT = z.infer<typeof WidgetCause>;
 
 export const WEATHER_ATTRIBUTION = 'Weather data by Open-Meteo.com';
+export const AIR_ATTRIBUTION = 'Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com';
 const Direction = z.enum(['up', 'down', 'flat']);
 
 const CurrencyChange = z.object({ pct: z.number(), direction: Direction });
@@ -126,6 +129,22 @@ export const WorldClockFigures = z.object({
   timeZone: z.string(),
 });
 
+export const AirQualityFigures = z.object({
+  place: z.string(),
+  /** European AQI, rounded. A null here or below is "not available", never zero. */
+  index: z.number().int().nullable(),
+  /** µg/m³, as the other three. */
+  pm25: z.number().nullable(),
+  pm10: z.number().nullable(),
+  no2: z.number().nullable(),
+  o3: z.number().nullable(),
+  observedAt: z.string(),
+  staleSince: z.string().optional(),
+  attribution: z.literal(AIR_ATTRIBUTION),
+});
+/** Never a story: the browser reads GET /news/stories itself (the Guardian's 24 h limit). */
+export const HeadlinesFigures = z.object({});
+
 const base = {
   id: z.string(),
   position: z.number().int(),
@@ -148,6 +167,8 @@ export const Widget = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('rain_uv'), figures: RainUvFigures.optional() }),
   z.object({ ...base, kind: z.literal('countdown'), figures: CountdownFigures.optional() }),
   z.object({ ...base, kind: z.literal('world_clock'), figures: WorldClockFigures.optional() }),
+  z.object({ ...base, kind: z.literal('air_quality'), figures: AirQualityFigures.optional() }),
+  z.object({ ...base, kind: z.literal('headlines'), figures: HeadlinesFigures.optional() }),
 ]);
 export type WidgetT = z.infer<typeof Widget>;
 

@@ -115,6 +115,8 @@ const TITLES: Record<WidgetT['kind'], string> = {
   rain_uv: 'Rain and UV',
   countdown: 'Countdown',
   world_clock: 'World clock',
+  air_quality: 'Air quality',
+  headlines: 'Top headlines',
 };
 
 // An older copy of the app can meet a kind added since: it names it and says it cannot show it.

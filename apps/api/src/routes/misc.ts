@@ -41,7 +41,10 @@ export function createMiscRoutes(db: Db, stocksConfigured: boolean, newsConfigur
     const flags = await resolveAllFlags(db, user.id);
     // No source key: the Stocks and News tabs must hide even where the flag row is on.
     if (!stocksConfigured) flags['widgets.stocks'] = false;
-    if (!newsConfigured) flags['news'] = false;
+    if (!newsConfigured) {
+      flags['news'] = false;
+      flags['widgets.headlines'] = false;
+    }
     const body: FlagsResponseT = { flags };
     return c.json(body);
   });

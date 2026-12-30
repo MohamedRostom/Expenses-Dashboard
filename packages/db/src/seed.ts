@@ -44,6 +44,8 @@ const DEFAULT_FLAGS: { key: string; description: string }[] = [
   { key: 'widgets.rain_uv', description: 'Rain and UV dashboard widget' },
   { key: 'widgets.countdown', description: 'Countdown dashboard widget' },
   { key: 'widgets.world_clock', description: 'World clock dashboard widget' },
+  { key: 'widgets.air_quality', description: 'Air quality dashboard widget' },
+  { key: 'widgets.headlines', description: 'Top headlines dashboard widget' },
   { key: 'news', description: 'News tab (Guardian)' },
 ];
 
@@ -83,6 +85,14 @@ export async function seed(databaseUrl: string, opts: { load?: boolean; flagsOn?
       .values({
         key: 'widgets.stocks_paused_until',
         description: 'Stocks source paused until this time (value row, not a flag)',
+        defaultOn: false,
+      })
+      .onConflictDoNothing();
+    await db
+      .insert(flags)
+      .values({
+        key: 'widgets.air_paused_until',
+        description: 'Air quality source paused until this time (value row, not a flag)',
         defaultOn: false,
       })
       .onConflictDoNothing();

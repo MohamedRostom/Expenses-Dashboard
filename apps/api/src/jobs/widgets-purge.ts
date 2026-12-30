@@ -23,6 +23,9 @@ export function widgetsPurgeJob(deps: {
         sql`DELETE FROM weather_readings WHERE last_active_at < ${ago(7)}::timestamptz`,
       );
       await deps.db.execute(
+        sql`DELETE FROM air_readings WHERE last_active_at < ${ago(7)}::timestamptz`,
+      );
+      await deps.db.execute(
         sql`DELETE FROM geocode_cache WHERE fetched_at < ${ago(1)}::timestamptz`,
       );
       await deps.db.execute(

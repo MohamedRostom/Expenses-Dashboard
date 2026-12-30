@@ -1468,6 +1468,51 @@
         "type": "string",
         "enum": ["dashboard", "notion", "phone", "import"]
       },
+      "AirQualityFigures": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string"
+          },
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pm25": {
+            "type": ["number", "null"]
+          },
+          "pm10": {
+            "type": ["number", "null"]
+          },
+          "no2": {
+            "type": ["number", "null"]
+          },
+          "o3": {
+            "type": ["number", "null"]
+          },
+          "observedAt": {
+            "type": "string"
+          },
+          "staleSince": {
+            "type": "string"
+          },
+          "attribution": {
+            "type": "string",
+            "const": "Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com"
+          }
+        },
+        "required": ["place", "index", "pm25", "pm10", "no2", "o3", "observedAt", "attribution"],
+        "additionalProperties": false
+      },
       "AmountInput": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3464,6 +3509,12 @@
         "required": ["expenseId", "duplicate"],
         "additionalProperties": false
       },
+      "HeadlinesFigures": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
       "HealthResponse": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3516,7 +3567,9 @@
               "stocks",
               "rain_uv",
               "countdown",
-              "world_clock"
+              "world_clock",
+              "air_quality",
+              "headlines"
             ]
           },
           "place": {
@@ -8567,6 +8620,238 @@
             },
             "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "starred": {
+                "type": "boolean"
+              },
+              "settings": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "place": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "admin1": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "country": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lon": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                "additionalProperties": false
+              },
+              "state": {
+                "type": "string",
+                "enum": ["ready", "empty", "stale", "error", "unavailable"]
+              },
+              "asOf": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": [
+                  "rate_unavailable",
+                  "source_unreachable",
+                  "source_limit_reached",
+                  "place_not_found"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "air_quality"
+              },
+              "figures": {
+                "type": "object",
+                "properties": {
+                  "place": {
+                    "type": "string"
+                  },
+                  "index": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pm25": {
+                    "type": ["number", "null"]
+                  },
+                  "pm10": {
+                    "type": ["number", "null"]
+                  },
+                  "no2": {
+                    "type": ["number", "null"]
+                  },
+                  "o3": {
+                    "type": ["number", "null"]
+                  },
+                  "observedAt": {
+                    "type": "string"
+                  },
+                  "staleSince": {
+                    "type": "string"
+                  },
+                  "attribution": {
+                    "type": "string",
+                    "const": "Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com"
+                  }
+                },
+                "required": [
+                  "place",
+                  "index",
+                  "pm25",
+                  "pm10",
+                  "no2",
+                  "o3",
+                  "observedAt",
+                  "attribution"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "starred": {
+                "type": "boolean"
+              },
+              "settings": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "place": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "admin1": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "country": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lon": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                "additionalProperties": false
+              },
+              "state": {
+                "type": "string",
+                "enum": ["ready", "empty", "stale", "error", "unavailable"]
+              },
+              "asOf": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": [
+                  "rate_unavailable",
+                  "source_unreachable",
+                  "source_limit_reached",
+                  "place_not_found"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "headlines"
+              },
+              "figures": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            },
+            "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+            "additionalProperties": false
           }
         ]
       },
@@ -8595,7 +8880,9 @@
               "stocks",
               "rain_uv",
               "countdown",
-              "world_clock"
+              "world_clock",
+              "air_quality",
+              "headlines"
             ]
           },
           "settings": {
@@ -8672,7 +8959,9 @@
           "stocks",
           "rain_uv",
           "countdown",
-          "world_clock"
+          "world_clock",
+          "air_quality",
+          "headlines"
         ]
       },
       "WidgetPage": {
@@ -10023,6 +10312,238 @@
                 },
                 "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "starred": {
+                    "type": "boolean"
+                  },
+                  "settings": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "admin1": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "country": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lon": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                    "additionalProperties": false
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                  },
+                  "asOf": {
+                    "type": "string"
+                  },
+                  "cause": {
+                    "type": "string",
+                    "enum": [
+                      "rate_unavailable",
+                      "source_unreachable",
+                      "source_limit_reached",
+                      "place_not_found"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "air_quality"
+                  },
+                  "figures": {
+                    "type": "object",
+                    "properties": {
+                      "place": {
+                        "type": "string"
+                      },
+                      "index": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "pm25": {
+                        "type": ["number", "null"]
+                      },
+                      "pm10": {
+                        "type": ["number", "null"]
+                      },
+                      "no2": {
+                        "type": ["number", "null"]
+                      },
+                      "o3": {
+                        "type": ["number", "null"]
+                      },
+                      "observedAt": {
+                        "type": "string"
+                      },
+                      "staleSince": {
+                        "type": "string"
+                      },
+                      "attribution": {
+                        "type": "string",
+                        "const": "Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com"
+                      }
+                    },
+                    "required": [
+                      "place",
+                      "index",
+                      "pm25",
+                      "pm10",
+                      "no2",
+                      "o3",
+                      "observedAt",
+                      "attribution"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "starred": {
+                    "type": "boolean"
+                  },
+                  "settings": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "admin1": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "country": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lon": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                    "additionalProperties": false
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                  },
+                  "asOf": {
+                    "type": "string"
+                  },
+                  "cause": {
+                    "type": "string",
+                    "enum": [
+                      "rate_unavailable",
+                      "source_unreachable",
+                      "source_limit_reached",
+                      "place_not_found"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "headlines"
+                  },
+                  "figures": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+                "additionalProperties": false
               }
             ]
           }
@@ -10050,7 +10571,9 @@
               "stocks",
               "rain_uv",
               "countdown",
-              "world_clock"
+              "world_clock",
+              "air_quality",
+              "headlines"
             ]
           },
           "name": {
@@ -10096,7 +10619,9 @@
                     "stocks",
                     "rain_uv",
                     "countdown",
-                    "world_clock"
+                    "world_clock",
+                    "air_quality",
+                    "headlines"
                   ]
                 },
                 "name": {
@@ -11447,6 +11972,238 @@
                   },
                   "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "starred": {
+                      "type": "boolean"
+                    },
+                    "settings": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "place": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "admin1": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "country": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "lon": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "timeZone": {
+                          "type": "string",
+                          "maxLength": 64
+                        }
+                      },
+                      "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                      "additionalProperties": false
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                    },
+                    "asOf": {
+                      "type": "string"
+                    },
+                    "cause": {
+                      "type": "string",
+                      "enum": [
+                        "rate_unavailable",
+                        "source_unreachable",
+                        "source_limit_reached",
+                        "place_not_found"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "air_quality"
+                    },
+                    "figures": {
+                      "type": "object",
+                      "properties": {
+                        "place": {
+                          "type": "string"
+                        },
+                        "index": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "pm25": {
+                          "type": ["number", "null"]
+                        },
+                        "pm10": {
+                          "type": ["number", "null"]
+                        },
+                        "no2": {
+                          "type": ["number", "null"]
+                        },
+                        "o3": {
+                          "type": ["number", "null"]
+                        },
+                        "observedAt": {
+                          "type": "string"
+                        },
+                        "staleSince": {
+                          "type": "string"
+                        },
+                        "attribution": {
+                          "type": "string",
+                          "const": "Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com"
+                        }
+                      },
+                      "required": [
+                        "place",
+                        "index",
+                        "pm25",
+                        "pm10",
+                        "no2",
+                        "o3",
+                        "observedAt",
+                        "attribution"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "starred": {
+                      "type": "boolean"
+                    },
+                    "settings": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "place": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "admin1": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "country": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "lon": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "timeZone": {
+                          "type": "string",
+                          "maxLength": 64
+                        }
+                      },
+                      "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                      "additionalProperties": false
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                    },
+                    "asOf": {
+                      "type": "string"
+                    },
+                    "cause": {
+                      "type": "string",
+                      "enum": [
+                        "rate_unavailable",
+                        "source_unreachable",
+                        "source_limit_reached",
+                        "place_not_found"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "headlines"
+                    },
+                    "figures": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+                  "additionalProperties": false
                 }
               ]
             }
@@ -11479,7 +12236,9 @@
                     "stocks",
                     "rain_uv",
                     "countdown",
-                    "world_clock"
+                    "world_clock",
+                    "air_quality",
+                    "headlines"
                   ]
                 },
                 "place": {

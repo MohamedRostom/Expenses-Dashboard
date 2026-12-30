@@ -4,14 +4,16 @@ import type { Logger } from '../adapters/logger.js';
 
 // FR-019: "failing" = the last three calls to a source failed.
 export const FAILING_AFTER = 3;
-type PauseSource = 'weather' | 'stocks';
+export type PauseSource = 'weather' | 'stocks' | 'air';
 const PAUSE_KEYS: Record<PauseSource, string> = {
   weather: 'widgets.weather_paused_until',
   stocks: 'widgets.stocks_paused_until',
+  air: 'widgets.air_paused_until',
 };
 const PAUSE_DESCRIPTIONS: Record<PauseSource, string> = {
   weather: 'Weather source paused until',
   stocks: 'Stock source paused until',
+  air: 'Air quality source paused until',
 };
 
 // LogEvent requires request fields; these lines are not per-request, so fixed placeholders.
@@ -103,19 +105,29 @@ export async function emitSourceSummary(db: Db, logger: Logger, now: Date): Prom
   const paused = {
     weather: await pausedUntil(db, 'weather', now),
     stocks: await pausedUntil(db, 'stocks', now),
+    air: await pausedUntil(db, 'air', now),
   };
+  // Air is its own host with its own pause; the weather's covers the other open_meteo sources.
+  const pauseOf = (source: string): PauseSource | undefined =>
+    source === 'open_meteo.air_quality'
+      ? 'air'
+      : source.startsWith('open_meteo')
+        ? 'weather'
+        : source === 'eodhd'
+          ? 'stocks'
+          : undefined;
   const places = (await db.execute(
     sql`SELECT count(*)::int AS n FROM weather_readings`,
   )) as unknown as { n: number }[];
   for (const s of sources) {
+    const pause = pauseOf(s.source);
     logger.log({
       ...base,
       status: 200,
       durationMs: 0,
       event: 'widget_source_summary',
       ...s,
-      ...((s.source.startsWith('open_meteo') && paused.weather) ||
-      (s.source === 'eodhd' && paused.stocks)
+      ...(pause && paused[pause]
         ? { cause: 'limit_reached' }
         : s.consecutiveFailures >= FAILING_AFTER
           ? { cause: 'failing' }

@@ -370,8 +370,10 @@ describe('GET /news/stories', () => {
     await h?.close();
   });
 
-  it('is 401 signed out and 404 with the flag off', async () => {
+  it('is 401 signed out and 404 with both flags off', async () => {
     expect((await h.app.request('/news/stories')).status).toBe(401);
+    // Migration 0029 switches widgets.headlines on, which also opens this route.
+    await setGlobalFlag(h.db, 'widgets.headlines', false);
     const u = await h.asUser('news-off@example.com');
     expect((await u.get('/news/stories')).status).toBe(404);
   });

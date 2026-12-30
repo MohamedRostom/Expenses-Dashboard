@@ -722,6 +722,19 @@ export const weatherReadings = pgTable(
   (t) => [primaryKey({ columns: [t.lat, t.lon] })],
 );
 
+export const airReadings = pgTable(
+  'air_readings',
+  {
+    lat: numeric('lat', { precision: 5, scale: 2 }).notNull(),
+    lon: numeric('lon', { precision: 5, scale: 2 }).notNull(),
+    current: jsonb('current'),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }),
+    lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
+    error: text('error'),
+  },
+  (t) => [primaryKey({ columns: [t.lat, t.lon] })],
+);
+
 export const geocodeCache = pgTable('geocode_cache', {
   query: text('query').primaryKey(),
   results: jsonb('results').notNull(),

@@ -29,7 +29,21 @@ describe('constants', () => {
       'rain_uv',
       'countdown',
       'world_clock',
+      'air_quality',
+      'headlines',
     ]);
+  });
+});
+
+describe('air_quality and headlines settings', () => {
+  it('air quality needs a place, headlines need nothing', () => {
+    expect(settingsDescriptor('air_quality')).toEqual({ fields: [], requiresPlace: true });
+    expect(validateSettings('air_quality', {}, { ...ctx, placeId: null })).toEqual([
+      { path: 'place_id', message: 'air_quality needs a place' },
+    ]);
+    expect(settingsDescriptor('headlines')).toEqual({ fields: [], requiresPlace: false });
+    expect(validateSettings('headlines', {}, { ...ctx, placeId: null })).toEqual([]);
+    expect(validateSettings('headlines', { count: 3 }, ctx).map((i) => i.path)).toEqual(['count']);
   });
 });
 

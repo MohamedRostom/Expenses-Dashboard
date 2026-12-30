@@ -70,7 +70,7 @@ export const PROVIDER_PRIVACY_TEXT: Record<ProviderIdT, ProviderPrivacyText> = {
   },
 };
 
-/** T048: privacy text for the weather, sunrise, rain and UV, and place-search widgets (ADR-0005). Rendered by
+/** T048: privacy text for the weather, sunrise, rain and UV, air quality and place-search widgets (ADR-0005). Rendered by
  * `apps/landing/src/pages/privacy.vue`. */
 export const WEATHER_PRIVACY_TEXT = {
   sent:
@@ -82,7 +82,9 @@ export const WEATHER_PRIVACY_TEXT = {
   storage:
     'Device coordinates are never stored. The resolved place is approximate and always confirmed ' +
     'by you before it is saved.',
-  attribution: 'Weather data by Open-Meteo.com, licensed under CC-BY 4.0 (https://open-meteo.com).',
+  attribution:
+    'Weather data by Open-Meteo.com, licensed under CC-BY 4.0 (https://open-meteo.com). Air ' +
+    'quality by CAMS ENSEMBLE data provider, via Open-Meteo.com.',
 };
 
 export type WeatherPrivacyText = typeof WEATHER_PRIVACY_TEXT;
@@ -110,8 +112,8 @@ export const GENERAL_PRIVACY_TEXT = {
     'Have I Been Pwned receives the first five characters of a hash of a new password, to check ' +
       'it against known leaks. It never receives the password.',
     'Notion, only if you connect it.',
-    'Exchange rates (frankfurter.dev, from the European Central Bank), weather (Open-Meteo), ' +
-      'share prices (EODHD) and news (The Guardian) are fetched without sending your account ' +
+    'Exchange rates (frankfurter.dev, from the European Central Bank), weather and air quality ' +
+      '(Open-Meteo, air quality from CAMS), share prices (EODHD) and news (The Guardian) are fetched without sending your account ' +
       'details. What you type when you search for a place or a company goes to Open-Meteo or ' +
       'EODHD. The news topics you choose stay with Desk.',
   ],

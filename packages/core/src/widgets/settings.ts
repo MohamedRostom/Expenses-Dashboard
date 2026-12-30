@@ -9,6 +9,8 @@ export const WIDGET_KINDS = [
   'rain_uv',
   'countdown',
   'world_clock',
+  'air_quality',
+  'headlines',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export const MONTH_WIDGET_LIMIT = 8;
@@ -53,7 +55,7 @@ const FIELDS: Partial<Record<WidgetKind, SettingsDescriptor['fields']>> = {
 export function settingsDescriptor(kind: WidgetKind): SettingsDescriptor {
   return {
     fields: FIELDS[kind] ?? [],
-    requiresPlace: kind === 'weather' || kind === 'sunrise' || kind === 'rain_uv',
+    requiresPlace: ['weather', 'sunrise', 'rain_uv', 'air_quality'].includes(kind),
   };
 }
 

@@ -478,6 +478,7 @@ export function createApp(deps: AppDeps) {
       deps.weather,
       deps.logger ?? defaultLogger,
       stocksService,
+      deps.news !== undefined,
     ),
   );
   app.route(
@@ -513,7 +514,8 @@ export function createApp(deps: AppDeps) {
         : undefined,
     ),
   );
-  app.use('/news/stories', requireFlag(deps.db, 'news'));
+  // The News tab and the Top headlines widget both read the stories.
+  app.use('/news/stories', requireFlag(deps.db, 'news', 'widgets.headlines'));
   app.route(
     '/',
     createNewsRoutes(
