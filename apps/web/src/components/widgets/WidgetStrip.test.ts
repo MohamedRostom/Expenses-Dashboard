@@ -1026,6 +1026,37 @@ describe('WidgetStrip: rain and UV, countdown, world clock', () => {
     app.unmount();
   });
 
+  it.each([
+    ['the button has gone', true],
+    ['the button is still there', false],
+  ])('closing the settings from "Add a date" keeps focus when %s', async (_name, added) => {
+    const past = { ...countdown, figures: { timeZone: 'Europe/London', dates: [] } } as WidgetT;
+    const { el, app } = await start([past]);
+    const { useWidgetsStore } = await import('../../stores/widgets.js');
+    const add = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Add a date')!;
+    add.focus();
+    vi.setSystemTime(Date.now() + 1);
+    add.click();
+    await vi.advanceTimersByTimeAsync(0);
+    await nextTick();
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    if (added) {
+      useWidgetsStore().widgets = [countdown];
+      await nextTick();
+    }
+    vi.setSystemTime(Date.now() + 1);
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    await nextTick();
+    expect(document.activeElement).toBe(
+      added ? el.querySelector('[data-testid="widget-grip"]') : add,
+    );
+    app.unmount();
+  });
+
   it('survives an unreadable zone or date, and a kind it does not know', async () => {
     const broken = [
       {

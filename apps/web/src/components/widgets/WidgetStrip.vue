@@ -201,6 +201,16 @@ async function focusAt(index: number) {
 const adrift = (at?: Element | null) =>
   document.activeElement === document.body || document.activeElement === at;
 
+/** The control that opened the settings may have gone meanwhile ("Add a date"): without it focus
+ * stays in the closing dialog and is lost with it. */
+async function closeSettings() {
+  const id = settingsId.value!;
+  const inside = document.activeElement;
+  settingsId.value = null;
+  await nextTick();
+  if (adrift(inside)) await focusAt(indexOf(id));
+}
+
 /** A failed Remove brings the widget back, and focus follows it. */
 async function followBack(id: string, parked: ReturnType<typeof focusAt>) {
   if (adrift(await parked)) await focusAt(indexOf(id));
@@ -465,7 +475,7 @@ async function onDragEnd() {
     <WidgetSettingsSheet
       :open="settingsId !== null"
       :widget="settingsWidget"
-      @close="settingsId = null"
+      @close="closeSettings"
     />
   </section>
 </template>

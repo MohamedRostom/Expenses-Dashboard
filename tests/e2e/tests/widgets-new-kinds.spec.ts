@@ -111,6 +111,9 @@ test('add each kind through the sheet, edit it, star it to Month and reload', as
   await settings(page).getByRole('button', { name: 'Remove Lisbon trip' }).click();
   await expect(settings(page).getByRole('button', { name: 'Remove Birthday' })).toBeDisabled();
   await expect(settings(page).getByRole('heading', { name: '1 of 6 dates' })).toBeFocused();
+  // The heading is not in the tab order: Shift+Tab from it stays in the dialog.
+  await page.keyboard.press('Shift+Tab');
+  await expect(settings(page).getByRole('button', { name: 'Add date' })).toBeFocused();
   await closeDialog(page);
 
   const second = await newPlace();
@@ -151,6 +154,13 @@ test('a passed date leaves the tile and stays in settings', async ({ page }) => 
   await frame(page, 'Countdown').getByRole('button', { name: 'Add a date' }).click();
   await expect(settings(page)).toContainText('Old holiday');
   await expect(settings(page)).toContainText('Passed');
+  // "Add a date" has gone by the time the sheet closes: focus goes to the widget.
+  await settings(page).getByLabel('Name').fill('New holiday');
+  await settings(page).getByLabel('Date').fill('2150-06-01');
+  await settings(page).getByRole('button', { name: 'Add date' }).click();
+  await expect(settings(page).getByRole('button', { name: 'Remove New holiday' })).toBeVisible();
+  await closeDialog(page);
+  await expect(frame(page, 'Countdown').getByLabel('Countdown menu')).toBeFocused();
 });
 
 test('the clock and countdown cross midnight from the list the browser has', async ({ page }) => {
@@ -207,6 +217,16 @@ test('360 wide: full tiles and sheets without sideways scroll', async ({ page })
     await frame(page, name).getByTestId('widget-toggle').click();
   }
   await noSidewaysScroll();
+  // The three coming days line up in columns.
+  const columns = await frame(page, 'Rain and UV')
+    .locator('.desk-rain-days li')
+    .evaluateAll((rows) =>
+      rows.map((row) =>
+        [...row.children].map((c) => Math.round(c.getBoundingClientRect().left)).join(),
+      ),
+    );
+  expect(columns).toHaveLength(3);
+  expect(new Set(columns).size).toBe(1);
   await axeCheck(page, { include: '[data-testid="widget-strip"]' });
   for (const name of ['Countdown', 'World clock']) {
     await openSettings(page, name);
