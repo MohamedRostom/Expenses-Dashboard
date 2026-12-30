@@ -4,13 +4,15 @@ import { useFlagsStore } from './flags';
 import * as client from '../api/client';
 import { useSessionStore } from './session';
 
-vi.mock('../api/client', () => ({
+vi.mock('../api/client', async () => ({
+  ...(await vi.importActual<typeof client>('../api/client')),
   apiFetch: vi.fn(),
 }));
 
 describe('FlagsStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    localStorage.clear();
     vi.clearAllMocks();
   });
 
@@ -110,5 +112,88 @@ describe('FlagsStore', () => {
     await speculative;
     expect(store.flags).toEqual({ p: true });
     expect(store.loadedFor).toBe('public');
+  });
+});
+
+describe('FlagsStore: flags remembered per person (offline)', () => {
+  const on = { flags: { 'panels.today': true } };
+  const offline = new TypeError('Failed to fetch');
+  const signIn = (id: string) => (useSessionStore().user = { id } as never);
+  /** A new page load: nothing in memory, only what the browser kept. */
+  const restart = () => setActivePinia(createPinia());
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+
+  async function remembered(id = '1') {
+    signIn(id);
+    vi.mocked(client.apiFetch).mockResolvedValue(on);
+    await useFlagsStore().load();
+    restart();
+  }
+
+  it('uses the last signed-in set when /flags cannot be reached, and asks again next time', async () => {
+    await remembered();
+    signIn('1');
+    vi.mocked(client.apiFetch).mockRejectedValue(offline);
+    const store = useFlagsStore();
+    await store.load();
+    expect(store.isOn('panels.today')).toBe(true);
+    expect(store.loadedFor).toBeNull();
+
+    vi.mocked(client.apiFetch).mockResolvedValue({ flags: { 'panels.today': false } });
+    await store.load();
+    expect(store.isOn('panels.today')).toBe(false);
+  });
+
+  it('uses the cached user when /me has not answered', async () => {
+    await remembered();
+    localStorage.setItem('desk_cached_user', JSON.stringify({ id: '1' }));
+    vi.mocked(client.apiFetch).mockRejectedValue(offline);
+    const store = useFlagsStore();
+    await store.load('auth');
+    expect(store.isOn('panels.today')).toBe(true);
+  });
+
+  it('keeps the set when /flags answers before /me', async () => {
+    vi.mocked(client.apiFetch).mockResolvedValue(on);
+    await useFlagsStore().load('auth');
+    signIn('1');
+    await useFlagsStore().load();
+    restart();
+
+    signIn('1');
+    vi.mocked(client.apiFetch).mockRejectedValue(offline);
+    await useFlagsStore().load();
+    expect(useFlagsStore().isOn('panels.today')).toBe(true);
+  });
+
+  it("never uses another person's set", async () => {
+    await remembered('1');
+    signIn('2');
+    vi.mocked(client.apiFetch).mockRejectedValue(offline);
+    await useFlagsStore().load();
+    expect(useFlagsStore().flags).toEqual({});
+  });
+
+  it('does not use it after a 401', async () => {
+    await remembered();
+    signIn('1');
+    vi.mocked(client.apiFetch).mockRejectedValue(new client.ApiError('unauthenticated', 'x', 401));
+    await useFlagsStore().load();
+    expect(useFlagsStore().flags).toEqual({});
+  });
+
+  it('never keeps the public set', async () => {
+    vi.mocked(client.apiFetch).mockResolvedValue(on);
+    const store = useFlagsStore();
+    await store.load(); // signed out
+    signIn('1');
+    vi.mocked(client.apiFetch).mockRejectedValue(offline);
+    await store.load();
+    expect(store.flags).toEqual({});
   });
 });

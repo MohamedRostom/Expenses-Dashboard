@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import type * as ClientModule from '../api/client.js';
 import { ApiError } from '../api/client.js';
 import { useSessionStore, type User } from './session.js';
@@ -116,5 +116,49 @@ describe('session store (C8: offline cold start)', () => {
 
     expect(session.user).toBeNull();
     expect(localStorage.getItem(CACHE_KEY)).toBeNull();
+  });
+});
+
+describe('session store: what is kept for offline use goes with the person', () => {
+  const del = vi.fn().mockResolvedValue(true);
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    localStorage.clear();
+    vi.clearAllMocks();
+    vi.stubGlobal('caches', { delete: del });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function keep() {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(user));
+    localStorage.setItem('desk_cached_flags', JSON.stringify({ userId: 'u1', flags: {} }));
+  }
+  function expectGone() {
+    expect(localStorage.getItem(CACHE_KEY)).toBeNull();
+    expect(localStorage.getItem('desk_cached_flags')).toBeNull();
+    expect(del).toHaveBeenCalledWith('widgets-last');
+  }
+
+  it('on sign-out', async () => {
+    keep();
+    await useSessionStore().logout();
+    expectGone();
+  });
+
+  it('on a 401', async () => {
+    keep();
+    const { apiFetch } = await import('../api/client.js');
+    vi.mocked(apiFetch).mockRejectedValue(new ApiError('unauthenticated', 'x', 401));
+    await useSessionStore().load();
+    expectGone();
+  });
+
+  it('on clear(), used after the account is deleted', () => {
+    keep();
+    const session = useSessionStore();
+    session.user = user;
+    session.clear();
+    expect(session.user).toBeNull();
+    expectGone();
   });
 });

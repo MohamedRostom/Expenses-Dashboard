@@ -51,11 +51,15 @@ const onVisibility = () => (hidden.value = document.visibilityState === 'hidden'
 const dark = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 const scheme = ref(0);
 const onScheme = () => scheme.value++;
+// A /flags call that failed offline is asked again (a no-op once loaded).
+const onOnline = () => void flags.load();
 onMounted(() => {
+  window.addEventListener('online', onOnline);
   document.addEventListener('visibilitychange', onVisibility);
   dark?.addEventListener?.('change', onScheme);
 });
 onBeforeUnmount(() => {
+  window.removeEventListener('online', onOnline);
   document.removeEventListener('visibilitychange', onVisibility);
   dark?.removeEventListener?.('change', onScheme);
 });

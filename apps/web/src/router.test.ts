@@ -225,4 +225,11 @@ describe('router auth guard', () => {
     await nav;
     expect(fetchSpy.mock.calls.map((c) => c[0])).toEqual(['/flags']);
   });
+
+  // After the tests above, the guard has already loaded the flags once.
+  it('asks for the flags again on a later navigation, so a failed load is retried', async () => {
+    const flags = signIn();
+    await router.push('/year');
+    expect(flags.load).toHaveBeenCalledOnce();
+  });
 });

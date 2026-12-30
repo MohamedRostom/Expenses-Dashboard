@@ -20,6 +20,7 @@ import {
   postWidgetsRefresh,
   putWidgetsOrder,
 } from '../api/widgets.js';
+import { keepWidgets } from '../pwa/widgetsLast.js';
 import { ApiError, apiFetch } from '../api/client.js';
 import { toPanelErrorKind, type PanelErrorKind } from '../utils/errors.js';
 
@@ -37,13 +38,32 @@ interface Poll {
 const polls = new WeakMap<object, Poll>();
 /** What makes an answer out of date. `visit`: open() changed page, so earlier writes and rollbacks
  * no longer apply. `load`: only the newest load() may finish. `writes`: a write saved, so a load
- * started before it holds the old list and is asked again. */
-const marks = new WeakMap<object, { visit: number; load: number; writes: number }>();
+ * started before it holds the old list and is asked again. `changed`: pages whose cached list a
+ * write has outdated, so their next read goes past the offline cache. `listed`: this page's list
+ * has arrived. */
+interface Marks {
+  visit: number;
+  load: number;
+  writes: number;
+  changed: Set<WidgetPageT>;
+  listed: boolean;
+}
+const marks = new WeakMap<object, Marks>();
 function marksOf(store: object) {
   const key = toRaw(store);
   let m = marks.get(key);
-  if (!m) marks.set(key, (m = { visit: 0, load: 0, writes: 0 }));
+  if (!m) marks.set(key, (m = { visit: 0, load: 0, writes: 0, changed: new Set(), listed: false }));
   return m;
+}
+/** A write saved. The pages share their widgets, so both lists are out of date. */
+function wrote(m: Marks) {
+  m.writes++;
+  m.changed.add('month').add('today');
+}
+/** After a failed delete or unstar: put that widget back where it was, and touch nothing else. */
+function putBack(list: WidgetT[], widget: WidgetT | undefined, index: number): WidgetT[] {
+  if (!widget || list.some((w) => w.id === widget.id)) return list;
+  return [...list.slice(0, index), widget, ...list.slice(index)];
 }
 /** Requests started early by warm() (the month view), handed to the strip once by takeWarm().
  * open() drops them on a page change, so they are always the current page's. */
@@ -78,6 +98,7 @@ export const useWidgetsStore = defineStore('widgets', {
       const m = marksOf(this);
       m.visit++;
       m.load++;
+      m.listed = false;
       this.page = page;
       this.widgets = [];
       this.hidden = [];
@@ -88,6 +109,7 @@ export const useWidgetsStore = defineStore('widgets', {
     },
 
     apply(res: WidgetsResponseT) {
+      marksOf(this).listed = true;
       this.widgets = res.widgets;
       this.hidden = res.hidden ?? [];
       this.limit = res.limit;
@@ -100,17 +122,33 @@ export const useWidgetsStore = defineStore('widgets', {
       const m = marksOf(this);
       const seq = ++m.load;
       const writes = m.writes;
+      let past = fresh || m.changed.has(page);
+      let offline = false;
       const current = () => seq === m.load && writes === m.writes;
       /** Still the newest load, but a write landed: ask again, or the strip gets no answer. */
       const outdated = () => seq === m.load && writes !== m.writes;
       this.loading = true;
       this.error = null;
       try {
-        const res = await (fresh ? getWidgets(page, { fresh }) : getWidgets(page));
+        let res: WidgetsResponseT;
+        try {
+          res = await (past ? getWidgets(page, { fresh: true }) : getWidgets(page));
+        } catch (err) {
+          // Offline with nothing on screen: the cached list is better than none. A list already
+          // shown stays, as the cached one may still hold a widget removed since.
+          if (!past || m.listed || !(err instanceof TypeError)) throw err;
+          past = false;
+          offline = true;
+          res = await getWidgets(page);
+        }
         if (outdated()) return await this.load(true);
         if (!current()) return;
         this.apply(res);
-        this.networkFailed = false;
+        this.networkFailed = offline;
+        if (past) {
+          m.changed.delete(page);
+          void keepWidgets(page, res);
+        }
       } catch (err) {
         if (outdated()) return await this.load(true);
         if (current()) {
@@ -161,8 +199,8 @@ export const useWidgetsStore = defineStore('widgets', {
       const visit = m.visit;
       const starred = this.$state.page === 'month';
       const { widget } = await createWidget({ ...body, starred });
+      wrote(m);
       if (m.visit === visit) {
-        m.writes++;
         // A load may have answered during the save and brought the widget already.
         this.widgets = [...this.widgets.filter((w) => w.id !== widget.id), widget];
       }
@@ -182,14 +220,22 @@ export const useWidgetsStore = defineStore('widgets', {
       const visit = m.visit;
       const previous = this.widgets;
       const byId = new Map(previous.map((w) => [w.id, w]));
-      this.widgets = ids.flatMap((id) => byId.get(id) ?? []);
+      // One added since `ids` was read (during a drag) stays, at the end.
+      this.widgets = [
+        ...ids.flatMap((id) => byId.get(id) ?? []),
+        ...previous.filter((w) => !ids.includes(w.id)),
+      ];
       try {
         const res = await putWidgetsOrder(ids, page);
-        if (m.visit !== visit) return;
-        m.writes++;
-        this.apply(res);
+        wrote(m);
+        if (m.visit === visit) this.apply(res);
       } catch (err) {
-        if (m.visit === visit) this.widgets = previous;
+        if (m.visit === visit) {
+          // The old order, over the list as it is now.
+          const rank = new Map(previous.map((w, i) => [w.id, i]));
+          const at = (w: WidgetT) => rank.get(w.id) ?? previous.length;
+          this.widgets = [...this.widgets].sort((a, b) => at(a) - at(b));
+        }
         throw err;
       }
     },
@@ -198,8 +244,8 @@ export const useWidgetsStore = defineStore('widgets', {
       const m = marksOf(this);
       const visit = m.visit;
       const { widget } = await patchWidget(id, body);
+      wrote(m);
       if (m.visit === visit) {
-        m.writes++;
         this.widgets = this.widgets.map((w) => (w.id === id ? widget : w));
       }
       return widget;
@@ -228,18 +274,17 @@ export const useWidgetsStore = defineStore('widgets', {
     async unstar(id: string): Promise<() => Promise<void>> {
       const m = marksOf(this);
       const visit = m.visit;
-      const previous = this.widgets;
-      const index = previous.findIndex((w) => w.id === id);
-      const gone = previous[index];
-      this.widgets = previous.filter((w) => w.id !== id);
+      const index = this.widgets.findIndex((w) => w.id === id);
+      const gone = this.widgets[index];
+      this.widgets = this.widgets.filter((w) => w.id !== id);
       try {
         await patchWidget(id, { starred: false });
       } catch (err) {
-        if (m.visit === visit) this.widgets = previous;
+        if (m.visit === visit) this.widgets = putBack(this.widgets, gone, index);
         throw err;
       }
+      wrote(m);
       if (gone && m.visit === visit) {
-        m.writes++;
         // A load may have answered during the save and put the widget back.
         this.widgets = this.widgets.filter((w) => w.id !== id);
         const place = gone.place?.name;
@@ -248,7 +293,7 @@ export const useWidgetsStore = defineStore('widgets', {
 
       return async () => {
         await patchWidget(id, { starred: true });
-        m.writes++;
+        wrote(m);
         if (this.$state.page === 'today') this.setStarred(id, true);
         try {
           // Re-read: ids saved before the removal may be stale, and the API wants the exact set.
@@ -257,6 +302,7 @@ export const useWidgetsStore = defineStore('widgets', {
           ids.splice(Math.max(0, Math.min(index, ids.length)), 0, id);
           if (this.$state.page !== 'month') {
             await putWidgetsOrder(ids, 'month');
+            wrote(m);
             return;
           }
           this.apply(res);
@@ -273,7 +319,7 @@ export const useWidgetsStore = defineStore('widgets', {
     async showHidden(id: string) {
       const m = marksOf(this);
       await patchWidget(id, { starred: true });
-      m.writes++;
+      wrote(m);
       if (this.$state.page !== 'month') return this.setStarred(id, true);
       this.hidden = this.hidden.filter((h) => h.id !== id);
       // Starred already, so a failed reload is not a failed action; `error` shows it.
@@ -286,6 +332,8 @@ export const useWidgetsStore = defineStore('widgets', {
       this.temperatureUnit = unit;
       try {
         await apiFetch('/me', { method: 'PATCH', body: JSON.stringify({ temperatureUnit: unit }) });
+        // The lists carry the unit, so a cached one would bring the old unit back.
+        wrote(marksOf(this));
       } catch (err) {
         this.temperatureUnit = previous;
         throw err;
@@ -296,16 +344,17 @@ export const useWidgetsStore = defineStore('widgets', {
     async remove(id: string) {
       const m = marksOf(this);
       const visit = m.visit;
-      const previous = this.widgets;
-      this.widgets = previous.filter((w) => w.id !== id);
+      const index = this.widgets.findIndex((w) => w.id === id);
+      const gone = this.widgets[index];
+      this.widgets = this.widgets.filter((w) => w.id !== id);
       try {
         await deleteWidget(id);
       } catch (err) {
-        if (m.visit === visit) this.widgets = previous;
+        if (m.visit === visit) this.widgets = putBack(this.widgets, gone, index);
         throw err;
       }
+      wrote(m);
       if (m.visit === visit) {
-        m.writes++;
         // A load may have answered during the delete and put the widget back.
         this.widgets = this.widgets.filter((w) => w.id !== id);
       }

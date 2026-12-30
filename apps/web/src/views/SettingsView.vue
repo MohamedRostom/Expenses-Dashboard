@@ -416,7 +416,7 @@ async function confirmDelete() {
       method: 'DELETE',
       body: JSON.stringify({ password: deletePassword.value || undefined }),
     });
-    session.user = null;
+    session.clear();
     deleteOpen.value = false;
     await router.push('/login');
   } catch (err) {

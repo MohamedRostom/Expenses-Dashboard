@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import type { AccentId, NewsTopicId } from '@desk/contracts';
 import { apiFetch, ApiError } from '../api/client.js';
+import { dropWidgets } from '../pwa/widgetsLast.js';
 
 // Local/minimal shape — packages/contracts/src/me.ts will supersede this in a later task.
 export interface User {
@@ -32,6 +33,7 @@ export interface User {
 }
 
 const CACHE_KEY = 'desk_cached_user';
+const FLAGS_KEY = 'desk_cached_flags';
 
 /** C8: last-known /me response, so a cold start with no network can still render the app shell
  * instead of the router guard's rethrow leaving <RouterView> blank. Never treated as
@@ -45,12 +47,39 @@ function readCachedUser(): User | null {
   }
 }
 
+/** null forgets the person: their record, their flags and their widget figures. */
 function writeCachedUser(user: User | null): void {
+  if (!user) void dropWidgets();
   try {
     if (user) localStorage.setItem(CACHE_KEY, JSON.stringify(user));
-    else localStorage.removeItem(CACHE_KEY);
+    else {
+      localStorage.removeItem(CACHE_KEY);
+      localStorage.removeItem(FLAGS_KEY);
+    }
   } catch {
     // ignore — private browsing / storage blocked
+  }
+}
+
+/** The signed-in flags, kept beside the cached user so a flagged screen still opens offline. */
+export function writeCachedFlags(userId: string, flags: Record<string, boolean>): void {
+  try {
+    localStorage.setItem(FLAGS_KEY, JSON.stringify({ userId, flags }));
+  } catch {
+    // ignore — private browsing / storage blocked
+  }
+}
+
+/** The kept flags, only if they are this person's (or, before /me answers, the cached user's). */
+export function readCachedFlags(userId = readCachedUser()?.id): Record<string, boolean> | null {
+  try {
+    const raw = localStorage.getItem(FLAGS_KEY);
+    const kept = raw
+      ? (JSON.parse(raw) as { userId: string; flags: Record<string, boolean> })
+      : null;
+    return kept && kept.userId === userId ? kept.flags : null;
+  } catch {
+    return null;
   }
 }
 
@@ -71,8 +100,7 @@ export const useSessionStore = defineStore('session', {
         writeCachedUser(this.user);
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
-          this.user = null;
-          writeCachedUser(null);
+          this.clear();
           return;
         }
         // Network error (offline cold start): fall back to the last-known user rather than
@@ -92,9 +120,13 @@ export const useSessionStore = defineStore('session', {
       } catch {
         // offline or server error: still drop the local session
       } finally {
-        this.user = null;
-        writeCachedUser(null);
+        this.clear();
       }
+    },
+    /** Forget the person on this device: sign-out, a 401, a deleted account. */
+    clear() {
+      this.user = null;
+      writeCachedUser(null);
     },
   },
 });

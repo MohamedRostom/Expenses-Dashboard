@@ -183,11 +183,13 @@ router.beforeEach(async (to) => {
     return { name: 'login', query: { redirect: to.fullPath } };
   }
 
-  // Load flags once after auth, required for panelsTodayRequired routes
+  // The first load is awaited, for the flag-gated routes. Later calls only retry a failed one
+  // (load() does nothing once loaded), so no navigation waits for them.
   if (!flagsLoaded) {
     flagsLoaded = true;
-    const flags = useFlagsStore();
-    await flags.load();
+    await useFlagsStore().load();
+  } else {
+    void useFlagsStore().load();
   }
 
   // Check if route requires panels.today flag

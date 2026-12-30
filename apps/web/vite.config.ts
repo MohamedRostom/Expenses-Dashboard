@@ -1,7 +1,7 @@
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { WIDGETS_CACHE_URL } from './src/pwa/widgetsCache.js';
+import { WIDGETS_CACHE_NAME, WIDGETS_CACHE_URL } from './src/pwa/widgetsCache.js';
 
 // Every API prefix the app calls (client.ts uses relative paths); anything else is a client
 // route. Shared between server.proxy (vite dev — the compose `web` service Playwright tests run
@@ -87,7 +87,7 @@ export default defineConfig(({ command }) => ({
                   method: 'GET' as const,
                   handler: 'NetworkFirst' as const,
                   options: {
-                    cacheName: 'widgets-last',
+                    cacheName: WIDGETS_CACHE_NAME,
                     networkTimeoutSeconds: 3,
                     expiration: { maxEntries: 2 },
                     cacheableResponse: { statuses: [200] },

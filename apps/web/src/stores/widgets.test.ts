@@ -20,6 +20,8 @@ vi.mock('../api/widgets.js', async () => {
   };
 });
 
+vi.mock('../pwa/widgetsLast.js', () => ({ keepWidgets: vi.fn(), dropWidgets: vi.fn() }));
+
 vi.mock('../api/client.js', async () => {
   const actual = await vi.importActual<typeof ClientModule>('../api/client.js');
   return { ...actual, apiFetch: vi.fn() };
@@ -1045,5 +1047,170 @@ describe('Widgets store: refreshNow reads past the offline cache only if the ser
       fresh ? ['month', { fresh: true }] : ['month'],
     ]);
     expect(store.widgets).toHaveLength(1);
+  });
+});
+
+describe('Widgets store: the offline cache after a write', () => {
+  const two = () => [widget({ id: 'a' }), widget({ id: 'b' })];
+  const down = new TypeError('Failed to fetch');
+  const ids = (list: { id: string }[]) => list.map((w) => w.id);
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+  });
+
+  async function loaded() {
+    const { api, store } = await setup();
+    const cache = await import('../pwa/widgetsLast.js');
+    vi.mocked(api.getWidgets).mockResolvedValue(response(two()));
+    vi.mocked(api.createWidget).mockResolvedValue({ widget: widget({ id: 'c' }) });
+    vi.mocked(api.patchWidget).mockResolvedValue({ widget: widget({ id: 'a' }) });
+    vi.mocked(api.putWidgetsOrder).mockResolvedValue(response(two()));
+    vi.mocked(api.deleteWidget).mockResolvedValue(undefined);
+    await store.load();
+    vi.mocked(api.getWidgets).mockClear();
+    return { api, store, cache };
+  }
+  type Loaded = Awaited<ReturnType<typeof loaded>>;
+
+  const writes: [string, (s: Loaded['store']) => Promise<unknown>][] = [
+    ['add', (s) => s.add({ kind: 'spend_pace' })],
+    ['patch', (s) => s.patch('a', { settings: {} })],
+    ['star', (s) => s.star('a', true)],
+    ['unstar', (s) => s.unstar('a')],
+    ['showHidden', (s) => s.showHidden('a')],
+    ['reorder', (s) => s.reorder(['b', 'a'])],
+    ['remove', (s) => s.remove('a')],
+  ];
+
+  it.each(writes)('%s: each page is read past the cache once', async (_, write) => {
+    const { api, store } = await loaded();
+    await write(store);
+    for (const page of ['month', 'today'] as const) {
+      store.open(page);
+      vi.mocked(api.getWidgets).mockClear();
+      await store.load(); // showHidden has already read Month
+      await store.load();
+      const calls = vi.mocked(api.getWidgets).mock.calls;
+      expect(calls.at(-1)).toEqual([page]);
+      if (!(page === 'month' && _ === 'showHidden'))
+        expect(calls[0]).toEqual([page, { fresh: true }]);
+    }
+  });
+
+  it('undo marks both pages again', async () => {
+    const { api, store } = await loaded();
+    const undo = await store.unstar('a');
+    await store.load();
+    await undo();
+    vi.mocked(api.getWidgets).mockClear();
+    store.open('today');
+    await store.load();
+    expect(api.getWidgets).toHaveBeenCalledWith('today', { fresh: true });
+  });
+
+  it('a save that lands after the page changed still marks', async () => {
+    const { api, store } = await loaded();
+    let done!: () => void;
+    vi.mocked(api.deleteWidget).mockReturnValue(new Promise<void>((r) => (done = r)));
+    const removing = store.remove('a');
+    store.open('today');
+    done();
+    await removing;
+    await store.load();
+    expect(api.getWidgets).toHaveBeenCalledWith('today', { fresh: true });
+  });
+
+  it('a fresh answer is put in the offline cache, a plain one is left to the service worker', async () => {
+    const { store, cache } = await loaded();
+    expect(cache.keepWidgets).not.toHaveBeenCalled();
+    await store.load(true);
+    expect(cache.keepWidgets).toHaveBeenCalledWith('month', response(two()));
+  });
+
+  it('offline with no list yet, the cached one is read, and the page stays marked', async () => {
+    const { api, store, cache } = await loaded();
+    await store.remove('a');
+    store.open('today');
+    vi.mocked(api.getWidgets).mockRejectedValueOnce(down);
+    await store.load();
+    expect(vi.mocked(api.getWidgets).mock.calls).toEqual([['today', { fresh: true }], ['today']]);
+    expect(ids(store.widgets)).toEqual(['a', 'b']);
+    expect(store.isOffline()).toBe(true);
+    expect(cache.keepWidgets).not.toHaveBeenCalled();
+
+    vi.mocked(api.getWidgets).mockClear();
+    await store.load();
+    expect(api.getWidgets).toHaveBeenCalledWith('today', { fresh: true });
+  });
+
+  it('offline with a list on screen, it is kept: a cached one could bring a widget back', async () => {
+    const { api, store } = await loaded();
+    await store.remove('a');
+    vi.mocked(api.getWidgets).mockRejectedValue(down);
+    await expect(store.load()).rejects.toThrow();
+    expect(api.getWidgets).toHaveBeenCalledOnce();
+    expect(ids(store.widgets)).toEqual(['b']);
+    expect(store.isOffline()).toBe(true);
+  });
+});
+
+describe('Widgets store: a failed write undoes only itself', () => {
+  const three = () => [widget({ id: 'a' }), widget({ id: 'b' }), widget({ id: 'c' })];
+  const ids = (list: { id: string }[]) => list.map((w) => w.id);
+  const error = new ApiError('internal', 'x', 500);
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+  });
+
+  function held<T>() {
+    let reject!: (e: unknown) => void;
+    const promise = new Promise<T>((_, r) => (reject = r));
+    return { promise, fail: () => reject(error) };
+  }
+
+  it('remove: another widget removed meanwhile stays gone, one added stays', async () => {
+    const { api, store } = await setup();
+    store.widgets = three();
+    const first = held<void>();
+    vi.mocked(api.deleteWidget).mockReturnValueOnce(first.promise).mockResolvedValue(undefined);
+    vi.mocked(api.createWidget).mockResolvedValue({ widget: widget({ id: 'd' }) });
+    const removing = store.remove('a');
+    await store.remove('c');
+    await store.add({ kind: 'spend_pace' });
+    first.fail();
+    await expect(removing).rejects.toThrow();
+    expect(ids(store.widgets)).toEqual(['a', 'b', 'd']);
+  });
+
+  it('unstar: another widget removed meanwhile stays gone', async () => {
+    const { api, store } = await setup();
+    store.widgets = three();
+    const first = held<never>();
+    vi.mocked(api.patchWidget).mockReturnValue(first.promise);
+    vi.mocked(api.deleteWidget).mockResolvedValue(undefined);
+    const unstarring = store.unstar('b');
+    await store.remove('a');
+    first.fail();
+    await expect(unstarring).rejects.toThrow();
+    expect(ids(store.widgets)).toEqual(['c', 'b']); // at its old index
+  });
+
+  it('reorder: the old order comes back, keeping a widget added meanwhile', async () => {
+    const { api, store } = await setup();
+    store.widgets = three();
+    const save = held<never>();
+    vi.mocked(api.putWidgetsOrder).mockReturnValue(save.promise);
+    vi.mocked(api.createWidget).mockResolvedValue({ widget: widget({ id: 'd' }) });
+    vi.mocked(api.deleteWidget).mockResolvedValue(undefined);
+    const ordering = store.reorder(['c', 'b', 'a']);
+    await store.add({ kind: 'spend_pace' });
+    await store.remove('b');
+    save.fail();
+    await expect(ordering).rejects.toThrow();
+    expect(ids(store.widgets)).toEqual(['a', 'c', 'd']);
   });
 });
