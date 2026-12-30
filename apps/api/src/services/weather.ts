@@ -11,6 +11,8 @@ import {
 
 const STALE_MS = 3_600_000;
 const ACTIVE_MS = 24 * 3_600_000;
+// Under Workers' limit of six open connections per request.
+const USER_BATCH = 5;
 
 type WeatherDeps = {
   db: Db;
@@ -35,7 +37,9 @@ type Due = { lat: string; lon: string; active: string | null };
 /**
  * Fetches one forecast per distinct rounded (lat, lon). Job path: places of users active in the
  * last 24h whose reading is missing or older than 1h. Inline path (`userId`): that user's places
- * with no reading yet (plus stale ones with `includeStale`). Source failures never throw; only rounded coordinates reach the source, and the
+ * with no reading yet (plus stale ones with `includeStale`), five at a time, stopping after
+ * `FAILING_AFTER` failures in a row. Source failures never throw; a refusal (SourcePaused) pauses
+ * the source and ends the run. Only rounded coordinates reach the source, and the
  * stored zone is always the one the source returns for them (`auto`), never a client-sent one.
  */
 export async function refreshReadings(
@@ -67,48 +71,67 @@ export async function refreshReadings(
     WHERE ${scope}
     GROUP BY p.lat, p.lon`)) as unknown as Due[];
 
-  for (const d of due) {
-    let f;
-    try {
-      f = await source.forecast(Number(d.lat), Number(d.lon), 'auto');
-    } catch (e) {
-      await recordSourceCall(
-        db,
-        'open_meteo.forecast',
-        false,
-        now,
-        logger,
-        e instanceof SourcePaused ? 'limit_reached' : undefined,
-      );
-      if (e instanceof SourcePaused) {
-        const until = new Date(now.getTime() + e.retryAfterMs);
-        await pauseWeatherUntil(db, until);
-        await db.insert(auditLog).values({
-          actor: 'system',
-          action: 'weather.quota_pause',
-          subject: 'open_meteo',
-          details: { until: until.toISOString() },
-        });
-        return; // the quota is shared; every further call would be refused too
+  // The job goes one at a time and past failures. A waiting user gets a few at once and gives up
+  // on a source that keeps failing; places not tried stay due for the job.
+  const size = opts.userId ? USER_BATCH : 1;
+  let failedInARow = 0;
+  let giveUp = false;
+  for (let i = 0; i < due.length && !giveUp; i += size) {
+    const batch = due.slice(i, i + size);
+    const answers = await Promise.allSettled(
+      batch.map((d) => source.forecast(Number(d.lat), Number(d.lon), 'auto')),
+    );
+    let pauseMs: number | undefined;
+    // Recorded one after another, so the failure streak follows the order of the batch.
+    for (const [n, answer] of answers.entries()) {
+      const d = batch[n]!;
+      if (answer.status === 'rejected') {
+        const paused = answer.reason instanceof SourcePaused ? answer.reason : null;
+        await recordSourceCall(
+          db,
+          'open_meteo.forecast',
+          false,
+          now,
+          logger,
+          paused ? 'limit_reached' : undefined,
+        );
+        if (++failedInARow >= FAILING_AFTER && opts.userId) giveUp = true;
+        if (paused) {
+          pauseMs = Math.max(pauseMs ?? 0, paused.retryAfterMs);
+          continue;
+        }
+        // keep the old current/daily; B2 reads `error` as cause source_unreachable
+        // time_zone is NOT NULL: 'UTC' is a placeholder only a failed first call can leave; the next
+        // success overwrites it, and no figure reads the zone without a stored forecast.
+        await db.execute(sql`
+          INSERT INTO weather_readings (lat, lon, time_zone, last_active_at, error)
+          VALUES (${d.lat}, ${d.lon}, 'UTC', coalesce(${d.active}::timestamptz, ${iso}::timestamptz), 'source_unreachable')
+          ON CONFLICT (lat, lon) DO UPDATE SET error = 'source_unreachable'`);
+        continue;
       }
-      // keep the old current/daily; B2 reads `error` as cause source_unreachable
-      // time_zone is NOT NULL: 'UTC' is a placeholder only a failed first call can leave; the next
-      // success overwrites it, and no figure reads the zone without a stored forecast.
+      failedInARow = 0;
+      const f = answer.value;
+      // A failure below (DB, mapping) is not the source's fault: it propagates unrecorded.
+      await recordSourceCall(db, 'open_meteo.forecast', true, now, logger);
       await db.execute(sql`
-        INSERT INTO weather_readings (lat, lon, time_zone, last_active_at, error)
-        VALUES (${d.lat}, ${d.lon}, 'UTC', coalesce(${d.active}::timestamptz, ${iso}::timestamptz), 'source_unreachable')
-        ON CONFLICT (lat, lon) DO UPDATE SET error = 'source_unreachable'`);
-      continue;
+        INSERT INTO weather_readings (lat, lon, time_zone, current, daily, fetched_at, last_active_at, error)
+        VALUES (${d.lat}, ${d.lon}, ${f.timeZone}, ${JSON.stringify(f.current)}::jsonb,
+                ${JSON.stringify(f.daily)}::jsonb, ${iso}::timestamptz,
+                coalesce(${d.active}::timestamptz, ${iso}::timestamptz), NULL)
+        ON CONFLICT (lat, lon) DO UPDATE SET
+          time_zone = EXCLUDED.time_zone, current = EXCLUDED.current, daily = EXCLUDED.daily,
+          fetched_at = EXCLUDED.fetched_at, last_active_at = EXCLUDED.last_active_at, error = NULL`);
     }
-    // A failure below (DB, mapping) is not the source's fault: it propagates unrecorded.
-    await recordSourceCall(db, 'open_meteo.forecast', true, now, logger);
-    await db.execute(sql`
-      INSERT INTO weather_readings (lat, lon, time_zone, current, daily, fetched_at, last_active_at, error)
-      VALUES (${d.lat}, ${d.lon}, ${f.timeZone}, ${JSON.stringify(f.current)}::jsonb,
-              ${JSON.stringify(f.daily)}::jsonb, ${iso}::timestamptz,
-              coalesce(${d.active}::timestamptz, ${iso}::timestamptz), NULL)
-      ON CONFLICT (lat, lon) DO UPDATE SET
-        time_zone = EXCLUDED.time_zone, current = EXCLUDED.current, daily = EXCLUDED.daily,
-        fetched_at = EXCLUDED.fetched_at, last_active_at = EXCLUDED.last_active_at, error = NULL`);
+    if (pauseMs !== undefined) {
+      const until = new Date(now.getTime() + pauseMs);
+      await pauseWeatherUntil(db, until);
+      await db.insert(auditLog).values({
+        actor: 'system',
+        action: 'weather.quota_pause',
+        subject: 'open_meteo',
+        details: { until: until.toISOString() },
+      });
+      return; // the quota is shared; every further call would be refused too
+    }
   }
 }

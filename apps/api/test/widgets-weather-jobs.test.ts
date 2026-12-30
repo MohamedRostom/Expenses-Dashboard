@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { setGlobalFlag } from '@desk/db';
+import { SourcePaused } from '@desk/connectors/open-meteo';
 import { startHarness, type Harness } from './harness.js';
 import { widgetsWeatherRefreshJob, ensureWidgetJobs } from '../src/jobs/widgets-weather-refresh.js';
 import { widgetsPurgeJob } from '../src/jobs/widgets-purge.js';
@@ -204,6 +205,71 @@ describe('widgets weather jobs', () => {
       expect(await rows(sql`SELECT 1 FROM weather_readings WHERE error IS NOT NULL`)).toHaveLength(
         0,
       );
+    });
+
+    describe('the per-user path (POST /widgets/refresh)', () => {
+      type Forecast = Awaited<ReturnType<typeof h.weatherFake.forecast>>;
+      /** A source that answers call n with `answer(n)` (an Error is thrown), a little later. */
+      async function twelve(email: string, answer: (n: number) => Error | null) {
+        const u = await user(email, 1);
+        for (let i = 10; i < 22; i++) await place(u.userId, `${i}.00`, '1.00');
+        const seen = { calls: 0, inFlight: 0, most: 0 };
+        const source = {
+          search: h.weatherFake.search.bind(h.weatherFake),
+          forecast: async (lat: number, lon: number, zone: string): Promise<Forecast> => {
+            const n = seen.calls++;
+            seen.most = Math.max(seen.most, ++seen.inFlight);
+            await new Promise((r) => setTimeout(r, 20));
+            seen.inFlight--;
+            const error = answer(n);
+            if (error) throw error;
+            return h.weatherFake.forecast(lat, lon, zone);
+          },
+        };
+        await refreshReadings(
+          { db: h.db, source, clock: h.clock, logger: capture },
+          { userId: u.userId, includeStale: true },
+        );
+        return seen;
+      }
+      const stored = async () =>
+        (await rows(sql`SELECT 1 FROM weather_readings WHERE fetched_at IS NOT NULL`)).length;
+
+      it('stops early when the source keeps failing and leaves the rest due', async () => {
+        const seen = await twelve('wj-u-fail@test', () => new Error('down'));
+        expect(seen.calls).toBe(5);
+        expect(await usage('open_meteo.forecast')).toBe(5);
+        expect(await rows(sql`SELECT 1 FROM weather_readings`)).toHaveLength(5);
+      });
+
+      it('fetches five at a time and stores every reading', async () => {
+        const seen = await twelve('wj-u-ok@test', () => null);
+        expect(seen.most).toBe(5);
+        expect(await stored()).toBe(12);
+        expect(await usage('open_meteo.forecast')).toBe(12);
+      });
+
+      it('a pause inside a batch keeps its successes and writes one audit row', async () => {
+        const seen = await twelve('wj-u-429@test', (n) =>
+          n === 1 || n === 2 ? new SourcePaused(n * 60_000) : null,
+        );
+        expect(seen.calls).toBe(5);
+        expect(await usage('open_meteo.forecast')).toBe(5);
+        expect(await stored()).toBe(3);
+        const until = await weatherPausedUntil(h.db, t0);
+        expect(until!.getTime() - t0.getTime()).toBe(120_000);
+        expect(
+          await rows(sql`SELECT 1 FROM audit_log WHERE action = 'weather.quota_pause'`),
+        ).toHaveLength(1);
+      });
+    });
+
+    it('the job keeps going past failures', async () => {
+      const a = await user('wj-job-fail@test', 1);
+      for (let i = 10; i < 17; i++) await place(a.userId, `${i}.00`, '1.00');
+      h.weatherFake.failAll(true);
+      await run();
+      expect(h.weatherFake.calls.forecast).toBe(7);
     });
 
     it('re-enqueues itself one minute later', async () => {
