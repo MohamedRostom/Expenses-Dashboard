@@ -318,7 +318,7 @@ export function createWidgetsService(
             throw new ApiError('validation_failed', 'duplicateOf has a different kind', 422);
           }
           settings ??= src.w.settings as Record<string, unknown>;
-          placeId = src.w.placeId;
+          if (settingsDescriptor(body.kind).requiresPlace) placeId = src.w.placeId;
           previous = codesOf(src.w.settings);
         }
         if (body.kind !== 'weather' && rows.some((r) => r.w.kind === body.kind)) {
@@ -330,9 +330,12 @@ export function createWidgetsService(
         // Left out, the widget is starred while Month has room: an old cached app sends nothing.
         const starred = body.starred ?? monthOrder(rows).length < MONTH_WIDGET_LIMIT;
         const monthPosition = starred ? nextStar(rows) : null;
-        if (body.place) placeId = await ensurePlace(tx, user.id, body.place);
-        else if (body.placeId) placeId = await ownedPlaceId(tx, user.id, body.placeId);
-        if (body.kind !== 'weather' && settingsDescriptor(body.kind).requiresPlace && !placeId) {
+        // A place sent for a kind that needs none is ignored: coordinates are never kept for it.
+        const { requiresPlace } = settingsDescriptor(body.kind);
+        if (requiresPlace && body.place) placeId = await ensurePlace(tx, user.id, body.place);
+        else if (requiresPlace && body.placeId)
+          placeId = await ownedPlaceId(tx, user.id, body.placeId);
+        if (body.kind !== 'weather' && requiresPlace && !placeId) {
           // contracts/api.md: a sunrise or rain_uv widget with no place takes the first weather
           // widget's.
           placeId = rows.find((r) => r.w.kind === 'weather' && r.w.placeId)?.w.placeId ?? null;
@@ -389,8 +392,10 @@ export function createWidgetsService(
         }
         const kind = w.kind as WidgetKindT;
         let placeId = w.placeId;
-        if (body.place) placeId = await ensurePlace(tx, user.id, body.place);
-        else if (body.placeId) placeId = await ownedPlaceId(tx, user.id, body.placeId);
+        const { requiresPlace } = settingsDescriptor(kind);
+        if (requiresPlace && body.place) placeId = await ensurePlace(tx, user.id, body.place);
+        else if (requiresPlace && body.placeId)
+          placeId = await ownedPlaceId(tx, user.id, body.placeId);
 
         const settings = check(
           user,

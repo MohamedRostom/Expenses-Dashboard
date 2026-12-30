@@ -207,6 +207,27 @@ describe('new widget kinds', () => {
     });
   });
 
+  it('stores no place for a kind that needs none, whatever is sent', async () => {
+    const u = await user();
+    const countPlaces = async () => {
+      const rows = (await h.db.execute(
+        sql`SELECT id FROM places WHERE user_id = ${u.userId}`,
+      )) as unknown as unknown[];
+      return rows.length;
+    };
+    const settings = { cities: CITIES };
+    const w = await create(u, { kind: 'world_clock', settings, place: PLACE });
+    expect(w.place).toBeUndefined();
+    expect(await countPlaces()).toBe(0);
+
+    for (const body of [{ place: PLACE }, { placeId: crypto.randomUUID() }]) {
+      const res = await u.patch(`/widgets/${w.id}`, { settings, ...body });
+      expect(res.status).toBe(200);
+      expect((await j(res)).widget.place).toBeUndefined();
+    }
+    expect(await countPlaces()).toBe(0);
+  });
+
   describe.each([
     ['countdown', 'dates', DATES, { name: 'x', date: '2027-02-30' }, 'dates.0.date'],
     ['world_clock', 'cities', CITIES, { name: 'x', timeZone: 'Nowhere' }, 'cities.0.timeZone'],

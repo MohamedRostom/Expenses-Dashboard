@@ -92,7 +92,8 @@ export type WeatherPrivacyText = typeof WEATHER_PRIVACY_TEXT;
 export const GENERAL_PRIVACY_TEXT = {
   collect:
     'Your email address, a hash of your password, and your Google account ID if you sign in with ' +
-    'Google. The expenses, categories and budgets you enter, and any feedback you send. The IP ' +
+    'Google. The expenses, categories and budgets you enter, and any feedback you send. The ' +
+    'widgets you add and what you put in them: places, and the names, dates and cities you type. The IP ' +
     'address, browser and time of each sign-in, to keep your account secure. Data from services ' +
     'you choose to connect, described below.' +
     ' Desk sets cookies only to sign you in and keep you signed in, to protect your requests, and to remember for up to seven days that you signed up in this browser.',

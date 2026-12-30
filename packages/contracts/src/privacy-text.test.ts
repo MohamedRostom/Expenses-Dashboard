@@ -42,4 +42,11 @@ describe('GENERAL_PRIVACY_TEXT', () => {
     expect(news).toContain('news');
     expect(news).toContain('without sending your account details');
   });
+
+  it('says the contents of widgets are kept, including what is typed into them', () => {
+    expect(GENERAL_PRIVACY_TEXT.collect).toContain('widgets');
+    for (const word of ['places', 'names', 'dates', 'cities']) {
+      expect(GENERAL_PRIVACY_TEXT.collect).toContain(word);
+    }
+  });
 });
