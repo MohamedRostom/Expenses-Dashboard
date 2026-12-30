@@ -517,4 +517,23 @@ describe('WidgetFrame star: show on Month', () => {
     expect(rule).toContain('min-block-size: var(--target-min)');
     expect(rule).toContain('min-inline-size: var(--target-min)');
   });
+
+  const toggleText = (el: Element) =>
+    el.querySelector('[data-testid="widget-toggle"]')!.textContent!.replace(/\s+/g, ' ').trim();
+
+  it('compact: the toggle says which place, next to the name', async () => {
+    const { el } = await mount({ compact: true, subtitle: 'Leeds', summary: '14°' });
+    const place = el.querySelector('[data-testid="widget-subtitle"]')!;
+    expect(place.textContent).toBe('Leeds');
+    // Name and place share one line of the toggle's column; the title text stays the name alone.
+    const name = el.querySelector('[data-testid="widget-title"]')!;
+    expect(place.parentElement).toBe(name.parentElement);
+    expect(place.parentElement?.tagName).toBe('SPAN');
+    expect(toggleText(el)).toMatch(/Leeds ?14°$/);
+  });
+
+  it('compact: a place the summary already names is not said twice', async () => {
+    const { el } = await mount({ compact: true, subtitle: 'Leeds', summary: 'Leeds 14°' });
+    expect(el.querySelector('[data-testid="widget-subtitle"]')).toBeNull();
+  });
 });

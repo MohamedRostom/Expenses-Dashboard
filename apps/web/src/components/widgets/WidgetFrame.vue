@@ -184,7 +184,15 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
           :aria-controls="bodyId"
           @click="expanded = !expanded"
         >
-          <span class="desk-widget-name" data-testid="widget-title">{{ frameTitle }}</span>
+          <span>
+            <span class="desk-widget-name" data-testid="widget-title">{{ frameTitle }}</span>
+            <span
+              v-if="subtitle && !summary?.includes(subtitle)"
+              class="desk-widget-subtitle"
+              data-testid="widget-subtitle"
+              >{{ subtitle }}</span
+            >
+          </span>
           <span v-if="summary" class="desk-widget-summary">{{ summary }}</span>
         </button>
         <template v-else>
@@ -318,6 +326,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
 .desk-widget-title {
   margin: 0;
   flex: 1;
+  overflow-wrap: anywhere;
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   font-weight: 600;
@@ -440,6 +449,12 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
 .desk-widget-menu[open] summary {
   background: color-mix(in srgb, var(--color-fg) 8%, transparent);
   color: var(--color-fg);
+}
+.desk-widget-star:focus-visible,
+.desk-widget-menu summary:focus-visible,
+.desk-widget-toggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 .desk-widget-menu summary::-webkit-details-marker {
   display: none;

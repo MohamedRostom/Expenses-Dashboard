@@ -163,13 +163,23 @@ const offered = computed(() =>
         </li>
       </ul>
     </template>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="error" class="desk-add-widget-error" role="alert">{{ error }}</p>
   </Dialog>
 </template>
 
 <style scoped>
 .desk-add-widget-hidden {
   margin-block-end: var(--space-6);
+}
+/* Stays in view wherever the sheet is scrolled: the button that failed may be at the top. */
+.desk-add-widget-error {
+  position: sticky;
+  inset-block-end: 0;
+  margin: 0;
+  padding-block: var(--space-2);
+  background: var(--color-surface-raised);
+  /* Covers the dialog's own bottom padding, or rows would show below the message. */
+  box-shadow: 0 var(--space-4) 0 var(--color-surface-raised);
 }
 .desk-add-widget-heading {
   margin: 0 0 var(--space-3);
@@ -200,6 +210,10 @@ const offered = computed(() =>
 }
 .desk-add-widget-text {
   flex: 1 1 12rem;
+}
+/* Narrow enough that the button stays on its own row's line at 360, not under the next one. */
+.desk-add-widget-hidden .desk-add-widget-text {
+  flex-basis: 8rem;
 }
 .desk-add-widget-name {
   margin: 0;
