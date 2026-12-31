@@ -46,7 +46,7 @@ describe('widgets at a glance, review fixes (source rules)', () => {
       '*/\n.desk-widget-frame:not(.desk-widget-frame--compact) .desk-widget-title',
     );
     expect(title).toContain('min-block-size: 1.75rem');
-    expect(title).toContain('padding-block-end: 0.375rem');
+    expect(title).toContain('padding-block-end: calc(var(--space-1) * 1.5)');
     expect(rule(s, '.desk-widget-subtitle')).not.toContain('margin');
   });
 });

@@ -356,7 +356,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   justify-content: flex-end;
   box-sizing: border-box;
   min-block-size: 1.75rem;
-  padding-block-end: 0.375rem;
+  padding-block-end: calc(var(--space-1) * 1.5);
 }
 .desk-widget-name:not(:last-child) {
   margin-inline-end: var(--space-2);
