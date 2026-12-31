@@ -129,13 +129,27 @@ export async function mockEveryWidget(
         },
       ],
       ['headlines', {}],
+      [
+        'prayer_times',
+        {
+          place: 'Leeds',
+          lat: 53.8,
+          lon: -1.55,
+          placeTimeZone: 'America/Argentina/Buenos_Aires',
+          showZone: true,
+          method: 'muslim_world_league',
+          asr: 'standard',
+          shortNights: 'twilight_angle',
+          offsets: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
+        },
+      ],
     ] as [string, object][]
   ).map(([kind, figures], position) => ({
     id: `all-${kind}`,
     kind,
     position,
     // Month holds eight.
-    starred: !['stocks', 'countdown', 'headlines'].includes(kind),
+    starred: !['stocks', 'countdown', 'headlines', 'prayer_times'].includes(kind),
     settings: kind === 'countdown' ? { dates } : kind === 'world_clock' ? { cities } : {},
     state: 'ready',
     asOf,

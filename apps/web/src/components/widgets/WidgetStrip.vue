@@ -1,7 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  h,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue';
 import { Button, useToast, PanelFrame } from '@desk/ui';
-import type { WidgetCreateT, WidgetPageT, WidgetTypeT } from '@desk/contracts';
+import type { WidgetCreateT, WidgetPageT, WidgetT, WidgetTypeT } from '@desk/contracts';
 import { ApiError } from '../../api/client.js';
 import { useWidgetsStore } from '../../stores/widgets.js';
 import { useFlagsStore } from '../../stores/flags.js';
@@ -21,11 +31,20 @@ import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
 import { AIR_ATTRIBUTION, WEATHER_ATTRIBUTION } from '@desk/contracts';
 import { useSessionStore } from '../../stores/session.js';
 import { clockIn, kindLabel, summary } from './widget-summary.js';
+import type { prayerSummary } from './prayer-times.js';
 import { heldByToast } from '../../utils/toast-focus.js';
 import ConfirmDialog from '../ConfirmDialog.vue';
 import WidgetFrame from './WidgetFrame.vue';
 import AddWidgetSheet from './AddWidgetSheet.vue';
 import WidgetSettingsSheet from './WidgetSettingsSheet.vue';
+
+// Its calculation library is fetched only by people who have the widget.
+const PrayerTimesWidget = defineAsyncComponent({
+  loader: () => import('./PrayerTimesWidget.vue'),
+  loadingComponent: () => h(PanelFrame, { kind: 'loading' }),
+  errorComponent: () => h(PanelFrame, { kind: 'error', code: 'server_error' }),
+  delay: 200,
+});
 
 const props = defineProps<{ page: WidgetPageT }>();
 const store = useWidgetsStore();
@@ -73,6 +92,25 @@ const credit = computed(() => {
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : null;
 });
+
+// The phone line of a prayer widget comes from the same lazy code.
+const prayerLine = shallowRef<typeof prayerSummary | null>(null);
+watch(
+  () => store.widgets.some((w) => w.kind === 'prayer_times'),
+  async (has) => {
+    if (!has || prayerLine.value) return;
+    try {
+      prayerLine.value = (await import('./prayer-times.js')).prayerSummary;
+    } catch {
+      // No line; the widget's own load says what failed.
+    }
+  },
+  { immediate: true },
+);
+const summaryOf = (w: WidgetT) => {
+  if (w.kind !== 'prayer_times') return summary(w, store.temperatureUnit, wall(w), now.value);
+  return w.figures ? (prayerLine.value?.(w.figures, now.value) ?? null) : null;
+};
 
 const dragOrder = ref<string[] | null>(null);
 const announcement = ref('');
@@ -410,7 +448,7 @@ async function onDragEnd() {
         :offline="offline"
         :subtitle="placeOf(w)"
         :compact="compact"
-        :summary="summary(w, store.temperatureUnit, wall(w), now)"
+        :summary="summaryOf(w)"
         :starred="page === 'today' && starsOn ? w.starred : undefined"
         @star="onStar(w.id, w.kind, $event)"
         @move="onMove(w.id, $event)"
@@ -457,6 +495,11 @@ async function onDragEnd() {
           v-else-if="w.kind === 'headlines' && w.figures"
           :now="now"
           :offline="offline"
+        />
+        <PrayerTimesWidget
+          v-else-if="w.kind === 'prayer_times' && w.figures"
+          :figures="w.figures"
+          :now="now"
         />
       </WidgetFrame>
     </div>

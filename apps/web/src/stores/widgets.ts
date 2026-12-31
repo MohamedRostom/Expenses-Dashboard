@@ -193,12 +193,12 @@ export const useWidgetsStore = defineStore('widgets', {
       return w;
     },
 
-    /** Added on Month is starred; added on Today is not. */
+    /** Added on Month is starred; added on Today is not, unless the caller asks. */
     async add(body: WidgetCreateT) {
       const m = marksOf(this);
       const visit = m.visit;
       const starred = this.$state.page === 'month';
-      const { widget } = await createWidget({ ...body, starred });
+      const { widget } = await createWidget({ starred, ...body });
       wrote(m);
       if (m.visit === visit) {
         // A load may have answered during the save and brought the widget already.

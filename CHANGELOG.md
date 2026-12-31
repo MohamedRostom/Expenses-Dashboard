@@ -6,6 +6,8 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Added
 
+- Prayer times widget, on for everyone (migration 0030): the next prayer on a dial with the time left, and the day's six times beside it, for a place. The times are worked out in the browser (`adhan`), so it works offline and needs no key. Method (Muslim World League or Moonsighting Committee), Asr, the rule for short summer nights and a few minutes per prayer can be set.
+- Two Settings tabs. Widgets lists each widget with what it shows now and a Change button, with the temperature unit and News topics (moved here from Preferences). Prayer times has every option open beside today's times.
 - Two more widgets, on for everyone (migration 0029): Air quality (the European air quality index with its word, and PM2.5, PM10, NO₂ and ozone, for a place, from Open-Meteo with CAMS data) and Top headlines (the five newest Guardian stories from the topics chosen for News, each linking to the article; needs `GUARDIAN_API_KEY`). The News topics settings show for either, and the News tab itself stays behind `news`.
 - The Today page is on for everyone (`panels.today`, migration 0029). The calendar and inbox panels, and the link to connect accounts, show only where a mail or calendar provider is switched on; without one, Today is the widgets.
 - Three more widgets, on for everyone (migration 0028): Rain and UV (chance of rain and UV index for a place, today and three days ahead), Countdown (days left until up to six dates) and World clock (the time in up to six cities and the difference from yours).
@@ -101,6 +103,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 ### Fixed
 
 - Weather, Sunrise and Rain and UV no longer show the previous day's figures after midnight in the place.
+- Sunrise and sunset no longer names a place's time zone as different when it is your own under its other spelling (Asia/Calcutta and Asia/Kolkata).
 - Sign-up, resending a confirmation link and Forgot password answer at once and send their mail afterwards, so a slow or failing mail service no longer holds them up; on Workers such after-response work is now kept alive.
 - A refused sign-in puts the keyboard focus back on the password field instead of the top of the page, and sign-in does the same work whatever the address.
 - The link in the email-change mail works: it opens Settings, confirms the change there and says which address the account now uses. It also confirms the address, and says so when the link has expired or another account has taken the address.

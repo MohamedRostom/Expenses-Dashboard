@@ -82,7 +82,7 @@ describe('new widget kinds', () => {
 
   it('lists the three types with their names, descriptions and place need', async () => {
     const { types } = await j(await (await user()).get('/widgets/types'));
-    expect(types.slice(-5, -2)).toMatchObject([
+    expect(types.slice(-6, -3)).toMatchObject([
       {
         kind: 'rain_uv',
         name: 'Rain and UV',

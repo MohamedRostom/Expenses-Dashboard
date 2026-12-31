@@ -117,6 +117,7 @@ const TITLES: Record<WidgetT['kind'], string> = {
   world_clock: 'World clock',
   air_quality: 'Air quality',
   headlines: 'Top headlines',
+  prayer_times: 'Prayer times',
 };
 
 // An older copy of the app can meet a kind added since: it names it and says it cannot show it.
@@ -139,9 +140,12 @@ const emptyStocks = computed(() => {
   return w.value.kind === 'stocks' && f?.listings?.length === 0;
 });
 const hasFigures = computed(() => w.value.figures !== undefined);
-// Countdown and World clock work from the user's own list, and Top headlines reads its stories
-// itself and says when they are old: none has a "last reading" for the frame to speak of.
-const noReading = computed(() => ['countdown', 'world_clock', 'headlines'].includes(w.value.kind));
+// Countdown and World clock work from the user's own list, Prayer times are worked out here, and
+// Top headlines reads its stories itself and says when they are old: none has a "last reading"
+// for the frame to speak of.
+const noReading = computed(() =>
+  ['countdown', 'world_clock', 'headlines', 'prayer_times'].includes(w.value.kind),
+);
 // Nor do sunrise and sunset times go out of date: none of these has an as-of chip or stale note.
 const timeless = computed(() => w.value.kind === 'sunrise' || noReading.value);
 // A stale reading with no specific cause is said once, in the as-of chip (lamp and words).

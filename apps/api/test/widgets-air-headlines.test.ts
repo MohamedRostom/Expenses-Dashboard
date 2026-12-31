@@ -109,7 +109,7 @@ describe('air quality and headlines widgets', () => {
 
   it('lists the two types after world_clock', async () => {
     const { types } = await j(await (await user()).get('/widgets/types'));
-    expect(types.slice(-2)).toMatchObject([
+    expect(types.slice(-3, -1)).toMatchObject([
       {
         kind: 'air_quality',
         name: 'Air quality',

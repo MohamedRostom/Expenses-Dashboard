@@ -79,7 +79,8 @@ const hiddenKind = (kind: WidgetKindT) => props.hidden.some((h) => h.kind === ki
 function choose(kind: WidgetKindT) {
   error.value = '';
   const borrowsPlace = props.hasWeather || hiddenKind('weather');
-  const needsPlace = ['sunrise', 'rain_uv', 'air_quality'].includes(kind) && !borrowsPlace;
+  const needsPlace =
+    ['sunrise', 'prayer_times', 'rain_uv', 'air_quality'].includes(kind) && !borrowsPlace;
   // An empty list is refused, so the two list kinds ask for their first entry.
   const needsEntry = kind === 'countdown' || kind === 'world_clock';
   if (kind === 'currency' || kind === 'weather' || needsPlace || needsEntry) {
@@ -119,6 +120,7 @@ const PREVIEW: Record<WidgetKindT, string> = {
   world_clock: 'Tokyo 22:24 · New York 08:24',
   air_quality: 'AQI 25 Fair',
   headlines: 'The newest from your topics',
+  prayer_times: 'Asr 13:44 · in 1 h 5 min',
 };
 
 // Money first: the widgets about the user's own spending lead, then the outside-world ones.
@@ -129,6 +131,7 @@ const ORDER = [
   'currency',
   'weather',
   'sunrise',
+  'prayer_times',
   'stocks',
   'rain_uv',
   'countdown',

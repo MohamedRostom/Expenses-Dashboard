@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, defineAsyncComponent, h, ref } from 'vue';
 import { Dialog, PanelFrame } from '@desk/ui';
 import { CURRENCY_CAP } from '@desk/core';
 import type { WidgetPatchT, WidgetT } from '@desk/contracts';
@@ -10,6 +10,14 @@ import PlaceSettings from './PlaceSettings.vue';
 import ListSettings from './ListSettings.vue';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
 
+// Lazy with the prayer widget: it brings the calculation library.
+const PrayerSettings = defineAsyncComponent({
+  loader: () => import('./PrayerSettings.vue'),
+  loadingComponent: () => h(PanelFrame, { kind: 'loading' }),
+  errorComponent: () => h(PanelFrame, { kind: 'error', code: 'server_error' }),
+  delay: 200,
+});
+
 const props = defineProps<{ open: boolean; widget: WidgetT | null }>();
 defineEmits<{ close: [] }>();
 const store = useWidgetsStore();
@@ -18,6 +26,10 @@ const store = useWidgetsStore();
 function patch(body: WidgetPatchT) {
   return store.patch(props.widget!.id, body);
 }
+
+/** Bound to its widget: a change still waiting when the sheet closes is saved after `widget` has
+ * gone. */
+const patchFor = (id: string) => (body: WidgetPatchT) => store.patch(id, body);
 
 const error = ref<PanelErrorKind | null>(null);
 const chosen = computed(() => (props.widget?.settings.currencies as string[] | undefined) ?? []);
@@ -46,6 +58,12 @@ async function toggle(code: string) {
         <PanelFrame v-if="error" kind="error" :code="error" />
       </div>
       <WeatherSettings v-else-if="widget.kind === 'weather'" :widget="widget" :patch="patch" />
+      <PrayerSettings
+        v-else-if="widget.kind === 'prayer_times'"
+        :key="widget.id"
+        :widget="widget"
+        :patch="patchFor(widget.id)"
+      />
       <PlaceSettings
         v-else-if="['sunrise', 'rain_uv', 'air_quality'].includes(widget.kind)"
         :widget="widget"

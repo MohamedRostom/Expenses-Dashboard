@@ -22,6 +22,7 @@ import type { AirQuality, Forecast } from '@desk/connectors/open-meteo';
 import {
   fixedCosts,
   monthSummary,
+  prayerSettings,
   rateChanges,
   roundCoord,
   spendPace,
@@ -214,6 +215,19 @@ const weather: Builder = async (_db, _user, widget, ctx) => {
   };
 };
 
+/** Browsers and the geocoder spell some zones differently (Asia/Calcutta, Asia/Kolkata). Names
+ * are compared, not offsets: two zones that agree today may not next month. */
+export function sameZone(a: string, b: string): boolean {
+  if (a === b) return true;
+  const known = (timeZone: string) =>
+    new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
+  try {
+    return known(a) === known(b);
+  } catch {
+    return false;
+  }
+}
+
 const sunrise: Builder = async (_db, user, widget, ctx) => {
   const r = await reading(widget.place, ctx);
   if ('fail' in r) return r.fail;
@@ -236,7 +250,7 @@ const sunrise: Builder = async (_db, user, widget, ctx) => {
       sunset: today.sunset,
       daylightSeconds: today.daylightSeconds,
       placeTimeZone: r.timeZone,
-      showZone: r.timeZone !== user.timeZone,
+      showZone: !sameZone(r.timeZone, user.timeZone),
       ...(polar && { polar }),
       attribution: WEATHER_ATTRIBUTION,
     },
@@ -293,6 +307,23 @@ const air_quality: Builder = async (_db, _user, widget, ctx) => {
       observedAt: current.observedAt,
       ...(stale && { staleSince: r.fetchedAt.toISOString() }),
       attribution: AIR_ATTRIBUTION,
+    },
+  };
+};
+
+/** No reading: the browser works the times out from the place and these settings. */
+const prayer_times: Builder = async (_db, user, widget) => {
+  const { place } = widget;
+  if (!place) return { state: 'error', cause: 'place_not_found' };
+  return {
+    state: 'ready',
+    figures: {
+      place: place.name,
+      lat: place.lat,
+      lon: place.lon,
+      placeTimeZone: place.timeZone,
+      showZone: !sameZone(place.timeZone, user.timeZone),
+      ...prayerSettings(widget.settings),
     },
   };
 };
@@ -487,6 +518,7 @@ const builders: Record<WidgetKindT, Builder> = {
   air_quality,
   // Nothing here: the browser reads GET /news/stories, so no story reaches an offline copy.
   headlines: async () => ({ state: 'ready', figures: {} }),
+  prayer_times,
 };
 
 /** The stored rows of `table` for the widgets' rounded places, keyed by `coordKey`. */

@@ -14,6 +14,7 @@ export const WidgetKind = z.enum([
   'world_clock',
   'air_quality',
   'headlines',
+  'prayer_times',
 ]);
 export type WidgetKindT = z.infer<typeof WidgetKind>;
 
@@ -146,6 +147,26 @@ export const AirQualityFigures = z.object({
 /** Never a story: the browser reads GET /news/stories itself (the Guardian's 24 h limit). */
 export const HeadlinesFigures = z.object({});
 
+export const PrayerTimesFigures = z.object({
+  place: z.string(),
+  lat: z.number(),
+  lon: z.number(),
+  placeTimeZone: z.string(),
+  showZone: z.boolean(),
+  method: z.enum(['muslim_world_league', 'moonsighting_committee']),
+  asr: z.enum(['standard', 'hanafi']),
+  shortNights: z.enum(['twilight_angle', 'seventh_of_the_night', 'middle_of_the_night']),
+  /** Whole minutes added to each prayer; the browser works out the times. */
+  offsets: z.object({
+    fajr: z.number().int(),
+    dhuhr: z.number().int(),
+    asr: z.number().int(),
+    maghrib: z.number().int(),
+    isha: z.number().int(),
+  }),
+});
+export type PrayerTimesFiguresT = z.infer<typeof PrayerTimesFigures>;
+
 const base = {
   id: z.string(),
   position: z.number().int(),
@@ -170,6 +191,7 @@ export const Widget = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('world_clock'), figures: WorldClockFigures.optional() }),
   z.object({ ...base, kind: z.literal('air_quality'), figures: AirQualityFigures.optional() }),
   z.object({ ...base, kind: z.literal('headlines'), figures: HeadlinesFigures.optional() }),
+  z.object({ ...base, kind: z.literal('prayer_times'), figures: PrayerTimesFigures.optional() }),
 ]);
 export type WidgetT = z.infer<typeof Widget>;
 

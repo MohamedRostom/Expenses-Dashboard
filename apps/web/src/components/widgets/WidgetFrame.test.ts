@@ -542,7 +542,7 @@ describe('WidgetFrame: the newer kinds', () => {
   afterEach(() => (document.body.innerHTML = ''));
   const figures = {} as never;
 
-  it.each(['countdown', 'world_clock'] as const)(
+  it.each(['countdown', 'world_clock', 'prayer_times'] as const)(
     '%s reads no source: no as-of chip and no "last reading" offline',
     async (kind) => {
       const { el } = await mount({ widget: widget({ kind, figures }), offline: true });

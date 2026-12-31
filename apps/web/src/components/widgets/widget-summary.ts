@@ -10,35 +10,16 @@ import {
   uvBand,
   zoneOffset,
 } from '@desk/core';
+import { clockIn, duration } from './widget-time.js';
+
+export { clockIn, duration };
 
 type Sun = NonNullable<Extract<WidgetT, { kind: 'sunrise' }>['figures']>;
 type FiguresOf<K extends WidgetT['kind']> = NonNullable<Extract<WidgetT, { kind: K }>['figures']>;
 
-/** "YYYY-MM-DDTHH:MM" wall time in `timeZone`, matching how sun times arrive from the server. */
-export function clockIn(timeZone: string, now: Date): string {
-  // sv-SE formats as "2026-11-25 09:30"
-  const s = new Intl.DateTimeFormat('sv-SE', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(now);
-  return s.replace(' ', 'T');
-}
-
 // Wall times compared as if UTC: both sides are in the same zone, so only the difference matters.
 const minutes = (wall: string) => Date.parse(`${wall}:00Z`) / 60_000;
 const hhmm = (wall: string) => wall.slice(11, 16);
-
-export function duration(mins: number): string {
-  const h = Math.floor(mins / 60);
-  const m = Math.round(mins % 60);
-  if (h === 0 && m > 0) return `${m} min`;
-  return m === 0 ? `${h} h` : `${h} h ${m} min`;
-}
 
 export function nextSunEvent(
   sun: Sun,
@@ -223,7 +204,7 @@ export function summary(
       if (rows.length > 2) shown.push(`+${rows.length - 2} more`);
       return shown.join(' · ');
     }
-    // A kind this build does not know.
+    // A kind this build does not know, and prayer times: see prayerSummary, loaded on its own.
     default:
       return null;
   }

@@ -32,6 +32,7 @@ import { validationError } from '../lib/parse.js';
 import type { SessionUser } from '../middleware/session.js';
 import { enqueueIfShort } from '../jobs/widgets-rates-backfill.js';
 import { todayInTimeZone } from './capture.js';
+import { needsWeather } from './weather.js';
 import type { StocksService } from './stocks.js';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -71,6 +72,10 @@ const TYPE_INFO: Record<WidgetKindT, { name: string; description: string }> = {
   headlines: {
     name: 'Top headlines',
     description: 'The newest Guardian stories from your topics.',
+  },
+  prayer_times: {
+    name: 'Prayer times',
+    description: "The next prayer and the day's times for a place.",
   },
 };
 
@@ -342,8 +347,8 @@ export function createWidgetsService(
         else if (requiresPlace && body.placeId)
           placeId = await ownedPlaceId(tx, user.id, body.placeId);
         if (body.kind !== 'weather' && requiresPlace && !placeId) {
-          // contracts/api.md: a sunrise, rain_uv or air_quality widget with no place takes the
-          // first weather widget's.
+          // contracts/api.md: a sunrise, rain_uv, air_quality or prayer_times widget with no place
+          // takes the first weather widget's.
           placeId = rows.find((r) => r.w.kind === 'weather' && r.w.placeId)?.w.placeId ?? null;
           if (!placeId) {
             throw new ApiError('validation_failed', 'Invalid widget settings', 422, {
@@ -478,7 +483,8 @@ export function createWidgetsService(
       const mine = db
         .select({ lat: placesTable.lat, lon: placesTable.lon })
         .from(placesTable)
-        .where(eq(placesTable.userId, user.id));
+        // Not a prayer-only place: its refresh fetches nothing, and the reading may be shared.
+        .where(and(eq(placesTable.userId, user.id), needsWeather(sql`places.id`)));
       const rows = await db
         .update(weatherReadings)
         .set({ fetchedAt: sql`least(${weatherReadings.fetchedAt}, ${due}::timestamptz)` })

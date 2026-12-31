@@ -282,6 +282,8 @@ export {
   AIR_ATTRIBUTION,
   AirQualityFigures,
   HeadlinesFigures,
+  PrayerTimesFigures,
+  type PrayerTimesFiguresT,
   HealthWidgetsResponse,
   type HealthWidgetsResponseT,
   WidgetPage,

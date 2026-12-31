@@ -214,8 +214,8 @@ test('reflow: month content sits inside the top bar gutters and the row lamp cle
   }
 });
 
-// Settings is tabbed (four tabs, one visible panel) at every width; the old sticky index is gone.
-test('reflow: settings tablist is visible at 360 and 1280 with four tabs and one visible panel', async ({
+// Settings is tabbed (six tabs, one visible panel) at every width; the old sticky index is gone.
+test('reflow: settings tablist is visible at 360 and 1280 with six tabs and one visible panel', async ({
   page,
 }) => {
   await signUpAndVerify(page, `reflow-index-${Date.now()}@example.com`, PASSWORD);
@@ -223,7 +223,7 @@ test('reflow: settings tablist is visible at 360 and 1280 with four tabs and one
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/settings');
     await expect(page.getByRole('tablist', { name: 'Settings sections' })).toBeVisible();
-    await expect(page.getByRole('tab')).toHaveCount(4);
+    await expect(page.getByRole('tab')).toHaveCount(6);
     await expect(page.locator('[role="tabpanel"]:visible')).toHaveCount(1);
     await assertFits(page, `settings tabs ${width}`);
   }
@@ -499,7 +499,14 @@ for (const flags of [false, true]) {
           };
         });
       const parts = [];
-      for (const tab of ['Account', 'Preferences', 'Look and feel', 'Your data']) {
+      for (const tab of [
+        'Account',
+        'Preferences',
+        'Widgets',
+        'Prayer times',
+        'Look and feel',
+        'Your data',
+      ]) {
         await openTab(page, tab);
         parts.push(await measure());
       }
@@ -511,7 +518,7 @@ for (const flags of [false, true]) {
         cards: parts.reduce((n, p) => n + p.cards, 0),
       };
       expect(m.scroll, `${width}: no sideways scroll`).toBeLessThanOrEqual(m.client);
-      expect(m.cards, `${width}: card count`).toBe(flags ? 11 : 10);
+      expect(m.cards, `${width}: card count`).toBe(flags ? 12 : 11);
       for (const g of [...m.grids, m.tools]) {
         for (const row of g.rows) {
           const last = row.reduce((a, b) => (b.right > a.right ? b : a));
@@ -534,14 +541,18 @@ for (const flags of [false, true]) {
         }
       }
       if (width >= 1280) {
-        // Account is two wide cards. The short-card groups (Preferences, Your data) sit two across
-        // with the last card full width, and three across from 1440 once the sidebar leaves room.
+        // Account and Widgets are two wide cards, Prayer times one, Preferences two short cards side
+        // by side. Your data sits two across with the last card full width, and three across from
+        // 1440 once the sidebar leaves room.
         const short = width >= 1440 ? [3] : [2, 1];
-        // Preferences has four since News topics shows for the headlines widget too.
-        const prefs = [2, 2];
-        expect(m.grids.map((g) => g.rows.map((r) => r.length))).toEqual(
-          flags ? [[1, 1], prefs, [1, 1], short] : [[1, 1], prefs, [1], short],
-        );
+        expect(m.grids.map((g) => g.rows.map((r) => r.length))).toEqual([
+          [1, 1],
+          [2],
+          [1, 1], // Widgets, and News topics, which shows for the headlines widget too.
+          [1],
+          flags ? [1, 1] : [1],
+          short,
+        ]);
         expect(m.grids[0]!.box.right - m.grids[0]!.box.left).toBeGreaterThan(
           width >= 1440 ? 900 : 700,
         );
