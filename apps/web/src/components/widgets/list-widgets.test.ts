@@ -5,6 +5,7 @@ import { summary, kindLabel, countdownRows, cityRows } from './widget-summary.js
 import RainUvWidget from './RainUvWidget.vue';
 import CountdownWidget from './CountdownWidget.vue';
 import WorldClockWidget from './WorldClockWidget.vue';
+import { formatDate } from '../../utils/format.js';
 
 type Figures<K extends WidgetT['kind']> = NonNullable<Extract<WidgetT, { kind: K }>['figures']>;
 
@@ -55,6 +56,7 @@ const rows = (el: Element) =>
       .join(' ');
   });
 const text = (el: Element) => el.textContent!.replace(/\s+/g, ' ').trim();
+const lead = (el: Element) => text(el.querySelector('.desk-countdown-lead')!);
 
 describe('RainUvWidget', () => {
   it('leads with today on the dial, its word and advice', async () => {
@@ -88,16 +90,28 @@ describe('RainUvWidget', () => {
 describe('CountdownWidget', () => {
   it('lists upcoming dates soonest first, leaves past ones out and keeps unreadable ones', async () => {
     const el = await mount(CountdownWidget, { figures: DATES, now: NOW });
-    expect(rows(el).map((r) => r.split(' ')[0])).toEqual(['Party', 'Lisbon', 'Broken']);
-    expect(rows(el)[0]).toContain('Tomorrow');
-    expect(rows(el)[1]).toContain('12 days');
-    expect(rows(el)[2]).toContain('not available');
+    for (const part of ['Tomorrow', 'Party', formatDate('2026-12-31')])
+      expect(lead(el)).toContain(part);
+    expect(rows(el).map((r) => r.split(' ')[0])).toEqual(['Lisbon', 'Broken']);
+    expect(rows(el)[0]).toContain('12 days');
+    expect(rows(el)[1]).toContain('not available');
     expect(el.textContent).not.toContain('Gone');
+  });
+  it('has no list for a single date, and leads with its count', async () => {
+    const figures = { ...DATES, dates: [DATES.dates[0]!] };
+    const el = await mount(CountdownWidget, { figures, now: NOW });
+    expect(lead(el)).toContain('12 days Lisbon trip');
+    expect(el.querySelector('ul')).toBeNull();
+  });
+  it('says not available for a lone unreadable date, with its name', async () => {
+    const figures = { ...DATES, dates: [DATES.dates[3]!] };
+    const el = await mount(CountdownWidget, { figures, now: NOW });
+    expect(lead(el)).toBe('not available Broken');
   });
   it("counts from the person's own date, and moves on after their midnight", async () => {
     const tokyo = { ...DATES, timeZone: 'Asia/Tokyo' }; // already 31 December there
     const el = await mount(CountdownWidget, { figures: tokyo, now: NOW });
-    expect(rows(el)[0]).toContain('Today');
+    expect(lead(el)).toContain('Today');
     const next = countdownRows(DATES, new Date('2027-01-01T00:00:00Z'));
     const passed = next.filter((r) => r.days !== null && r.days < 0).map((r) => r.name);
     expect(passed).toEqual(['Gone', 'Party']);
