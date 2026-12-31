@@ -46,6 +46,7 @@ const DEFAULT_FLAGS: { key: string; description: string }[] = [
   { key: 'widgets.world_clock', description: 'World clock dashboard widget' },
   { key: 'widgets.air_quality', description: 'Air quality dashboard widget' },
   { key: 'widgets.headlines', description: 'Top headlines dashboard widget' },
+  { key: 'widgets.prayer_times', description: 'Prayer times dashboard widget' },
   { key: 'news', description: 'News tab (Guardian)' },
 ];
 

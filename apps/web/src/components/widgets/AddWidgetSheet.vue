@@ -119,6 +119,7 @@ const PREVIEW: Record<WidgetKindT, string> = {
   world_clock: 'Tokyo 22:24 · New York 08:24',
   air_quality: 'AQI 25 Fair',
   headlines: 'The newest from your topics',
+  prayer_times: 'Asr 13:44 · in 1 h 5 min',
 };
 
 // Money first: the widgets about the user's own spending lead, then the outside-world ones.

@@ -22,6 +22,7 @@ import type { AirQuality, Forecast } from '@desk/connectors/open-meteo';
 import {
   fixedCosts,
   monthSummary,
+  prayerSettings,
   rateChanges,
   roundCoord,
   spendPace,
@@ -297,6 +298,23 @@ const air_quality: Builder = async (_db, _user, widget, ctx) => {
   };
 };
 
+/** No reading: the browser works the times out from the place and these settings. */
+const prayer_times: Builder = async (_db, user, widget) => {
+  const { place } = widget;
+  if (!place) return { state: 'error', cause: 'place_not_found' };
+  return {
+    state: 'ready',
+    figures: {
+      place: place.name,
+      lat: place.lat,
+      lon: place.lon,
+      placeTimeZone: place.timeZone,
+      showZone: place.timeZone !== user.timeZone,
+      ...prayerSettings(widget.settings),
+    },
+  };
+};
+
 /** Countdown and World clock hand the stored list back with the person's time zone; the browser
  * does the arithmetic, so it stays right offline and after midnight. */
 const ownList =
@@ -487,6 +505,7 @@ const builders: Record<WidgetKindT, Builder> = {
   air_quality,
   // Nothing here: the browser reads GET /news/stories, so no story reaches an offline copy.
   headlines: async () => ({ state: 'ready', figures: {} }),
+  prayer_times,
 };
 
 /** The stored rows of `table` for the widgets' rounded places, keyed by `coordKey`. */

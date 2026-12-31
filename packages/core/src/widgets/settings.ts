@@ -11,6 +11,7 @@ export const WIDGET_KINDS = [
   'world_clock',
   'air_quality',
   'headlines',
+  'prayer_times',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export const MONTH_WIDGET_LIMIT = 8;
@@ -20,6 +21,34 @@ export const CURRENCY_CAP = 6;
 export const LIST_CAP = 6;
 const LISTING_ID = /^[A-Z0-9.-]{1,20}\.(US|LSE)$/;
 export const isListingId = (id: string): boolean => LISTING_ID.test(id);
+
+export const PRAYER_METHODS = ['muslim_world_league', 'moonsighting_committee'] as const;
+export const PRAYER_ASRS = ['standard', 'hanafi'] as const;
+export const PRAYER_SHORT_NIGHTS = [
+  'twilight_angle',
+  'seventh_of_the_night',
+  'middle_of_the_night',
+] as const;
+/** Sunrise is listed by the widget but is not a prayer, so it takes no offset. */
+export const PRAYER_OFFSET_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+/** Most minutes an offset moves a prayer, either way. */
+export const PRAYER_OFFSET_MAX = 60;
+export type PrayerMethod = (typeof PRAYER_METHODS)[number];
+export type PrayerAsr = (typeof PRAYER_ASRS)[number];
+export type PrayerShortNights = (typeof PRAYER_SHORT_NIGHTS)[number];
+export type PrayerOffsets = Record<(typeof PRAYER_OFFSET_KEYS)[number], number>;
+export type PrayerSettings = {
+  method: PrayerMethod;
+  asr: PrayerAsr;
+  shortNights: PrayerShortNights;
+  offsets: PrayerOffsets;
+};
+export const PRAYER_DEFAULTS: PrayerSettings = {
+  method: 'muslim_world_league',
+  asr: 'standard',
+  shortNights: 'twilight_angle',
+  offsets: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
+};
 
 export interface SettingsContext {
   defaultCurrency: string;
@@ -37,12 +66,16 @@ export interface SettingsIssue {
 }
 
 export interface SettingsDescriptor {
-  fields: {
-    name: string;
-    type: 'currency-codes' | 'countdown-dates' | 'cities';
-    min: number;
-    max: number;
-  }[];
+  fields: (
+    | {
+        name: string;
+        type: 'currency-codes' | 'countdown-dates' | 'cities';
+        min: number;
+        max: number;
+      }
+    | { name: string; type: 'choice'; options: readonly string[] }
+    | { name: string; type: 'minute-offsets'; keys: readonly string[]; min: number; max: number }
+  )[];
   requiresPlace: boolean;
 }
 
@@ -50,12 +83,24 @@ const FIELDS: Partial<Record<WidgetKind, SettingsDescriptor['fields']>> = {
   currency: [{ name: 'currencies', type: 'currency-codes', min: 1, max: CURRENCY_CAP }],
   countdown: [{ name: 'dates', type: 'countdown-dates', min: 1, max: LIST_CAP }],
   world_clock: [{ name: 'cities', type: 'cities', min: 1, max: LIST_CAP }],
+  prayer_times: [
+    { name: 'method', type: 'choice', options: PRAYER_METHODS },
+    { name: 'asr', type: 'choice', options: PRAYER_ASRS },
+    { name: 'shortNights', type: 'choice', options: PRAYER_SHORT_NIGHTS },
+    {
+      name: 'offsets',
+      type: 'minute-offsets',
+      keys: PRAYER_OFFSET_KEYS,
+      min: -PRAYER_OFFSET_MAX,
+      max: PRAYER_OFFSET_MAX,
+    },
+  ],
 };
 
 export function settingsDescriptor(kind: WidgetKind): SettingsDescriptor {
   return {
     fields: FIELDS[kind] ?? [],
-    requiresPlace: ['weather', 'sunrise', 'rain_uv', 'air_quality'].includes(kind),
+    requiresPlace: ['weather', 'sunrise', 'rain_uv', 'air_quality', 'prayer_times'].includes(kind),
   };
 }
 
@@ -131,6 +176,47 @@ function listIssues(list: (typeof LISTS)[keyof typeof LISTS], items: unknown): S
   return issues;
 }
 
+/** Every key may be left out; only what is there is checked. */
+function prayerIssues(settings: Record<string, unknown>): SettingsIssue[] {
+  const issues: SettingsIssue[] = [];
+  const choices = [
+    ['method', PRAYER_METHODS],
+    ['asr', PRAYER_ASRS],
+    ['shortNights', PRAYER_SHORT_NIGHTS],
+  ] as const;
+  for (const [path, options] of choices) {
+    const value = settings[path];
+    if (value !== undefined && !(options as readonly unknown[]).includes(value)) {
+      issues.push({ path, message: `must be one of ${options.join(', ')}` });
+    }
+  }
+  const { offsets } = settings;
+  if (offsets === undefined) return issues;
+  if (!isObject(offsets)) {
+    return [...issues, { path: 'offsets', message: 'offsets must be an object' }];
+  }
+  for (const [key, value] of Object.entries(offsets)) {
+    const path = `offsets.${key}`;
+    if (!(PRAYER_OFFSET_KEYS as readonly string[]).includes(key)) {
+      issues.push({ path, message: `unknown setting "${key}"` });
+    } else if (!Number.isInteger(value) || Math.abs(value as number) > PRAYER_OFFSET_MAX) {
+      const range = `-${PRAYER_OFFSET_MAX} to ${PRAYER_OFFSET_MAX}`;
+      issues.push({ path, message: `must be whole minutes from ${range}` });
+    }
+  }
+  return issues;
+}
+
+/** Stored prayer_times settings (already validated) with every key filled in. */
+export function prayerSettings(stored: unknown): PrayerSettings {
+  const s = (isObject(stored) ? stored : {}) as Partial<PrayerSettings>;
+  return {
+    ...PRAYER_DEFAULTS,
+    ...s,
+    offsets: { ...PRAYER_DEFAULTS.offsets, ...s.offsets },
+  };
+}
+
 /** What gets stored for settings that passed `validateSettings`: list names without outer spaces. */
 export function normaliseSettings(kind: WidgetKind, settings: unknown): unknown {
   if (kind !== 'countdown' && kind !== 'world_clock') return settings;
@@ -171,7 +257,10 @@ export function validateSettings(
     }
   } else if (kind === 'countdown' || kind === 'world_clock') {
     issues.push(...listIssues(LISTS[kind], settings[LISTS[kind].key]));
-  } else if (requiresPlace && !ctx.placeId) {
+  } else if (kind === 'prayer_times') {
+    issues.push(...prayerIssues(settings));
+  }
+  if (requiresPlace && !ctx.placeId) {
     issues.push({ path: 'place_id', message: `${kind} needs a place` });
   }
   return issues;

@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { auditLog, type Db } from '@desk/db';
 import {
   SourcePaused,
@@ -37,6 +37,12 @@ async function sourceDegraded(db: Db, source: string, now: Date): Promise<boolea
       AND last_failure_at > ${since}::timestamptz`)) as unknown as unknown[];
   return rows.length > 0;
 }
+
+/** False for a place (table `places`, unaliased or `p`) that only prayer_times widgets use: it needs
+ * no weather. NULL, so kept, for a place with no widget. */
+export const needsWeather = (placeId: SQL) => sql`
+  (SELECT bool_and(w.kind = 'prayer_times') FROM widgets w WHERE w.place_id = ${placeId})
+  IS NOT TRUE`;
 
 type Due = { lat: string; lon: string; active: string | null };
 
@@ -121,7 +127,8 @@ async function refresh<T>(deps: WeatherDeps, feed: Feed<T>, inline: boolean) {
 }
 
 /**
- * Fetches one forecast per distinct rounded (lat, lon). Job path: places of users active in the
+ * Fetches one forecast per distinct rounded (lat, lon), leaving out places that only prayer_times
+ * widgets use (they need no weather). Job path: places of users active in the
  * last 24h whose reading is missing, outdated or older than 1h. Inline path (`userId`): that user's
  * places with no reading yet or an outdated one (plus stale ones with `includeStale`). Only rounded
  * coordinates reach the source, and the stored zone is always the one the source returns for them
@@ -152,7 +159,7 @@ export async function refreshReadings(
         FROM places p
         JOIN users u ON u.id = p.user_id
         LEFT JOIN weather_readings r ON r.lat = p.lat AND r.lon = p.lon
-        WHERE ${scope}
+        WHERE (${scope}) AND ${needsWeather(sql`p.id`)}
         GROUP BY p.lat, p.lon`)) as unknown as Due[];
     },
     store: (d, f, iso) =>

@@ -3569,7 +3569,8 @@
               "countdown",
               "world_clock",
               "air_quality",
-              "headlines"
+              "headlines",
+              "prayer_times"
             ]
           },
           "place": {
@@ -5365,6 +5366,83 @@
           }
         },
         "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+        "additionalProperties": false
+      },
+      "PrayerTimesFigures": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "placeTimeZone": {
+            "type": "string"
+          },
+          "showZone": {
+            "type": "boolean"
+          },
+          "method": {
+            "type": "string",
+            "enum": ["muslim_world_league", "moonsighting_committee"]
+          },
+          "asr": {
+            "type": "string",
+            "enum": ["standard", "hanafi"]
+          },
+          "shortNights": {
+            "type": "string",
+            "enum": ["twilight_angle", "seventh_of_the_night", "middle_of_the_night"]
+          },
+          "offsets": {
+            "type": "object",
+            "properties": {
+              "fajr": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "dhuhr": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "asr": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "maghrib": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "isha": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["fajr", "dhuhr", "asr", "maghrib", "isha"],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "place",
+          "lat",
+          "lon",
+          "placeTimeZone",
+          "showZone",
+          "method",
+          "asr",
+          "shortNights",
+          "offsets"
+        ],
         "additionalProperties": false
       },
       "Provider": {
@@ -8862,6 +8940,169 @@
             },
             "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "starred": {
+                "type": "boolean"
+              },
+              "settings": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "place": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "admin1": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "country": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "lat": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "lon": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                },
+                "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                "additionalProperties": false
+              },
+              "state": {
+                "type": "string",
+                "enum": ["ready", "empty", "stale", "error", "unavailable"]
+              },
+              "asOf": {
+                "type": "string"
+              },
+              "cause": {
+                "type": "string",
+                "enum": [
+                  "rate_unavailable",
+                  "source_unreachable",
+                  "source_limit_reached",
+                  "place_not_found"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "prayer_times"
+              },
+              "figures": {
+                "type": "object",
+                "properties": {
+                  "place": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lon": {
+                    "type": "number"
+                  },
+                  "placeTimeZone": {
+                    "type": "string"
+                  },
+                  "showZone": {
+                    "type": "boolean"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": ["muslim_world_league", "moonsighting_committee"]
+                  },
+                  "asr": {
+                    "type": "string",
+                    "enum": ["standard", "hanafi"]
+                  },
+                  "shortNights": {
+                    "type": "string",
+                    "enum": ["twilight_angle", "seventh_of_the_night", "middle_of_the_night"]
+                  },
+                  "offsets": {
+                    "type": "object",
+                    "properties": {
+                      "fajr": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "dhuhr": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "asr": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "maghrib": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "isha": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": ["fajr", "dhuhr", "asr", "maghrib", "isha"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "place",
+                  "lat",
+                  "lon",
+                  "placeTimeZone",
+                  "showZone",
+                  "method",
+                  "asr",
+                  "shortNights",
+                  "offsets"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+            "additionalProperties": false
           }
         ]
       },
@@ -8892,7 +9133,8 @@
               "countdown",
               "world_clock",
               "air_quality",
-              "headlines"
+              "headlines",
+              "prayer_times"
             ]
           },
           "settings": {
@@ -8971,7 +9213,8 @@
           "countdown",
           "world_clock",
           "air_quality",
-          "headlines"
+          "headlines",
+          "prayer_times"
         ]
       },
       "WidgetPage": {
@@ -10559,6 +10802,169 @@
                 },
                 "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "starred": {
+                    "type": "boolean"
+                  },
+                  "settings": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "admin1": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "country": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lon": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "maxLength": 64
+                      }
+                    },
+                    "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                    "additionalProperties": false
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                  },
+                  "asOf": {
+                    "type": "string"
+                  },
+                  "cause": {
+                    "type": "string",
+                    "enum": [
+                      "rate_unavailable",
+                      "source_unreachable",
+                      "source_limit_reached",
+                      "place_not_found"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "prayer_times"
+                  },
+                  "figures": {
+                    "type": "object",
+                    "properties": {
+                      "place": {
+                        "type": "string"
+                      },
+                      "lat": {
+                        "type": "number"
+                      },
+                      "lon": {
+                        "type": "number"
+                      },
+                      "placeTimeZone": {
+                        "type": "string"
+                      },
+                      "showZone": {
+                        "type": "boolean"
+                      },
+                      "method": {
+                        "type": "string",
+                        "enum": ["muslim_world_league", "moonsighting_committee"]
+                      },
+                      "asr": {
+                        "type": "string",
+                        "enum": ["standard", "hanafi"]
+                      },
+                      "shortNights": {
+                        "type": "string",
+                        "enum": ["twilight_angle", "seventh_of_the_night", "middle_of_the_night"]
+                      },
+                      "offsets": {
+                        "type": "object",
+                        "properties": {
+                          "fajr": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "dhuhr": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "asr": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "maghrib": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "isha": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": ["fajr", "dhuhr", "asr", "maghrib", "isha"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "place",
+                      "lat",
+                      "lon",
+                      "placeTimeZone",
+                      "showZone",
+                      "method",
+                      "asr",
+                      "shortNights",
+                      "offsets"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+                "additionalProperties": false
               }
             ]
           }
@@ -10588,7 +10994,8 @@
               "countdown",
               "world_clock",
               "air_quality",
-              "headlines"
+              "headlines",
+              "prayer_times"
             ]
           },
           "name": {
@@ -10636,7 +11043,8 @@
                     "countdown",
                     "world_clock",
                     "air_quality",
-                    "headlines"
+                    "headlines",
+                    "prayer_times"
                   ]
                 },
                 "name": {
@@ -12224,6 +12632,169 @@
                   },
                   "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "starred": {
+                      "type": "boolean"
+                    },
+                    "settings": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "place": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "admin1": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "country": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "lon": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "timeZone": {
+                          "type": "string",
+                          "maxLength": 64
+                        }
+                      },
+                      "required": ["name", "admin1", "country", "lat", "lon", "timeZone"],
+                      "additionalProperties": false
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": ["ready", "empty", "stale", "error", "unavailable"]
+                    },
+                    "asOf": {
+                      "type": "string"
+                    },
+                    "cause": {
+                      "type": "string",
+                      "enum": [
+                        "rate_unavailable",
+                        "source_unreachable",
+                        "source_limit_reached",
+                        "place_not_found"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "const": "prayer_times"
+                    },
+                    "figures": {
+                      "type": "object",
+                      "properties": {
+                        "place": {
+                          "type": "string"
+                        },
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lon": {
+                          "type": "number"
+                        },
+                        "placeTimeZone": {
+                          "type": "string"
+                        },
+                        "showZone": {
+                          "type": "boolean"
+                        },
+                        "method": {
+                          "type": "string",
+                          "enum": ["muslim_world_league", "moonsighting_committee"]
+                        },
+                        "asr": {
+                          "type": "string",
+                          "enum": ["standard", "hanafi"]
+                        },
+                        "shortNights": {
+                          "type": "string",
+                          "enum": ["twilight_angle", "seventh_of_the_night", "middle_of_the_night"]
+                        },
+                        "offsets": {
+                          "type": "object",
+                          "properties": {
+                            "fajr": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "dhuhr": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "asr": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "maghrib": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "isha": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": ["fajr", "dhuhr", "asr", "maghrib", "isha"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "place",
+                        "lat",
+                        "lon",
+                        "placeTimeZone",
+                        "showZone",
+                        "method",
+                        "asr",
+                        "shortNights",
+                        "offsets"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["id", "position", "starred", "settings", "state", "asOf", "kind"],
+                  "additionalProperties": false
                 }
               ]
             }
@@ -12258,7 +12829,8 @@
                     "countdown",
                     "world_clock",
                     "air_quality",
-                    "headlines"
+                    "headlines",
+                    "prayer_times"
                   ]
                 },
                 "place": {

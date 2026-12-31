@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   CURRENCY_CAP,
+  PRAYER_ASRS,
+  PRAYER_DEFAULTS,
+  PRAYER_METHODS,
+  PRAYER_OFFSET_KEYS,
+  PRAYER_SHORT_NIGHTS,
   MONTH_WIDGET_LIMIT,
   WIDGET_CAP,
   WIDGET_KINDS,
   isListingId,
   normaliseSettings,
+  prayerSettings,
   settingsDescriptor,
   validateSettings,
 } from './settings.js';
@@ -31,6 +37,7 @@ describe('constants', () => {
       'world_clock',
       'air_quality',
       'headlines',
+      'prayer_times',
     ]);
   });
 });
@@ -44,6 +51,71 @@ describe('air_quality and headlines settings', () => {
     expect(settingsDescriptor('headlines')).toEqual({ fields: [], requiresPlace: false });
     expect(validateSettings('headlines', {}, { ...ctx, placeId: null })).toEqual([]);
     expect(validateSettings('headlines', { count: 3 }, ctx).map((i) => i.path)).toEqual(['count']);
+  });
+});
+
+describe('prayer_times settings', () => {
+  const paths = (settings: unknown) =>
+    validateSettings('prayer_times', settings, ctx).map((i) => i.path);
+
+  it('needs a place, also when every setting is left out', () => {
+    expect(settingsDescriptor('prayer_times').requiresPlace).toBe(true);
+    expect(settingsDescriptor('prayer_times').fields.map((f) => f.name)).toEqual([
+      'method',
+      'asr',
+      'shortNights',
+      'offsets',
+    ]);
+    expect(validateSettings('prayer_times', {}, { ...ctx, placeId: null })).toEqual([
+      { path: 'place_id', message: 'prayer_times needs a place' },
+    ]);
+    expect(paths({})).toEqual([]);
+  });
+
+  it('accepts every allowed value', () => {
+    for (const method of PRAYER_METHODS) expect(paths({ method })).toEqual([]);
+    for (const asr of PRAYER_ASRS) expect(paths({ asr })).toEqual([]);
+    for (const shortNights of PRAYER_SHORT_NIGHTS) expect(paths({ shortNights })).toEqual([]);
+    for (const k of PRAYER_OFFSET_KEYS) {
+      expect(paths({ offsets: { [k]: -60 } })).toEqual([]);
+      expect(paths({ offsets: { [k]: 60 } })).toEqual([]);
+    }
+    expect(paths({ offsets: {} })).toEqual([]);
+  });
+
+  it.each([
+    [{ method: 'egyptian' }, 'method'],
+    [{ method: null }, 'method'],
+    [{ asr: 'shafi' }, 'asr'],
+    [{ shortNights: 'none' }, 'shortNights'],
+    [{ offsets: null }, 'offsets'],
+    [{ offsets: [] }, 'offsets'],
+    [{ offsets: 5 }, 'offsets'],
+    [{ offsets: { fajr: 61 } }, 'offsets.fajr'],
+    [{ offsets: { isha: -61 } }, 'offsets.isha'],
+    [{ offsets: { asr: 1.5 } }, 'offsets.asr'],
+    [{ offsets: { dhuhr: '1' } }, 'offsets.dhuhr'],
+    [{ offsets: { sunrise: 1 } }, 'offsets.sunrise'],
+    [{ volume: 1 }, 'volume'],
+  ])('refuses %j at %s', (settings, path) => {
+    expect(paths(settings)).toEqual([path]);
+  });
+
+  it('fills every key left out, partial offsets included, without sharing the defaults', () => {
+    expect(PRAYER_DEFAULTS).toEqual({
+      method: 'muslim_world_league',
+      asr: 'standard',
+      shortNights: 'twilight_angle',
+      offsets: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
+    });
+    expect(prayerSettings({})).toEqual(PRAYER_DEFAULTS);
+    expect(prayerSettings(null)).toEqual(PRAYER_DEFAULTS);
+    expect(prayerSettings({ asr: 'hanafi', offsets: { isha: 5 } })).toEqual({
+      ...PRAYER_DEFAULTS,
+      asr: 'hanafi',
+      offsets: { ...PRAYER_DEFAULTS.offsets, isha: 5 },
+    });
+    expect(prayerSettings({}).offsets).not.toBe(PRAYER_DEFAULTS.offsets);
   });
 });
 

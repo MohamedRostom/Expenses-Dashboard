@@ -73,6 +73,17 @@ const NEW_KINDS = {
     },
   },
   headlines: { settings: {} },
+  prayer_times: {
+    settings: { asr: 'hanafi' },
+    place: {
+      name: 'Cairo',
+      admin1: 'Cairo',
+      country: 'Egypt',
+      lat: 30.04,
+      lon: 31.24,
+      timeZone: 'Africa/Cairo',
+    },
+  },
   countdown: { settings: { dates: [{ name: 'Trip', date: '2027-02-14' }] } },
   world_clock: { settings: { cities: [{ name: 'Tokyo', timeZone: 'Asia/Tokyo' }] } },
 };
@@ -242,16 +253,17 @@ const routes: Row[] = [
       return (await createWidget(userB, { kind: 'spend_pace' })).id;
     },
   },
-  ...(['rain_uv', 'countdown', 'world_clock', 'air_quality', 'headlines'] as const).flatMap(
-    (kind) =>
-      (['PATCH', 'DELETE'] as const).map((method): Row => ({
-        method,
-        path: '/widgets/:id',
-        body: { settings: NEW_KINDS[kind].settings },
-        async createForeignId(userB) {
-          return (await createWidget(userB, { kind, ...NEW_KINDS[kind] })).id;
-        },
-      })),
+  ...(
+    ['rain_uv', 'countdown', 'world_clock', 'air_quality', 'headlines', 'prayer_times'] as const
+  ).flatMap((kind) =>
+    (['PATCH', 'DELETE'] as const).map((method): Row => ({
+      method,
+      path: '/widgets/:id',
+      body: { settings: NEW_KINDS[kind].settings },
+      async createForeignId(userB) {
+        return (await createWidget(userB, { kind, ...NEW_KINDS[kind] })).id;
+      },
+    })),
   ),
   {
     method: 'DELETE',
@@ -383,7 +395,8 @@ describe('ownership matrix', () => {
   afterEach(async () => {
     await db.execute(
       sql`DELETE FROM widgets
-        WHERE kind IN ('stocks', 'rain_uv', 'countdown', 'world_clock', 'air_quality', 'headlines')`,
+        WHERE kind IN ('stocks', 'rain_uv', 'countdown', 'world_clock', 'air_quality', 'headlines',
+          'prayer_times')`,
     );
   });
 
@@ -414,7 +427,7 @@ describe('ownership matrix', () => {
     expect(((await res.json()) as { error?: { code?: string } }).error?.code).toBe('not_found');
   });
 
-  it.each(['rain_uv', 'air_quality'] as const)(
+  it.each(['rain_uv', 'air_quality', 'prayer_times'] as const)(
     "user A cannot borrow user B's place or duplicate their %s widget",
     async (kind) => {
       const theirs = await createWidget(userB, { kind, ...NEW_KINDS[kind] });
