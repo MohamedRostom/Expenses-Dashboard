@@ -23,6 +23,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Changed
 
+- CI measures each Lighthouse page three times and checks the median score instead of a single run. The limits are unchanged.
 - Nine widgets are easier to read at a glance. Rain and UV and Air quality show a coloured dial with the band in words, and Rain and UV adds a bar for each day's chance of rain. Weather shows coloured icons and a temperature bar for today and the next three days. Sunrise and sunset draws the day as an arc and counts down to the next one. World clock draws each city's day as a bar, coloured from 6 am to 6 pm, with a marker at the time there. Spend pace has a bar with today marked on it, Fixed costs leads with the total still to pay, Countdown leads with the soonest date, and Currency leads with the rate, with the converter below.
 - A page left open on News reads the stories again once an hour, and drops them after four hours without a successful read, hidden or not.
 - On a phone, the last widget's menu can be scrolled clear of the bottom bar, so Remove is reachable.
