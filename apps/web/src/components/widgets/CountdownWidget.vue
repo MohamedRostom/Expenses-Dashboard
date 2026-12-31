@@ -43,7 +43,8 @@ const rest = computed(() => rows.value.slice(1));
           :class="{ 'desk-countdown-num': r.days !== null && r.days > 1 }"
           >{{ daysText(r.days) }}</span
         >
-        <span v-if="r.days !== null" class="desk-countdown-date desk-countdown-num">{{
+        <!-- Read aloud, not drawn: only the lead shows its date. -->
+        <span v-if="r.days !== null" class="desk-countdown-date desk-sr-only">{{
           formatDate(r.date)
         }}</span>
       </li>
@@ -92,6 +93,7 @@ const rest = computed(() => rows.value.slice(1));
   gap: var(--space-2);
 }
 .desk-countdown li {
+  position: relative; /* holds the hidden date inside the scrolling body */
   display: grid;
   grid-template-columns: 1fr auto;
   column-gap: var(--space-2);
@@ -109,10 +111,17 @@ const rest = computed(() => rows.value.slice(1));
   text-align: end;
 }
 .desk-countdown-date {
-  grid-column: 1 / -1;
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   color: var(--color-fg-muted);
+}
+.desk-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .desk-countdown-none {
   display: flex;

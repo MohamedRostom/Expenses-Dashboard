@@ -75,6 +75,10 @@ span {
   background: var(--color-fg);
 }
 @media (forced-colors: active) {
+  /* Forced colours drop the tinted track: outline it. */
+  .desk-range-bar {
+    outline: 1px solid CanvasText;
+  }
   .desk-range-bar-tick {
     background: CanvasText;
   }

@@ -140,6 +140,16 @@ describe('CurrencyWidget leads with the rate', () => {
     await type('');
     expect(text(el)).toContain('1 EUR = 1.1634 USD');
   });
+  it('says each result in a hidden status region that is there before any amount', async () => {
+    const { el, type } = await mountWithDefault([row(), { code: 'CAD', pending: true }]);
+    const status = el.querySelector('input ~ [role="status"]')!;
+    expect(status.textContent).toBe('');
+    await type('10');
+    expect(el.querySelector('[role="status"]')).toBe(status);
+    expect(status.textContent).toBe('10 EUR = 11.63 USD');
+    await type('');
+    expect(status.textContent).toBe('');
+  });
   it('puts the converter, named "Convert", after the list', async () => {
     const { el } = await mountWithDefault([row()]);
     const input = el.querySelector('input')!;

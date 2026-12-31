@@ -199,7 +199,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
           :aria-controls="bodyId"
           @click="expanded = !expanded"
         >
-          <span>
+          <span class="desk-widget-titles">
             <span class="desk-widget-name" data-testid="widget-title">{{ frameTitle }}</span>
             <span
               v-if="subtitle && !summary?.includes(subtitle)"
@@ -210,12 +210,12 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
           </span>
           <span v-if="summary" class="desk-widget-summary">{{ summary }}</span>
         </button>
-        <template v-else>
+        <span v-else class="desk-widget-titles">
           <span class="desk-widget-name" data-testid="widget-title">{{ frameTitle }}</span>
           <span v-if="subtitle" class="desk-widget-subtitle" data-testid="widget-subtitle">{{
             subtitle
           }}</span>
-        </template>
+        </span>
       </h3>
       <span
         v-if="known && asOf && !timeless && !emptyStocks && (!compact || expanded || staleChip)"
@@ -349,8 +349,21 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   text-transform: uppercase;
   color: var(--color-fg-muted);
 }
+/* One line stays where the 1.75rem row centred it; two lines get air above "as of". */
+.desk-widget-frame:not(.desk-widget-frame--compact) .desk-widget-title {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  min-block-size: 1.75rem;
+  padding-block-end: 0.375rem;
+}
+.desk-widget-name:not(:last-child) {
+  margin-inline-end: var(--space-2);
+}
+/* A place that does not fit after the name drops to the next line whole. */
 .desk-widget-subtitle {
-  margin-inline-start: var(--space-2);
+  display: inline-block;
   font-weight: 400;
   letter-spacing: normal;
   text-transform: none;

@@ -97,4 +97,4 @@ Approved by Rostom on 2026-12-30 and written into `DESIGN.md` (The Health Scale 
 
 ## Delivery
 
-Branch `feature/012-widget-dials`, from `feature/011-today-widgets`. Its own PR, after PR #69. No flag: this changes the look of existing widgets (constitution 1.1.1).
+Branch `feature/012-widget-dials`, from `feature/011-today-widgets`. These commits ship inside PR #69, not as their own PR (Rostom, 2026-12-31). No flag: this changes the look of existing widgets (constitution 1.1.1).

@@ -144,6 +144,13 @@ const weekday = (iso: string) =>
   width: 100%;
   border-radius: var(--radius-pill);
   background: var(--weather-water);
+  forced-color-adjust: none;
+}
+/* Forced colours drop the tinted track: outline it. */
+@media (forced-colors: active) {
+  .desk-rain-bar {
+    outline: 1px solid CanvasText;
+  }
 }
 .desk-rain-advice {
   font-size: var(--text-xs);

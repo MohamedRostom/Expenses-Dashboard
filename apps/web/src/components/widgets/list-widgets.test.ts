@@ -50,7 +50,7 @@ async function mount(component: Component, props: Record<string, unknown>) {
 /** Each row's hidden sentence where it has one, else its parts, spaced as they are drawn. */
 const rows = (el: Element) =>
   [...el.querySelectorAll('li')].map((li) => {
-    const hidden = li.querySelector('.desk-sr-only');
+    const hidden = li.querySelector('.desk-sr-only:not(.desk-countdown-date)');
     return (hidden ? [hidden] : [...li.children])
       .map((c) => c.textContent!.replace(/\s+/g, ' ').trim())
       .filter(Boolean) // a drawing has no words
@@ -112,6 +112,13 @@ describe('CountdownWidget', () => {
     expect(rows(el)[0]).toContain('12 days');
     expect(rows(el)[1]).toContain('not available');
     expect(el.textContent).not.toContain('Gone');
+  });
+  it('draws only name and days below the lead, keeping the date for screen readers', async () => {
+    const el = await mount(CountdownWidget, { figures: DATES, now: NOW });
+    const date = el.querySelector('li .desk-countdown-date')!;
+    expect(date.classList.contains('desk-sr-only')).toBe(true);
+    expect(date.textContent).toBe(formatDate(DATES.dates[0]!.date));
+    expect(el.querySelector('.desk-countdown-lead .desk-sr-only')).toBeNull();
   });
   it('has no list for a single date, and leads with its count', async () => {
     const figures = { ...DATES, dates: [DATES.dates[0]!] };

@@ -15,6 +15,18 @@ const amount = computed(() => {
 const converted = (rate: number) =>
   (amount.value! * rate).toLocaleString([], { maximumFractionDigits: 2 });
 const quoted = computed(() => props.rows.some((r) => 'rate' in r));
+// The results stand above the input, so they are also said from after it.
+const said = computed(() =>
+  amount.value === null
+    ? ''
+    : props.rows
+        .flatMap((r) =>
+          'rate' in r
+            ? [`${amount.value} ${r.code} = ${converted(r.rate)} ${props.defaultCode}`]
+            : [],
+        )
+        .join(', '),
+);
 
 const GLYPH = { up: '▲', down: '▼', flat: '▬' } as const;
 type Change = { pct: number; direction: keyof typeof GLYPH; since?: string };
@@ -69,6 +81,7 @@ type Change = { pct: number; direction: keyof typeof GLYPH; since?: string };
     <div v-if="defaultCode && quoted" class="desk-currency-convert">
       <label :for="id">Convert</label>
       <input :id="id" v-model="raw" type="text" inputmode="decimal" autocomplete="off" />
+      <span class="desk-sr-only" role="status">{{ said }}</span>
     </div>
   </div>
 </template>
@@ -138,7 +151,8 @@ type Change = { pct: number; direction: keyof typeof GLYPH; since?: string };
   flex-direction: column;
 }
 /* Read aloud and in the tooltip, not drawn. */
-.desk-currency-since {
+.desk-currency-since,
+.desk-sr-only {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
@@ -147,6 +161,7 @@ type Change = { pct: number; direction: keyof typeof GLYPH; since?: string };
   white-space: nowrap;
 }
 .desk-currency-convert {
+  position: relative; /* holds the hidden words inside the scrolling body */
   display: flex;
   align-items: center;
   gap: var(--space-2);

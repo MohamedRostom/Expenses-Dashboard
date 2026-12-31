@@ -48,7 +48,7 @@ const rows = computed(() => cityRows(props.figures, props.now));
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   font-size: var(--text-sm);
   line-height: var(--leading-xs); /* three cities, each with a second line, fit the frame */
 }

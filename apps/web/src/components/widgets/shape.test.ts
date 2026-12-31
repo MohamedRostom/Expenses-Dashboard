@@ -24,3 +24,29 @@ describe('ADR-0008 shapes (widgets)', () => {
       expect(src(f)).not.toMatch(/--radius-(sm|md|lg)\b/);
   });
 });
+
+describe('widgets at a glance, review fixes (source rules)', () => {
+  const forced = (s: string) => s.split('@media (forced-colors: active)').slice(1).join('');
+  it('rain and range bars stay visible in forced colours', () => {
+    const rain = src('./RainUvWidget.vue');
+    expect(rule(rain, '.desk-rain-bar span')).toContain('forced-color-adjust: none');
+    expect(rule(forced(rain), '.desk-rain-bar')).toContain('outline: 1px solid CanvasText');
+    expect(rule(forced(src('./RangeBar.vue')), '.desk-range-bar')).toContain(
+      'outline: 1px solid CanvasText',
+    );
+  });
+  it('the world clock rows sit close enough for three "tomorrow" cities', () => {
+    expect(rule(src('./WorldClockWidget.vue'), '.desk-clock')).toContain('gap: var(--space-1)');
+  });
+  it('the place wraps whole, and a two-line title keeps air above "as of"', () => {
+    const s = src('./WidgetFrame.vue');
+    expect(rule(s, '.desk-widget-subtitle')).toContain('display: inline-block');
+    const title = rule(
+      s,
+      '*/\n.desk-widget-frame:not(.desk-widget-frame--compact) .desk-widget-title',
+    );
+    expect(title).toContain('min-block-size: 1.75rem');
+    expect(title).toContain('padding-block-end: 0.375rem');
+    expect(rule(s, '.desk-widget-subtitle')).not.toContain('margin');
+  });
+});
