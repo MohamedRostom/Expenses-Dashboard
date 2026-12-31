@@ -116,7 +116,9 @@ describe('PrayerSettings', () => {
     expect(patch).toHaveBeenCalledTimes(2);
     expect(row(el, 'fajr')).toContain('0 min');
     expect(radio(el, 'hanafi').checked).toBe(true);
-    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain(
+      "Couldn't save your prayer time settings",
+    );
   });
 
   it('sends a choice made during a request after it, one at a time', async () => {

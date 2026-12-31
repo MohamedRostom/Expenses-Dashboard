@@ -52,7 +52,6 @@ let saved = local.value;
 let dirty = false;
 let saving = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
-let gone = false;
 const error = ref<PanelErrorKind | null>(null);
 const announcement = ref('');
 
@@ -72,8 +71,8 @@ async function flush() {
     } catch (err) {
       if (!dirty) local.value = saved;
       error.value = toPanelErrorKind(err);
-      // Closed before the answer: nothing left on screen to say it.
-      if (gone) toast.push("Couldn't save your prayer time settings.", 'critical');
+      // The panel below may be out of view, or gone with a closed sheet.
+      toast.push("Couldn't save your prayer time settings.", 'critical');
     }
   }
   saving = false;
@@ -96,7 +95,6 @@ watch(
   },
 );
 onBeforeUnmount(() => {
-  gone = true;
   if (timer) void flush();
 });
 
@@ -193,7 +191,9 @@ function nudge(key: OffsetKey, step: number) {
                   :aria-disabled="atLimit(r.offset, -1)"
                   @click="nudge(r.key as OffsetKey, -1)"
                 >
-                  −
+                  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+                    <path d="M4 10h12" />
+                  </svg>
                 </button>
                 <span class="desk-prayer-offset">{{ signed(r.offset) }} min</span>
                 <button
@@ -202,7 +202,9 @@ function nudge(key: OffsetKey, step: number) {
                   :aria-disabled="atLimit(r.offset, 1)"
                   @click="nudge(r.key as OffsetKey, 1)"
                 >
-                  +
+                  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+                    <path d="M4 10h12M10 4v12" />
+                  </svg>
                 </button>
               </template>
             </span>
@@ -211,7 +213,15 @@ function nudge(key: OffsetKey, step: number) {
         <p class="desk-prayer-sr" aria-live="polite">{{ announcement }}</p>
       </div>
     </div>
-    <PanelFrame v-if="error" kind="error" :code="error" />
+    <PanelFrame
+      v-if="error"
+      kind="error"
+      :code="error"
+      title="Couldn't save your prayer time settings"
+      :description="
+        error === 'offline' ? 'You\'re offline. Your last saved settings are back.' : undefined
+      "
+    />
   </div>
 </template>
 
@@ -311,16 +321,24 @@ li:last-child {
   gap: var(--space-1);
   inline-size: calc(2 * var(--target-min) + 4.5rem);
 }
+svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
 button {
   flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
   inline-size: var(--target-min);
   block-size: var(--target-min);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background: none;
   color: var(--color-fg);
-  font: inherit;
-  font-size: var(--text-md);
   cursor: pointer;
 }
 button[aria-disabled='true'] {

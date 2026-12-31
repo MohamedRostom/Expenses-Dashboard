@@ -186,10 +186,13 @@ watch(
 // Six tabs do not fit a phone: keep the chosen one in the row, moving the row only, never the page.
 const tabRow = ref<HTMLElement | null>(null);
 /** Tabs are hidden past the right edge: the row fades there. */
-const moreTabs = ref(false);
+/** Which ends of the row hide more tabs: that end fades. */
+const moreBefore = ref(false);
+const moreAfter = ref(false);
 function markMoreTabs() {
   const row = tabRow.value;
-  moreTabs.value = !!row && row.scrollLeft + row.clientWidth < row.scrollWidth - 1;
+  moreBefore.value = !!row && row.scrollLeft > 1;
+  moreAfter.value = !!row && row.scrollLeft + row.clientWidth < row.scrollWidth - 1;
 }
 async function showActiveTab() {
   await nextTick();
@@ -502,7 +505,8 @@ async function confirmDelete() {
         class="desk-settings-tabs"
         role="tablist"
         aria-label="Settings sections"
-        :data-more="moreTabs || undefined"
+        :data-more-before="moreBefore || undefined"
+        :data-more-after="moreAfter || undefined"
         @scroll.passive="markMoreTabs"
       >
         <button
@@ -904,8 +908,24 @@ async function confirmDelete() {
   scrollbar-width: none;
   border-bottom: 1px solid var(--color-border);
 }
-.desk-settings-tabs[data-more] {
-  mask-image: linear-gradient(to right, black calc(100% - var(--space-12)), transparent);
+.desk-settings-tabs {
+  --fade-before: 0px;
+  --fade-after: 0px;
+}
+.desk-settings-tabs[data-more-before] {
+  --fade-before: var(--space-12);
+}
+.desk-settings-tabs[data-more-after] {
+  --fade-after: var(--space-12);
+}
+.desk-settings-tabs:is([data-more-before], [data-more-after]) {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--fade-before),
+    black calc(100% - var(--fade-after)),
+    transparent
+  );
 }
 .desk-settings-tab {
   flex: none;

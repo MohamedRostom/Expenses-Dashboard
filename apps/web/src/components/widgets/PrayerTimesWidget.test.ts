@@ -49,9 +49,9 @@ describe('PrayerTimesWidget', () => {
 
   it('says tomorrow, the zone, or both, only when needed', async () => {
     expect(note(await mount(BASE, '2026-12-31T19:00:00Z'))).toBe('Tomorrow');
-    expect(note(await mount({ ...BASE, showZone: true }))).toBe('Europe/London');
+    expect(note(await mount({ ...BASE, showZone: true }))).toBe('London time');
     expect(note(await mount({ ...BASE, showZone: true }, '2026-12-31T19:00:00Z'))).toBe(
-      'Tomorrow · Europe/London',
+      'Tomorrow · London time',
     );
   });
 

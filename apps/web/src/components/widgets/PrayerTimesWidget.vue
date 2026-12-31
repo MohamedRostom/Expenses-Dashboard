@@ -20,7 +20,10 @@ const left = computed(() =>
 const note = computed(() =>
   [
     state.value?.tomorrow ? 'Tomorrow' : '',
-    props.figures.showZone ? props.figures.placeTimeZone : '',
+    // The city, not the whole zone name: a long one would lose its end in a narrow tile.
+    props.figures.showZone
+      ? `${props.figures.placeTimeZone.split('/').pop()!.replaceAll('_', ' ')} time`
+      : '',
   ]
     .filter(Boolean)
     .join(' · '),

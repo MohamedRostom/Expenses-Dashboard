@@ -167,6 +167,8 @@ li {
 .desk-widgets-text {
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  min-block-size: var(--target-min); /* a row without an action is as tall as the rest */
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
@@ -174,7 +176,8 @@ li {
 @media (min-width: 768px) {
   .desk-widgets-text {
     flex-direction: row;
-    align-items: baseline;
+    justify-content: flex-start;
+    align-items: center;
     gap: var(--space-3);
   }
   .desk-widgets-name {
