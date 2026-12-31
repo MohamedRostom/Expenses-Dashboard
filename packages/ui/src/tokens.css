@@ -108,6 +108,19 @@
   --palette-amber: #8a5a05;
   --palette-green: #2d6b2f;
   --palette-slate: #41505f;
+  /* Widget drawings: the health scales (UV and air quality dials only) and the weather icons. Never
+     on text, and never the status colours. */
+  --scale-1: #3aa6a0;
+  --scale-2: #4fa657;
+  --scale-3: #e8c22e;
+  --scale-4: #e87f33;
+  --scale-5: #cf3d45;
+  --scale-6: #8a56b8;
+  --weather-sun: #e8c22e;
+  --weather-water: #3b7fc4;
+  --weather-cloud: #c9d1d8;
+  --marker-fill: #ffffff;
+  --marker-ring: #14171b;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -159,6 +172,7 @@
     --palette-amber: #e8c25a;
     --palette-green: #8fdc8f;
     --palette-slate: #b9c6d4;
+    --weather-cloud: #8b949c;
   }
 }
 /* Spec 007: Event horizon draws on black, so it takes this dark palette whatever the theme. */
@@ -211,6 +225,7 @@
   --palette-amber: #e8c25a;
   --palette-green: #8fdc8f;
   --palette-slate: #b9c6d4;
+  --weather-cloud: #8b949c;
 }
 /* User-selectable accent presets (FR-019). After the theme blocks so they win; the bare [data-accent]
    forms serve a nested wrapper (catalogue row). signal-green is the default and needs no block. */

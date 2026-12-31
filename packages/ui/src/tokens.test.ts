@@ -570,3 +570,41 @@ describe('Event horizon ground', () => {
     expect(eh[0]!.tokens.get('--ground-cap')).toBe('0');
   });
 });
+
+describe('widget drawing tokens', () => {
+  const fixed = {
+    '--scale-1': '#3aa6a0',
+    '--scale-2': '#4fa657',
+    '--scale-3': '#e8c22e',
+    '--scale-4': '#e87f33',
+    '--scale-5': '#cf3d45',
+    '--scale-6': '#8a56b8',
+    '--weather-sun': '#e8c22e',
+    '--weather-water': '#3b7fc4',
+    '--marker-fill': '#ffffff',
+    '--marker-ring': '#14171b',
+  };
+
+  it('defines the scale, weather and marker colours once, the same in both themes', () => {
+    for (const [name, value] of Object.entries(fixed)) {
+      expect(light.get(name), name).toBe(value);
+      expect(systemDark.has(name), name).toBe(false);
+      expect(explicitDark.has(name), name).toBe(false);
+    }
+  });
+
+  it('gives the cloud a fill in each theme block', () => {
+    expect(light.get('--weather-cloud')).toBe('#c9d1d8');
+    expect(systemDark.get('--weather-cloud')).toBe('#8b949c');
+    expect(explicitDark.get('--weather-cloud')).toBe('#8b949c');
+  });
+
+  it('keeps scale and weather colours apart from the status colours', () => {
+    for (const theme of [light, systemDark, explicitDark]) {
+      const status = ['--color-warn', '--color-critical'].map((n) => resolve(theme, n));
+      const names = [...light.keys()].filter((n) => /^--(scale|weather)-/.test(n));
+      expect(names).toHaveLength(9);
+      for (const name of names) expect(status, name).not.toContain(resolve(theme, name));
+    }
+  });
+});

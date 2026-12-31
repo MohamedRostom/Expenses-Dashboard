@@ -18,3 +18,11 @@ export { roundCoord, cacheKey, normaliseQuery, nearest } from './place.js';
 export { spendPace, type SpendPace } from './spend-pace.js';
 export { fixedCosts, type FixedCostRow, type FixedCosts } from './fixed-costs.js';
 export { aqiBand, daysUntil, uvBand, zoneOffset, type AqiBand, type UvBand } from './derive.js';
+export {
+  AQI_STOPS,
+  UV_STOPS,
+  aqiAdvice,
+  aqiPosition,
+  uvAdvice,
+  uvPosition,
+} from './health-scale.js';
