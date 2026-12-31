@@ -77,6 +77,21 @@ describe('RainUvWidget', () => {
     expect(text(el)).toContain('UV not available');
     expect(el.querySelector('[data-testid="dial-marker"], .desk-rain-advice')).toBeNull();
   });
+  it('draws each rain figure over a bar of that height, and a dash for a missing one', async () => {
+    const el = await mount(RainUvWidget, { figures: RAIN });
+    const columns = [...el.querySelectorAll('li')];
+    const fill = (i: number) => columns[i]!.querySelector<HTMLElement>('.desk-rain-bar > span')!;
+    expect(columns[0]!.querySelector('.desk-rain-num')!.textContent).toBe('70');
+    expect(fill(0).style.height).toBe('70%');
+    expect(columns[2]!.querySelector('.desk-rain-dash')).not.toBeNull();
+    expect(columns[2]!.querySelector('.desk-rain-num')).toBeNull();
+    expect(columns[2]!.querySelector('.desk-rain-bar > span')).toBeNull();
+  });
+  it('puts the marker at the raw index, not the rounded one', async () => {
+    const el = await mount(RainUvWidget, { figures: RAIN });
+    const marker = el.querySelector<SVGElement>('[data-testid="dial-marker"]')!;
+    expect(marker.style.transform).toBe('rotate(36deg)'); // 2.4, read as "2"
+  });
   it('keeps a column for each day it has, however few', async () => {
     const figures = { ...RAIN, days: RAIN.days.slice(2) };
     expect(rows(await mount(RainUvWidget, { figures }))).toHaveLength(2);

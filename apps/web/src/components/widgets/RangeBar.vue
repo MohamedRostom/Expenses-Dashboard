@@ -59,7 +59,8 @@ span {
   box-sizing: border-box;
   width: 14px;
   height: 14px;
-  translate: -50%;
+  /* Inside the track at either end, as the tick is. */
+  translate: calc(var(--at) * -100%);
   border: 2.5px solid var(--marker-ring);
   border-radius: 50%;
   background: var(--marker-fill);

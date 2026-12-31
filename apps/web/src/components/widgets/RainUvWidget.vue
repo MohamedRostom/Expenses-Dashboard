@@ -50,7 +50,10 @@ const weekday = (iso: string) =>
             }}</span>
             <span v-else class="desk-rain-dash" aria-hidden="true"></span>
             <span class="desk-rain-bar" aria-hidden="true">
-              <span :style="{ height: `${d.rainChancePct ?? 0}%` }"></span>
+              <span
+                v-if="d.rainChancePct !== null"
+                :style="{ height: `${d.rainChancePct}%` }"
+              ></span>
             </span>
             <span class="desk-rain-day" aria-hidden="true">{{ weekday(d.date) }}</span>
           </li>
@@ -115,6 +118,14 @@ const weekday = (iso: string) =>
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+/* A long day name (some locales have no short one) is cut inside its own column. */
+.desk-rain-day {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .desk-rain-dash::before {
   content: '–';

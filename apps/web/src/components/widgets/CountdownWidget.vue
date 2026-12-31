@@ -86,7 +86,7 @@ const rest = computed(() => rows.value.slice(1));
   list-style: none;
   margin: auto 0 0;
   padding: var(--space-2) 0 0;
-  border-block-start: 1px solid var(--color-border);
+  border-block-start: 1px solid color-mix(in srgb, var(--color-fg) 16%, transparent);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
