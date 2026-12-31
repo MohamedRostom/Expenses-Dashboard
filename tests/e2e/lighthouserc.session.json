@@ -6,12 +6,13 @@
         "http://localhost:4173/settings",
         "http://localhost:4173/stocks"
       ],
-      "numberOfRuns": 1
+      "numberOfRuns": 3
     },
     "assert": {
       "assertMatrix": [
         {
           "matchingUrlPattern": "^http://localhost:4173/$",
+          "aggregationMethod": "median",
           "assertions": {
             "categories:performance": ["error", { "minScore": 0.69 }],
             "categories:accessibility": ["error", { "minScore": 0.95 }],
@@ -20,6 +21,7 @@
         },
         {
           "matchingUrlPattern": "^http://localhost:4173/settings$",
+          "aggregationMethod": "median",
           "assertions": {
             "categories:performance": ["error", { "minScore": 0.86 }],
             "categories:accessibility": ["error", { "minScore": 0.95 }],
@@ -28,6 +30,7 @@
         },
         {
           "matchingUrlPattern": "^http://localhost:4173/stocks$",
+          "aggregationMethod": "median",
           "assertions": {
             "categories:performance": ["warn", { "minScore": 0.86 }],
             "categories:accessibility": ["error", { "minScore": 0.95 }],
