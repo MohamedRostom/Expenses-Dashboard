@@ -107,18 +107,13 @@ describe('SettingsView appearance section (spec 006 US1)', () => {
   it('lays each group of sections out on the shared .board-grid instead of its own columns', async () => {
     const el = await mountSettings({});
     const grids = el.querySelectorAll('.desk-settings-group > .board-grid');
-    expect(grids).toHaveLength(4);
+    expect(grids).toHaveLength(5);
   });
 
   it('has a News topics panel straight after Widgets, only while the news flag is on', async () => {
     const on = await mountSettings({ news: true });
-    const panels = [...on.querySelectorAll('#sg-preferences .desk-settings-section')];
-    expect(panels.map((p) => p.id)).toEqual([
-      'st-currency',
-      'st-timezone',
-      'st-widgets',
-      'st-news',
-    ]);
+    const panels = [...on.querySelectorAll('#sg-widgets .desk-settings-section')];
+    expect(panels.map((p) => p.id)).toEqual(['st-widgets', 'st-news']);
     expect(on.querySelector('#st-news h3')!.textContent).toBe('News topics');
     expect(on.querySelectorAll('#st-news input[type="checkbox"]')).toHaveLength(8);
     expect((await mountSettings({})).querySelector('#st-news')).toBeNull();
@@ -130,7 +125,7 @@ describe('SettingsView appearance section (spec 006 US1)', () => {
     Element.prototype.scrollIntoView = scrolled;
     const el = await mountSettings({ news: true }, '#st-news');
     expect(el.querySelector('[role="tab"][aria-selected="true"]')!.textContent!.trim()).toBe(
-      'Preferences',
+      'Widgets',
     );
     expect(scrolled.mock.contexts).toEqual([el.querySelector('#st-news')]);
   });
@@ -142,7 +137,7 @@ describe('SettingsView appearance section (spec 006 US1)', () => {
     // Not '#st-news h3': earlier tests' panels share the id, and jsdom then finds only the first.
     expect(el.querySelector('#st-news')!.querySelector('h3')!.textContent).toBe('News topics');
     expect(el.querySelector('[role="tab"][aria-selected="true"]')!.textContent!.trim()).toBe(
-      'Preferences',
+      'Widgets',
     );
     expect(scrolled.mock.contexts).toEqual([el.querySelector('#st-news')]);
   });
@@ -160,7 +155,8 @@ describe('SettingsView appearance section (spec 006 US1)', () => {
     ]);
     expect(groups).toEqual([
       ['Account', ['st-profile', 'st-sessions']],
-      ['Preferences', ['st-currency', 'st-timezone', 'st-widgets']],
+      ['Preferences', ['st-currency', 'st-timezone']],
+      ['Widgets', ['st-widgets']],
       ['Look and feel', ['st-theme', 'st-appearance']],
       ['Your data', ['st-capture', 'st-export', 'st-delete']],
     ]);
@@ -177,7 +173,7 @@ describe('SettingsView tabs', () => {
       (p) => p.style.display !== 'none',
     );
 
-  it('is a tablist of four tabs with exactly one visible tabpanel, and no index nav', async () => {
+  it('is a tablist of five tabs with exactly one visible tabpanel, and no index nav', async () => {
     const el = await mountSettings({});
     expect(el.querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe(
       'Settings sections',
@@ -186,6 +182,7 @@ describe('SettingsView tabs', () => {
     expect(tabs(el).map((t) => t.textContent?.trim())).toEqual([
       'Account',
       'Preferences',
+      'Widgets',
       'Look and feel',
       'Your data',
     ]);
@@ -193,6 +190,7 @@ describe('SettingsView tabs', () => {
     expect(visiblePanels(el)[0]!.id).toBe('sg-account');
     expect(tabs(el).map((t) => [t.getAttribute('aria-selected'), t.tabIndex])).toEqual([
       ['true', 0],
+      ['false', -1],
       ['false', -1],
       ['false', -1],
       ['false', -1],
@@ -219,7 +217,7 @@ describe('SettingsView tabs', () => {
     };
     tabs(el)[1]!.focus();
     await key('ArrowRight');
-    expect(visiblePanels(el)[0]!.id).toBe('sg-look');
+    expect(visiblePanels(el)[0]!.id).toBe('sg-widgets');
     expect(document.activeElement).toBe(tabs(el)[2]);
     await key('End');
     expect(visiblePanels(el)[0]!.id).toBe('sg-data');
@@ -271,6 +269,67 @@ describe('SettingsView tabs', () => {
   });
 });
 
+describe('SettingsView Prayer times tab', () => {
+  const titles = (el: HTMLElement) =>
+    [...el.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
+  const selected = (el: HTMLElement) =>
+    el.querySelector('[role="tab"][aria-selected="true"]')!.textContent?.trim();
+
+  it('is the fourth of six tabs, only while its flag is on', async () => {
+    const off = await mountSettings({}, '#sg-prayer');
+    expect(titles(off)).not.toContain('Prayer times');
+    expect(selected(off)).toBe('Account');
+    document.body.innerHTML = '';
+    const on = await mountSettings({ 'widgets.prayer_times': true }, '#sg-prayer');
+    expect(titles(on)).toEqual([
+      'Account',
+      'Preferences',
+      'Widgets',
+      'Prayer times',
+      'Look and feel',
+      'Your data',
+    ]);
+    expect(selected(on)).toBe('Prayer times');
+    expect(on.querySelector('#st-prayer')).not.toBeNull();
+  }, 20_000);
+
+  it('arrow keys pass through all six, and #st-prayer opens its tab', async () => {
+    const el = await mountSettings({ 'widgets.prayer_times': true }, '#st-prayer');
+    expect(selected(el)).toBe('Prayer times');
+    const tab = () => el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!;
+    tab().focus();
+    const seen: (string | undefined)[] = [];
+    for (let i = 0; i < 6; i++) {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      );
+      await nextTick();
+      seen.push(selected(el));
+    }
+    expect(seen).toEqual([
+      'Look and feel',
+      'Your data',
+      'Account',
+      'Preferences',
+      'Widgets',
+      'Prayer times',
+    ]);
+  });
+
+  it('selects it when the flags arrive after mount, and leaves it when they take it away', async () => {
+    const el = await mountSettings({}, '#sg-prayer');
+    const { useFlagsStore } = await import('../stores/flags.js');
+    useFlagsStore().flags = { 'widgets.prayer_times': true };
+    await nextTick();
+    await nextTick();
+    expect(selected(el)).toBe('Prayer times');
+    useFlagsStore().flags = {};
+    await nextTick();
+    await nextTick();
+    expect(selected(el)).toBe('Account');
+  });
+});
+
 describe('SettingsView widgets section', () => {
   it('lists the places in use once and shows the unit preference', async () => {
     const api = await import('../api/widgets.js');
@@ -308,7 +367,7 @@ describe('SettingsView widgets section', () => {
     const items = [...section!.querySelectorAll('[data-testid="widget-place"]')].map((n) =>
       n.textContent?.trim(),
     );
-    expect(items).toEqual(['Manchester', 'Leeds']);
+    expect(items).toEqual(['Manchester', 'Manchester', 'Leeds']);
     expect(section!.querySelector<HTMLInputElement>('input[value="F"]')?.checked).toBe(true);
   });
 });

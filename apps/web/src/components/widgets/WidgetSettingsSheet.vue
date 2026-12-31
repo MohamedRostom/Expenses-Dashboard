@@ -7,6 +7,7 @@ import { useWidgetsStore } from '../../stores/widgets.js';
 import CurrencyPicker from './CurrencyPicker.vue';
 import WeatherSettings from './WeatherSettings.vue';
 import PlaceSettings from './PlaceSettings.vue';
+import PrayerSettings from './PrayerSettings.vue';
 import ListSettings from './ListSettings.vue';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
 
@@ -18,6 +19,10 @@ const store = useWidgetsStore();
 function patch(body: WidgetPatchT) {
   return store.patch(props.widget!.id, body);
 }
+
+/** Bound to its widget: a change still waiting when the sheet closes is saved after `widget` has
+ * gone. */
+const patchFor = (id: string) => (body: WidgetPatchT) => store.patch(id, body);
 
 const error = ref<PanelErrorKind | null>(null);
 const chosen = computed(() => (props.widget?.settings.currencies as string[] | undefined) ?? []);
@@ -46,8 +51,14 @@ async function toggle(code: string) {
         <PanelFrame v-if="error" kind="error" :code="error" />
       </div>
       <WeatherSettings v-else-if="widget.kind === 'weather'" :widget="widget" :patch="patch" />
+      <PrayerSettings
+        v-else-if="widget.kind === 'prayer_times'"
+        :key="widget.id"
+        :widget="widget"
+        :patch="patchFor(widget.id)"
+      />
       <PlaceSettings
-        v-else-if="['sunrise', 'prayer_times', 'rain_uv', 'air_quality'].includes(widget.kind)"
+        v-else-if="['sunrise', 'rain_uv', 'air_quality'].includes(widget.kind)"
         :widget="widget"
         :patch="patch"
       />

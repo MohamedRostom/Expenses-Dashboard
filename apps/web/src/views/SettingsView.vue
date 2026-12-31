@@ -18,7 +18,6 @@ import type {
   JobResponseT,
   PatchMeResponseT,
   SessionSummaryT,
-  TemperatureUnitT,
 } from '@desk/contracts';
 import { ApiError, apiFetch } from '../api/client.js';
 import { describeDevice, formatSeen } from '../utils/format.js';
@@ -28,6 +27,8 @@ import { useFlagsStore } from '../stores/flags.js';
 import { useWidgetsStore } from '../stores/widgets.js';
 import CurrencyPicker from '../components/CurrencyPicker.vue';
 import NewsTopics from '../components/NewsTopics.vue';
+import WidgetsSettings from '../components/widgets/WidgetsSettings.vue';
+import PrayerTimesTab from '../components/widgets/PrayerTimesTab.vue';
 import AppearanceSettings from '../components/appearance/AppearanceSettings.vue';
 import { applyTheme } from './theme.js';
 
@@ -66,9 +67,20 @@ const ALL_GROUPS = [
     sections: [
       { id: 'currency', title: 'Default currency' },
       { id: 'timezone', title: 'Time zone' },
+    ],
+  },
+  {
+    id: 'widgets',
+    title: 'Widgets',
+    sections: [
       { id: 'widgets', title: 'Widgets' },
       { id: 'news', title: 'News topics' },
     ],
+  },
+  {
+    id: 'prayer',
+    title: 'Prayer times',
+    sections: [{ id: 'prayer', title: 'Prayer times' }],
   },
   {
     id: 'look',
@@ -100,6 +112,11 @@ const theme = ref<string>(session.user?.theme ?? 'system');
 const themeSubmitting = ref(false);
 
 const flags = useFlagsStore();
+// The Prayer times tab exists only while its flag is on. One list for the tab row, the arrow keys
+// and the hash lookup.
+const groups = computed(() =>
+  ALL_GROUPS.filter((g) => g.id !== 'prayer' || flags.isOn('widgets.prayer_times')),
+);
 
 const timeZone = ref<string>(
   session.user?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -130,20 +147,13 @@ async function loadSessions() {
 }
 
 const widgetsStore = useWidgetsStore();
-const widgetPlaces = computed(() => {
-  const seen = new Map<string, string>();
-  for (const w of widgetsStore.widgets) {
-    if (w.place) seen.set(`${w.place.lat},${w.place.lon}`, w.place.name);
-  }
-  return [...seen.values()];
-});
-
-async function changeUnit(unit: TemperatureUnitT) {
-  try {
-    await widgetsStore.setTemperatureUnit(unit);
-  } catch (err) {
-    toast.push(err instanceof ApiError ? err.message : 'Something went wrong.', 'critical');
-  }
+/** The widget list has arrived once; until then the Widgets tabs show loading. */
+const widgetsListed = ref(false);
+function loadWidgets() {
+  widgetsStore
+    .load()
+    .then(() => (widgetsListed.value = true))
+    .catch(() => {}); // the store holds the error
 }
 
 // Tabs: `#sg-GROUP` selects a tab; `#st-SECTION` (and the legacy `#appearance`, the sidebar link)
@@ -155,8 +165,8 @@ function selectFromHash() {
   const h = route.hash;
   const sectionId = h === '#appearance' ? 'appearance' : h.startsWith('#st-') ? h.slice(4) : '';
   const group =
-    ALL_GROUPS.find((g) => h === `#sg-${g.id}`) ??
-    ALL_GROUPS.find((g) => g.sections.some((s) => s.id === sectionId));
+    groups.value.find((g) => h === `#sg-${g.id}`) ??
+    groups.value.find((g) => g.sections.some((s) => s.id === sectionId));
   if (!group) return;
   activeTab.value = group.id;
   // With the flags off there is no Appearance panel: the Look tab opens with nothing to scroll to.
@@ -164,16 +174,46 @@ function selectFromHash() {
     void nextTick(() => document.getElementById(`st-${sectionId}`)?.scrollIntoView());
 }
 watch(() => route.hash, selectFromHash);
+// Flags can arrive after mount, or take a tab away.
+watch(
+  () => groups.value.length,
+  () => {
+    void showActiveTab();
+    selectFromHash();
+    if (!groups.value.some((g) => g.id === activeTab.value)) activeTab.value = 'account';
+  },
+);
+// Six tabs do not fit a phone: keep the chosen one in the row, moving the row only, never the page.
+const tabRow = ref<HTMLElement | null>(null);
+/** Tabs are hidden past the right edge: the row fades there. */
+const moreTabs = ref(false);
+function markMoreTabs() {
+  const row = tabRow.value;
+  moreTabs.value = !!row && row.scrollLeft + row.clientWidth < row.scrollWidth - 1;
+}
+async function showActiveTab() {
+  await nextTick();
+  const row = tabRow.value;
+  const tab = row?.querySelector('[aria-selected="true"]');
+  if (!row || !tab) return;
+  const [r, t] = [row.getBoundingClientRect(), tab.getBoundingClientRect()];
+  // Room for a neighbour to peek, clear of the fade.
+  const peek = 48;
+  if (t.left < r.left + peek) row.scrollLeft += t.left - r.left - peek;
+  else if (t.right > r.right - peek) row.scrollLeft += t.right - r.right + peek;
+  markMoreTabs();
+}
+watch(activeTab, showActiveTab);
 function selectTab(id: GroupId) {
   activeTab.value = id;
   void router.replace({ hash: `#sg-${id}` });
 }
 function onTabKey(e: KeyboardEvent, i: number) {
-  const n = ALL_GROUPS.length;
+  const n = groups.value.length;
   const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
   if (to === undefined) return;
   e.preventDefault();
-  selectTab(ALL_GROUPS[to]!.id);
+  selectTab(groups.value[to]!.id);
   (e.currentTarget as HTMLElement).parentElement
     ?.querySelectorAll<HTMLElement>('[role="tab"]')
     [to]?.focus();
@@ -250,9 +290,12 @@ onMounted(() => {
   else void loadSessions();
   // Today lists every widget, so the places of unstarred ones show too.
   widgetsStore.open('today');
-  widgetsStore.load().catch(() => {});
+  loadWidgets();
+  void showActiveTab();
+  window.addEventListener('resize', markMoreTabs);
 });
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', markMoreTabs);
   if (jobTimer) clearTimeout(jobTimer);
 });
 
@@ -454,9 +497,16 @@ async function confirmDelete() {
         </div>
       </section>
 
-      <div class="desk-settings-tabs" role="tablist" aria-label="Settings sections">
+      <div
+        ref="tabRow"
+        class="desk-settings-tabs"
+        role="tablist"
+        aria-label="Settings sections"
+        :data-more="moreTabs || undefined"
+        @scroll.passive="markMoreTabs"
+      >
         <button
-          v-for="(g, i) in ALL_GROUPS"
+          v-for="(g, i) in groups"
           :id="`sg-tab-${g.id}`"
           :key="g.id"
           type="button"
@@ -589,7 +639,7 @@ async function confirmDelete() {
         aria-labelledby="sg-tab-preferences"
         tabindex="0"
       >
-        <div class="board-grid desk-settings-group-grid desk-settings-group-grid--thirds">
+        <div class="board-grid desk-settings-group-grid">
           <PanelFrame id="st-currency" heading="Default currency" class="desk-settings-section">
             <div class="desk-settings-body">
               <CurrencyPicker
@@ -628,31 +678,25 @@ async function confirmDelete() {
               </form>
             </div>
           </PanelFrame>
+        </div>
+      </div>
 
-          <PanelFrame id="st-widgets" heading="Widgets" class="desk-settings-section">
+      <div
+        v-show="activeTab === 'widgets'"
+        id="sg-widgets"
+        class="desk-settings-group"
+        role="tabpanel"
+        aria-labelledby="sg-tab-widgets"
+        tabindex="0"
+      >
+        <div class="board-grid desk-settings-group-grid">
+          <PanelFrame
+            id="st-widgets"
+            heading="Widgets"
+            class="desk-settings-section desk-settings-section--wide"
+          >
             <div class="desk-settings-body">
-              <p v-if="widgetPlaces.length === 0" class="desk-settings-help">
-                No places in use by your widgets.
-              </p>
-              <template v-else>
-                <p class="desk-settings-help">Places used by your widgets:</p>
-                <ul class="desk-settings-list">
-                  <li v-for="p in widgetPlaces" :key="p" data-testid="widget-place">{{ p }}</li>
-                </ul>
-              </template>
-              <fieldset class="desk-settings-fieldset">
-                <legend class="desk-settings-label">Temperature unit</legend>
-                <label v-for="u in ['C', 'F'] as const" :key="u" class="desk-settings-radio">
-                  <input
-                    type="radio"
-                    name="settings-temperature-unit"
-                    :value="u"
-                    :checked="widgetsStore.temperatureUnit === u"
-                    @change="changeUnit(u)"
-                  />
-                  <span class="desk-settings-fig">°{{ u }}</span>
-                </label>
-              </fieldset>
+              <WidgetsSettings :listed="widgetsListed" @retry="loadWidgets" />
             </div>
           </PanelFrame>
 
@@ -660,9 +704,31 @@ async function confirmDelete() {
             v-if="flags.isOn('news') || flags.isOn('widgets.headlines')"
             id="st-news"
             heading="News topics"
-            class="desk-settings-section"
+            class="desk-settings-section desk-settings-section--wide"
           >
             <NewsTopics />
+          </PanelFrame>
+        </div>
+      </div>
+
+      <div
+        v-if="flags.isOn('widgets.prayer_times')"
+        v-show="activeTab === 'prayer'"
+        id="sg-prayer"
+        class="desk-settings-group"
+        role="tabpanel"
+        aria-labelledby="sg-tab-prayer"
+        tabindex="0"
+      >
+        <div class="board-grid desk-settings-group-grid">
+          <PanelFrame
+            id="st-prayer"
+            heading="Prayer times"
+            class="desk-settings-section desk-settings-section--wide"
+          >
+            <div class="desk-settings-body">
+              <PrayerTimesTab :listed="widgetsListed" @retry="loadWidgets" />
+            </div>
           </PanelFrame>
         </div>
       </div>
@@ -830,13 +896,16 @@ async function confirmDelete() {
     display: none;
   }
 }
-/* Tabs: one row of four, scrolling sideways if a phone is too narrow; the panels below reflow on .board-grid. */
+/* Tabs: one row, scrolling sideways where it does not fit (a phone); the panels below reflow on .board-grid. */
 .desk-settings-tabs {
   display: flex;
   gap: var(--space-4);
   overflow-x: auto;
   scrollbar-width: none;
   border-bottom: 1px solid var(--color-border);
+}
+.desk-settings-tabs[data-more] {
+  mask-image: linear-gradient(to right, black calc(100% - var(--space-12)), transparent);
 }
 .desk-settings-tab {
   flex: none;
@@ -884,7 +953,7 @@ async function confirmDelete() {
   text-transform: uppercase;
   color: var(--color-fg-muted);
 }
-/* One column below 768, two from 768 (three for the short-card groups from 1440, where the sidebar leaves them room). Cards in a row
+/* One column below 768, two from 768 (three for Your data's short cards from 1440, where the sidebar leaves them room). Cards in a row
    stretch to one height; a wide card or a lone last card takes the whole row, so there are no holes
    whichever flags hide a card. */
 .desk-settings-group-grid {
@@ -989,40 +1058,6 @@ async function confirmDelete() {
 .desk-settings-error {
   color: var(--color-critical);
 }
-.desk-settings-list {
-  margin: 0;
-  padding-left: var(--space-5);
-}
-.desk-settings-fieldset {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.desk-settings-fieldset legend {
-  float: left;
-  margin-right: var(--space-2);
-}
-.desk-settings-radio {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--target-min);
-  cursor: pointer;
-}
-.desk-settings-radio input {
-  width: var(--space-6);
-  height: var(--space-6);
-  margin: 0;
-}
-@media (max-width: 767px) {
-  .desk-settings-radio input {
-    width: var(--target-min);
-    height: var(--target-min);
-  }
-}
 .desk-settings-skeleton {
   display: flex;
   flex-direction: column;
@@ -1088,10 +1123,6 @@ async function confirmDelete() {
 @media (min-width: 1440px) {
   .desk-settings-group-grid--thirds {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  /* Four cards (Preferences with News topics) stay two by two, so none sits alone on a row. */
-  .desk-settings-group-grid--thirds:has(> :last-child:nth-child(4)) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .desk-settings-group-grid--thirds > .desk-settings-section:last-child:nth-child(odd) {
     grid-column: auto;
