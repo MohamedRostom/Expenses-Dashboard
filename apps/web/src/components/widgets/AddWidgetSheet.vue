@@ -79,7 +79,8 @@ const hiddenKind = (kind: WidgetKindT) => props.hidden.some((h) => h.kind === ki
 function choose(kind: WidgetKindT) {
   error.value = '';
   const borrowsPlace = props.hasWeather || hiddenKind('weather');
-  const needsPlace = ['sunrise', 'rain_uv', 'air_quality'].includes(kind) && !borrowsPlace;
+  const needsPlace =
+    ['sunrise', 'prayer_times', 'rain_uv', 'air_quality'].includes(kind) && !borrowsPlace;
   // An empty list is refused, so the two list kinds ask for their first entry.
   const needsEntry = kind === 'countdown' || kind === 'world_clock';
   if (kind === 'currency' || kind === 'weather' || needsPlace || needsEntry) {
@@ -130,6 +131,7 @@ const ORDER = [
   'currency',
   'weather',
   'sunrise',
+  'prayer_times',
   'stocks',
   'rain_uv',
   'countdown',

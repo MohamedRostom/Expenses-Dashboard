@@ -44,7 +44,7 @@ const type = (kind: WidgetTypeT['kind']): WidgetTypeT => ({
   settingsSchema: {},
 });
 const TYPES = (
-  ['currency', 'weather', 'sunrise', 'spend_pace', 'fixed_costs', 'stocks'] as const
+  ['currency', 'weather', 'sunrise', 'spend_pace', 'fixed_costs', 'stocks', 'prayer_times'] as const
 ).map(type);
 
 const flush = async () => {
@@ -121,6 +121,7 @@ describe('AddWidgetSheet', () => {
       'currency',
       'weather',
       'sunrise',
+      'prayer_times',
       'stocks',
     ]);
   });
@@ -159,6 +160,20 @@ describe('AddWidgetSheet', () => {
     addFor('sunrise').click();
     await flush();
     expect(add).toHaveBeenCalledWith({ kind: 'sunrise' });
+  });
+
+  it('prayer times needs a place unless a weather widget has one', async () => {
+    const add = vi.fn(async () => {});
+    await mount(add);
+    addFor('prayer_times').click();
+    await flush();
+    expect(add).not.toHaveBeenCalled();
+    expect(body().querySelector('input')).not.toBeNull();
+    document.body.innerHTML = '';
+    await mount(add, true);
+    addFor('prayer_times').click();
+    await flush();
+    expect(add).toHaveBeenCalledWith({ kind: 'prayer_times' });
   });
 
   it('currency opens a picker, disables the default, and adds the chosen codes', async () => {

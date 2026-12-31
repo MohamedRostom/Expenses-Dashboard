@@ -16,6 +16,7 @@ import CountdownWidget from './CountdownWidget.vue';
 import WorldClockWidget from './WorldClockWidget.vue';
 import AirQualityWidget from './AirQualityWidget.vue';
 import HeadlinesWidget from './HeadlinesWidget.vue';
+import PrayerTimesWidget from './PrayerTimesWidget.vue';
 import { onEachMinute } from '../../utils/minute-tick.js';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
 import { AIR_ATTRIBUTION, WEATHER_ATTRIBUTION } from '@desk/contracts';
@@ -457,6 +458,11 @@ async function onDragEnd() {
           v-else-if="w.kind === 'headlines' && w.figures"
           :now="now"
           :offline="offline"
+        />
+        <PrayerTimesWidget
+          v-else-if="w.kind === 'prayer_times' && w.figures"
+          :figures="w.figures"
+          :now="now"
         />
       </WidgetFrame>
     </div>

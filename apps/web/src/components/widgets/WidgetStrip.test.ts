@@ -273,7 +273,22 @@ describe('WidgetStrip', () => {
         kind: 'fixed_costs',
         figures: { remaining: [], totalExpectedMinor: 0, allRecorded: true },
       } as Partial<WidgetT>),
+      widget('m', {
+        kind: 'prayer_times',
+        figures: {
+          place: 'Manchester',
+          lat: 53.48,
+          lon: -2.24,
+          placeTimeZone: 'Europe/London',
+          showZone: false,
+          method: 'muslim_world_league',
+          asr: 'standard',
+          shortNights: 'twilight_angle',
+          offsets: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
+        },
+      } as Partial<WidgetT>),
     ]);
+    expect(el.querySelectorAll('.desk-prayer li')).toHaveLength(6);
     expect(el.querySelector('.desk-weather')?.textContent).toContain('20°C');
     expect(el.textContent).toContain('Day length');
     expect(el.textContent).toContain('50%');

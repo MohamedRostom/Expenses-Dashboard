@@ -75,13 +75,13 @@ describe('WidgetSettingsSheet errors', () => {
     expect(document.querySelector('input')).toBeNull();
   });
 
-  it('air quality settings change the place', async () => {
+  it.each(['air_quality', 'prayer_times'])('%s settings change the place', async (kind) => {
     const pinia = createPinia();
     setActivePinia(pinia);
     const { default: Sheet } = await import('./WidgetSettingsSheet.vue');
     const el = document.createElement('div');
     document.body.appendChild(el);
-    const air = { ...widget, kind: 'air_quality', settings: {}, place: { name: 'Leeds' } };
+    const air = { ...widget, kind, settings: {}, place: { name: 'Leeds' } };
     createApp(Sheet, { open: true, widget: air }).use(pinia).mount(el);
     await nextTick();
     expect(document.body.textContent).toContain('Current place: Leeds');

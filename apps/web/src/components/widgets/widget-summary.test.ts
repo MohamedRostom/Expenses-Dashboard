@@ -162,3 +162,33 @@ describe('summary: one line per widget for the compact phone strip', () => {
     expect(summary({ kind: 'weather' }, 'C', now)).toBeNull();
   });
 });
+
+describe('summary: prayer times', () => {
+  const figures = {
+    place: 'Manchester',
+    lat: 53.48,
+    lon: -2.24,
+    placeTimeZone: 'Europe/London',
+    showZone: false,
+    method: 'muslim_world_league' as const,
+    asr: 'standard' as const,
+    shortNights: 'twilight_angle' as const,
+    offsets: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
+  };
+  const line = (over: object, iso: string) =>
+    summary({ kind: 'prayer_times', figures: { ...figures, ...over } }, 'C', '', new Date(iso));
+
+  it('is the next prayer, its time and how long is left', () => {
+    expect(line({}, '2026-12-31T12:38:30Z')).toBe('Asr 13:44 · in 1 h 6 min');
+    expect(line({}, '2026-12-31T12:39:00Z')).toBe('Asr 13:44 · in 1 h 5 min');
+  });
+
+  it('says why when there is nothing to show', () => {
+    expect(line({ lon: NaN }, '2026-12-31T12:00:00Z')).toBe(
+      'Prayer times can’t be worked out here today.',
+    );
+    expect(line({ placeTimeZone: 'Not/AZone' }, '2026-12-31T12:00:00Z')).toBe(
+      'Prayer times not available',
+    );
+  });
+});
