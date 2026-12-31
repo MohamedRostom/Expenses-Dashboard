@@ -12,10 +12,8 @@ allowBuilds:
   cpu-features: true
   protobufjs: true
 
-# Transitive-only vulnerable deps (nodemailer is a direct dep — bumped in apps/api/package.json
-# instead of overridden here). extract-zip (via tests/e2e's @lhci/cli->lighthouse->puppeteer-core)
-# has two high advisories (GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3) with no patched version as of
-# 2026-09-20 — `pnpm audit --fix` can't override it either; see ci.yml's `lint` job comment.
+# Transitive-only vulnerable deps (nodemailer is a direct dep, bumped in apps/api/package.json
+# instead of overridden here).
 overrides:
   basic-ftp@<=6.2.3: ^6.2.4
   esbuild@<=0.24.2: ^0.25.0
@@ -51,11 +49,10 @@ overrides:
   # html-minifier-terser <=8.0.0 has two high advisories and no fix (GHSA-8hjf-fpv2-qp3w, GHSA-fqqw-8w82-9whr,
   # 2026-12-30). '-' removes it: vite-ssg loads it only for ssgOptions.formatting 'minify', which we don't set.
   vite-ssg>html-minifier-terser: '-'
-
-auditConfig:
-  ignoreGhsas:
-    - GHSA-jmr9-qjv8-65gv
-    - GHSA-7pqw-9j4j-h8q3
-    # zod 3.x has no fix for GHSA-mrhx-c7xc-m3w5; only @lhci/cli > lighthouse > chromium-bidi uses it
-    # (e2e devDependency, never shipped, validates Chrome's own protocol messages). App zod 4 is overridden to ^4.6.6.
-    - GHSA-mrhx-c7xc-m3w5
+  # glob 9 to 15.0.13: three advisories (GHSA-3g3m-2fjr-6pw4, GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3);
+  # transitive via workbox-build (PWA build) and testcontainers > archiver-utils, which only call globSync.
+  'glob@>=9.0.0 <15.0.14': ^15.0.20
+  # minimatch 7 to 11.0.7 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4); transitive via eslint and typescript-eslint.
+  'minimatch@>=7.0.0 <11.0.8': ^11.0.31
+  # @grpc/grpc-js <1.14.6 (GHSA-f596-whhp-79r4); transitive via testcontainers > dockerode.
+  '@grpc/grpc-js@>=1.14.0 <1.14.6': ^1.14.7
