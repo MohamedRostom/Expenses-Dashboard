@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { WidgetT } from '@desk/contracts';
-import { aqiBand } from '@desk/core';
+import { AQI_STOPS, aqiAdvice, aqiBand, aqiPosition } from '@desk/core';
+import ScaleDial from './ScaleDial.vue';
 
 const props = defineProps<{
   figures: NonNullable<Extract<WidgetT, { kind: 'air_quality' }>['figures']>;
 }>();
+
+const segments = AQI_STOPS.map((to, i) => ({ to, color: `var(--scale-${i + 1})` }));
+const aqi = computed(() => {
+  const { index } = props.figures;
+  return index === null
+    ? null
+    : { index, band: aqiBand(index), at: aqiPosition(index), advice: aqiAdvice(index) };
+});
 
 // A missing value says so: it is never shown as 0.
 const pollutants = computed(() => [
@@ -18,23 +27,36 @@ const pollutants = computed(() => [
 
 <template>
   <div class="desk-air">
-    <p class="desk-air-headline">
-      <template v-if="figures.index !== null">
-        European AQI <span class="desk-air-num">{{ figures.index }}</span> ·
-        {{ aqiBand(figures.index) }}
-      </template>
-      <template v-else>European AQI not available</template>
-    </p>
-    <ul class="desk-air-list">
-      <li v-for="p in pollutants" :key="p.name">
-        <span class="desk-air-name">{{ p.name }}</span
-        >{{ ' ' }}
-        <span v-if="p.value !== null"
-          ><span class="desk-air-num">{{ p.value.toFixed(1) }}</span> µg/m³</span
-        >
-        <span v-else>not available</span>
-      </li>
-    </ul>
+    <div class="desk-air-top">
+      <ScaleDial :segments="segments" :at="aqi?.at ?? null">
+        <template v-if="aqi">
+          <span class="desk-air-num desk-air-index">{{ aqi.index }}</span
+          >{{ ' ' }}<strong>{{ aqi.band }}</strong>
+        </template>
+        <strong v-else class="desk-air-missing">Not available</strong>{{ ' '
+        }}<span class="desk-air-scale">European AQI</span>
+      </ScaleDial>
+      <div class="desk-air-pollutants">
+        <span class="desk-air-unit" aria-hidden="true">µg/m³</span>
+        <ul class="desk-air-list">
+          <li v-for="p in pollutants" :key="p.name">
+            <span class="desk-air-name">{{ p.name }}</span
+            >{{ ' ' }}
+            <template v-if="p.value !== null">
+              <span
+                ><span class="desk-air-num">{{ p.value.toFixed(1) }}</span
+                ><span class="desk-sr-only"> µg/m³</span></span
+              >
+            </template>
+            <template v-else>
+              <span class="desk-air-dash" aria-hidden="true"></span>
+              <span class="desk-sr-only">not available</span>
+            </template>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <p v-if="aqi" class="desk-air-advice">{{ aqi.advice }}</p>
   </div>
 </template>
 
@@ -44,41 +66,71 @@ const pollutants = computed(() => [
   flex-direction: column;
   gap: var(--space-1);
   font-size: var(--text-sm);
-  line-height: var(--leading-sm);
+  line-height: var(--leading-xs);
 }
 .desk-air p {
   margin: 0;
 }
-.desk-air-headline {
-  font-weight: 600;
+.desk-air-top {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  gap: var(--space-2);
+  align-items: start;
 }
 .desk-air-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-.desk-air-list {
-  list-style: none;
-  margin: var(--space-1) 0 0;
-  padding: 0;
+.desk-air-index {
+  font-size: var(--text-2xl);
+  line-height: var(--text-2xl);
+}
+.desk-air strong {
+  font-weight: 600;
+}
+/* No figure to hold up in the arc: the words go under it. */
+.desk-air-missing {
+  margin-top: var(--space-8);
+}
+.desk-air-scale,
+.desk-air-pollutants,
+.desk-air-advice {
   font-size: var(--text-xs);
-  line-height: var(--leading-xs);
-  /* The figures line up beside their names, however wide the tile is. */
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: var(--space-4);
 }
-.desk-air-list li {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-}
-/* Decimal points and units line up down the column. */
-.desk-air-list .desk-air-num {
-  display: inline-block;
-  min-inline-size: 5ch;
-  text-align: end;
-}
+.desk-air-scale,
+.desk-air-unit,
 .desk-air-name {
   color: var(--color-fg-muted);
+}
+.desk-air-pollutants {
+  display: flex;
+  flex-direction: column;
+  line-height: var(--leading-xs);
+}
+.desk-air-unit {
+  text-align: end;
+}
+.desk-air-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk-air-list li {
+  position: relative; /* holds the hidden words inside the scrolling body */
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.desk-air-dash::before {
+  content: '–';
+}
+.desk-sr-only {
+  position: absolute;
+  inset-inline-end: 0; /* at the right edge it would otherwise widen the body by its 1px */
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 </style>

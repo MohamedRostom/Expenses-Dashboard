@@ -1062,7 +1062,7 @@ describe('WidgetStrip: rain and UV, countdown, world clock', () => {
       },
     });
     const { el, app } = await start([air]);
-    expect(text(el)).toContain('European AQI 25 · Fair');
+    expect(text(el)).toContain('25 Fair European AQI');
     expect(el.querySelector('.desk-widget-attribution')!.textContent).toBe(
       'Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com',
     );

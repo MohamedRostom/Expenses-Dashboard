@@ -29,7 +29,8 @@ const line = (figures: Figures) =>
 describe('AirQualityWidget', () => {
   it('shows the index with its word, then the four pollutants in µg/m³', async () => {
     const el = await mount(BASE);
-    expect(text(el)).toContain('European AQI 25 · Fair');
+    expect(text(el)).toContain('25 Fair European AQI');
+    expect(text(el)).toContain('Enjoy your usual outdoor activities.');
     const rows = [...el.querySelectorAll('li')].map(text);
     expect(rows).toEqual([
       'PM2.5 3.3 µg/m³',
@@ -43,9 +44,20 @@ describe('AirQualityWidget', () => {
     const nums = [...el.querySelectorAll('.desk-air-num')].map(text);
     expect(nums).toEqual(['25', '3.3', '6.2', '13.8', '66.0']);
   });
+  it('puts the marker at the end of the dial when the index is off the scale', async () => {
+    const el = await mount({ ...BASE, index: 134 });
+    expect(text(el)).toContain('134 Extremely poor');
+    const marker = el.querySelector<SVGElement>('[data-testid="dial-marker"]')!;
+    expect(marker.style.transform).toBe('rotate(180deg)');
+  });
+  it('has no marker and no advice without an index', async () => {
+    const el = await mount({ ...BASE, index: null });
+    expect(el.querySelector('[data-testid="dial-marker"], .desk-air-advice')).toBeNull();
+    expect(text(el.querySelector('.desk-scale-dial')!)).toBe('Not available European AQI');
+  });
   it('says "not available" for what is missing, never 0', async () => {
     const el = await mount({ ...BASE, index: null, pm10: null });
-    expect(text(el)).toContain('European AQI not available');
+    expect(text(el)).toContain('Not available');
     expect([...el.querySelectorAll('li')].map(text)[1]).toBe('PM10 not available');
     expect([...el.querySelectorAll('.desk-air-num')].map(text)).toEqual(['3.3', '13.8', '66.0']);
   });
