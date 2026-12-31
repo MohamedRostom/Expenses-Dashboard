@@ -93,6 +93,7 @@ const segments = computed(() => [
   align-items: start;
 }
 .desk-prayer li {
+  line-height: var(--leading-sm);
   display: flex;
   justify-content: space-between;
   gap: var(--space-1);
