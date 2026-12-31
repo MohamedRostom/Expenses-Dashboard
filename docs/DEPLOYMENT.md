@@ -57,6 +57,8 @@ DELETE FROM places p WHERE NOT EXISTS (SELECT 1 FROM widgets w WHERE w.place_id 
 
 During a rolling deploy, leave them: the fault ends when the deploy does.
 
+`prayer_times` (migration 0030, flag `widgets.prayer_times`, on) is the same for any build from before it: use the statements below with `kind = 'prayer_times'`.
+
 The same holds for `air_quality` and `headlines` (migration 0029): v0.1.12 and older, and any build from before these two kinds, cannot read a widget of either.
 
 ```sql

@@ -6,6 +6,8 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Added
 
+- Prayer times widget, on for everyone (migration 0030): the next prayer on a dial with the time left, and the day's six times beside it, for a place. The times are worked out in the browser (`adhan`), so it works offline and needs no key. Method (Muslim World League or Moonsighting Committee), Asr, the rule for short summer nights and a few minutes per prayer can be set.
+- Two Settings tabs. Widgets lists each widget with what it shows now and a Change button, with the temperature unit and News topics (moved here from Preferences). Prayer times has every option open beside today's times.
 - Two more widgets, on for everyone (migration 0029): Air quality (the European air quality index with its word, and PM2.5, PM10, NO₂ and ozone, for a place, from Open-Meteo with CAMS data) and Top headlines (the five newest Guardian stories from the topics chosen for News, each linking to the article; needs `GUARDIAN_API_KEY`). The News topics settings show for either, and the News tab itself stays behind `news`.
 - The Today page is on for everyone (`panels.today`, migration 0029). The calendar and inbox panels, and the link to connect accounts, show only where a mail or calendar provider is switched on; without one, Today is the widgets.
 - Three more widgets, on for everyone (migration 0028): Rain and UV (chance of rain and UV index for a place, today and three days ahead), Countdown (days left until up to six dates) and World clock (the time in up to six cities and the difference from yours).

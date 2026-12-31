@@ -6,6 +6,8 @@ The weather, sunrise and rain and UV widgets and the place search (which World c
 
 When the weather refresh job (`apps/api/src/jobs/widgets-weather-refresh.ts`) gets a 429 from Open-Meteo, it stops the run, writes the deadline (now plus the `Retry-After` value, or the next UTC midnight when the 429 carries no `Retry-After`, per `packages/connectors/src/open-meteo/client.ts`) into the `flags` row `widgets.weather_paused_until` through `pauseWeatherUntil` in `apps/api/src/services/source-usage.ts`, and adds an audit row with action `weather.quota_pause` (actor `system`, details `{ until }`). While the deadline is in the future, `/healthz/widgets` answers 503 `{"status":"degraded"}` and weather figures show the last reading with cause `source_limit_reached`. The pause lifts itself when the deadline passes; nothing needs doing for a normal quota reset.
 
+A place that only Prayer times widgets use makes no forecast call: those times are worked out in the browser (`needsWeather` in `apps/api/src/services/weather.ts`).
+
 ## Air quality
 
 The air quality widget reads Open-Meteo's air quality API (`air-quality-api.open-meteo.com`), once an hour for each place an air quality widget shows. Its calls are counted as `open_meteo.air_quality`, with their own failure streak and their own pause, the `value` of the `flags` row `widgets.air_paused_until`, so a refusal there never stops the weather. Lift it early the same way as below, with that key. An air pause or failure streak also turns `/healthz/widgets` `degraded`. The widgets credit the data as "Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com", which the source requires.
@@ -23,7 +25,7 @@ Only do this if Open-Meteo has confirmed the limit is reset. The `pnpm flags set
 
 ## Switching a kind off
 
-Each widget kind has its own flag, on for everyone since migration 0027 (2026-12-30): `widgets.currency`, `widgets.weather`, `widgets.sunrise`, `widgets.spend_pace`, `widgets.fixed_costs`, and since migration 0028 `widgets.rain_uv`, `widgets.countdown`, `widgets.world_clock` (the last two read no source), and since migration 0029 `widgets.air_quality` and `widgets.headlines` (the Guardian, see `docs/runbooks/news.md`). To turn weather off for everyone while the source is down, run `pnpm flags set widgets.weather --global off` with `DATABASE_URL` pointing at the target environment; it takes effect on the next request. The same command with `--user <email>` limits it to one account.
+Each widget kind has its own flag, on for everyone since migration 0027 (2026-12-30): `widgets.currency`, `widgets.weather`, `widgets.sunrise`, `widgets.spend_pace`, `widgets.fixed_costs`, and since migration 0028 `widgets.rain_uv`, `widgets.countdown`, `widgets.world_clock` (the last two read no source), and since migration 0029 `widgets.air_quality` and `widgets.headlines` (the Guardian, see `docs/runbooks/news.md`), and since migration 0030 `widgets.prayer_times` (reads no source). To turn weather off for everyone while the source is down, run `pnpm flags set widgets.weather --global off` with `DATABASE_URL` pointing at the target environment; it takes effect on the next request. The same command with `--user <email>` limits it to one account.
 
 ## What users see
 
