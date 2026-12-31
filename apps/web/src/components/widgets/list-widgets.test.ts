@@ -46,28 +46,38 @@ async function mount(component: Component, props: Record<string, unknown>) {
   await nextTick();
   return el;
 }
-/** Each row's parts, spaced as they are drawn. */
+/** Each row's hidden sentence where it has one, else its parts, spaced as they are drawn. */
 const rows = (el: Element) =>
-  [...el.querySelectorAll('li')].map((li) =>
-    [...li.children].map((c) => c.textContent!.replace(/\s+/g, ' ').trim()).join(' '),
-  );
+  [...el.querySelectorAll('li')].map((li) => {
+    const hidden = li.querySelector('.desk-sr-only');
+    return (hidden ? [hidden] : [...li.children])
+      .map((c) => c.textContent!.replace(/\s+/g, ' ').trim())
+      .join(' ');
+  });
+const text = (el: Element) => el.textContent!.replace(/\s+/g, ' ').trim();
 
 describe('RainUvWidget', () => {
-  it('gives today in words, then the next three days with both values', async () => {
+  it('leads with today on the dial, its word and advice', async () => {
     const el = await mount(RainUvWidget, { figures: RAIN });
-    expect(el.textContent).toContain('70% chance of rain');
-    expect(el.textContent).toContain('UV 2 · Low');
-    expect(rows(el)).toHaveLength(3);
-    expect(rows(el)[0]).toContain('Rain 0%');
-    expect(rows(el)[0]).toContain('UV 6 · High');
-    expect(rows(el)[2]).toContain('UV 11 · Extreme');
+    expect(text(el)).toContain('2 Low UV');
+    expect(text(el)).toContain('No sun protection needed.');
     expect(el.textContent).not.toContain('Leeds'); // the frame's subtitle
   });
-  it('shows a null as not available, never as 0', async () => {
-    const el = await mount(RainUvWidget, { figures: RAIN });
-    expect(rows(el)[1]).toContain('Rain not available');
-    expect(rows(el)[1]).toContain('UV not available');
-    expect(rows(el)[1]).not.toMatch(/Rain 0|UV 0/);
+  it('reads each day as a sentence, today first', async () => {
+    const days = rows(await mount(RainUvWidget, { figures: RAIN }));
+    expect(days).toHaveLength(4);
+    expect(days[0]).toMatch(/^\w+, 70% chance of rain$/);
+    expect(days[2]).toMatch(/^\w+, rain not available$/);
+  });
+  it('has no marker and no advice without an index', async () => {
+    const days = [{ date: '2026-12-30', rainChancePct: 70, uvIndex: null }];
+    const el = await mount(RainUvWidget, { figures: { ...RAIN, days } });
+    expect(text(el)).toContain('UV not available');
+    expect(el.querySelector('[data-testid="dial-marker"], .desk-rain-advice')).toBeNull();
+  });
+  it('keeps a column for each day it has, however few', async () => {
+    const figures = { ...RAIN, days: RAIN.days.slice(2) };
+    expect(rows(await mount(RainUvWidget, { figures }))).toHaveLength(2);
   });
   it('says so when there are no days', async () => {
     const el = await mount(RainUvWidget, { figures: { ...RAIN, days: [] } });

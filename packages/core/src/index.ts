@@ -108,3 +108,11 @@ export {
   type AqiBand,
   type UvBand,
 } from './widgets/index.js';
+export {
+  AQI_STOPS,
+  UV_STOPS,
+  aqiAdvice,
+  aqiPosition,
+  uvAdvice,
+  uvPosition,
+} from './widgets/index.js';
