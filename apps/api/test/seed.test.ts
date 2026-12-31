@@ -76,9 +76,14 @@ describe('db seed', () => {
       'widgets.spend_pace',
       'widgets.fixed_costs',
       'widgets.stocks',
+      'widgets.rain_uv',
+      'widgets.countdown',
+      'widgets.world_clock',
+      'widgets.air_quality',
+      'widgets.headlines',
     ];
 
-    it('seeds the widgets.* flags off but stocks, once, plus the paused_until value row', async () => {
+    it('has every widgets.* flag on by default, once, plus the paused_until value rows', async () => {
       const url = container.getConnectionUri();
       await seed(url);
       await seed(url);
@@ -86,18 +91,31 @@ describe('db seed', () => {
       try {
         const rows = await db.select().from(flags).where(like(flags.key, 'widgets.%'));
         expect(rows.map((r) => r.key).sort()).toEqual(
-          [...WIDGET_FLAGS, 'widgets.weather_paused_until', 'widgets.stocks_paused_until'].sort(),
+          [
+            ...WIDGET_FLAGS,
+            'widgets.weather_paused_until',
+            'widgets.stocks_paused_until',
+            'widgets.air_paused_until',
+          ].sort(),
         );
-        // Stocks on for every user in every environment (Rostom, 2026-12-19, migration 0021).
-        expect(rows.filter((r) => r.defaultOn).map((r) => r.key)).toEqual(['widgets.stocks']);
+        // On for every user in every environment (Rostom: stocks 2026-12-19, migration 0021; the
+        // rest 2026-12-30, migration 0027; then 0028 and 0029).
+        expect(
+          rows
+            .filter((r) => r.defaultOn)
+            .map((r) => r.key)
+            .sort(),
+        ).toEqual([...WIDGET_FLAGS].sort());
         expect(rows.find((r) => r.key === 'widgets.weather_paused_until')?.value).toBeNull();
         expect(rows.find((r) => r.key === 'widgets.stocks_paused_until')?.value).toBeNull();
+        expect(rows.find((r) => r.key === 'widgets.air_paused_until')?.value).toBeNull();
 
         const [user] = await db.select().from(users).where(eq(users.email, 'e2e@desk.test'));
         const resolved = await resolveAllFlags(db, user!.id);
         expect(Object.keys(resolved)).toEqual(expect.arrayContaining(WIDGET_FLAGS));
         expect(resolved).not.toHaveProperty('widgets.weather_paused_until');
         expect(resolved).not.toHaveProperty('widgets.stocks_paused_until');
+        expect(resolved).not.toHaveProperty('widgets.air_paused_until');
       } finally {
         await close();
       }
@@ -120,7 +138,7 @@ describe('db seed', () => {
       }
     });
 
-    it('flagsOn switches the six widgets.* flags on but not paused_until', async () => {
+    it('flagsOn switches the eleven widgets.* flags on but not paused_until', async () => {
       const url = container.getConnectionUri();
       const { db, close } = createDb(url);
       try {

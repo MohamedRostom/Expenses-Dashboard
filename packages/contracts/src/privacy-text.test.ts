@@ -42,4 +42,18 @@ describe('GENERAL_PRIVACY_TEXT', () => {
     expect(news).toContain('news');
     expect(news).toContain('without sending your account details');
   });
+
+  it('names air quality from CAMS beside the weather', () => {
+    const weather = GENERAL_PRIVACY_TEXT.thirdParties.find((t) => t.includes('Open-Meteo'));
+    expect(weather).toContain('air quality');
+    expect(weather).toContain('CAMS');
+    expect(WEATHER_PRIVACY_TEXT.attribution).toContain('CAMS');
+  });
+
+  it('says the contents of widgets are kept, including what is typed into them', () => {
+    expect(GENERAL_PRIVACY_TEXT.collect).toContain('widgets');
+    for (const word of ['places', 'names', 'dates', 'cities']) {
+      expect(GENERAL_PRIVACY_TEXT.collect).toContain(word);
+    }
+  });
 });

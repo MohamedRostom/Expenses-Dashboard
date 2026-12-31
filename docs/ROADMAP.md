@@ -14,7 +14,7 @@ Later features ship behind flags, listed under "Feature flags" in `docs/DEVELOPM
 | --- | --- | --- |
 | `001-phased-product-baseline` | Baseline for every phase, F1–F6 | Shipped (v1); owner-only checks open |
 | `002-mail-calendar-panels` | Read-only mail and calendar panels across Google, Microsoft and standards-based providers (ADR-0004) | Built behind `panels.*` flags; Google mail gated on CASA |
-| `003-dashboard-widgets` | Weather, sunrise, place search, currency, spend pace and fixed-cost widgets on Open-Meteo (ADR-0005) | Built behind `widgets.*` flags |
+| `003-dashboard-widgets` | Weather, sunrise, place search, currency, spend pace and fixed-cost widgets on Open-Meteo (ADR-0005) | Built; `widgets.*` flags on for everyone since migration 0027 |
 | `004-web-ui-refresh` | Design tokens, screens and landing page refresh (ADR-0006, superseded) | Shipped; checks with real people open |
 | `005-fix-found-bugs` | Living register of bugs found on deployed environments | Ongoing |
 | `006-premium-motion-identity` | Glass panels and opt-in background motion (ADR-0007, superseded by the Glassy V2 look of ADR-0008) | Shipped, on for everyone |
@@ -22,6 +22,7 @@ Later features ship behind flags, listed under "Feature flags" in `docs/DEVELOPM
 | `008-stock-charts` | Stocks tab and widget with end-of-day closes for US and London companies (ADR-0012) | Shipped, on for everyone where a key is set |
 | 009, year line chart | A Bars or Line switch on the year view | Shipped behind `charts.year_lines` |
 | 010, News tab | The Guardian's newest stories for the topics a person picks (ADR-0013) | Built behind `news`; needs a key |
+| 011, Widgets on Month and Today | Every widget on Today, up to eight starred ones on Month | Built on `feature/011-today-widgets`; stars need `panels.today` |
 
 ---
 
@@ -185,6 +186,9 @@ Not scheduled; captured so Phase 1's OAuth design leaves room for it.
 - Stocks (ADR-0012, spec `specs/008-stock-charts/`): a Stocks tab and a dashboard widget with end-of-day closes from EODHD. Shipped in `v0.1.9`. Gate: `widgets.stocks`, on for everyone where `STOCKS_API_KEY` is set (runbook `docs/runbooks/widgets-stocks.md`).
   - **`needs-rostom`:** EODHD's written answer on multi-user use of the free tier, and the SC-006 screen-reader pass. No result recorded for either.
 - News tab (ADR-0013, design in `docs/superpowers/specs/2026-12-23-news-tab-design.md`): the Guardian's newest stories for the topics a person picks. Built on PR #67. Gate: `news`, off until Rostom turns it on (runbook `docs/runbooks/news.md`).
+- Widgets on Month and Today (design in `docs/superpowers/specs/2026-12-30-today-widgets-design.md`): Today shows every widget a person has (50 at most), Month the starred ones (eight at most), each in its own order. Built on `feature/011-today-widgets`. No flag of its own: the stars show only where `panels.today` is on, which migration 0029 switches on with the release.
+  - **Three new kinds (built 2026-12-30, same branch):** Rain and UV, Countdown and World clock, design in `docs/superpowers/specs/2026-12-30-new-widget-kinds-design.md`. Gates: `widgets.rain_uv`, `widgets.countdown`, `widgets.world_clock`, on (migration 0028). Design approved by Rostom 2026-12-30. `needs-rostom`: look at the three on a phone and a laptop.
+  - **Air quality and Top headlines, Today on (built 2026-12-30, same branch):** design in `docs/superpowers/specs/2026-12-30-air-quality-headlines-design.md`. Gates: `widgets.air_quality`, `widgets.headlines`, on, and `panels.today` on for everyone (migration 0029); the provider flags stay off. `needs-rostom`: review the design choices and look at both widgets and Today on a phone and a laptop.
 - Shared budgets (two users, one category set) — depends on the multi-user isolation done right in Phase 1.
 - Receipt attachments (R2 storage) and OCR of amounts.
 - Bank feeds via Open Banking (provider to be chosen; no bank integration in v1 per ADR-0003).

@@ -491,3 +491,22 @@ describe('Signed-out backdrop (ADR-0007 amendment 2026-10-18)', () => {
     expect(m.el.querySelector('[data-testid="background-motion"]')).not.toBeNull();
   });
 });
+
+describe('App flags retry', () => {
+  it('asks for the flags again when the network comes back', async () => {
+    const fetchImpl = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    const { el, app } = await mount('/', true, fetchImpl);
+    const asked = () => fetchImpl.mock.calls.filter((c) => String(c[0]).endsWith('/flags')).length;
+    await new Promise((r) => setTimeout(r, 0));
+    const before = asked();
+    window.dispatchEvent(new Event('online'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(asked()).toBe(before + 1);
+
+    app.unmount();
+    el.remove();
+    window.dispatchEvent(new Event('online'));
+    expect(asked()).toBe(before + 1);
+    vi.unstubAllGlobals();
+  });
+});

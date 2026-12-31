@@ -3,7 +3,7 @@ import type { Db } from '@desk/db';
 import type { WeatherSource } from '@desk/connectors/open-meteo';
 import type { Logger } from '../adapters/logger.js';
 import type { Clock } from '../app.js';
-import { refreshReadings } from '../services/weather.js';
+import { refreshAir, refreshReadings } from '../services/weather.js';
 import { jobs, type JobHandler } from './index.js';
 
 const INTERVAL_MS = 60_000;
@@ -27,9 +27,14 @@ export function widgetsWeatherRefreshJob(deps: {
 }): JobHandler {
   return async () => {
     try {
-      await refreshReadings(deps);
-    } catch (e) {
-      console.error('widgets.weather_refresh pass failed', e instanceof Error ? e.message : e);
+      // One after the other (Workers allows six connections), and neither's failure stops the other.
+      for (const refresh of [refreshReadings, refreshAir]) {
+        try {
+          await refresh(deps);
+        } catch (e) {
+          console.error('widgets.weather_refresh pass failed', e instanceof Error ? e.message : e);
+        }
+      }
     } finally {
       await deps.enqueue(
         'widgets.weather_refresh',

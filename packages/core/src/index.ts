@@ -61,9 +61,12 @@ export {
 } from './panels/merge.js';
 export {
   WIDGET_KINDS,
-  WIDGET_LIMIT,
+  MONTH_WIDGET_LIMIT,
+  WIDGET_CAP,
   CURRENCY_CAP,
   isListingId,
+  LIST_CAP,
+  normaliseSettings,
   settingsDescriptor,
   validateSettings,
   type WidgetKind,
@@ -97,3 +100,19 @@ export {
   type PeriodStats,
 } from './stocks/price.js';
 export { groupByTopic, pickStories, type NewsItem, type TopicSections } from './news/index.js';
+export {
+  aqiBand,
+  daysUntil,
+  uvBand,
+  zoneOffset,
+  type AqiBand,
+  type UvBand,
+} from './widgets/index.js';
+export {
+  AQI_STOPS,
+  UV_STOPS,
+  aqiAdvice,
+  aqiPosition,
+  uvAdvice,
+  uvPosition,
+} from './widgets/index.js';

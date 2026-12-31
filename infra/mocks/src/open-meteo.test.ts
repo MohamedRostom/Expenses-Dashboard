@@ -42,7 +42,19 @@ describe('Open-Meteo mock (T045)', () => {
     const f = await client.forecast(p!.lat, p!.lon, p!.timeZone);
     expect(f.current.temperatureC).toBe(21.5);
     expect(f.daily).toHaveLength(4);
+    expect(f.daily[0]).toMatchObject({ rainChancePct: 70, uvIndex: 1.6 });
     expect(f.timeZone).toBe(p!.timeZone);
+  });
+
+  it("dates the forecast from today in the place's zone, or the days would all be past", async () => {
+    const { client } = harness();
+    for (const zone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+      const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date());
+      const before = today();
+      const f = await client.forecast(1, 2, zone);
+      expect([before, today()]).toContain(f.daily[0]!.date);
+      expect(Date.parse(f.daily[3]!.date) - Date.parse(f.daily[0]!.date)).toBe(3 * 86_400_000);
+    }
   });
 
   it('pause answers 429 with Retry-After and {ms:0} clears it', async () => {
@@ -87,11 +99,24 @@ describe('Open-Meteo mock (T045)', () => {
     expect(await client.search('zzy')).toEqual([candidate]);
   });
 
+  it('serves air quality, failing and pausing apart from the forecast', async () => {
+    const { client, control } = harness();
+    await expect(client.airQuality(53.48, -2.24)).resolves.toMatchObject({ index: 25, no2: 13.8 });
+    await control('air/fail', { on: true });
+    await expect(client.airQuality(53.48, -2.24)).rejects.toBeInstanceOf(SourceError);
+    await expect(client.forecast(1, 2, 'UTC')).resolves.toBeTruthy();
+    await control('air/fail', { on: false });
+    await control('air/pause', { ms: 60_000 });
+    await expect(client.airQuality(53.48, -2.24)).rejects.toBeInstanceOf(SourcePaused);
+    await control('air/pause', { ms: 0 });
+    await expect(client.airQuality(53.48, -2.24)).resolves.toBeTruthy();
+  });
+
   it('calls reports the fake counters', async () => {
     const { client, control } = harness();
     await client.search('manch');
     await client.search('manch');
     await client.forecast(53.48, -2.24, 'Europe/London');
-    expect(await control('calls')).toEqual({ search: 2, forecast: 1 });
+    expect(await control('calls')).toEqual({ search: 2, forecast: 1, air: 0 });
   });
 });

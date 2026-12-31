@@ -3,7 +3,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { axeCheck, csrfHeaders, signUpAndVerify } from '../fixtures/index.js';
+import {
+  axeCheck,
+  csrfHeaders,
+  signUpAndVerify,
+  WIDGETS_URL,
+  widgetsBody,
+} from '../fixtures/index.js';
 
 // Baselines need a deterministic page. AuthBackdrop shuffles its scene order with Math.random while
 // appearance.motion is on (default on since migration 0014), so signed-out screens drew a random
@@ -585,7 +591,7 @@ const seedBin = async (page: Page) => {
 // T042 helpers. The strip's own API answers are pinned (fixed figures, no Open-Meteo or rate
 // fetch), so the baselines hold on any day; the real widget flows are covered in widgets.spec.ts.
 const IN_ZONE = '2026-03-14T09:12:00Z';
-const mockWidgets = async (page: Page) => {
+const mockWidgets = async (page: Page, many = false) => {
   const base = { settings: {}, state: 'ready', asOf: IN_ZONE, position: 0 };
   const widgets = [
     {
@@ -632,6 +638,7 @@ const mockWidgets = async (page: Page) => {
         budgetMinor: 150_000,
         pct: 41,
         daysLeft: 12,
+        daysInMonth: 30,
         dailyToBudgetMinor: 7_396,
         overBudget: false,
       },
@@ -649,10 +656,27 @@ const mockWidgets = async (page: Page) => {
         allRecorded: false,
       },
     },
-  ].map((w, position) => ({ ...w, position }));
+  ].map((w, position) => ({ ...w, position, starred: true }));
+  // `widgets-today-many`: twelve widgets (weather repeats), the first five of them starred.
+  if (many) {
+    const weather = widgets[1]!;
+    ['York', 'Bath', 'Hull', 'Derby', 'Wells', 'Ripon', 'Ely', 'Truro'].forEach((place, i) =>
+      widgets.push({
+        ...weather,
+        id: `w${i + 5}`,
+        position: i + 4,
+        starred: i === 0,
+        figures: { ...weather.figures, place },
+      } as typeof weather),
+    );
+  }
   const get = (body: unknown) => (route: Route) =>
     route.request().method() === 'GET' ? route.fulfill(json(body)) : route.fallback();
-  await page.route('**/widgets', get({ widgets, limit: 6, temperatureUnit: 'C' }));
+  await page.route(WIDGETS_URL, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json(widgetsBody(route.request().url(), widgets)))
+      : route.fallback(),
+  );
   await page.route(
     '**/widgets/types',
     get({
@@ -670,6 +694,70 @@ const mockWidgets = async (page: Page) => {
     }),
   );
   await page.route('**/widgets/refresh', (route) => route.fulfill(json({ queued: 0 })));
+};
+
+// Rain and UV, Countdown, World clock, Air quality and Top headlines get their own list, so the
+// other widget screens keep theirs. Figures are fixed; the browser works days, times and story ages
+// out against the pinned clock.
+const mockNewKinds = async (page: Page) => {
+  await mockWidgets(page);
+  await page.route('**/news/stories', (route) => route.fulfill(json(NEWS)));
+  const cities = [
+    { name: 'Tokyo', timeZone: 'Asia/Tokyo' },
+    { name: 'Kolkata', timeZone: 'Asia/Kolkata' },
+    { name: 'New York', timeZone: 'America/New_York' },
+  ];
+  const dates = [
+    { name: 'Lisbon trip', date: '2026-11-28' },
+    { name: 'Passport renewal', date: '2027-03-01' },
+    { name: 'Old holiday', date: '2026-06-01' },
+  ];
+  const widgets = [
+    {
+      kind: 'rain_uv',
+      settings: {},
+      figures: {
+        place: 'Leeds',
+        days: [
+          { date: '2026-11-16', rainChancePct: 70, uvIndex: 2.2 },
+          { date: '2026-11-17', rainChancePct: 40, uvIndex: 3.4 },
+          { date: '2026-11-18', rainChancePct: null, uvIndex: null },
+          { date: '2026-11-19', rainChancePct: 0, uvIndex: 6 },
+        ],
+        observedAt: IN_ZONE,
+        attribution: 'Weather data by Open-Meteo.com',
+      },
+    },
+    { kind: 'countdown', settings: { dates }, figures: { dates, timeZone: 'Europe/London' } },
+    { kind: 'world_clock', settings: { cities }, figures: { cities, timeZone: 'Europe/London' } },
+    {
+      kind: 'air_quality',
+      settings: {},
+      figures: {
+        place: 'Leeds',
+        index: 25,
+        pm25: 3.3,
+        pm10: 6.2,
+        no2: 13.8,
+        o3: null,
+        observedAt: IN_ZONE,
+        attribution: 'Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com',
+      },
+    },
+    { kind: 'headlines', settings: {}, figures: {} },
+  ].map((w, position) => ({
+    ...w,
+    id: `n${position + 1}`,
+    position,
+    starred: true,
+    state: 'ready',
+    asOf: IN_ZONE,
+  }));
+  await page.route(WIDGETS_URL, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json(widgetsBody(route.request().url(), widgets)))
+      : route.fallback(),
+  );
 };
 
 export const SCREENS: Screen[] = [
@@ -995,7 +1083,7 @@ export const SCREENS: Screen[] = [
     mock: mockWidgets,
     panels: ['[data-testid="widget-strip"]'],
     states: ['loading', 'error'],
-    force: { error: { setup: (page) => failGet(page, '**/widgets') } },
+    force: { error: { setup: (page) => failGet(page, WIDGETS_URL) } },
   },
   {
     // T042: the same strip on Today.
@@ -1005,6 +1093,18 @@ export const SCREENS: Screen[] = [
     flags: 'widgets',
     mock: async (page) => {
       await mockWidgets(page);
+      await mockToday(page);
+    },
+    panels: ['[data-testid="widget-strip"]'],
+  },
+  {
+    // Today holds more than Month: the grid wraps, and stars show both states.
+    name: 'widgets-today-many',
+    route: '/today',
+    signedIn: true,
+    flags: 'widgets',
+    mock: async (page) => {
+      await mockWidgets(page, true);
       await mockToday(page);
     },
     panels: ['[data-testid="widget-strip"]'],
@@ -1047,6 +1147,36 @@ export const SCREENS: Screen[] = [
     panels: ['[role="dialog"]'],
     afterLoad: async (page) => {
       await page.locator('summary[aria-label="Weather menu"]').click();
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
+    name: 'widgets-new-kinds',
+    route: '/',
+    signedIn: true,
+    flags: 'widgets',
+    mock: mockNewKinds,
+    panels: ['n1', 'n2', 'n3', 'n4', 'n5'].map((id) => `[data-widget-id="${id}"]`),
+    afterLoad: async (page) => {
+      for (const id of ['n1', 'n2', 'n3', 'n4', 'n5']) {
+        const widget = page.locator(`[data-widget-id="${id}"]`);
+        const toggle = widget.getByTestId('widget-toggle');
+        if (await toggle.isVisible()) await toggle.click();
+        await expect(widget.getByRole('listitem').first()).toBeVisible();
+      }
+    },
+  },
+  {
+    // The Countdown settings: the list, a passed date and the add form.
+    name: 'widgets-countdown-settings',
+    route: '/',
+    signedIn: true,
+    flags: 'widgets',
+    mock: mockNewKinds,
+    panels: ['[role="dialog"]'],
+    afterLoad: async (page) => {
+      await page.locator('summary[aria-label="Countdown menu"]').click();
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
     },
@@ -1345,7 +1475,7 @@ const holdFetches = (page: Page) =>
   page.route('**/*', (route) =>
     route.request().resourceType() === 'fetch' ? new Promise<void>(() => {}) : route.fallback(),
   );
-const failGet = (page: Page, glob: string) =>
+const failGet = (page: Page, glob: string | RegExp) =>
   page.route(glob, (route) =>
     route.request().resourceType() === 'fetch' && route.request().method() === 'GET'
       ? route.fulfill({

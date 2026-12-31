@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
-import { signUpAndVerify } from '../fixtures/index.js';
+import { signUpAndVerify, WIDGETS_URL, widgetsBody } from '../fixtures/index.js';
 
 // Not a real phrase, see tests/e2e/fixtures/index.ts's signUpAndVerify comment.
 const PASSWORD = 'xk-e2e-Tr0ub4-fixture-2026';
@@ -25,6 +25,7 @@ const PAIRS = 9;
 const pace = (i: number) => ({
   id: `w${i}`,
   kind: 'spend_pace',
+  starred: true,
   position: i,
   settings: {},
   state: 'ready',
@@ -44,14 +45,13 @@ let count = 0;
 async function mock(page: Page, initial: number): Promise<void> {
   count = initial;
   await page.route('**/widgets/types', (route) => route.fulfill({ json: TYPES }));
-  await page.route(/\/widgets$/, (route) =>
+  await page.route(WIDGETS_URL, (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({
-          json: {
-            widgets: Array.from({ length: count }, (_, i) => pace(i)),
-            limit: 8,
-            temperatureUnit: 'C',
-          },
+          json: widgetsBody(
+            route.request().url(),
+            Array.from({ length: count }, (_, i) => pace(i)),
+          ),
         })
       : route.fallback(),
   );
@@ -118,9 +118,9 @@ test.describe('SC-003 performance', () => {
     // gated by the Lighthouse budgets in tests/e2e/lighthouserc.json.
     let gets = 0;
     page.on('request', (r) => {
-      if (r.method() === 'GET' && /\/widgets$/.test(r.url())) gets++;
+      if (r.method() === 'GET' && WIDGETS_URL.test(r.url())) gets++;
     });
-    const answered = page.waitForResponse(/\/widgets$/);
+    const answered = page.waitForResponse(WIDGETS_URL);
     await page.reload({ waitUntil: 'commit' });
     await answered; // the slow-4G dev-build reload itself is not the strip's to own
     await expect(strip.locator('article')).toHaveCount(8);

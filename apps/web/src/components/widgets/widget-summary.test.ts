@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockIn, daylightFraction, nextSunEvent, summary } from './widget-summary.js';
+import { clockIn, daylightFraction, kindLabel, nextSunEvent, summary } from './widget-summary.js';
 
 const SUN = {
   place: 'Cambridge',
@@ -19,10 +19,18 @@ describe('clockIn', () => {
 
 describe('nextSunEvent', () => {
   it('before sunrise: sunrise, with the time left', () => {
-    expect(nextSunEvent(SUN, '2026-11-25T05:00')).toEqual({ label: 'Sunrise', in: '2 h 36 min' });
+    expect(nextSunEvent(SUN, '2026-11-25T05:00')).toEqual({
+      label: 'Sunrise',
+      at: '07:36',
+      in: '2 h 36 min',
+    });
   });
   it('during the day: sunset', () => {
-    expect(nextSunEvent(SUN, '2026-11-25T13:45')).toEqual({ label: 'Sunset', in: '2 h 10 min' });
+    expect(nextSunEvent(SUN, '2026-11-25T13:45')).toEqual({
+      label: 'Sunset',
+      at: '15:55',
+      in: '2 h 10 min',
+    });
   });
   it('after sunset, or under polar day/night: nothing', () => {
     expect(nextSunEvent(SUN, '2026-11-25T18:03')).toBeNull();
@@ -143,6 +151,12 @@ describe('summary: one line per widget for the compact phone strip', () => {
       'AAPL no prices yet',
     );
     expect(summary({ kind: 'stocks' }, 'C', now)).toBeNull();
+  });
+  it('headlines: never a headline on the closed line, and a name of its own', () => {
+    expect(summary({ kind: 'headlines', figures: {} }, 'C', now)).toBe(
+      'The newest from your topics',
+    );
+    expect(kindLabel('headlines')).toBe('Top headlines');
   });
   it('no figures yet: no summary', () => {
     expect(summary({ kind: 'weather' }, 'C', now)).toBeNull();

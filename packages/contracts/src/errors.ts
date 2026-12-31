@@ -23,6 +23,7 @@ export const ErrorCode = z.enum([
   'place_required',
   'list_full',
   'kind_taken',
+  'month_full',
   'feature_unavailable',
 ]);
 export type ErrorCodeT = z.infer<typeof ErrorCode>;

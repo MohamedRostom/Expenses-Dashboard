@@ -51,11 +51,15 @@ const onVisibility = () => (hidden.value = document.visibilityState === 'hidden'
 const dark = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 const scheme = ref(0);
 const onScheme = () => scheme.value++;
+// A /flags call that failed offline is asked again (a no-op once loaded).
+const onOnline = () => void flags.load();
 onMounted(() => {
+  window.addEventListener('online', onOnline);
   document.addEventListener('visibilitychange', onVisibility);
   dark?.addEventListener?.('change', onScheme);
 });
 onBeforeUnmount(() => {
+  window.removeEventListener('online', onOnline);
   document.removeEventListener('visibilitychange', onVisibility);
   dark?.removeEventListener?.('change', onScheme);
 });
@@ -214,6 +218,10 @@ body {
 /* The shell's content inset (ADR-0008): room for the floating bottom bar and the safe area below
  * 1024px, for the sidebar from 1024px. Screens add no page padding for either. */
 @media (max-width: 1023px) {
+  /* Tabbing scrolls a focused control clear of the bar, not behind it (WCAG 2.4.11). */
+  html {
+    scroll-padding-block-end: calc(var(--space-24) + env(safe-area-inset-bottom));
+  }
   .desk-frame {
     padding-bottom: calc(var(--space-24) + env(safe-area-inset-bottom));
   }

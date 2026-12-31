@@ -79,6 +79,25 @@ describe('spendPace', () => {
     );
   });
 
+  it('daysLeft lies within the month', () => {
+    fc.assert(
+      fc.property(nowArb, zoneArb, (now, tz) => {
+        const p = spendPace({ tiles: { spent: 0 } }, [], tz, now);
+        expect(p.daysLeft).toBeGreaterThanOrEqual(1);
+        expect(p.daysLeft).toBeLessThanOrEqual(p.daysInMonth);
+      }),
+    );
+  });
+
+  const at = (tz: string, iso: string) => spendPace({ tiles: { spent: 0 } }, [], tz, new Date(iso));
+
+  it('knows the length of the month in the user zone', () => {
+    expect(at('Europe/London', '2028-02-10T12:00:00Z').daysInMonth).toBe(29);
+    const eve = '2026-12-31T23:30:00Z';
+    expect(at('Europe/London', eve)).toMatchObject({ daysInMonth: 31, daysLeft: 1 });
+    expect(at('Asia/Tokyo', eve)).toMatchObject({ daysInMonth: 31, daysLeft: 31 });
+  });
+
   it('day 1 with zero spend gives the full budget spread, no NaN', () => {
     const p = spendPace(
       { tiles: { spent: 0 } },

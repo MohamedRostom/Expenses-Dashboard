@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The News tab's settings: topics and stories per topic. Each change saves at once. */
+/** The news settings, for the News tab and the Top headlines widget: topics and stories per topic. Each change saves at once. */
 import { ref } from 'vue';
 import { Select } from '@desk/ui';
 import {
@@ -83,7 +83,7 @@ async function save(field: 'newsTopics' | 'newsPerTopic') {
 <template>
   <div class="desk-news-topics">
     <p class="desk-news-topics-help">
-      Choose what the News tab shows. Stories come from the Guardian.
+      Choose the topics for your news. Stories come from the Guardian.
     </p>
     <fieldset>
       <legend>Topics</legend>

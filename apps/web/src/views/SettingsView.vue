@@ -189,7 +189,7 @@ const TOOLS = computed(() => [
     label: 'Notion sync',
     hint: 'Link Notion to keep expenses in sync.',
   },
-  ...(flags.isOn('panels.today')
+  ...(flags.isOn('panels.today') && flags.todayPanels.any
     ? [
         {
           to: '/settings/connections',
@@ -248,6 +248,8 @@ onMounted(() => {
   // Sessions load after the confirm settles: confirming signs out the other sessions.
   if (typeof token === 'string' && token) void confirmEmail(token).then(loadSessions);
   else void loadSessions();
+  // Today lists every widget, so the places of unstarred ones show too.
+  widgetsStore.open('today');
   widgetsStore.load().catch(() => {});
 });
 onBeforeUnmount(() => {
@@ -414,7 +416,7 @@ async function confirmDelete() {
       method: 'DELETE',
       body: JSON.stringify({ password: deletePassword.value || undefined }),
     });
-    session.user = null;
+    session.clear();
     deleteOpen.value = false;
     await router.push('/login');
   } catch (err) {
@@ -655,7 +657,7 @@ async function confirmDelete() {
           </PanelFrame>
 
           <PanelFrame
-            v-if="flags.isOn('news')"
+            v-if="flags.isOn('news') || flags.isOn('widgets.headlines')"
             id="st-news"
             heading="News topics"
             class="desk-settings-section"
@@ -1086,6 +1088,10 @@ async function confirmDelete() {
 @media (min-width: 1440px) {
   .desk-settings-group-grid--thirds {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* Four cards (Preferences with News topics) stay two by two, so none sits alone on a row. */
+  .desk-settings-group-grid--thirds:has(> :last-child:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .desk-settings-group-grid--thirds > .desk-settings-section:last-child:nth-child(odd) {
     grid-column: auto;

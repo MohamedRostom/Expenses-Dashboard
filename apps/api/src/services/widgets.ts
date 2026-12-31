@@ -1,22 +1,28 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import {
+  airReadings,
   auditLog,
   places as placesTable,
+  users,
   weatherReadings,
   widgets as widgetsTable,
   type Db,
 } from '@desk/db';
 import type {
+  HiddenWidgetT,
   PlaceCandidateT,
   WidgetCreateT,
   WidgetPatchT,
   WidgetTypeT,
   WidgetKindT,
+  WidgetPageT,
 } from '@desk/contracts';
 import {
   CURRENCIES,
+  MONTH_WIDGET_LIMIT,
+  WIDGET_CAP,
   WIDGET_KINDS,
-  WIDGET_LIMIT,
+  normaliseSettings,
   roundCoord,
   settingsDescriptor,
   validateSettings,
@@ -35,6 +41,7 @@ export type WidgetRow = {
   id: string;
   kind: WidgetKindT;
   position: number;
+  starred: boolean;
   settings: Record<string, unknown>;
   place?: PlaceCandidateT;
 };
@@ -56,6 +63,14 @@ const TYPE_INFO: Record<WidgetKindT, { name: string; description: string }> = {
   stocks: {
     name: 'Stocks',
     description: 'Last close and daily change for the companies on your Stocks tab.',
+  },
+  rain_uv: { name: 'Rain and UV', description: 'Chance of rain and UV index for a place.' },
+  countdown: { name: 'Countdown', description: 'Days left until dates you choose.' },
+  world_clock: { name: 'World clock', description: 'The time in cities you choose.' },
+  air_quality: { name: 'Air quality', description: 'European air quality index for a place.' },
+  headlines: {
+    name: 'Top headlines',
+    description: 'The newest Guardian stories from your topics.',
   },
 };
 
@@ -90,9 +105,37 @@ function toRow(
     id: w.id,
     kind: w.kind as WidgetKindT,
     position: w.position,
+    starred: w.monthPosition !== null,
     settings: w.settings as Record<string, unknown>,
     ...(p && { place: placeOf(p) }),
   };
+}
+
+/** Serialises a user's widget writes so both limits and both orders hold under concurrency. Take it
+ * first in the transaction. NO KEY UPDATE, so inserts referencing the user (expenses, sessions,
+ * audit) are not blocked meanwhile. */
+async function lockUser(tx: Tx, userId: string) {
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
+}
+
+type Stored = { w: typeof widgetsTable.$inferSelect };
+
+const monthOrder = <T extends Stored>(rows: T[]) =>
+  rows
+    .filter((r) => r.w.monthPosition !== null)
+    .sort((a, b) => a.w.monthPosition! - b.w.monthPosition!);
+
+/** The position a newly starred widget takes: last on Month. */
+function nextStar(rows: Stored[]): number {
+  const taken = monthOrder(rows);
+  if (taken.length >= MONTH_WIDGET_LIMIT) {
+    throw new ApiError(
+      'month_full',
+      `Month is full (${MONTH_WIDGET_LIMIT} of ${MONTH_WIDGET_LIMIT}). Unstar one first.`,
+      409,
+    );
+  }
+  return (taken.at(-1)?.w.monthPosition ?? -1) + 1;
 }
 
 /** Reuse-or-insert on the user's rounded (lat, lon); an existing row is never updated. */
@@ -157,6 +200,7 @@ async function dropIfUnreferenced(q: Q, userId: string, placeId: string | null) 
   await audit(q, userId, 'place.removed', placeId);
 }
 
+/** Throws 422 for invalid settings; answers what to store. */
 function check(
   user: SessionUser,
   kind: WidgetKindT,
@@ -171,6 +215,7 @@ function check(
     placeId,
   });
   if (issues.length > 0) throw validationError(issues, 'Invalid widget settings');
+  return normaliseSettings(kind, settings);
 }
 
 const codesOf = (settings: unknown): string[] => {
@@ -215,10 +260,27 @@ export function createWidgetsService(
     return row;
   }
 
+  /** Today: every widget. Month: the starred ones in Month's order, plus what it leaves out (for
+   * its Add sheet). One select, so a concurrent star cannot put a widget in both or neither. */
+  async function list(
+    user: SessionUser,
+    page: WidgetPageT,
+  ): Promise<{ rows: WidgetRow[]; hidden?: HiddenWidgetT[] }> {
+    const all = await select(db, user.id);
+    const rows = (page === 'month' ? monthOrder(all) : all).map((r) => toRow(r.w, r.p));
+    if (page === 'today') return { rows };
+    const hidden = all
+      .filter((r) => r.w.monthPosition === null)
+      .map(({ w, p }) => ({
+        id: w.id,
+        kind: w.kind as WidgetKindT,
+        ...(p && { place: p.name }),
+      }));
+    return { rows, hidden };
+  }
+
   return {
-    async list(user: SessionUser): Promise<WidgetRow[]> {
-      return (await select(db, user.id)).map((r) => toRow(r.w, r.p));
-    },
+    list,
 
     async typesFor(user: SessionUser, flags: Record<string, boolean>): Promise<WidgetTypeT[]> {
       const owned = new Set(
@@ -248,35 +310,40 @@ export function createWidgetsService(
       if (!flags[`widgets.${body.kind}`] || (body.kind === 'stocks' && !stocks)) {
         throw new ApiError('not_found', 'This feature is not available', 404);
       }
-      // ponytail: count-then-insert can race two concurrent adds past the cap (or past kind_taken); the
-      // deferred unique (user_id, position) fails the second insert. Lock the user row if it matters.
       const row = await db.transaction(async (tx) => {
+        await lockUser(tx, user.id);
         const rows = await select(tx, user.id);
         let settings = body.settings;
         let placeId: string | null = null;
         let previous: string[] = [];
-        // Order: a foreign duplicateOf (404), a kind mismatch (422), kind_taken (409), then the limit.
+        // Order: a foreign duplicateOf (404), a kind mismatch (422), kind_taken (409), the cap, then
+        // month_full.
         if (body.duplicateOf) {
           const src = await load(tx, user.id, body.duplicateOf);
           if (src.w.kind !== body.kind) {
             throw new ApiError('validation_failed', 'duplicateOf has a different kind', 422);
           }
           settings ??= src.w.settings as Record<string, unknown>;
-          placeId = src.w.placeId;
+          if (settingsDescriptor(body.kind).requiresPlace) placeId = src.w.placeId;
           previous = codesOf(src.w.settings);
         }
         if (body.kind !== 'weather' && rows.some((r) => r.w.kind === body.kind)) {
           throw new ApiError('kind_taken', `You already have a ${body.kind} widget`, 409);
         }
-        if (rows.length >= WIDGET_LIMIT) {
-          throw new ApiError('limit_reached', `At most ${WIDGET_LIMIT} widgets`, 409);
+        if (rows.length >= WIDGET_CAP) {
+          throw new ApiError('limit_reached', `At most ${WIDGET_CAP} widgets`, 409);
         }
-        if (body.place) placeId = await ensurePlace(tx, user.id, body.place);
-        else if (body.placeId) placeId = await ownedPlaceId(tx, user.id, body.placeId);
-        if (body.kind === 'sunrise' && !placeId) {
-          // contracts/api.md: a sunrise widget with no place takes the first weather widget's.
-          // ponytail: a weather add still in flight in another request is not visible here, so that
-          // sunrise add answers place_required; the add sheet sends one add at a time, so accepted.
+        // Left out, the widget is starred while Month has room: an old cached app sends nothing.
+        const starred = body.starred ?? monthOrder(rows).length < MONTH_WIDGET_LIMIT;
+        const monthPosition = starred ? nextStar(rows) : null;
+        // A place sent for a kind that needs none is ignored: coordinates are never kept for it.
+        const { requiresPlace } = settingsDescriptor(body.kind);
+        if (requiresPlace && body.place) placeId = await ensurePlace(tx, user.id, body.place);
+        else if (requiresPlace && body.placeId)
+          placeId = await ownedPlaceId(tx, user.id, body.placeId);
+        if (body.kind !== 'weather' && requiresPlace && !placeId) {
+          // contracts/api.md: a sunrise, rain_uv or air_quality widget with no place takes the
+          // first weather widget's.
           placeId = rows.find((r) => r.w.kind === 'weather' && r.w.placeId)?.w.placeId ?? null;
           if (!placeId) {
             throw new ApiError('validation_failed', 'Invalid widget settings', 422, {
@@ -286,12 +353,19 @@ export function createWidgetsService(
         }
 
         settings ??= {};
-        check(user, body.kind, settings, previous, placeId);
+        const stored = check(user, body.kind, settings, previous, placeId);
 
         const position = rows.reduce((m, r) => Math.max(m, r.w.position + 1), 0);
         const [w] = await tx
           .insert(widgetsTable)
-          .values({ userId: user.id, kind: body.kind, position, settings, placeId })
+          .values({
+            userId: user.id,
+            kind: body.kind,
+            position,
+            monthPosition,
+            settings: stored,
+            placeId,
+          })
           .returning();
         await audit(tx, user.id, 'widget.add', w!.id, {
           kind: body.kind,
@@ -305,20 +379,42 @@ export function createWidgetsService(
     },
 
     async patch(user: SessionUser, id: string, body: WidgetPatchT): Promise<WidgetRow> {
+      const editing = !!(body.settings || body.place || body.placeId);
       const row = await db.transaction(async (tx) => {
+        await lockUser(tx, user.id);
         const { w } = await load(tx, user.id, id);
+        if (body.starred !== undefined && body.starred !== (w.monthPosition !== null)) {
+          const monthPosition = body.starred ? nextStar(await select(tx, user.id)) : null;
+          await tx
+            .update(widgetsTable)
+            .set({ monthPosition, updatedAt: new Date() })
+            .where(and(eq(widgetsTable.userId, user.id), eq(widgetsTable.id, w.id)));
+          await audit(tx, user.id, body.starred ? 'widget.starred' : 'widget.unstarred', w.id);
+        }
+        // a star-only change never revalidates what is stored
+        if (body.starred !== undefined && !editing) {
+          const r = await load(tx, user.id, id);
+          return toRow(r.w, r.p);
+        }
         const kind = w.kind as WidgetKindT;
         let placeId = w.placeId;
-        if (body.place) placeId = await ensurePlace(tx, user.id, body.place);
-        else if (body.placeId) placeId = await ownedPlaceId(tx, user.id, body.placeId);
+        const { requiresPlace } = settingsDescriptor(kind);
+        if (requiresPlace && body.place) placeId = await ensurePlace(tx, user.id, body.place);
+        else if (requiresPlace && body.placeId)
+          placeId = await ownedPlaceId(tx, user.id, body.placeId);
 
-        const settings = body.settings ?? w.settings;
-        check(user, kind, settings, codesOf(w.settings), placeId);
+        const settings = check(
+          user,
+          kind,
+          body.settings ?? w.settings,
+          codesOf(w.settings),
+          placeId,
+        );
 
         await tx
           .update(widgetsTable)
           .set({ settings, placeId, updatedAt: new Date() })
-          .where(eq(widgetsTable.id, w.id));
+          .where(and(eq(widgetsTable.userId, user.id), eq(widgetsTable.id, w.id)));
         if (placeId !== w.placeId) await dropIfUnreferenced(tx, user.id, w.placeId);
         const keys = changedKeys(
           w.settings as Record<string, unknown>,
@@ -329,39 +425,51 @@ export function createWidgetsService(
         const r = await load(tx, user.id, id);
         return toRow(r.w, r.p);
       });
-      await backfill(user, row.settings);
+      if (body.starred === undefined || editing) await backfill(user, row.settings);
       return row;
     },
 
     async remove(user: SessionUser, id: string): Promise<void> {
       await db.transaction(async (tx) => {
+        await lockUser(tx, user.id);
         const { w } = await load(tx, user.id, id);
-        await tx.delete(widgetsTable).where(eq(widgetsTable.id, w.id));
+        await tx
+          .delete(widgetsTable)
+          .where(and(eq(widgetsTable.userId, user.id), eq(widgetsTable.id, w.id)));
         await audit(tx, user.id, 'widget.remove', w.id, { kind: w.kind });
         await dropIfUnreferenced(tx, user.id, w.placeId);
       });
     },
 
-    /** The caller's widgets in `ids` order. A foreign id is 404, checked before the set check. */
-    async reorder(user: SessionUser, ids: string[]): Promise<WidgetRow[]> {
+    /** One page's widgets in `ids` order. A foreign id is 404, checked before the set check. */
+    async reorder(user: SessionUser, ids: string[], page: WidgetPageT) {
       await db.transaction(async (tx) => {
-        const owned = (await select(tx, user.id)).map((r) => r.w.id);
-        const set = new Set(owned);
-        if (ids.some((id) => !set.has(id))) {
+        await lockUser(tx, user.id);
+        const rows = await select(tx, user.id);
+        const owned = new Set(rows.map((r) => r.w.id));
+        if (ids.some((id) => !owned.has(id))) {
           throw new ApiError('not_found', 'Widget not found', 404);
         }
-        if (new Set(ids).size !== ids.length || ids.length !== owned.length) {
+        const onPage = new Set((page === 'month' ? monthOrder(rows) : rows).map((r) => r.w.id));
+        if (
+          new Set(ids).size !== ids.length ||
+          ids.length !== onPage.size ||
+          ids.some((id) => !onPage.has(id))
+        ) {
           throw new ApiError('validation_failed', 'ids must list every widget exactly once', 422);
         }
-        // the (user_id, position) unique is deferred, so intermediate clashes are fine
-        const cases = ids.map((id, position) => sql`when ${id}::uuid then ${position}::int`);
-        await tx
-          .update(widgetsTable)
-          .set({ position: sql`case ${widgetsTable.id} ${sql.join(cases, sql` `)} end` })
-          .where(inArray(widgetsTable.id, ids));
+        if (ids.length > 0) {
+          // both (user_id, *position) uniques are deferred, so intermediate clashes are fine
+          const cases = ids.map((id, i) => sql`when ${id}::uuid then ${i}::int`);
+          const order = sql`case ${widgetsTable.id} ${sql.join(cases, sql` `)} end`;
+          await tx
+            .update(widgetsTable)
+            .set(page === 'month' ? { monthPosition: order } : { position: order })
+            .where(and(eq(widgetsTable.userId, user.id), inArray(widgetsTable.id, ids)));
+        }
         await audit(tx, user.id, 'widget.reorder', user.id);
       });
-      return (await select(db, user.id)).map((r) => toRow(r.w, r.p));
+      return list(user, page);
     },
 
     /** T067: make the readings behind the caller's places due for the next refresh job. */
@@ -376,16 +484,33 @@ export function createWidgetsService(
         .set({ fetchedAt: sql`least(${weatherReadings.fetchedAt}, ${due}::timestamptz)` })
         .where(inArray(sql`(${weatherReadings.lat}, ${weatherReadings.lon})`, mine))
         .returning({ lat: weatherReadings.lat });
-      return rows.length;
+      const withAir = db
+        .select({ lat: placesTable.lat, lon: placesTable.lon })
+        .from(widgetsTable)
+        .innerJoin(placesTable, eq(widgetsTable.placeId, placesTable.id))
+        .where(and(eq(widgetsTable.userId, user.id), eq(widgetsTable.kind, 'air_quality')));
+      const air = await db
+        .update(airReadings)
+        .set({ fetchedAt: sql`least(${airReadings.fetchedAt}, ${due}::timestamptz)` })
+        // A row with no fetch time is already due; least() would invent one for it.
+        .where(
+          and(
+            isNotNull(airReadings.fetchedAt),
+            inArray(sql`(${airReadings.lat}, ${airReadings.lon})`, withAir),
+          ),
+        )
+        .returning({ lat: airReadings.lat });
+      return rows.length + air.length;
     },
 
     /** GET /me/export: place details repeated per widget, never cached readings. */
     async exportFor(user: SessionUser) {
       return (await select(db, user.id)).map(({ w, p }) => {
-        if (!p) return { kind: w.kind, position: w.position, settings: w.settings };
+        const { kind, position, monthPosition, settings } = w;
+        if (!p) return { kind, position, monthPosition, settings };
         const { name, admin1, country, lat, lon } = placeOf(p);
         const place = { name, admin1, country, lat, lon };
-        return { kind: w.kind, position: w.position, settings: w.settings, place };
+        return { kind, position, monthPosition, settings, place };
       });
     },
   };

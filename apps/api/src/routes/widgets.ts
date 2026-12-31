@@ -4,12 +4,14 @@ import {
   OrderBody,
   WidgetCreate,
   WidgetPatch,
+  WidgetsQuery,
+  type WidgetPageT,
   type WidgetsRefreshResponseT,
   type WidgetResponseT,
   type WidgetsResponseT,
   type WidgetTypesResponseT,
 } from '@desk/contracts';
-import { WIDGET_LIMIT } from '@desk/core';
+import { MONTH_WIDGET_LIMIT, settingsDescriptor, WIDGET_CAP } from '@desk/core';
 import type { WeatherSource } from '@desk/connectors/open-meteo';
 import type { AppVariables } from '../app.js';
 import type { Logger } from '../adapters/logger.js';
@@ -19,7 +21,7 @@ import { parse } from '../lib/parse.js';
 import { requireAuth } from '../lib/require-auth.js';
 import type { SessionUser } from '../middleware/session.js';
 import { createWidgetsService, type WidgetRow } from '../services/widgets.js';
-import { refreshReadings } from '../services/weather.js';
+import { refreshAir, refreshReadings } from '../services/weather.js';
 import { figuresFor } from '../services/widget-figures.js';
 import type { StocksService } from '../services/stocks.js';
 
@@ -31,19 +33,39 @@ export function createWidgetsRoutes(
   weather: WeatherSource,
   logger: Logger,
   stocks?: StocksService,
+  /** False without GUARDIAN_API_KEY: the headlines kind then reads as its flag off. */
+  newsConfigured = false,
 ) {
   const app = new Hono<{ Variables: AppVariables }>();
   const service = createWidgetsService(db, clock, stocks);
 
+  async function flagsFor(userId: string) {
+    const flags = await resolveAllFlags(db, userId);
+    if (!newsConfigured) flags['widgets.headlines'] = false;
+    return flags;
+  }
+
+  /** Weather, then air quality: a failure is reported and stops neither the other nor the request. */
+  async function refreshBoth(
+    opts: { userId: string; includeStale?: boolean },
+    onError: (error: unknown) => void,
+  ) {
+    for (const refresh of [refreshReadings, refreshAir]) {
+      try {
+        await refresh({ db, source: weather, clock, logger }, opts);
+      } catch (error) {
+        onError(error);
+      }
+    }
+  }
+
   /** Best-effort first reading for a new/changed place; the job and refresh cover the rest. */
   async function firstReading(user: SessionUser, row: WidgetRow) {
-    if (!row.place || (row.kind !== 'weather' && row.kind !== 'sunrise')) return;
+    if (!row.place || !settingsDescriptor(row.kind).requiresPlace) return;
     // Same budget as /places/*: a PATCH loop over fresh cells must not drain the shared quota.
     if (!(await limiter.hit(`widgets.place:${user.id}`, 10, 60_000))) return;
-    try {
-      await refreshReadings({ db, source: weather, clock, logger }, { userId: user.id });
-    } catch (error) {
-      // never fail the widget request over weather
+    // never fail the widget request over weather
+    await refreshBoth({ userId: user.id }, (error) =>
       logger.log({
         requestId: '',
         hashedUserId: null,
@@ -52,8 +74,8 @@ export function createWidgetsRoutes(
         durationMs: 0,
         event: 'widget_first_reading_failed',
         error: error instanceof Error ? error.message : String(error),
-      });
-    }
+      }),
+    );
   }
 
   async function present(user: SessionUser, rows: WidgetRow[], flags: Record<string, boolean>) {
@@ -61,23 +83,29 @@ export function createWidgetsRoutes(
     return rows.map((r) => ({ ...r, ...figures.get(r.id)! })) as WidgetsResponseT['widgets'];
   }
 
-  async function listBody(user: SessionUser, rows: WidgetRow[]): Promise<WidgetsResponseT> {
+  async function listBody(
+    user: SessionUser,
+    { rows, hidden }: Awaited<ReturnType<typeof service.list>>,
+    page: WidgetPageT,
+  ): Promise<WidgetsResponseT> {
     return {
-      widgets: await present(user, rows, await resolveAllFlags(db, user.id)),
-      limit: WIDGET_LIMIT,
+      widgets: await present(user, rows, await flagsFor(user.id)),
+      limit: page === 'month' ? MONTH_WIDGET_LIMIT : WIDGET_CAP,
       temperatureUnit: user.temperatureUnit === 'F' ? 'F' : 'C',
+      ...(hidden && { hidden }),
     };
   }
 
   app.get('/widgets', async (c) => {
     const user = requireAuth(c);
-    return c.json(await listBody(user, await service.list(user)));
+    const { page } = parse(WidgetsQuery, c.req.query());
+    return c.json(await listBody(user, await service.list(user, page), page));
   });
 
   app.get('/widgets/types', async (c) => {
     const user = requireAuth(c);
     const body: WidgetTypesResponseT = {
-      types: await service.typesFor(user, await resolveAllFlags(db, user.id)),
+      types: await service.typesFor(user, await flagsFor(user.id)),
     };
     return c.json(body);
   });
@@ -85,7 +113,7 @@ export function createWidgetsRoutes(
   app.post('/widgets', async (c) => {
     const user = requireAuth(c);
     const input = parse(WidgetCreate, await c.req.json());
-    const flags = await resolveAllFlags(db, user.id);
+    const flags = await flagsFor(user.id);
     const row = await service.create(user, input, flags);
     await firstReading(user, row);
     const [widget] = await present(user, [row], flags);
@@ -94,8 +122,8 @@ export function createWidgetsRoutes(
 
   app.put('/widgets/order', async (c) => {
     const user = requireAuth(c);
-    const { ids } = parse(OrderBody, await c.req.json());
-    return c.json(await listBody(user, await service.reorder(user, ids)));
+    const { ids, page } = parse(OrderBody, await c.req.json());
+    return c.json(await listBody(user, await service.reorder(user, ids, page), page));
   });
 
   app.post('/widgets/refresh', async (c) => {
@@ -104,13 +132,8 @@ export function createWidgetsRoutes(
       throw new ApiError('rate_limited', 'Refresh was just requested; try again shortly', 429);
     }
     const queued = await service.markDue(user);
-    try {
-      // fetch now; readings that fail stay due for the job
-      await refreshReadings(
-        { db, source: weather, clock, logger },
-        { userId: user.id, includeStale: true },
-      );
-    } catch (error) {
+    // fetch now; readings that fail stay due for the job
+    await refreshBoth({ userId: user.id, includeStale: true }, (error) =>
       logger.log({
         requestId: '',
         hashedUserId: null,
@@ -120,8 +143,8 @@ export function createWidgetsRoutes(
         event: 'widget_refresh_failed',
         // the name only: a failed query's message carries its parameters, the user's id among them
         errorKind: error instanceof Error ? error.name : 'unknown',
-      });
-    }
+      }),
+    );
     const body: WidgetsRefreshResponseT = { queued };
     return c.json(body, 202);
   });
@@ -131,7 +154,7 @@ export function createWidgetsRoutes(
     const input = parse(WidgetPatch, await c.req.json());
     const row = await service.patch(user, c.req.param('id'), input);
     if (input.place || input.placeId) await firstReading(user, row);
-    const [widget] = await present(user, [row], await resolveAllFlags(db, user.id));
+    const [widget] = await present(user, [row], await flagsFor(user.id));
     return c.json({ widget } as WidgetResponseT);
   });
 

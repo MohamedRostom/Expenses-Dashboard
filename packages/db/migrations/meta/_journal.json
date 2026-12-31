@@ -183,6 +183,34 @@
       "when": 1793500000000,
       "tag": "0025_news_per_topic",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1793600000000,
+      "tag": "0026_widgets_month_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1793700000000,
+      "tag": "0027_widgets_on",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1793800000000,
+      "tag": "0028_new_widget_flags",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1793900000000,
+      "tag": "0029_air_headlines_today",
+      "breakpoints": true
     }
   ]
 }

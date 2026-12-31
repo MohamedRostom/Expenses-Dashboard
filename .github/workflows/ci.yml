@@ -111,9 +111,8 @@ jobs:
       - run: for f in today google_calendar google_mail microsoft standards; do pnpm flags set "panels.$f" --global on; done
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
-      # The seed adds the widgets.* flags off; e2e-ci runs with them on (spec 003 T003). Spec 008:
-      # stocks too, set here because the stocks specs' own psql write can sit behind the API's 60 s
-      # flag cache (ADR-0010).
+      # The widgets.* flags are on by default (migrations 0021, 0027). Set here too, before any test,
+      # because the stocks specs' own psql write can sit behind the API's 60 s flag cache (ADR-0010).
       - run: for f in currency weather sunrise spend_pace fixed_costs stocks; do pnpm flags set "widgets.$f" --global on; done
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
@@ -141,6 +140,13 @@ jobs:
           # T082: global-setup.ts waits for Mailpit + the API before any test runs; docker
           # compose --wait doesn't cover this since mailpit has no healthcheck.
           E2E_WAIT_FOR_STACK: 'true'
+      # Offline reloads need the built service worker, which only web-preview serves; the run above
+      # skips them.
+      - run: pnpm test:e2e --project=ci pwa.spec.ts
+        env:
+          CI: 'true'
+          E2E_SW_BUILD: '1'
+          E2E_BASE_URL: http://localhost:4173
       # Spec 008 T032: the stocks failure scenarios fail and pause the shared mock, so they run alone.
       - run: pnpm test:e2e --project=ci-stocks-failures
         env:

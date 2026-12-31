@@ -279,8 +279,17 @@ export {
   WidgetsRefreshResponse,
   type WidgetsRefreshResponseT,
   WEATHER_ATTRIBUTION,
+  AIR_ATTRIBUTION,
+  AirQualityFigures,
+  HeadlinesFigures,
   HealthWidgetsResponse,
   type HealthWidgetsResponseT,
+  WidgetPage,
+  type WidgetPageT,
+  WidgetsQuery,
+  type WidgetsQueryT,
+  HiddenWidget,
+  type HiddenWidgetT,
 } from './widgets.js';
 export {
   PlaceCandidate,

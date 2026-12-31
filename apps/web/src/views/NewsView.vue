@@ -1,62 +1,26 @@
 <script setup lang="ts">
 /** The News tab: the newest Guardian stories for each topic ticked in Settings, on one page that ends. */
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Button, Dialog, EmptyState, PanelFrame } from '@desk/ui';
 import {
   DEFAULT_NEWS_TOPICS,
   NEWS_TOPICS,
-  type NewsResponseT,
   type NewsStoryT,
   type NewsTopicId,
 } from '@desk/contracts';
-import { getNews } from '../api/news.js';
 import GuardianCredit from '../components/GuardianCredit.vue';
+import { STALE_COPY, useNews } from '../composables/useNews.js';
 import { useSessionStore } from '../stores/session.js';
-import { toPanelErrorKind, type PanelErrorKind } from '../utils/errors.js';
 import { formatAge, formatDateTime } from '../utils/format.js';
 
-/** The server refreshes stale stories after it answers; one later read picks them up. */
-const REREAD_MS = 10_000;
-/** The server serves stories up to 20 hours old and the Guardian allows 24, so a page that can't
- * read again stops showing them after 4. */
-const KEEP_MS = 4 * 60 * 60_000;
 const SETTINGS = '/settings#st-news';
 
-type Cause = NonNullable<NewsResponseT['cause']>;
-const STALE_COPY: Record<Cause, string> = {
-  source_unreachable: "The Guardian can't be reached. Showing earlier stories.",
-  source_limit_reached: 'The news limit is reached for now. Showing earlier stories.',
-};
-const NOTHING_COPY: Record<Cause, { title: string; description: string }> = {
-  source_unreachable: {
-    title: "The Guardian can't be reached",
-    description: 'Try again in about 15 minutes.',
-  },
-  source_limit_reached: {
-    title: 'The news limit is reached',
-    description: 'Desk has used its allowance for now. Try again later.',
-  },
-};
-
 const session = useSessionStore();
-const news = ref<NewsResponseT | null>(null);
-const failed = ref<PanelErrorKind | null>(null);
-const loading = ref(true);
-const readAt = ref(new Date());
-let timer: ReturnType<typeof setTimeout> | undefined;
-let left = false;
+const { news, loading, readAt, topics, error, load } = useNews();
 
 const label = (id: NewsTopicId) => NEWS_TOPICS.find((t) => t.id === id)!.label;
 const expected = computed(() => session.user?.newsTopics ?? DEFAULT_NEWS_TOPICS);
-const topics = computed(() => news.value?.topics ?? []);
-const error = computed(() => {
-  if (failed.value) return { code: failed.value };
-  if (news.value && news.value.topics === null)
-    return NOTHING_COPY[news.value.cause ?? 'source_unreachable'];
-  return null;
-});
-
 /** The story in the popup: the object itself, so a re-read can't change or close it. */
 const picked = ref<{ story: NewsStoryT; topic: NewsTopicId } | null>(null);
 const main = ref<HTMLElement | null>(null);
@@ -100,54 +64,9 @@ watch(error, (now) => {
   if (now && picked.value) closeStory();
 });
 
-async function read() {
-  const fresh = await getNews();
-  if (left) return;
-  news.value = fresh;
-  failed.value = null;
-  readAt.value = new Date();
-}
-
-/** Reads, then once more in 10 seconds when the server says it is refreshing. */
-async function readAndFollowUp() {
-  clearTimeout(timer);
-  await read();
-  if (news.value?.refreshing && !left)
-    timer = setTimeout(() => void read().catch(() => {}), REREAD_MS); // a failed re-read keeps the stories
-}
-
-async function load() {
-  loading.value = true;
-  failed.value = null;
-  try {
-    await readAndFollowUp();
-  } catch (err) {
-    failed.value = toPanelErrorKind(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-/** Someone came back to a page left open: newer stories and right ages, without a skeleton. */
-async function onVisibility() {
-  if (document.visibilityState !== 'visible' || loading.value) return;
-  try {
-    await readAndFollowUp();
-  } catch (err) {
-    if (Date.now() - readAt.value.getTime() >= KEEP_MS) failed.value = toPanelErrorKind(err);
-  }
-}
-
 onMounted(() => {
-  document.addEventListener('visibilitychange', onVisibility);
   // Reloaded with the popup open: the story isn't kept, so neither is its entry.
   if (route.hash === POPUP_HASH) void router.replace({ hash: '' });
-  void load();
-});
-onUnmounted(() => {
-  left = true;
-  document.removeEventListener('visibilitychange', onVisibility);
-  clearTimeout(timer);
 });
 </script>
 

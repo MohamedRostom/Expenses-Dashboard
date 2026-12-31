@@ -39,6 +39,7 @@ async function mount(props: Record<string, unknown>) {
           atLimit: false,
           offline: false,
           onMove: on('move'),
+          onStar: on('star'),
           onDuplicate: on('duplicate'),
           onDragStart: on('dragStart'),
           onDragMove: on('dragMove'),
@@ -464,5 +465,119 @@ describe('WidgetFrame stocks as-of chip', () => {
       widget: widget({ kind: 'stocks', figures: { attribution: 'EODHD', listings: [{}] } }),
     });
     expect(full.el.querySelector('.desk-widget-asof')).toBeTruthy();
+  });
+});
+
+describe('WidgetFrame star: show on Month', () => {
+  afterEach(() => (document.body.innerHTML = ''));
+  const star = (el: HTMLElement) =>
+    el.querySelector<HTMLButtonElement>('[data-testid="widget-star"]');
+
+  it('no star button when starred is undefined', async () => {
+    const { el } = await mount({});
+    expect(star(el)).toBeNull();
+  });
+
+  it('starred false: a button named "Show on Month", not pressed; clicking emits star [true]', async () => {
+    const { el, events } = await mount({ starred: false });
+    const b = star(el)!;
+    expect(b.tagName).toBe('BUTTON');
+    expect(b.getAttribute('type')).toBe('button');
+    expect(b.getAttribute('aria-label')).toBe('Show on Month');
+    expect(b.getAttribute('aria-pressed')).toBe('false');
+    expect(b.querySelector('svg')?.getAttribute('fill')).toBe('none');
+    b.click();
+    expect(events.star).toEqual([[true]]);
+  });
+
+  it('starred true: pressed, a filled star; clicking emits star [false]', async () => {
+    const { el, events } = await mount({ starred: true });
+    const b = star(el)!;
+    expect(b.getAttribute('aria-label')).toBe('Show on Month');
+    expect(b.getAttribute('aria-pressed')).toBe('true');
+    expect(b.querySelector('svg')?.getAttribute('fill')).toBe('currentColor');
+    b.click();
+    expect(events.star).toEqual([[false]]);
+  });
+
+  it('compact: the star is there and clicking it does not expand the widget', async () => {
+    const { el, events } = await mount({ compact: true, summary: 'x', starred: false });
+    star(el)!.click();
+    await nextTick();
+    expect(events.star).toEqual([[true]]);
+    const toggle = el.querySelector('[data-testid="widget-toggle"]')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(el.querySelector('.figs')).toBeNull();
+  });
+
+  it('the star is a touch target', () => {
+    const start = source.indexOf('\n.desk-widget-star {');
+    expect(start).toBeGreaterThan(-1);
+    const rule = source.slice(start, source.indexOf('}', start));
+    expect(rule).toContain('min-block-size: var(--target-min)');
+    expect(rule).toContain('min-inline-size: var(--target-min)');
+  });
+
+  const toggleText = (el: Element) =>
+    el.querySelector('[data-testid="widget-toggle"]')!.textContent!.replace(/\s+/g, ' ').trim();
+
+  it('compact: the toggle says which place, next to the name', async () => {
+    const { el } = await mount({ compact: true, subtitle: 'Leeds', summary: '14°' });
+    const place = el.querySelector('[data-testid="widget-subtitle"]')!;
+    expect(place.textContent).toBe('Leeds');
+    // Name and place share one line of the toggle's column; the title text stays the name alone.
+    const name = el.querySelector('[data-testid="widget-title"]')!;
+    expect(place.parentElement).toBe(name.parentElement);
+    expect(place.parentElement?.tagName).toBe('SPAN');
+    expect(toggleText(el)).toMatch(/Leeds ?14°$/);
+  });
+
+  it('compact: a place the summary already names is not said twice', async () => {
+    const { el } = await mount({ compact: true, subtitle: 'Leeds', summary: 'Leeds 14°' });
+    expect(el.querySelector('[data-testid="widget-subtitle"]')).toBeNull();
+  });
+});
+
+describe('WidgetFrame: the newer kinds', () => {
+  afterEach(() => (document.body.innerHTML = ''));
+  const figures = {} as never;
+
+  it.each(['countdown', 'world_clock'] as const)(
+    '%s reads no source: no as-of chip and no "last reading" offline',
+    async (kind) => {
+      const { el } = await mount({ widget: widget({ kind, figures }), offline: true });
+      expect(el.querySelector('.desk-widget-asof')).toBeNull();
+      expect(el.querySelector('.desk-widget-banner')).toBeNull();
+    },
+  );
+  it('rain and UV is a reading: dated, and said to be the last one offline', async () => {
+    const { el } = await mount({ widget: widget({ kind: 'rain_uv', figures }), offline: true });
+    expect(el.querySelector('.desk-widget-asof')).not.toBeNull();
+    expect(el.querySelector('.desk-widget-banner')!.textContent).toContain('offline');
+  });
+  it('a kind this build does not know is named and shown as unavailable', async () => {
+    const { el } = await mount({ widget: widget({ kind: 'tide_times' as never }) });
+    expect(el.querySelector('[data-testid="widget-title"]')!.textContent).toBe('Tide times');
+    expect(el.textContent).toContain('This widget is unavailable right now.');
+    expect(el.querySelector('.desk-widget-asof')).toBeNull();
+    expect(btn(el, 'Remove')).toBeDefined();
+  });
+  it('says an unknown kind is unavailable even while its phone line is closed', async () => {
+    const { el } = await mount({ widget: widget({ kind: 'tide_times' as never }), compact: true });
+    expect(el.querySelector('.desk-widget-banner')!.textContent).toContain('unavailable');
+    expect(el.querySelector('.desk-widget-body')).toBeNull();
+  });
+});
+
+describe('WidgetFrame: Top headlines', () => {
+  afterEach(() => (document.body.innerHTML = ''));
+
+  it('has no as-of chip and no last-reading note: the widget speaks for itself', async () => {
+    const headlines = widget({ kind: 'headlines', state: 'stale', figures: {} });
+    const { el } = await mount({ widget: headlines, offline: true });
+    expect(el.querySelector('.desk-widget-asof')).toBeNull();
+    expect(el.querySelector('.desk-widget-banner')).toBeNull();
+    expect(el.querySelector('[data-testid="widget-title"]')!.textContent).toBe('Top headlines');
+    expect(el.querySelector('.figs')).not.toBeNull();
   });
 });

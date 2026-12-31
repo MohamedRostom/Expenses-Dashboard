@@ -35,15 +35,22 @@ overrides:
   # cross-spawn <7.1.0: command injection on Windows batch files (GHSA-ghv9-86vm-4v8m, critical, 2026-11-28);
   # transitive via glob > foreground-child (vite-plugin-pwa, testcontainers and others).
   'cross-spawn@>=7.0.0 <7.1.0': ^7.1.2
-  # ws <8.23.0 and <7.5.14: memory exhaustion via unbounded automatic pongs (GHSA-37g9-w4hg-h9qr, high, 2026-12-02);
+  # ws <8.23.2 and <7.5.15: memory exhaustion via unbounded automatic pongs (GHSA-37g9-w4hg-h9qr, high, 2026-12-02)
+  # and a crash on malformed frames (GHSA-w7p6-25gg-jppr, high, 2026-12-31);
   # transitive via wrangler > miniflare and @lhci/cli > lighthouse (dev tools, never shipped).
-  'ws@>=8.0.0 <8.23.0': ^8.23.0
-  'ws@>=7.0.0 <7.5.14': ^7.5.14
+  'ws@>=8.0.0 <8.23.2': ^8.23.2
+  'ws@>=7.0.0 <7.5.15': ^7.5.15
+  # js-yaml 3.x <3.15.3: uncontrolled resource consumption (GHSA-2xrw-5p2q-h55j, high, 2026-12-31);
+  # transitive via @lhci/cli (dev tool, never shipped).
+  'js-yaml@>=3.0.0 <3.15.3': ^3.15.3
   # vite >=8.3.0 <8.3.7: a network-exposed dev server permits remote code execution (GHSA-p4f5-76q4-ffq7, critical, 2026-12-17);
   # direct in apps/web and apps/landing, transitive via vitest and @vitejs/plugin-vue.
   'vite@>=8.3.0 <8.3.7': ~8.3.7
   # parse5 <8.1.1 (GHSA-wp8c-jm64-5g84, high, 2026-12-22); transitive via jsdom (unit tests and the landing build).
   'parse5@>=8.0.0 <8.1.1': ~8.1.1
+  # html-minifier-terser <=8.0.0 has two high advisories and no fix (GHSA-8hjf-fpv2-qp3w, GHSA-fqqw-8w82-9whr,
+  # 2026-12-30). '-' removes it: vite-ssg loads it only for ssgOptions.formatting 'minify', which we don't set.
+  vite-ssg>html-minifier-terser: '-'
 
 auditConfig:
   ignoreGhsas:

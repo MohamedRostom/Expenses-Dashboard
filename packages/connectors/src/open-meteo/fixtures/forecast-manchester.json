@@ -1,5 +1,5 @@
 {
-  "_comment": "Hand-authored from the documented Open-Meteo forecast response shape. current.time is night-time local.",
+  "_comment": "Hand-authored from the documented Open-Meteo forecast response shape. current.time is night-time local. The rain chance and UV values are invented.",
   "request": { "latitude": 53.48, "longitude": -2.24, "timezone": "Europe/London" },
   "response": {
     "status": 200,
@@ -15,7 +15,9 @@
         "weather_code": [3, 61, 80, 0],
         "sunrise": ["2026-10-03T07:05", "2026-10-04T07:07", "2026-10-05T07:09", "2026-10-06T07:11"],
         "sunset": ["2026-10-03T18:42", "2026-10-04T18:40", "2026-10-05T18:37", "2026-10-06T18:35"],
-        "daylight_duration": [41820.5, 41640.2, 41460.9, 41280.0]
+        "daylight_duration": [41820.5, 41640.2, 41460.9, 41280.0],
+        "precipitation_probability_max": [70, 85, 40, 5],
+        "uv_index_max": [1.6, 1.2, 2.1, 2.8]
       }
     }
   }

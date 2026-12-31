@@ -635,6 +635,8 @@ export const widgets = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     kind: text('kind').notNull(),
     position: integer('position').notNull(),
+    // Set = starred on Month, and Month's order. Also UNIQUE per user, DEFERRABLE (0026).
+    monthPosition: integer('month_position'),
     settings: jsonb('settings').notNull().default({}),
     placeId: uuid('place_id').references(() => places.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -714,6 +716,19 @@ export const weatherReadings = pgTable(
     current: jsonb('current'),
     daily: jsonb('daily'),
     fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+    lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
+    error: text('error'),
+  },
+  (t) => [primaryKey({ columns: [t.lat, t.lon] })],
+);
+
+export const airReadings = pgTable(
+  'air_readings',
+  {
+    lat: numeric('lat', { precision: 5, scale: 2 }).notNull(),
+    lon: numeric('lon', { precision: 5, scale: 2 }).notNull(),
+    current: jsonb('current'),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }),
     lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
     error: text('error'),
   },

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   CURRENCY_CAP,
+  MONTH_WIDGET_LIMIT,
+  WIDGET_CAP,
   WIDGET_KINDS,
-  WIDGET_LIMIT,
   isListingId,
+  normaliseSettings,
   settingsDescriptor,
   validateSettings,
 } from './settings.js';
@@ -14,8 +16,9 @@ const cur = (currencies: unknown, c = ctx) => validateSettings('currency', { cur
 
 describe('constants', () => {
   it('has the limits and kinds', () => {
-    expect(WIDGET_LIMIT).toBe(8);
     expect(CURRENCY_CAP).toBe(6);
+    expect(MONTH_WIDGET_LIMIT).toBe(8);
+    expect(WIDGET_CAP).toBe(50);
     expect([...WIDGET_KINDS]).toEqual([
       'currency',
       'weather',
@@ -23,7 +26,24 @@ describe('constants', () => {
       'spend_pace',
       'fixed_costs',
       'stocks',
+      'rain_uv',
+      'countdown',
+      'world_clock',
+      'air_quality',
+      'headlines',
     ]);
+  });
+});
+
+describe('air_quality and headlines settings', () => {
+  it('air quality needs a place, headlines need nothing', () => {
+    expect(settingsDescriptor('air_quality')).toEqual({ fields: [], requiresPlace: true });
+    expect(validateSettings('air_quality', {}, { ...ctx, placeId: null })).toEqual([
+      { path: 'place_id', message: 'air_quality needs a place' },
+    ]);
+    expect(settingsDescriptor('headlines')).toEqual({ fields: [], requiresPlace: false });
+    expect(validateSettings('headlines', {}, { ...ctx, placeId: null })).toEqual([]);
+    expect(validateSettings('headlines', { count: 3 }, ctx).map((i) => i.path)).toEqual(['count']);
   });
 });
 
@@ -104,5 +124,112 @@ describe('settingsDescriptor', () => {
   it('describes currency fields and empty others', () => {
     expect(settingsDescriptor('currency').fields[0]).toMatchObject({ name: 'currencies', max: 6 });
     expect(settingsDescriptor('spend_pace').fields).toEqual([]);
+  });
+});
+
+describe('rain_uv settings', () => {
+  it('needs a place and takes no settings', () => {
+    expect(settingsDescriptor('rain_uv')).toEqual({ fields: [], requiresPlace: true });
+    expect(validateSettings('rain_uv', {}, ctx)).toEqual([]);
+    expect(validateSettings('rain_uv', {}, { ...ctx, placeId: null })).toEqual([
+      { path: 'place_id', message: 'rain_uv needs a place' },
+    ]);
+    expect(validateSettings('rain_uv', { days: 3 }, ctx).map((i) => i.path)).toEqual(['days']);
+  });
+});
+
+const paths = (kind: 'countdown' | 'world_clock', s: unknown) =>
+  validateSettings(kind, s, { ...ctx, placeId: null }).map((i) => i.path);
+
+describe('countdown settings', () => {
+  const item = { name: 'Lisbon trip', date: '2027-02-14' };
+  const dates = (...items: unknown[]) => paths('countdown', { dates: items });
+
+  it('accepts 1 to 6 dates, past ones included', () => {
+    expect(dates(item)).toEqual([]);
+    expect(dates({ name: 'x', date: '1900-01-01' }, { name: 'x', date: '2199-12-31' })).toEqual([]);
+    expect(dates({ name: 'y'.repeat(40), date: '2028-02-29' })).toEqual([]);
+    expect(dates({ name: 'Party \u{1F389}', date: '2028-02-29' })).toEqual([]);
+    expect(settingsDescriptor('countdown')).toEqual({
+      fields: [{ name: 'dates', type: 'countdown-dates', min: 1, max: 6 }],
+      requiresPlace: false,
+    });
+  });
+
+  it.each([
+    ['nothing', {}],
+    ['not a list', { dates: 'x' }],
+    ['an empty list', { dates: [] }],
+    ['seven', { dates: Array.from({ length: 7 }, (_, i) => ({ ...item, name: `n${i}` })) }],
+  ])('refuses %s at dates', (_n, s) => {
+    expect(paths('countdown', s)).toEqual(['dates']);
+  });
+
+  it.each([
+    ['an empty name', { ...item, name: '   ' }, 'dates.0.name'],
+    ['a long name', { ...item, name: 'y'.repeat(41) }, 'dates.0.name'],
+    ['a control character', { ...item, name: 'a\u0007b' }, 'dates.0.name'],
+    ['a lone surrogate', { ...item, name: 'a\uD800b' }, 'dates.0.name'],
+    ['a numeric name', { ...item, name: 3 }, 'dates.0.name'],
+    ['an impossible date', { ...item, date: '2027-02-29' }, 'dates.0.date'],
+    ['a loose date', { ...item, date: '2027-2-1' }, 'dates.0.date'],
+    ['too early', { ...item, date: '1899-12-31' }, 'dates.0.date'],
+    ['too late', { ...item, date: '2200-01-01' }, 'dates.0.date'],
+    ['no date', { name: 'x' }, 'dates.0.date'],
+    ['an unknown key', { ...item, colour: 'red' }, 'dates.0.colour'],
+    ['null', null, 'dates.0'],
+    ['a list', [], 'dates.0'],
+  ])('refuses %s', (_n, bad, path) => {
+    expect(dates(bad)).toEqual([path]);
+  });
+
+  it('refuses the same name and date twice, ignoring surrounding spaces', () => {
+    expect(dates(item, { ...item, name: ' Lisbon trip ' })).toEqual(['dates.1']);
+    expect(dates(item, { ...item, date: '2027-02-15' })).toEqual([]);
+  });
+});
+
+describe('world_clock settings', () => {
+  const item = { name: 'Tokyo', timeZone: 'Asia/Tokyo' };
+  const cities = (...items: unknown[]) => paths('world_clock', { cities: items });
+
+  it('accepts 1 to 6 cities', () => {
+    expect(cities(item)).toEqual([]);
+    expect(cities({ name: 'y'.repeat(80), timeZone: 'Asia/Kolkata' })).toEqual([]);
+    expect(settingsDescriptor('world_clock').fields).toEqual([
+      { name: 'cities', type: 'cities', min: 1, max: 6 },
+    ]);
+  });
+
+  it.each([
+    ['a long name', { ...item, name: 'y'.repeat(81) }, 'cities.0.name'],
+    ['a newline inside', { ...item, name: 'a\nb' }, 'cities.0.name'],
+    ['an unknown zone', { ...item, timeZone: 'Mars/Olympus' }, 'cities.0.timeZone'],
+    ['no zone', { name: 'Tokyo' }, 'cities.0.timeZone'],
+    ['coordinates', { ...item, lat: 35.68 }, 'cities.0.lat'],
+  ])('refuses %s', (_n, bad, path) => {
+    expect(cities(bad)).toEqual([path]);
+  });
+
+  it('refuses the same name and zone twice, seven cities and unknown top keys', () => {
+    expect(cities(item, item)).toEqual(['cities.1']);
+    expect(cities(...Array.from({ length: 7 }, (_, i) => ({ ...item, name: `c${i}` })))).toEqual([
+      'cities',
+    ]);
+    expect(paths('world_clock', { cities: [item], home: 'x' })).toEqual(['home']);
+  });
+});
+
+describe('normaliseSettings', () => {
+  it('trims the names it stores and leaves other kinds alone', () => {
+    expect(
+      normaliseSettings('countdown', { dates: [{ name: ' Trip ', date: '2027-01-01' }] }),
+    ).toEqual({ dates: [{ name: 'Trip', date: '2027-01-01' }] });
+    expect(
+      normaliseSettings('world_clock', { cities: [{ name: 'Tokyo ', timeZone: 'Asia/Tokyo' }] }),
+    ).toEqual({ cities: [{ name: 'Tokyo', timeZone: 'Asia/Tokyo' }] });
+    expect(normaliseSettings('currency', { currencies: ['USD'] })).toEqual({
+      currencies: ['USD'],
+    });
   });
 });

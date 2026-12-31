@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signUpAndVerify } from '../fixtures/index.js';
+import { setTodayFlag, signUpAndVerify, widgetsBody, WIDGETS_URL } from '../fixtures/index.js';
 
 test('manifest declares an /add shortcut and installable icons', async ({ page, request }) => {
   await page.goto('/login');
@@ -64,7 +64,7 @@ test('offline reload shows the last widget figures with the offline copy', async
     dailyToBudgetMinor: null,
     overBudget: false,
   };
-  await context.route(/\/widgets$/, (route) =>
+  await context.route(WIDGETS_URL, (route) =>
     route.fulfill({
       json: {
         widgets: [
@@ -72,6 +72,7 @@ test('offline reload shows the last widget figures with the offline copy', async
             id: 'w1',
             kind: 'spend_pace',
             position: 0,
+            starred: true,
             settings: {},
             state: 'ready',
             asOf: new Date().toISOString(),
@@ -97,9 +98,82 @@ test('offline reload shows the last widget figures with the offline copy', async
   await page.reload(); // now controlled by the SW, which caches this GET /widgets
   await expect(page.getByTestId('widget-frame')).toBeVisible();
 
+  // Gone before going offline, or the mock would answer instead of the cache.
+  await context.unroute(WIDGETS_URL);
   await context.setOffline(true);
   await page.reload();
   const frame = page.getByTestId('widget-frame');
   await expect(frame).toBeVisible();
   await expect(frame).toContainText(/offline/i);
+});
+
+// Offline, /flags cannot be asked: the remembered set must keep /today open, with its own list.
+test('offline, Today opens with its last widgets, the unstarred one too', async ({
+  page,
+  context,
+}) => {
+  test.skip(!process.env['E2E_SW_BUILD'], 'needs the built service worker (web-preview)');
+  const pace = (id: string, starred: boolean) => ({
+    id,
+    kind: 'spend_pace',
+    position: starred ? 0 : 1,
+    starred,
+    settings: {},
+    state: 'ready',
+    asOf: new Date().toISOString(),
+    figures: {
+      spentMinor: 1200,
+      budgetMinor: null,
+      pct: null,
+      daysLeft: 20,
+      dailyToBudgetMinor: null,
+      overBudget: false,
+    },
+  });
+  const fixed = {
+    ...pace('w2', false),
+    kind: 'fixed_costs',
+    figures: { remaining: [], totalExpectedMinor: 0, allRecorded: true },
+  };
+  // Only a fresh read has the third widget. The service worker never caches that URL, so it can
+  // come back offline only if the app stored the answer itself.
+  const later = { ...pace('w3', false), kind: 'currency', figures: { rows: [] } };
+  await context.route(WIDGETS_URL, (route) => {
+    const url = route.request().url();
+    const list = [pace('w1', true), fixed, ...(url.includes('fresh=1') ? [later] : [])];
+    return route.fulfill({ json: widgetsBody(url, list) });
+  });
+  await context.route(/\/widgets\/refresh$/, (route) => route.fulfill({ json: {} }));
+  const email = `e2e-pwa-today-${Date.now()}@example.test`;
+  await signUpAndVerify(page, email);
+  await page.waitForURL(/\/$/);
+  setTodayFlag(email, 'on');
+  await page.goto('/today');
+  const frames = page.getByTestId('widget-frame');
+  await expect(frames).toHaveCount(2);
+  await page.evaluate(async () => {
+    const nav = navigator as unknown as { serviceWorker: { ready: Promise<unknown> } };
+    await nav.serviceWorker.ready;
+  });
+  await page.reload(); // now controlled by the SW, which caches this list
+  await expect(frames).toHaveCount(2);
+
+  const cached = () =>
+    page.evaluate(async () => (await (await caches.match('/widgets?page=today'))?.text()) ?? '');
+  await expect.poll(cached).toContain('"w2"');
+  expect(await cached()).not.toContain('"w3"');
+  await page.getByTestId('refresh-widgets').click(); // reads with fresh=1
+  await expect(frames).toHaveCount(3);
+  // The put is not awaited by the page: wait for it.
+  await expect.poll(cached).toContain('"w3"');
+
+  await context.unroute(WIDGETS_URL);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(frames).toHaveCount(3);
+  await expect(page.getByRole('article', { name: 'Fixed costs' })).toContainText(/offline/i);
+  await expect(
+    page.getByRole('article', { name: 'Fixed costs' }).getByTestId('widget-star'),
+  ).toHaveAttribute('aria-pressed', 'false');
 });

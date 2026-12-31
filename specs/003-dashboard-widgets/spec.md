@@ -54,7 +54,7 @@ expenses, so what the user sees in the widget is what they get in the ledger.
 
 - Q: The Today page now exists but only for users who have it switched on (it is off in
   production). Where does the strip show for a user without it? → A: On the month view only,
-  with the same arrangement; the strip appears on the Today page wherever the Today page itself
+  with the same arrangement (the shared arrangement is superseded 2026-12-30 by `docs/superpowers/specs/2026-12-30-today-widgets-design.md`: each page has its own order); the strip appears on the Today page wherever the Today page itself
   is available, and switching the Today page off never removes or changes anyone's widgets.
 - Q: On the Today page, which loads first, the calendar and inbox panels or the strip? → A: The
   page's own panels; the strip loads after them and never delays or shifts them, exactly as on
@@ -384,7 +384,7 @@ weather widget's place; confirm the first two made no external request.
 
 Widget area
 
-- **FR-001**: Widgets live in a widget area shown as a strip at the top of both the "Today"
+- **FR-001** (the shared arrangement is superseded 2026-12-30 by `docs/superpowers/specs/2026-12-30-today-widgets-design.md`: each page has its own order): Widgets live in a widget area shown as a strip at the top of both the "Today"
   page and the expenses month view, with one arrangement shared by both. On the month view the
   strip MUST render after the expenses data, and on the Today page after the calendar and inbox
   panels, and MUST NOT delay either; on either page a widget that has no figures yet shows its
@@ -392,7 +392,7 @@ Widget area
   Today page only for users who can see the Today page (those for whom the operator has
   switched the Today page on, for them alone or for everyone); for everyone else it appears on the
   month view alone, and switching the Today page on or off never changes the arrangement.
-- **FR-002**: Users MUST be able to add, remove, reorder and duplicate widgets; the
+- **FR-002** (the limit of eight is superseded 2026-12-30 by `docs/superpowers/specs/2026-12-30-today-widgets-design.md`: at most eight on Month, 50 in all): Users MUST be able to add, remove, reorder and duplicate widgets; the
   arrangement is per user, saved on the server, and identical on every device the user signs in
   on. Duplicating copies a widget's kind, settings and place into a new widget placed last,
   and the copy counts toward the cap. A user MAY have at most eight widgets; the ninth add is
@@ -591,7 +591,7 @@ Operations
   readings older than seven days for places no active user has are discarded.
 - Widgets with an external source are switched on per type by the operator through the existing
   feature flags, so a source can be paused without a release.
-- The maximum of eight widgets per user and six currencies per currency widget are reasonable
+- (The limit of eight is superseded 2026-12-30 by `docs/superpowers/specs/2026-12-30-today-widgets-design.md`: at most eight on Month, 50 in all.) The maximum of eight widgets per user and six currencies per currency widget are reasonable
   caps for a phone-width layout; both can be raised later without a data change.
 - Widget arrangement is stored per user, not per device; a per-device arrangement is out of
   scope.

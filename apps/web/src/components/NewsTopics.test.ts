@@ -73,7 +73,7 @@ describe('NewsTopics', () => {
     expect(el.querySelectorAll('fieldset label input[type="checkbox"]')).toHaveLength(8);
     expect(ticked()).toEqual(['Money', 'Business', 'World']);
     expect(el.textContent).toContain(
-      'Choose what the News tab shows. Stories come from the Guardian.',
+      'Choose the topics for your news. Stories come from the Guardian.',
     );
   });
 

@@ -20,7 +20,7 @@ async function mount(figures: Figures) {
 }
 
 describe('FixedCostsWidget', () => {
-  it('lists remaining categories by basis and the expected total', async () => {
+  it('leads with the total still to pay, then lists what remains by basis', async () => {
     const el = await mount({
       remaining: [
         { categoryId: 'a', name: 'Internet', usualMinor: 3000, usualBasis: 'previous' },
@@ -37,7 +37,9 @@ describe('FixedCostsWidget', () => {
     expect(rows[1]).toContain('£900.00 GBP');
     expect(rows[1]).not.toContain('about');
     expect(rows[2]).toContain('no usual amount yet');
-    expect(el.textContent).toContain('£930.00 GBP');
+    const text = el.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('£930.00 GBP still to pay this month');
+    expect(text).not.toContain('Expected:');
   });
 
   it('says all fixed costs are in when everything is recorded', async () => {

@@ -31,3 +31,7 @@ The Guardian's terms also shape the page: the full headline and byline, a link t
 ## Revisit when
 
 Desk earns money in any way: the free key is for non-commercial use only, so the tab must be switched off or licensed first. Also when the Guardian changes its terms, or when the call count nears 500 a day.
+
+## Amendment 2026-12-30: the Top headlines widget
+
+The widget reads the same stories as the News tab, from `GET /news/stories`, and is on for everyone, so the hourly reads become more likely. The ceiling is unchanged: each running copy of the API still calls the Guardian at most as often as before, however many people read. The browser keeps the stories in the page only, never in a widget answer (which the installed app stores) or any other storage, and drops them after four hours without a successful read.

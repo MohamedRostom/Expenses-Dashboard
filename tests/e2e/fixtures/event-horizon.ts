@@ -14,11 +14,11 @@ export const CANVAS = '[data-testid="event-horizon-canvas"]';
 export const STILL = '[data-testid="event-horizon-still"]';
 export const LAYER = '[data-testid="background-motion"]';
 
-export function setUserFlag(email: string, flag: string): void {
+export function setUserFlag(email: string, flag: string, state: 'on' | 'off' = 'on'): void {
   // Retried: under parallel load the CLI's Postgres connect occasionally times out.
   for (let attempt = 1; ; attempt++) {
     try {
-      execSync(`pnpm --filter @desk/db flags set "${flag}" --user "${email}" on`, {
+      execSync(`pnpm --filter @desk/db flags set "${flag}" --user "${email}" ${state}`, {
         env: { ...process.env, DATABASE_URL: DB_URL },
         stdio: 'pipe',
       });

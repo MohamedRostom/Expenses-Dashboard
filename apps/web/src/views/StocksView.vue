@@ -4,6 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useId } from 'vue';
 import { Button, Dialog, EmptyState, PanelFrame, useToast } from '@desk/ui';
 import type { ListingResultT, StocksBoardT, StocksPeriodT } from '@desk/contracts';
 import { ApiError } from '../api/client.js';
+import { heldByToast } from '../utils/toast-focus.js';
 import {
   addToStockList,
   getStockList,
@@ -171,12 +172,12 @@ function remove(id: string, event: MouseEvent) {
   const name = board.value?.listings.find((l) => l.id === id)?.name ?? id;
   const index = shown.value.findIndex((l) => l.id === id);
   const keyboard = event.detail === 0;
-  const toastId = toast.push(
+  const toastId: number = toast.push(
     `Removed ${name}`,
     'info',
     undefined,
     () => restore(id),
-    (undone) => void closed(id, name, index, undone),
+    (undone) => void closed(id, name, index, undone, toastId),
   );
   // pagehide closes the toast early so the DELETE goes out before the page is gone.
   markRemoved(id, () => toast.dismiss(toastId));
@@ -189,15 +190,11 @@ function remove(id: string, event: MouseEvent) {
   });
 }
 
-/** Focus is lost (body) or still in the toast stack: send it back to the panels. */
-function focusLost() {
-  const a = document.activeElement;
-  return !a || a === document.body || !!a.closest('.desk-toast-stack');
-}
-
-async function closed(id: string, name: string, index: number, undone: boolean) {
+async function closed(id: string, name: string, index: number, undone: boolean, toastId: number) {
+  // Read before any await, while the toast is still in the page.
+  const held = heldByToast(toastId);
   if (undone) {
-    if (!unmounted && focusLost()) {
+    if (!unmounted && (document.activeElement === document.body || held?.())) {
       await nextTick();
       const label = `Remove ${name}`;
       [...(viewEl.value?.querySelectorAll<HTMLElement>('.desk-stocks-grid li button') ?? [])]
@@ -218,7 +215,6 @@ async function closed(id: string, name: string, index: number, undone: boolean) 
     }
     return;
   }
-  const moveOn = focusLost();
   begin();
   let failed = false;
   try {
@@ -239,7 +235,7 @@ async function closed(id: string, name: string, index: number, undone: boolean) 
       setBoard({ ...board.value, listings: board.value.listings.filter((l) => l.id !== id) });
     }
   });
-  if (moveOn && !unmounted && focusLost()) void moveFocus(index);
+  if (!unmounted && held?.()) void moveFocus(index);
 }
 </script>
 

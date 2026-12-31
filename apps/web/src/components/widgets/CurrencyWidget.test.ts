@@ -3,7 +3,7 @@ import { createApp, nextTick } from 'vue';
 import type { Component } from 'vue';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CurrencyRowT, WidgetT } from '@desk/contracts';
-import source from './CurrencyWidget.vue?raw';
+import { formatTradingDay } from '../../utils/format.js';
 
 vi.mock('../../api/widgets.js', () => ({
   patchWidget: vi.fn(),
@@ -59,7 +59,7 @@ describe('CurrencyWidget', () => {
     const t = el.textContent ?? '';
     expect(t).toContain('EUR');
     expect(t).toContain('1.1634');
-    expect(t).toContain('2026-10-02');
+    expect(t).toContain(`Rate of ${formatTradingDay('2026-10-02')}`);
     expect(t).toContain('up 0.4%');
     expect(t).toContain('down 1.2%');
     expect(t).toContain('since 2026-09-02');
@@ -95,43 +95,68 @@ describe('CurrencyWidget', () => {
   });
 });
 
-describe('CurrencyWidget layout (review 2026-11-26)', () => {
-  it('each quoted row is a tile: code badge, headline rate, and one chip per change with its direction', async () => {
-    const { el, app } = await mountRows([row()]);
-    const tile = el.querySelector('.desk-currency-row')!;
-    expect(tile.querySelector('.desk-currency-code')?.textContent).toBe('EUR');
-    expect(tile.querySelector('.desk-currency-rate')?.textContent).toBe('1.1634');
-    const chips = [...tile.querySelectorAll<HTMLElement>('.desk-currency-change')];
-    expect(chips.map((c) => c.dataset.direction)).toEqual(['up', 'down']);
-    // Direction is in words as well as the glyph (never colour alone).
-    expect(chips[0]!.textContent).toMatch(/Day.*up 0\.4%/s);
-    expect(chips[1]!.textContent).toMatch(/30 days.*down 1\.2%/s);
-    app.unmount();
-  });
-  it('"since" lives inside its chip (tooltip and accessible text), so a tile never grows a third line', async () => {
-    const { el, app } = await mountRows([row()]);
-    const month = el.querySelectorAll<HTMLElement>('.desk-currency-change')[1]!;
-    expect(month.title).toBe('since 2026-09-02');
-    expect(month.querySelector('.desk-currency-since')?.textContent).toBe('since 2026-09-02');
-    expect(el.querySelector('.desk-currency-changes > .desk-currency-since')).toBeNull();
-    app.unmount();
-  });
-  it('the code badge is a neutral label, not the accent (the accent is for actions and spend)', () => {
-    const start = source.indexOf('\n.desk-currency-code {');
-    expect(source.slice(start, source.indexOf('}', start))).not.toContain('--color-accent');
-  });
-  it('the converted amount is part of its row, not a separate sentence', async () => {
-    const { default: CurrencyWidget } = await import('./CurrencyWidget.vue');
-    const el = document.createElement('div');
-    newApp(CurrencyWidget, { rows: [row({ rate: 2 })], defaultCode: 'GBP' }).mount(el);
-    await nextTick();
+const text = (el: Element) => el.textContent!.replace(/\s+/g, ' ').trim();
+
+async function mountWithDefault(rows: CurrencyRowT[], defaultCode = 'USD') {
+  const { default: CurrencyWidget } = await import('./CurrencyWidget.vue');
+  const el = document.createElement('div');
+  newApp(CurrencyWidget, { rows, defaultCode }).mount(el);
+  await nextTick();
+  const type = async (value: string) => {
     const input = el.querySelector<HTMLInputElement>('input')!;
-    input.value = '3';
+    input.value = value;
     input.dispatchEvent(new Event('input'));
     await nextTick();
-    expect(el.querySelector('.desk-currency-row .desk-currency-result')?.textContent).toContain(
-      '3 EUR = 6 GBP',
-    );
+  };
+  return { el, type };
+}
+
+describe('CurrencyWidget leads with the rate', () => {
+  it('says what one unit is worth, the date of the rate, and both changes in words', async () => {
+    const { el } = await mountWithDefault([row()]);
+    const tile = el.querySelector('.desk-currency-row')!;
+    expect(text(tile)).toContain('1 EUR = 1.1634 USD');
+    expect(text(tile)).toContain(`Rate of ${formatTradingDay('2026-10-02')}`);
+    const changes = [...tile.querySelectorAll<HTMLElement>('.desk-currency-change')];
+    expect(changes.map((c) => c.dataset.direction)).toEqual(['up', 'down']);
+    expect(text(changes[0]!)).toBe('Day ▲ up 0.4%');
+    expect(text(changes[1]!)).toContain('30 days ▼ down 1.2%');
+    expect(changes[1]!.title).toBe('since 2026-09-02');
+    expect(changes[1]!.querySelector('.desk-currency-since')?.textContent).toBe('since 2026-09-02');
+  });
+  it('without a default currency the lead is the bare rate', async () => {
+    const { el } = await mountRows([row()]);
+    expect(text(el)).toContain('1 EUR = 1.1634 Rate of');
+  });
+  it('an amount takes over the lead in place, and clearing it restores the rate', async () => {
+    const { el, type } = await mountWithDefault([row()]);
+    const shape = () =>
+      [...el.querySelectorAll('.desk-currency-row, .desk-currency-row *')].map((e) => e.className);
+    const before = shape();
+    await type('10');
+    expect(text(el)).toContain('10 EUR = 11.63 USD');
+    expect(text(el)).toContain(`Rate 1.1634, ${formatTradingDay('2026-10-02')}`);
+    expect(shape()).toEqual(before);
+    await type('');
+    expect(text(el)).toContain('1 EUR = 1.1634 USD');
+  });
+  it('says each result in a hidden status region that is there before any amount', async () => {
+    const { el, type } = await mountWithDefault([row(), { code: 'CAD', pending: true }]);
+    const status = el.querySelector('input ~ [role="status"]')!;
+    expect(status.textContent).toBe('');
+    await type('10');
+    expect(el.querySelector('[role="status"]')).toBe(status);
+    expect(status.textContent).toBe('10 EUR = 11.63 USD');
+    await type('');
+    expect(status.textContent).toBe('');
+  });
+  it('puts the converter, named "Convert", after the list', async () => {
+    const { el } = await mountWithDefault([row()]);
+    const input = el.querySelector('input')!;
+    expect(el.querySelector(`label[for="${input.id}"]`)?.textContent).toBe('Convert');
+    expect(
+      el.querySelector('ul')!.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });
 
@@ -148,6 +173,7 @@ describe('currency settings', () => {
       id: 'w1',
       kind: 'currency',
       position: 0,
+      starred: true,
       settings: { currencies: codes },
       state: 'ready',
       asOf: '2026-10-03T12:00:00Z',
@@ -188,11 +214,11 @@ describe('CurrencyWidget converter (review 2026-11-25)', () => {
     newApp(CurrencyWidget, { rows: [row({ rate: 0.85033 })], defaultCode: 'GBP' }).mount(el);
     await nextTick();
     const input = el.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!;
-    expect(el.querySelector('label')?.textContent).toBe('Amount to convert'); // not "Amount": the add-expense form owns that name
+    expect(el.querySelector('label')?.textContent).toBe('Convert'); // not "Amount": the add-expense form owns that name
     input.value = '100';
     input.dispatchEvent(new Event('input'));
     await nextTick();
-    expect(el.textContent).toContain('100 EUR = 85.03 GBP');
+    expect(text(el)).toContain('100 EUR = 85.03 GBP');
   });
   it('without a default currency there is no converter', async () => {
     const { el } = await mountRows([row()]);

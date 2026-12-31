@@ -7,21 +7,36 @@ import { PanelFrame } from '@desk/ui';
 import type { WidgetT } from '@desk/contracts';
 import { formatTradingDay } from '../../utils/format.js';
 import { CAUSE_COPY } from './cause-copy.js';
+import { kindLabel } from './widget-summary.js';
 
-const props = defineProps<{
-  widget: Pick<WidgetT, 'id' | 'kind' | 'state' | 'cause' | 'asOf' | 'figures' | 'settings'>;
-  index?: number;
-  count?: number;
-  atLimit?: boolean;
-  offline?: boolean;
-  /** The widget's place, shown beside the title instead of inside the figures. */
-  subtitle?: string | undefined;
-  /** Phones: the frame is one tappable line (`summary`) that expands to the full figures. */
-  compact?: boolean;
-  summary?: string | null;
-}>();
+// The explicit undefined default stops Vue casting an absent `starred` to false: undefined means
+// no star button at all.
+const props = withDefaults(
+  defineProps<{
+    widget: Pick<WidgetT, 'id' | 'kind' | 'state' | 'cause' | 'asOf' | 'figures' | 'settings'>;
+    index?: number | undefined;
+    count?: number | undefined;
+    atLimit?: boolean;
+    offline?: boolean;
+    /** The widget's place, shown beside the title instead of inside the figures. */
+    subtitle?: string | undefined;
+    /** Phones: the frame is one tappable line (`summary`) that expands to the full figures. */
+    compact?: boolean;
+    summary?: string | null | undefined;
+    /** Whether the widget also shows on the Month page; the star button toggles it. */
+    starred?: boolean | undefined;
+  }>(),
+  {
+    index: undefined,
+    count: undefined,
+    subtitle: undefined,
+    summary: undefined,
+    starred: undefined,
+  },
+);
 const emit = defineEmits<{
   settings: [];
+  star: [on: boolean];
   remove: [];
   move: [dir: -1 | 1];
   duplicate: [];
@@ -33,7 +48,6 @@ const emit = defineEmits<{
 const w = computed(() => props.widget);
 const expanded = ref(false);
 const bodyId = computed(() => `widget-body-${w.value.id}`);
-const showBody = computed(() => !props.compact || expanded.value);
 
 // A <details> menu stays open by itself: close it after a choice (focus back on the summary, so a
 // dialog opened by the choice restores focus somewhere visible), on Escape, and on an outside click.
@@ -98,9 +112,17 @@ const TITLES: Record<WidgetT['kind'], string> = {
   spend_pace: 'Spend pace',
   fixed_costs: 'Fixed costs',
   stocks: 'Stocks',
+  rain_uv: 'Rain and UV',
+  countdown: 'Countdown',
+  world_clock: 'World clock',
+  air_quality: 'Air quality',
+  headlines: 'Top headlines',
 };
 
-const frameTitle = computed(() => TITLES[w.value.kind]);
+// An older copy of the app can meet a kind added since: it names it and says it cannot show it.
+const known = computed(() => w.value.kind in TITLES);
+const showBody = computed(() => known.value && (!props.compact || expanded.value));
+const frameTitle = computed(() => TITLES[w.value.kind] ?? kindLabel(w.value.kind));
 // asOf is server time; formatting it never consults the device clock.
 // Stocks send a trading date (YYYY-MM-DD), shown as a day; every other widget sends a timestamp.
 const asOf = computed(() => {
@@ -117,8 +139,11 @@ const emptyStocks = computed(() => {
   return w.value.kind === 'stocks' && f?.listings?.length === 0;
 });
 const hasFigures = computed(() => w.value.figures !== undefined);
-// Sunrise and sunset times do not go out of date, so that widget has no as-of chip or stale note.
-const timeless = computed(() => w.value.kind === 'sunrise');
+// Countdown and World clock work from the user's own list, and Top headlines reads its stories
+// itself and says when they are old: none has a "last reading" for the frame to speak of.
+const noReading = computed(() => ['countdown', 'world_clock', 'headlines'].includes(w.value.kind));
+// Nor do sunrise and sunset times go out of date: none of these has an as-of chip or stale note.
+const timeless = computed(() => w.value.kind === 'sunrise' || noReading.value);
 // A stale reading with no specific cause is said once, in the as-of chip (lamp and words).
 const staleChip = computed(
   () =>
@@ -126,7 +151,10 @@ const staleChip = computed(
 );
 const banner = computed(() => {
   const { state, cause } = w.value;
-  if (props.offline && hasFigures.value) return "You're offline — showing the last reading";
+  // In the banner, not the body: a phone's closed line would hide it.
+  if (!known.value) return 'This widget is unavailable right now.';
+  if (props.offline && hasFigures.value && !noReading.value)
+    return "You're offline — showing the last reading";
   if (state === 'unavailable') return 'This widget is unavailable right now.';
   if (state === 'stale') return timeless.value || !cause ? null : (CAUSE_COPY[cause] ?? null);
   if (state === 'error' && hasFigures.value) {
@@ -152,6 +180,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
     :class="{
       'desk-widget-frame--compact': compact,
       'desk-widget-frame--stocks': w.kind === 'stocks',
+      'desk-widget-frame--wide': w.kind === 'headlines',
     }"
     data-testid="widget-frame"
     :data-state="w.state"
@@ -162,7 +191,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
     <header class="desk-widget-head">
       <h3 class="desk-widget-title">
         <button
-          v-if="compact"
+          v-if="compact && known"
           type="button"
           class="desk-widget-toggle"
           data-testid="widget-toggle"
@@ -170,23 +199,54 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
           :aria-controls="bodyId"
           @click="expanded = !expanded"
         >
-          <span class="desk-widget-name" data-testid="widget-title">{{ frameTitle }}</span>
+          <span class="desk-widget-titles">
+            <span class="desk-widget-name" data-testid="widget-title">{{ frameTitle }}</span>
+            <span
+              v-if="subtitle && !summary?.includes(subtitle)"
+              class="desk-widget-subtitle"
+              data-testid="widget-subtitle"
+              >{{ subtitle }}</span
+            >
+          </span>
           <span v-if="summary" class="desk-widget-summary">{{ summary }}</span>
         </button>
-        <template v-else>
+        <span v-else class="desk-widget-titles">
           <span class="desk-widget-name" data-testid="widget-title">{{ frameTitle }}</span>
           <span v-if="subtitle" class="desk-widget-subtitle" data-testid="widget-subtitle">{{
             subtitle
           }}</span>
-        </template>
+        </span>
       </h3>
       <span
-        v-if="asOf && !timeless && !emptyStocks && (!compact || expanded || staleChip)"
+        v-if="known && asOf && !timeless && !emptyStocks && (!compact || expanded || staleChip)"
         class="desk-widget-asof"
         :data-stale="staleChip || undefined"
         ><span v-if="staleChip" class="desk-widget-lamp" aria-hidden="true"></span
         >{{ staleChip ? `${asOf} · last reading` : `as of ${asOf}` }}</span
       >
+      <button
+        v-if="starred !== undefined"
+        type="button"
+        class="desk-widget-star"
+        data-testid="widget-star"
+        aria-label="Show on Month"
+        title="Show on Month"
+        :aria-pressed="starred"
+        @click="$emit('star', !starred)"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          :fill="starred ? 'currentColor' : 'none'"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z" />
+        </svg>
+      </button>
       <details ref="menu" class="desk-widget-menu" @keydown.esc="closeMenu(true)">
         <summary
           :aria-label="`${frameTitle} menu`"
@@ -281,6 +341,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
 .desk-widget-title {
   margin: 0;
   flex: 1;
+  overflow-wrap: anywhere;
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   font-weight: 600;
@@ -288,8 +349,21 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   text-transform: uppercase;
   color: var(--color-fg-muted);
 }
+/* One line stays where the 1.75rem row centred it; two lines get air above "as of". */
+.desk-widget-frame:not(.desk-widget-frame--compact) .desk-widget-title {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  min-block-size: 1.75rem;
+  padding-block-end: calc(var(--space-1) * 1.5);
+}
+.desk-widget-name:not(:last-child) {
+  margin-inline-end: var(--space-2);
+}
+/* A place that does not fit after the name drops to the next line whole. */
 .desk-widget-subtitle {
-  margin-inline-start: var(--space-2);
+  display: inline-block;
   font-weight: 400;
   letter-spacing: normal;
   text-transform: none;
@@ -302,6 +376,12 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
 @media (min-width: 1024px) {
   .desk-widget-frame--stocks {
     grid-column: 1 / -1;
+  }
+}
+/* Top headlines: whole headlines with the Guardian's credit beside them need two columns. */
+@media (min-width: 768px) {
+  .desk-widget-frame--wide {
+    grid-column: span 2;
   }
 }
 /* Phones: the frame grows to its content; the page scrolls, never the widget. */
@@ -360,6 +440,24 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   line-height: var(--leading-xs);
   color: var(--color-fg-muted);
 }
+/* Show on Month: outline when off, filled when on. Same reach into the padding as the menu. */
+.desk-widget-star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--target-min);
+  min-inline-size: var(--target-min);
+  margin-block: calc(var(--space-2) * -1);
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  color: var(--color-fg-muted);
+}
+.desk-widget-star[aria-pressed='true'] {
+  color: var(--color-fg);
+}
 /* The 44px button reaches into the frame's top-right padding: same hit area, shorter header. */
 .desk-widget-menu {
   position: relative;
@@ -380,10 +478,17 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   -webkit-touch-callout: none;
   color: var(--color-fg-muted);
 }
+.desk-widget-star:hover,
 .desk-widget-menu summary:hover,
 .desk-widget-menu[open] summary {
   background: color-mix(in srgb, var(--color-fg) 8%, transparent);
   color: var(--color-fg);
+}
+.desk-widget-star:focus-visible,
+.desk-widget-menu summary:focus-visible,
+.desk-widget-toggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 .desk-widget-menu summary::-webkit-details-marker {
   display: none;
@@ -397,6 +502,18 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-overlay);
   border-radius: var(--radius-field);
+}
+/* Room to scroll the last widget's open menu clear of the floating bottom bar (App.vue's inset):
+ * the menu hangs below the page's own padding. */
+@media (max-width: 1023px) {
+  .desk-widget-menu-items::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 100%;
+    inline-size: 1px;
+    block-size: calc(var(--space-24) + env(safe-area-inset-bottom));
+    pointer-events: none;
+  }
 }
 .desk-widget-menu-items button {
   background: none;

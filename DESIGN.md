@@ -266,6 +266,10 @@ A person may pick any colour for three things: the accent, the ground's tint (bo
 
 **The Status Is Not a Series Rule.** Delay Amber and Cancel Red appear only as a row lamp, a status word, an over-budget fill or an error, never as a chart series, category, account colour, motion tint or ground tint: the app never assigns them to a series or category, seeded category colours avoid that band, and a colour a user picks for a category is drawn as they chose it (the year line chart, ADR-0008 amendment 2026-12-17). Amber always means pending and red always means over or broken.
 
+**The Health Scale Exception** (approved by the owner 2026-12-30). The UV and air quality dials draw their bands in six fixed scale colours (teal, green, yellow, orange, red, purple), because that is how these scales are read everywhere. The colours are their own tokens, never Delay Amber or Cancel Red, and appear on those two dials only: never on text, another widget, a chart or a status. The figure and the band's word always stand beside the dial, so colour never carries the meaning alone.
+
+**The Weather Colours** (owner, 2026-12-30). Three fixed colours draw weather and daytime in the Weather, Sunrise, Rain and UV and World clock widgets: yellow for sun, lightning and daytime, blue for rain, snow and temperature bars, grey for clouds and fog. They colour icons, bars and the sun's arc, never text, a status or another widget, and the figure or word always stands beside them.
+
 **The Focus Is Blue Rule.** The focus ring is Focus Blue, 2px, with a 2px offset, on every interactive element in both themes.
 
 ## Typography
@@ -365,12 +369,30 @@ The Stocks tab (`/stocks`, behind `widgets.stocks`) holds each person's one list
 
 Remove can be undone. The panel goes at once and the shared toast says "Removed <name>" with an Undo button for six seconds. The timer pauses while the toast is hovered or focused. The delete is sent only when the toast closes without Undo, and Undo puts the panel back in its place. Pressed from the keyboard, Remove moves focus to Undo, so the time limit never shuts a keyboard user out. When the toast closes, focus returns to the next panel's Remove, or to the restored panel's. The tab re-reads the list every five minutes while it is visible, and again when it becomes visible. That read uses stored closes, so the panels pick up a new day's close without a reload.
 
+### Widget star
+On Today, where `panels.today` is on, each widget frame has a star button in its header, before the menu: a 20px inline-SVG star in a 44px pill (`--target-min`), outline and muted when off, filled and full ink when on. It is a toggle named "Show on Month" whose state is `aria-pressed`, so it never rests on colour alone, and it takes no accent. A change is announced in the strip's live region. Month has no stars: its button counts "Add widget (5 of 8)", and Remove takes the star off with an Undo toast.
+
 ### Stocks widget tiles (spec 008)
 The dashboard Stocks widget is compact. Each company is a tile with the ticker and name, the last close (`nowrap`, `--text-lg`, mono), the close's trading date as a short day in the same form as the frame's as-of chip ("Dec 3"; mono, muted, `--text-xs`), and the change since the previous close with its arrow, sign and word. A stale tile's note names the date its figures are from. The layout depends on width:
 - **From 1024px:** the Stocks frame spans the whole widget row, and the tiles sit in one row. Each is at least 11rem including its padding and grows to fill the row when they all fit, up to 15rem, so one or two companies don't stretch across it; past that the row scrolls sideways with snapping, and the edge that hides tiles fades out (not while the row has keyboard focus, where its ring marks it). The scroller becomes a labelled, focusable region ("Stock closes") only while its tiles overflow, or while it holds focus; when they all fit it is a plain container with no Tab stop. Its focus ring is drawn inside the frame, and 4px of inner padding (`--space-1`) leaves a 2px gap between that ring and the tiles. The change line is two lines in every tile (arrow, word and amount, then the percent) so tiles side by side line up.
 - **Below 1024px:** one company per line at full width. Ticker and name sit on the left, close and date on the right, and the change takes its own row under them, so it never squeezes the name.
 
 "$1,234.50 USD" stays on one line at every width. An unchanged tile reads "unchanged (0.00 %)" with no zero amount. An empty widget says "No companies yet" with a link to the tab in the default link style (not accent text, which fails AA in the dark theme) and no as-of chip. The widget's settings sheet holds nothing but a link to the tab. Each widget kind appears once on the dashboard, except weather: the add sheet lists a taken kind as "Already on your dashboard", and Duplicate is offered on weather widgets only.
+
+### Top headlines widget
+From 768px the frame spans two columns and keeps the 12rem height. The stories scroll on the left; the Guardian's logo and copyright line stay in view on the right, because their terms want the credit beside the stories. On a phone the closed line shows no headline, and the open widget lists the stories with the credit under them. Each headline is a whole, unclamped link to the article, in weight 600, with topic, byline and age muted under it.
+
+### Widget drawings (spec 2026-12-30 widget dials)
+Drawings are decoration (`aria-hidden`); the figures and words beside them are real text. A missing value is a drawn dash with "not available" for screen readers, never 0. Nothing animates on first load.
+
+- **Scale dial** (Rain and UV, Air quality, Sunrise): a half circle of 7px arc segments with a ringed marker, the figure and its word held up inside the arc. The marker slides over `--motion-base` only when the value changes, and not under reduced motion.
+- **Range bar** (Weather, Spend pace, World clock): an 8px rounded track with a filled stretch and at most one mark, a ringed knob or a thin tick, which stays inside the track at both ends. A stretch is never shorter than 4px.
+- **Weather icons:** eight line icons in the weather colours, the one drawing that carries a name (`role="img"`, labelled with the condition).
+- **Rain bars:** four equal columns, today first, each with the percent, a thin upright bar in the rain colour and the day; screen readers get one sentence per day.
+- **Weather outlook:** today and the next three days as rows on one temperature scale: day, icon, low, range bar (today's knob at the temperature now), high.
+- **Sunrise arc:** the scale dial with daylight gone in the sun colour and daylight to come as empty track; the next sunrise or sunset sits inside, Rise and Set beside it.
+- **World clock day bar:** a range bar per city, the sun colour from 06:00 to 18:00 and the knob at the city's time of day.
+- **Money and date widgets:** one lead figure in `--text-lg` or larger (spent, total still to pay, days to the soonest date, the rate), with the rest muted below it. Long amounts wrap at a space, never past the edge.
 
 ### News tab
 The News tab (`/news`, behind `news`) is a short read that ends: one glass panel per topic the person ticked in Settings, in a fixed order, each with as many stories as the person chose (1 to 10, 3 to start; the select sits under the topic checkboxes in Settings). One column on a phone, two from 768px, three from 1280px. The headline is a button, in weight 600; under it, muted, the byline and the age in one unit ("20m", "2h", "3d"). It opens a closable `popup` dialog titled with the headline: topic, byline and age, the Guardian's summary in full (or "No summary for this story."), "Read on the Guardian" with the small arrow that says it leaves Desk, and the Guardian's logo and copyright line. Back closes the popup and stays on News. A hairline separates stories. No images and no new colours. The foot holds "Choose topics" and, beside the stories only, the Guardian's own "Powered by" image (black on light, white on dark, never recoloured or resized) with the copyright line. Loading is one skeleton panel per ticked topic; when the source fails, earlier stories stay under a note that says which failure it is.

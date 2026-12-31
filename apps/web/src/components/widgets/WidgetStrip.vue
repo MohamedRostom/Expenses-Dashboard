@@ -1,26 +1,40 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { Button, useToast, PanelFrame } from '@desk/ui';
-import type { WidgetCreateT, WidgetTypeT } from '@desk/contracts';
+import type { WidgetCreateT, WidgetPageT, WidgetTypeT } from '@desk/contracts';
 import { ApiError } from '../../api/client.js';
 import { useWidgetsStore } from '../../stores/widgets.js';
+import { useFlagsStore } from '../../stores/flags.js';
 import CurrencyWidget from './CurrencyWidget.vue';
 import WeatherWidget from './WeatherWidget.vue';
 import SunriseWidget from './SunriseWidget.vue';
 import SpendPaceWidget from './SpendPaceWidget.vue';
 import FixedCostsWidget from './FixedCostsWidget.vue';
 import StocksWidget from './StocksWidget.vue';
+import RainUvWidget from './RainUvWidget.vue';
+import CountdownWidget from './CountdownWidget.vue';
+import WorldClockWidget from './WorldClockWidget.vue';
+import AirQualityWidget from './AirQualityWidget.vue';
+import HeadlinesWidget from './HeadlinesWidget.vue';
+import { onEachMinute } from '../../utils/minute-tick.js';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
-import { WEATHER_ATTRIBUTION } from '@desk/contracts';
+import { AIR_ATTRIBUTION, WEATHER_ATTRIBUTION } from '@desk/contracts';
 import { useSessionStore } from '../../stores/session.js';
-import { clockIn, summary } from './widget-summary.js';
+import { clockIn, kindLabel, summary } from './widget-summary.js';
+import { heldByToast } from '../../utils/toast-focus.js';
 import ConfirmDialog from '../ConfirmDialog.vue';
 import WidgetFrame from './WidgetFrame.vue';
 import AddWidgetSheet from './AddWidgetSheet.vue';
 import WidgetSettingsSheet from './WidgetSettingsSheet.vue';
 
+const props = defineProps<{ page: WidgetPageT }>();
 const store = useWidgetsStore();
+// In setup, not onMounted: the first render never shows the other page's list.
+store.open(props.page);
 const toast = useToast();
+const flags = useFlagsStore();
+// Without Today there is nowhere else a widget could be: no stars, and Month's Remove deletes.
+const starsOn = computed(() => flags.isOn('panels.today'));
 const catalogue = ref<WidgetTypeT[]>([]);
 const typesError = ref<PanelErrorKind | null>(null);
 const adding = ref(false);
@@ -32,21 +46,29 @@ const session = useSessionStore();
 const phone = typeof matchMedia === 'function' ? matchMedia('(max-width: 767px)') : null;
 const compact = ref(phone?.matches ?? false);
 const onPhone = (e: MediaQueryListEvent) => (compact.value = e.matches);
-// Sun times are relative to now, so the strip ticks once a minute.
+// Sun times, days left and city clocks are relative to now: the strip ticks on each minute.
 const now = ref(new Date());
-let tick: ReturnType<typeof setInterval> | undefined;
+let stopTick: (() => void) | undefined;
 type Placed = { figures?: { place?: string; placeTimeZone?: string } };
 const placeOf = (w: unknown) => (w as Placed).figures?.place;
 const zoneOf = (w: unknown) =>
   (w as Placed).figures?.placeTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-const wall = (w: unknown) => clockIn(zoneOf(w), now.value);
+// An unreadable zone must cost one widget its times, never the whole strip its render.
+const wall = (w: unknown) => {
+  try {
+    return clockIn(zoneOf(w), now.value);
+  } catch {
+    return '';
+  }
+};
 // The Open-Meteo credit (CC-BY) is said once for the strip, not inside every widget.
 // Likewise "Data by EODHD" once, when a stocks widget has figures.
 const credit = computed(() => {
   const parts = [
-    store.widgets.some((w) => (w.kind === 'weather' || w.kind === 'sunrise') && w.figures)
+    store.widgets.some((w) => ['weather', 'sunrise', 'rain_uv'].includes(w.kind) && w.figures)
       ? WEATHER_ATTRIBUTION
       : null,
+    store.widgets.some((w) => w.kind === 'air_quality' && w.figures) ? AIR_ATTRIBUTION : null,
     store.widgets.some((w) => w.kind === 'stocks' && w.figures) ? 'Data by EODHD' : null,
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : null;
@@ -81,9 +103,10 @@ async function refresh() {
 }
 
 onMounted(async () => {
+  stopTick = onEachMinute(() => (now.value = new Date()));
   // The catalogue is independent of the widget list; fetch both at once.
   // The month view may have started both requests already (store.warm()); reuse them.
-  const warm = store.takeWarm();
+  const warm = store.takeWarm(props.page);
   const types = (warm?.types ?? store.types()).catch((err) => {
     typesError.value = toPanelErrorKind(err);
     return [];
@@ -93,20 +116,23 @@ onMounted(async () => {
   } catch {
     // store.error carries the kind of failure; a failed strip stays quiet, the month view is intact.
   }
+  // Left meanwhile: onUnmounted has run, so nothing started here would ever be stopped.
+  if (unmounted) return;
   loaded.value = true;
   window.addEventListener('online', bump);
   window.addEventListener('offline', bump);
   store.start();
   phone?.addEventListener('change', onPhone);
-  tick = setInterval(() => (now.value = new Date()), 60_000);
   catalogue.value = await types;
 });
+let unmounted = false;
 onUnmounted(() => {
+  unmounted = true;
   window.removeEventListener('online', bump);
   window.removeEventListener('offline', bump);
   store.stop();
   phone?.removeEventListener('change', onPhone);
-  clearInterval(tick);
+  stopTick?.();
 });
 
 function message(err: unknown, fallback: string) {
@@ -114,14 +140,31 @@ function message(err: unknown, fallback: string) {
 }
 
 async function onAdd(body: WidgetCreateT) {
-  await store.add(body); // rejections surface inside the sheet
+  const widget = await store.add(body); // rejections surface inside the sheet
+  await closeSheet(widget.id);
+}
+
+async function showOnMonth(id: string) {
+  const kind = store.hidden.find((h) => h.id === id)?.kind;
+  announcement.value = '';
+  await store.showHidden(id);
+  if (kind) announcement.value = `${kindLabel(kind)} shown on Month`;
+  await closeSheet(id);
+}
+
+/** At the cap the Add button that opened the sheet is disabled and cannot take focus back. */
+async function closeSheet(id: string) {
   adding.value = false;
+  if (atLimit.value) await focusAt(indexOf(id));
 }
 
 // `removing` keeps its value after close so the title does not blank while the dialog fades out.
 const removing = ref<{ id: string; name: string } | null>(null);
 const removeOpen = ref(false);
+// Only the first letter: "Rain and UV" keeps its capitals.
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 function askRemove(id: string, name: string) {
+  if (props.page === 'month' && starsOn.value) return void removeFromMonth(id);
   removing.value = { id, name };
   removeOpen.value = true;
 }
@@ -129,17 +172,124 @@ async function confirmRemove() {
   removeOpen.value = false;
   const target = removing.value;
   if (!target) return;
+  const index = indexOf(target.id);
+  const gone = store.remove(target.id);
+  // The dialog handed focus back to a menu button that has now left the grid.
+  const parked = focusAt(index);
   try {
-    await store.remove(target.id);
+    await gone;
   } catch (err) {
     toast.push(message(err, 'Failed to remove widget.'), 'critical');
+    await followBack(target.id, parked);
   }
 }
 
-const label = (kind: string) => {
-  const s = kind.replace('_', ' ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
+const root = ref<HTMLElement | null>(null);
+const indexOf = (id: string) => store.widgets.findIndex((w) => w.id === id);
+
+/** Focus the menu of the widget at `index`, else the one before it, else the Add button. */
+async function focusAt(index: number) {
+  await nextTick();
+  if (unmounted) return null;
+  const grips = root.value?.querySelectorAll<HTMLElement>('[data-testid="widget-grip"]') ?? [];
+  const target =
+    grips[index] ??
+    grips[index - 1] ??
+    root.value?.querySelector<HTMLElement>('[data-testid="add-widget"]');
+  target?.focus();
+  return target;
+}
+
+/** Focus is nowhere, or still where the strip put it: the user has not moved on. */
+const adrift = (at?: Element | null) =>
+  document.activeElement === document.body || document.activeElement === at;
+
+/** The control that opened the settings may have gone meanwhile ("Add a date"): without it focus
+ * stays in the closing dialog and is lost with it. */
+async function closeSettings() {
+  const id = settingsId.value!;
+  const inside = document.activeElement;
+  settingsId.value = null;
+  await nextTick();
+  if (adrift(inside)) await focusAt(indexOf(id));
+}
+
+/** A failed Remove brings the widget back, and focus follows it. */
+async function followBack(id: string, parked: ReturnType<typeof focusAt>) {
+  if (adrift(await parked)) await focusAt(indexOf(id));
+}
+
+// The frame's `remove` carries no event: a click with detail 0 came from the keyboard.
+let byKeyboard = false;
+const noteActivation = (e: MouseEvent) => (byKeyboard = e.detail === 0);
+
+/** Month's Remove only takes the star off, so it asks nothing and offers Undo instead. */
+async function removeFromMonth(id: string) {
+  const keyboard = byKeyboard;
+  const index = indexOf(id);
+  const kind = store.widgets[index]!.kind;
+  // Cleared, so that the same "shown on Month" is heard again after an Undo.
+  announcement.value = '';
+  const pending = store.unstar(id);
+  const parked = focusAt(index);
+  let undo: () => Promise<void>;
+  try {
+    undo = await pending;
+  } catch (err) {
+    toast.push(message(err, 'Failed to remove widget.'), 'critical');
+    await followBack(id, parked);
+    return;
+  }
+  const at = await parked;
+  const toastId: number = toast.push(
+    'Removed from Month. It is still on Today.',
+    'info',
+    undefined,
+    () => void undoRemove(undo, index, kind, toastId),
+    (undone) => {
+      if (!undone && !unmounted && heldByToast(toastId)) void focusAt(index);
+    },
+  );
+  if (!keyboard || unmounted) return;
+  // The toast is at the end of the tab order and closes on a timer, which the focus pauses.
+  await nextTick();
+  if (adrift(at)) document.querySelector<HTMLElement>(`[data-toast-undo="${toastId}"]`)?.focus();
+}
+
+async function undoRemove(undo: () => Promise<void>, index: number, kind: string, toastId: number) {
+  const held = heldByToast(toastId);
+  try {
+    await undo();
+    announcement.value = `${kindLabel(kind)} shown on Month`;
+  } catch (err) {
+    // The star may be back already (only the re-read or reorder failed): claim nothing more.
+    toast.push(message(err, 'Could not undo.'), 'critical');
+  }
+  if (!unmounted && (adrift() || held?.())) await focusAt(index);
+}
+
+// A second click while the first is saving is ignored: answers can arrive out of order. The star
+// is not disabled, which would drop focus.
+const starring = new Set<string>();
+
+async function onStar(id: string, kind: string, on: boolean) {
+  if (starring.has(id)) return;
+  starring.add(id);
+  announcement.value = ''; // Two Weathers read the same: empty first, so both are heard.
+  try {
+    await store.star(id, on);
+    announcement.value = `${kindLabel(kind)} ${on ? 'shown on' : 'removed from'} Month`;
+  } catch (err) {
+    toast.push(
+      err instanceof ApiError && err.code === 'month_full'
+        ? 'Month is full (8 of 8). Unstar one first.'
+        : message(err, 'Failed to update the widget.'),
+      'critical',
+    );
+  } finally {
+    starring.delete(id);
+  }
+}
 
 async function save(ids: string[]) {
   try {
@@ -159,7 +309,7 @@ async function onMove(id: string, dir: -1 | 1) {
   ids.splice(to, 0, ids.splice(from, 1)[0]!);
   const w = store.widgets[from]!;
   if (await save(ids))
-    announcement.value = `${label(w.kind)} moved to position ${to + 1} of ${ids.length}`;
+    announcement.value = `${kindLabel(w.kind)} moved to position ${to + 1} of ${ids.length}`;
 }
 
 async function onDuplicate(id: string) {
@@ -206,7 +356,7 @@ async function onDragEnd() {
 </script>
 
 <template>
-  <section class="desk-widget-strip" aria-label="Widgets" data-testid="widget-strip">
+  <section ref="root" class="desk-widget-strip" aria-label="Widgets" data-testid="widget-strip">
     <div class="desk-widget-strip-head">
       <Button
         data-testid="add-widget"
@@ -214,8 +364,16 @@ async function onDragEnd() {
         :disabled="atLimit"
         @click="adding = true"
       >
-        Add widget ({{ store.widgets.length }} of {{ store.limit }})
+        Add widget<template v-if="page === 'month' || atLimit">
+          ({{ store.widgets.length }} of {{ store.limit }})</template
+        >
       </Button>
+      <p
+        v-if="page === 'today' && loaded && !store.error && store.widgets.length === 0"
+        class="desk-widget-none"
+      >
+        No widgets yet.
+      </p>
       <Button
         v-if="store.widgets.length > 0"
         data-testid="refresh-widgets"
@@ -236,7 +394,12 @@ async function onDragEnd() {
       :code="offline ? 'offline' : store.error"
     />
 
-    <div v-else-if="store.widgets.length > 0" ref="grid" class="desk-widget-grid">
+    <div
+      v-else-if="store.widgets.length > 0"
+      ref="grid"
+      class="desk-widget-grid"
+      @click.capture="noteActivation"
+    >
       <WidgetFrame
         v-for="(w, i) in shown"
         :key="w.id"
@@ -247,14 +410,16 @@ async function onDragEnd() {
         :offline="offline"
         :subtitle="placeOf(w)"
         :compact="compact"
-        :summary="summary(w, store.temperatureUnit, wall(w))"
+        :summary="summary(w, store.temperatureUnit, wall(w), now)"
+        :starred="page === 'today' && starsOn ? w.starred : undefined"
+        @star="onStar(w.id, w.kind, $event)"
         @move="onMove(w.id, $event)"
         @duplicate="onDuplicate(w.id)"
         @drag-start="onDragStart(w.id)"
         @drag-move="onDragMove"
         @drag-end="onDragEnd"
         @settings="settingsId = w.id"
-        @remove="askRemove(w.id, label(w.kind))"
+        @remove="askRemove(w.id, kindLabel(w.kind))"
       >
         <!-- WidgetFrame shows the skeleton/error when figures are absent. -->
         <CurrencyWidget
@@ -275,8 +440,28 @@ async function onDragEnd() {
         <SpendPaceWidget v-else-if="w.kind === 'spend_pace' && w.figures" :figures="w.figures" />
         <FixedCostsWidget v-else-if="w.kind === 'fixed_costs' && w.figures" :figures="w.figures" />
         <StocksWidget v-else-if="w.kind === 'stocks' && w.figures" :figures="w.figures" />
+        <RainUvWidget v-else-if="w.kind === 'rain_uv' && w.figures" :figures="w.figures" />
+        <CountdownWidget
+          v-else-if="w.kind === 'countdown' && w.figures"
+          :figures="w.figures"
+          :now="now"
+          @settings="settingsId = w.id"
+        />
+        <WorldClockWidget
+          v-else-if="w.kind === 'world_clock' && w.figures"
+          :figures="w.figures"
+          :now="now"
+        />
+        <AirQualityWidget v-else-if="w.kind === 'air_quality' && w.figures" :figures="w.figures" />
+        <HeadlinesWidget
+          v-else-if="w.kind === 'headlines' && w.figures"
+          :now="now"
+          :offline="offline"
+        />
       </WidgetFrame>
     </div>
+    <!-- Without panels the strip is the whole Today page: it must not start blank. -->
+    <PanelFrame v-else-if="page === 'today' && !loaded" kind="loading" />
 
     <p class="desk-sr-only" aria-live="polite" data-testid="widget-live">{{ announcement }}</p>
 
@@ -290,12 +475,14 @@ async function onDragEnd() {
       :types-error="typesError"
       :has-weather="store.widgets.some((w) => w.kind === 'weather')"
       :owned-kinds="store.widgets.map((w) => w.kind)"
+      :hidden="store.hidden"
       :add="onAdd"
+      :show="showOnMonth"
       @close="adding = false"
     />
     <ConfirmDialog
       :open="removeOpen"
-      :title="`Remove the ${removing?.name.toLowerCase() ?? ''} widget?`"
+      :title="`Remove the ${lowerFirst(removing?.name ?? '')} widget?`"
       confirm-label="Remove"
       @confirm="confirmRemove"
       @cancel="removeOpen = false"
@@ -305,7 +492,7 @@ async function onDragEnd() {
     <WidgetSettingsSheet
       :open="settingsId !== null"
       :widget="settingsWidget"
-      @close="settingsId = null"
+      @close="closeSettings"
     />
   </section>
 </template>
@@ -321,6 +508,14 @@ async function onDragEnd() {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+/* Beside Add widget, not pushed to the far edge. */
+.desk-widget-none {
+  margin: 0;
+  margin-inline-end: auto;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--color-fg-muted);
 }
 .desk-widget-refresh {
   inline-size: var(--target-min);

@@ -1,5 +1,5 @@
 {
-  "_comment": "Hand-authored. Polar night: no sunrise or sunset values, daylight_duration 0.",
+  "_comment": "Hand-authored. Polar night: no sunrise or sunset values, daylight_duration 0. The rain chance and UV values are invented.",
   "request": { "latitude": 78.22, "longitude": 15.63, "timezone": "Arctic/Longyearbyen" },
   "response": {
     "status": 200,
@@ -15,7 +15,9 @@
         "weather_code": [71, 71, 3, 3],
         "sunrise": ["", null, "", null],
         "sunset": [null, "", null, ""],
-        "daylight_duration": [0, 0, 0, 0]
+        "daylight_duration": [0, 0, 0, 0],
+        "precipitation_probability_max": [60, 30, 15, 5],
+        "uv_index_max": [0, 0, 0, 0]
       }
     }
   }

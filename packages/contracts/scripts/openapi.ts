@@ -20,7 +20,9 @@ import * as contracts from '../src/index.js';
 const schemas: Record<string, object> = {};
 for (const [name, value] of Object.entries(contracts)) {
   if (value instanceof z.ZodType) {
-    schemas[name] = z.toJSONSchema(value, { target: 'draft-2020-12' });
+    // the input side, where a defaulted field is optional
+    const io = name === 'OrderBody' || name === 'WidgetsQuery' ? 'input' : 'output';
+    schemas[name] = z.toJSONSchema(value, { target: 'draft-2020-12', io });
   }
 }
 
@@ -130,7 +132,7 @@ const routes: [string, string, string, string | null, string | null][] = [
     'GenericWebhookResponse',
   ],
   // spec 003 (specs/003-dashboard-widgets/contracts/api.md)
-  ['GET', '/widgets', 'List dashboard widgets with figures', null, 'WidgetsResponse'],
+  ['GET', '/widgets', 'List dashboard widgets with figures', 'WidgetsQuery', 'WidgetsResponse'],
   ['GET', '/widgets/types', 'Widget kinds the user can add', null, 'WidgetTypesResponse'],
   ['POST', '/widgets', 'Add a widget', 'WidgetCreate', 'WidgetResponse'],
   ['PATCH', '/widgets/:id', 'Change a widget', 'WidgetPatch', 'WidgetResponse'],
@@ -149,6 +151,20 @@ const routes: [string, string, string, string | null, string | null][] = [
   ['GET', '/healthz/widgets', 'Widget source health probe', null, 'HealthWidgetsResponse'],
 ];
 
+/** A GET has no body: each property of its request schema is a query parameter. */
+function queryParameters(name: string) {
+  const { properties = {}, required = [] } = schemas[name] as {
+    properties?: Record<string, object>;
+    required?: string[];
+  };
+  return Object.entries(properties).map(([key, schema]) => ({
+    name: key,
+    in: 'query',
+    required: required.includes(key),
+    schema,
+  }));
+}
+
 const paths: Record<string, Record<string, object>> = {};
 for (const [method, path, summary, reqSchema, resSchema] of routes) {
   const openapiPath = path.replace(/:([a-zA-Z]+)/g, '{$1}');
@@ -156,13 +172,15 @@ for (const [method, path, summary, reqSchema, resSchema] of routes) {
   paths[openapiPath][method.toLowerCase()] = {
     summary,
     ...(reqSchema && schemas[reqSchema]
-      ? {
-          requestBody: {
-            content: {
-              'application/json': { schema: { $ref: `#/components/schemas/${reqSchema}` } },
+      ? method === 'GET'
+        ? { parameters: queryParameters(reqSchema) }
+        : {
+            requestBody: {
+              content: {
+                'application/json': { schema: { $ref: `#/components/schemas/${reqSchema}` } },
+              },
             },
-          },
-        }
+          }
       : {}),
     responses: {
       ...(resSchema && schemas[resSchema]

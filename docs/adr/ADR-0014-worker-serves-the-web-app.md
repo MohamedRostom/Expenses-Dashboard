@@ -1,6 +1,6 @@
 # ADR-0014: The Cloudflare Worker serves the web app
 
-**Status:** Proposed
+**Status:** Accepted 2026-12-27
 **Date:** 2026-12-25
 **Deciders:** Rostom (owner)
 **Relates to:** ADR-0001 (Stage 2 hosting), `infra/cloudflare/wrangler.toml`, `docs/runbooks/cloudflare-trial.md`

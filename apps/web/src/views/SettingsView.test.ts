@@ -135,6 +135,18 @@ describe('SettingsView appearance section (spec 006 US1)', () => {
     expect(scrolled.mock.contexts).toEqual([el.querySelector('#st-news')]);
   });
 
+  it('News topics shows and is reached with only the headlines widget flag on', async () => {
+    const scrolled = vi.fn<(this: Element) => void>();
+    Element.prototype.scrollIntoView = scrolled;
+    const el = await mountSettings({ 'widgets.headlines': true }, '#st-news');
+    // Not '#st-news h3': earlier tests' panels share the id, and jsdom then finds only the first.
+    expect(el.querySelector('#st-news')!.querySelector('h3')!.textContent).toBe('News topics');
+    expect(el.querySelector('[role="tab"][aria-selected="true"]')!.textContent!.trim()).toBe(
+      'Preferences',
+    );
+    expect(scrolled.mock.contexts).toEqual([el.querySelector('#st-news')]);
+  });
+
   it('puts the panels in one tabpanel per tab, in tab order', async () => {
     const el = await mountSettings({ 'appearance.motion': true });
     const tabs = [...el.querySelectorAll<HTMLElement>('[role="tab"]')];
@@ -305,13 +317,17 @@ describe('SettingsView Data and tools, hash and sign out (ADR-0008)', () => {
   const hrefs = (el: HTMLElement) =>
     [...el.querySelectorAll('[data-testid="data-tools"] a')].map((a) => a.getAttribute('href'));
 
-  it('links every tool page with a description, Connections only with panels.today', async () => {
+  it('links every tool page with a description, Connections only where a provider is on', async () => {
     const off = await mountSettings({});
     expect(hrefs(off)).toEqual(LINK_PATHS);
     const items = off.querySelectorAll('[data-testid="data-tools"] li');
     for (const li of items) expect(li.querySelector('p')?.textContent?.trim()).not.toBe('');
 
-    const on = await mountSettings({ 'panels.today': true });
+    // Today with no provider behind it has nothing to connect; a provider without Today has no page.
+    expect(hrefs(await mountSettings({ 'panels.today': true }))).toEqual(LINK_PATHS);
+    expect(hrefs(await mountSettings({ 'panels.microsoft': true }))).toEqual(LINK_PATHS);
+
+    const on = await mountSettings({ 'panels.today': true, 'panels.standards': true });
     expect(hrefs(on)).toContain('/settings/connections');
     expect(hrefs(on)).toHaveLength(LINK_PATHS.length + 1);
     // Help stays the last tool, so it is the one that fills out the grid's final row.
@@ -319,7 +335,7 @@ describe('SettingsView Data and tools, hash and sign out (ADR-0008)', () => {
   });
 
   it('renders no h1, and shows Notion sync and Mail and calendar accounts under their new names', async () => {
-    const el = await mountSettings({ 'panels.today': true });
+    const el = await mountSettings({ 'panels.today': true, 'panels.google_calendar': true });
     expect(el.querySelector('h1')).toBeNull();
     const labels = [...el.querySelectorAll('[data-testid="data-tools"] a')].map((a) =>
       a.textContent?.trim(),
@@ -477,5 +493,37 @@ describe('SettingsView email-change confirmation link', () => {
     await open(async () => ({ user }), '#st-profile');
     await vi.waitFor(() => expect(calls).toContain('/me/sessions'));
     expect(calls).not.toContain('/me/email/confirm');
+  });
+});
+
+describe('SettingsView widget places (Today list)', () => {
+  it('opens the Today page before loading, so unstarred widgets count too', async () => {
+    const api = await import('../api/widgets.js');
+    const { useWidgetsStore } = await import('../stores/widgets.js');
+    const { default: SettingsView } = await import('./SettingsView.vue');
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: SettingsView }],
+    });
+    await router.push('/');
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useWidgetsStore().widgets = [widget('m', 'weather', place('Leeds', 53.8))];
+    vi.mocked(api.getWidgets).mockClear();
+    vi.mocked(api.getWidgets).mockResolvedValue({
+      widgets: [{ ...widget('u', 'weather', place('York', 53.9)), starred: false }],
+      limit: 50,
+      temperatureUnit: 'C',
+    });
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    createApp(SettingsView).use(pinia).use(router).mount(el);
+    await new Promise((r) => setTimeout(r, 0));
+    await nextTick();
+
+    expect(api.getWidgets).toHaveBeenCalledWith('today');
+    expect(
+      [...el.querySelectorAll('[data-testid="widget-place"]')].map((n) => n.textContent?.trim()),
+    ).toEqual(['York']);
   });
 });

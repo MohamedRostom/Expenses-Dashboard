@@ -10,10 +10,11 @@ exported, never cascaded.
 
 - `id`, `user_id`, `kind text` (`currency` | `weather` | `sunrise` | `spend_pace` |
   `fixed_costs`), `position int NOT NULL`, `settings jsonb NOT NULL DEFAULT '{}'`,
-  `place_id uuid NULL REFERENCES places(id) ON DELETE SET NULL`, timestamps.
-- UNIQUE `(user_id, position)` DEFERRABLE INITIALLY DEFERRED so a full reorder is one
-  transaction. Rule: at most eight rows per user, enforced in the service and asserted in the
-  API suite.
+  `place_id uuid NULL REFERENCES places(id) ON DELETE SET NULL`, `month_position int NULL`
+  (set = starred on Month, and Month's order; migration 0026), timestamps.
+- UNIQUE `(user_id, position)` and UNIQUE `(user_id, month_position)`, both DEFERRABLE
+  INITIALLY DEFERRED so a full reorder is one transaction. Rule: at most 50 rows per user, at
+  most 8 of them on Month, enforced in the service and asserted in the API suite.
 - `settings` is validated per kind by `packages/core/src/widgets/settings.ts`:
   - `currency`: `{ currencies: string[] }` — one to six ISO 4217 codes, none equal to the
     user's default, each convertible by the rates source.
@@ -75,7 +76,7 @@ exported, never cascaded.
 - `fx_rates`: no schema change; `widgets.rates_backfill` upserts rows for the 31 days before
   the add date for `(base = currency, quote = default_currency)`.
 - `flags`: rows `widgets.currency`, `widgets.weather`, `widgets.sunrise`, `widgets.spend_pace`,
-  `widgets.fixed_costs` (default off in production, on locally and in e2e-ci) plus a value row
+  `widgets.fixed_costs` (on for everyone since migration 0027, 2026-12-30) plus a value row
   `widgets.weather_paused_until` (timestamp or null) set on a 429/quota error.
 - `audit_log`: entries for widget add, remove, reorder, place chosen, place removed, device
   location used (event only, no coordinates), quota pause.

@@ -511,7 +511,7 @@ for (const flags of [false, true]) {
         cards: parts.reduce((n, p) => n + p.cards, 0),
       };
       expect(m.scroll, `${width}: no sideways scroll`).toBeLessThanOrEqual(m.client);
-      expect(m.cards, `${width}: card count`).toBe(flags ? 10 : 9);
+      expect(m.cards, `${width}: card count`).toBe(flags ? 11 : 10);
       for (const g of [...m.grids, m.tools]) {
         for (const row of g.rows) {
           const last = row.reduce((a, b) => (b.right > a.right ? b : a));
@@ -537,8 +537,10 @@ for (const flags of [false, true]) {
         // Account is two wide cards. The short-card groups (Preferences, Your data) sit two across
         // with the last card full width, and three across from 1440 once the sidebar leaves room.
         const short = width >= 1440 ? [3] : [2, 1];
+        // Preferences has four since News topics shows for the headlines widget too.
+        const prefs = [2, 2];
         expect(m.grids.map((g) => g.rows.map((r) => r.length))).toEqual(
-          flags ? [[1, 1], short, [1, 1], short] : [[1, 1], short, [1], short],
+          flags ? [[1, 1], prefs, [1, 1], short] : [[1, 1], prefs, [1], short],
         );
         expect(m.grids[0]!.box.right - m.grids[0]!.box.left).toBeGreaterThan(
           width >= 1440 ? 900 : 700,

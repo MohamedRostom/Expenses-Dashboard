@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { categories, expenses, setGlobalFlag } from '@desk/db';
+import { WIDGET_KINDS } from '@desk/core';
 import type { MailSource } from '@desk/connectors/panels';
 import { startHarness, type ApiClient, type Harness } from './harness.js';
 import { requestAs, unconfiguredNotionApp } from './unconfigured.js';
@@ -46,6 +47,34 @@ type Row = {
   createForeignId: (userB: ApiClient) => Promise<string>;
   /** Request body for PATCH; defaults to {} when omitted. */
   body?: unknown;
+};
+
+const NEW_KINDS = {
+  rain_uv: {
+    settings: {},
+    place: {
+      name: 'Manchester',
+      admin1: 'England',
+      country: 'United Kingdom',
+      lat: 53.48,
+      lon: -2.24,
+      timeZone: 'Europe/London',
+    },
+  },
+  air_quality: {
+    settings: {},
+    place: {
+      name: 'Leeds',
+      admin1: 'England',
+      country: 'United Kingdom',
+      lat: 53.8,
+      lon: -1.55,
+      timeZone: 'Europe/London',
+    },
+  },
+  headlines: { settings: {} },
+  countdown: { settings: { dates: [{ name: 'Trip', date: '2027-02-14' }] } },
+  world_clock: { settings: { cities: [{ name: 'Tokyo', timeZone: 'Asia/Tokyo' }] } },
 };
 
 const routes: Row[] = [
@@ -206,6 +235,25 @@ const routes: Row[] = [
     },
   },
   {
+    method: 'PATCH',
+    path: '/widgets/:id',
+    body: { starred: true },
+    async createForeignId(userB) {
+      return (await createWidget(userB, { kind: 'spend_pace' })).id;
+    },
+  },
+  ...(['rain_uv', 'countdown', 'world_clock', 'air_quality', 'headlines'] as const).flatMap(
+    (kind) =>
+      (['PATCH', 'DELETE'] as const).map((method): Row => ({
+        method,
+        path: '/widgets/:id',
+        body: { settings: NEW_KINDS[kind].settings },
+        async createForeignId(userB) {
+          return (await createWidget(userB, { kind, ...NEW_KINDS[kind] })).id;
+        },
+      })),
+  ),
+  {
     method: 'DELETE',
     path: '/stocks/list/:id',
     async createForeignId(userB) {
@@ -320,7 +368,7 @@ describe('ownership matrix', () => {
     await setGlobalFlag(db, 'panels.today', true);
     await setGlobalFlag(db, 'panels.google_calendar', true);
     await setGlobalFlag(db, 'panels.standards', true);
-    for (const k of ['currency', 'weather', 'sunrise', 'spend_pace', 'fixed_costs', 'stocks']) {
+    for (const k of WIDGET_KINDS) {
       await setGlobalFlag(db, `widgets.${k}`, true);
     }
     userA = await harness.asUser('ownership-a@example.com');
@@ -333,7 +381,10 @@ describe('ownership matrix', () => {
 
   // Stocks fixtures must not eat into user B's 8-widget cap for the suites below.
   afterEach(async () => {
-    await db.execute(sql`DELETE FROM widgets WHERE kind = 'stocks'`);
+    await db.execute(
+      sql`DELETE FROM widgets
+        WHERE kind IN ('stocks', 'rain_uv', 'countdown', 'world_clock', 'air_quality', 'headlines')`,
+    );
   });
 
   it.each(routes)("$method $path as user A against user B's resource is isolated", async (row) => {
@@ -361,6 +412,30 @@ describe('ownership matrix', () => {
     const res = await userA.post('/widgets', { kind: 'stocks', duplicateOf: foreignId });
     expect(res.status).toBe(404);
     expect(((await res.json()) as { error?: { code?: string } }).error?.code).toBe('not_found');
+  });
+
+  it.each(['rain_uv', 'air_quality'] as const)(
+    "user A cannot borrow user B's place or duplicate their %s widget",
+    async (kind) => {
+      const theirs = await createWidget(userB, { kind, ...NEW_KINDS[kind] });
+      const [p] = (await db.execute(
+        sql`SELECT place_id FROM widgets WHERE id = ${theirs.id}`,
+      )) as unknown as { place_id: string }[];
+      for (const body of [{ placeId: p!.place_id }, { duplicateOf: theirs.id }]) {
+        const res = await userA.post('/widgets', { kind, ...body });
+        expect(res.status).toBe(404);
+      }
+      // user B's weather place is not borrowed either
+      await createWidget(userB, { kind: 'weather', ...NEW_KINDS.rain_uv });
+      await db.execute(sql`DELETE FROM widgets WHERE user_id = ${userA.userId}`);
+      expect((await userA.post('/widgets', { kind })).status).toBe(422);
+    },
+  );
+
+  it("user A cannot duplicate user B's headlines widget", async () => {
+    const theirs = await createWidget(userB, { kind: 'headlines' });
+    const res = await userA.post('/widgets', { kind: 'headlines', duplicateOf: theirs.id });
+    expect(res.status).toBe(404);
   });
 
   // GET /stocks/search takes no id and returns shared, user-agnostic catalogue data: both users
@@ -693,6 +768,23 @@ describe('ownership matrix', () => {
       const after = (await (await userA.get('/widgets')).json()) as { widgets: { id: string }[] };
       expect(after.widgets.map((w) => w.id)).toEqual(before.widgets.map((w) => w.id));
       expect(after.widgets.map((w) => w.id)).toContain(aWidget.id);
+    });
+
+    it("PUT /widgets/order page:month with user B's id answers not_found and changes nothing", async () => {
+      const bWidget = await createWidget(userB, { kind: 'spend_pace' });
+      const month = async () =>
+        (
+          (await (await userA.get('/widgets?page=month')).json()) as { widgets: { id: string }[] }
+        ).widgets.map((w) => w.id);
+      await createWidget(userA, { kind: 'spend_pace' });
+      const before = await month();
+      const res = await userA.put('/widgets/order', {
+        page: 'month',
+        ids: [...before, bWidget.id],
+      });
+      expect(res.status).toBe(404);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe('not_found');
+      expect(await month()).toEqual(before);
     });
 
     it("POST /widgets/refresh marks only the caller's places due", async () => {

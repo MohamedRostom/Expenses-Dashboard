@@ -9,11 +9,20 @@ export const WidgetKind = z.enum([
   'spend_pace',
   'fixed_costs',
   'stocks',
+  'rain_uv',
+  'countdown',
+  'world_clock',
+  'air_quality',
+  'headlines',
 ]);
 export type WidgetKindT = z.infer<typeof WidgetKind>;
 
 export const WidgetState = z.enum(['ready', 'empty', 'stale', 'error', 'unavailable']);
 export type WidgetStateT = z.infer<typeof WidgetState>;
+
+/** Today lists every widget; Month lists the starred ones, in its own order. */
+export const WidgetPage = z.enum(['month', 'today']);
+export type WidgetPageT = z.infer<typeof WidgetPage>;
 
 /** Why a widget is in `error` state; a 401 is the app-wide session_expired, never a cause. */
 export const WidgetCause = z.enum([
@@ -25,6 +34,7 @@ export const WidgetCause = z.enum([
 export type WidgetCauseT = z.infer<typeof WidgetCause>;
 
 export const WEATHER_ATTRIBUTION = 'Weather data by Open-Meteo.com';
+export const AIR_ATTRIBUTION = 'Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com';
 const Direction = z.enum(['up', 'down', 'flat']);
 
 const CurrencyChange = z.object({ pct: z.number(), direction: Direction });
@@ -79,6 +89,7 @@ export const SpendPaceFigures = z.object({
   budgetMinor: z.number().int().nullable(),
   pct: z.number().nullable(),
   daysLeft: z.number().int(),
+  daysInMonth: z.number().int().optional(),
   dailyToBudgetMinor: z.number().int().nullable(),
   overBudget: z.boolean(),
 });
@@ -95,9 +106,50 @@ export const FixedCostsFigures = z.object({
   allRecorded: z.boolean(),
 });
 
+export const RainUvFigures = z.object({
+  place: z.string(),
+  /** Today first, up to four. A null is "not available", never zero. */
+  days: z.array(
+    z.object({
+      date: z.string(),
+      rainChancePct: z.number().int().nullable(),
+      uvIndex: z.number().nullable(),
+    }),
+  ),
+  observedAt: z.string(),
+  staleSince: z.string().optional(),
+  attribution: z.literal(WEATHER_ATTRIBUTION),
+});
+/** The browser works out days left and city times from these, against `timeZone` (the person's). */
+export const CountdownFigures = z.object({
+  dates: z.array(z.object({ name: z.string(), date: z.string() })),
+  timeZone: z.string(),
+});
+export const WorldClockFigures = z.object({
+  cities: z.array(z.object({ name: z.string(), timeZone: z.string() })),
+  timeZone: z.string(),
+});
+
+export const AirQualityFigures = z.object({
+  place: z.string(),
+  /** European AQI, rounded. A null here or below is "not available", never zero. */
+  index: z.number().int().nullable(),
+  /** µg/m³, as the other three. */
+  pm25: z.number().nullable(),
+  pm10: z.number().nullable(),
+  no2: z.number().nullable(),
+  o3: z.number().nullable(),
+  observedAt: z.string(),
+  staleSince: z.string().optional(),
+  attribution: z.literal(AIR_ATTRIBUTION),
+});
+/** Never a story: the browser reads GET /news/stories itself (the Guardian's 24 h limit). */
+export const HeadlinesFigures = z.object({});
+
 const base = {
   id: z.string(),
   position: z.number().int(),
+  starred: z.boolean(),
   settings: z.record(z.string(), z.unknown()),
   place: PlaceCandidate.optional(),
   state: WidgetState,
@@ -113,6 +165,11 @@ export const Widget = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('spend_pace'), figures: SpendPaceFigures.optional() }),
   z.object({ ...base, kind: z.literal('fixed_costs'), figures: FixedCostsFigures.optional() }),
   z.object({ ...base, kind: z.literal('stocks'), figures: StocksWidgetFigures.optional() }),
+  z.object({ ...base, kind: z.literal('rain_uv'), figures: RainUvFigures.optional() }),
+  z.object({ ...base, kind: z.literal('countdown'), figures: CountdownFigures.optional() }),
+  z.object({ ...base, kind: z.literal('world_clock'), figures: WorldClockFigures.optional() }),
+  z.object({ ...base, kind: z.literal('air_quality'), figures: AirQualityFigures.optional() }),
+  z.object({ ...base, kind: z.literal('headlines'), figures: HeadlinesFigures.optional() }),
 ]);
 export type WidgetT = z.infer<typeof Widget>;
 
@@ -122,6 +179,7 @@ export const WidgetCreate = z.object({
   placeId: z.string().optional(),
   place: PlaceCandidate.optional(),
   duplicateOf: z.string().optional(),
+  starred: z.boolean().optional(),
 });
 export type WidgetCreateT = z.infer<typeof WidgetCreate>;
 
@@ -129,11 +187,26 @@ export const WidgetPatch = z.object({
   settings: z.record(z.string(), z.unknown()).optional(),
   placeId: z.string().optional(),
   place: PlaceCandidate.optional(),
+  starred: z.boolean().optional(),
 });
 export type WidgetPatchT = z.infer<typeof WidgetPatch>;
 
-export const OrderBody = z.object({ ids: z.array(z.string()) });
-export type OrderBodyT = z.infer<typeof OrderBody>;
+export const OrderBody = z.object({
+  ids: z.array(z.string()),
+  page: WidgetPage.default('today'),
+});
+export type OrderBodyT = z.input<typeof OrderBody>;
+
+export const WidgetsQuery = z.object({ page: WidgetPage.default('today') });
+export type WidgetsQueryT = z.input<typeof WidgetsQuery>;
+
+/** An unstarred widget as Month's Add sheet sees it: no settings, no figures. */
+export const HiddenWidget = z.object({
+  id: z.string(),
+  kind: WidgetKind,
+  place: z.string().optional(),
+});
+export type HiddenWidgetT = z.infer<typeof HiddenWidget>;
 
 export const TemperatureUnit = z.enum(['C', 'F']);
 export type TemperatureUnitT = z.infer<typeof TemperatureUnit>;
@@ -142,6 +215,8 @@ export const WidgetsResponse = z.object({
   widgets: z.array(Widget),
   limit: z.number().int(),
   temperatureUnit: TemperatureUnit,
+  /** Month only. */
+  hidden: z.array(HiddenWidget).optional(),
 });
 export type WidgetsResponseT = z.infer<typeof WidgetsResponse>;
 
