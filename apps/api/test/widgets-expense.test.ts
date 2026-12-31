@@ -109,6 +109,7 @@ describe('expense and sunrise widgets', () => {
       budgetMinor: 150000,
       pct: 50,
       daysLeft: 16,
+      daysInMonth: 30,
       dailyToBudgetMinor: Math.floor(75000 / 16),
       overBudget: false,
     });

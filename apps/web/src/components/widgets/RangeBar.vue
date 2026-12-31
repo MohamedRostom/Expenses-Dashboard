@@ -26,7 +26,11 @@ const pct = (share: number) => `${share * 100}%`;
         '--span': pct(to - from),
       }"
     />
-    <span v-if="at !== null" :class="`desk-range-bar-${mark}`" :style="{ left: pct(at) }" />
+    <span
+      v-if="at !== null"
+      :class="`desk-range-bar-${mark}`"
+      :style="{ left: pct(at), '--at': at }"
+    />
   </div>
 </template>
 
@@ -65,7 +69,13 @@ span {
   top: -3px;
   width: 2px;
   height: 14px;
-  translate: -50%;
+  /* Centred in the middle, flush at either end: half a mark past the track would scroll the body. */
+  translate: calc(var(--at) * -100%);
   background: var(--color-fg);
+}
+@media (forced-colors: active) {
+  .desk-range-bar-tick {
+    background: CanvasText;
+  }
 }
 </style>

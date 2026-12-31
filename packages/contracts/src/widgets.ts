@@ -89,6 +89,7 @@ export const SpendPaceFigures = z.object({
   budgetMinor: z.number().int().nullable(),
   pct: z.number().nullable(),
   daysLeft: z.number().int(),
+  daysInMonth: z.number().int().optional(),
   dailyToBudgetMinor: z.number().int().nullable(),
   overBudget: z.boolean(),
 });

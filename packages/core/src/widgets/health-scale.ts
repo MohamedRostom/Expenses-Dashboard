@@ -1,7 +1,9 @@
 // Where a UV or air quality figure sits on its dial, and what its band asks of the reader.
 import { aqiBand, uvBand, type AqiBand, type UvBand } from './derive.js';
 
-/** Where each band ends, as a share of the dial. The edges match uvBand and aqiBand. */
+/** Where each band ends, as a share of the dial. uvBand and aqiBand round first: the UV stops are
+ *  where its words change, but AQI words change at 20.5, 40.5 and so on, while the drawn stops stand
+ *  at 20, 40 and so on. */
 export const UV_STOPS: readonly number[] = [2.5, 5.5, 7.5, 10.5, 12].map((n) => n / 12);
 export const AQI_STOPS: readonly number[] = [20, 40, 60, 80, 100, 120].map((n) => n / 120);
 

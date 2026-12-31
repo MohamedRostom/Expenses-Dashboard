@@ -5865,6 +5865,11 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "daysInMonth": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "dailyToBudgetMinor": {
             "anyOf": [
               {
@@ -7934,6 +7939,11 @@
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
                   },
+                  "daysInMonth": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
                   "dailyToBudgetMinor": {
                     "anyOf": [
                       {
@@ -9626,6 +9636,11 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "daysInMonth": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
                       "dailyToBudgetMinor": {
                         "anyOf": [
                           {
@@ -11282,6 +11297,11 @@
                           "type": ["number", "null"]
                         },
                         "daysLeft": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "daysInMonth": {
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991

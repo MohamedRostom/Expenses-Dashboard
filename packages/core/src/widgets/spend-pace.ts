@@ -3,6 +3,7 @@ export type SpendPace = {
   budgetMinor: number | null;
   pct: number | null;
   daysLeft: number;
+  daysInMonth: number;
   dailyToBudgetMinor: number | null;
   overBudget: boolean;
 };
@@ -24,7 +25,8 @@ export function spendPace(
     day: 'numeric',
   }).formatToParts(now);
   const n = (t: string) => Number(parts.find((p) => p.type === t)!.value);
-  const daysLeft = new Date(Date.UTC(n('year'), n('month'), 0)).getUTCDate() - n('day') + 1;
+  const daysInMonth = new Date(Date.UTC(n('year'), n('month'), 0)).getUTCDate();
+  const daysLeft = daysInMonth - n('day') + 1;
 
   const overBudget = budgetMinor !== null && spentMinor > budgetMinor;
   return {
@@ -32,6 +34,7 @@ export function spendPace(
     budgetMinor,
     pct: budgetMinor ? Math.round((100 * spentMinor) / budgetMinor) : null,
     daysLeft,
+    daysInMonth,
     dailyToBudgetMinor:
       budgetMinor === null || overBudget ? null : Math.floor((budgetMinor - spentMinor) / daysLeft),
     overBudget,
