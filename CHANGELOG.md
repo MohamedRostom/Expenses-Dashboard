@@ -103,6 +103,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 ### Fixed
 
 - Weather, Sunrise and Rain and UV no longer show the previous day's figures after midnight in the place.
+- Sunrise and sunset no longer names a place's time zone as different when it is your own under its other spelling (Asia/Calcutta and Asia/Kolkata).
 - Sign-up, resending a confirmation link and Forgot password answer at once and send their mail afterwards, so a slow or failing mail service no longer holds them up; on Workers such after-response work is now kept alive.
 - A refused sign-in puts the keyboard focus back on the password field instead of the top of the page, and sign-in does the same work whatever the address.
 - The link in the email-change mail works: it opens Settings, confirms the change there and says which address the account now uses. It also confirms the address, and says so when the link has expired or another account has taken the address.

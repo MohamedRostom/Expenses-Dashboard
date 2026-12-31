@@ -215,6 +215,19 @@ const weather: Builder = async (_db, _user, widget, ctx) => {
   };
 };
 
+/** Browsers and the geocoder spell some zones differently (Asia/Calcutta, Asia/Kolkata). Names
+ * are compared, not offsets: two zones that agree today may not next month. */
+export function sameZone(a: string, b: string): boolean {
+  if (a === b) return true;
+  const known = (timeZone: string) =>
+    new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
+  try {
+    return known(a) === known(b);
+  } catch {
+    return false;
+  }
+}
+
 const sunrise: Builder = async (_db, user, widget, ctx) => {
   const r = await reading(widget.place, ctx);
   if ('fail' in r) return r.fail;
@@ -237,7 +250,7 @@ const sunrise: Builder = async (_db, user, widget, ctx) => {
       sunset: today.sunset,
       daylightSeconds: today.daylightSeconds,
       placeTimeZone: r.timeZone,
-      showZone: r.timeZone !== user.timeZone,
+      showZone: !sameZone(r.timeZone, user.timeZone),
       ...(polar && { polar }),
       attribution: WEATHER_ATTRIBUTION,
     },
@@ -309,7 +322,7 @@ const prayer_times: Builder = async (_db, user, widget) => {
       lat: place.lat,
       lon: place.lon,
       placeTimeZone: place.timeZone,
-      showZone: place.timeZone !== user.timeZone,
+      showZone: !sameZone(place.timeZone, user.timeZone),
       ...prayerSettings(widget.settings),
     },
   };

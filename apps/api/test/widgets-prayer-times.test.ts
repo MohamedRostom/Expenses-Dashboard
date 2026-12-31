@@ -108,6 +108,13 @@ describe('prayer times widget', () => {
     });
   });
 
+  it('names no zone when the person’s is the same one spelt the old way', async () => {
+    const u = await user();
+    await h.db.execute(sql`UPDATE users SET time_zone = 'Asia/Calcutta' WHERE id = ${u.userId}`);
+    const place = { ...PLACE, timeZone: 'Asia/Kolkata' };
+    expect((await create(u, { kind: 'prayer_times', place })).figures.showZone).toBe(false);
+  });
+
   it('patches the settings and the place, storing what was sent', async () => {
     const u = await user();
     const { id } = await create(u, { kind: 'prayer_times', place: PLACE });
