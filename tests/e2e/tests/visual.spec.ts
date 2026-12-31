@@ -638,6 +638,7 @@ const mockWidgets = async (page: Page, many = false) => {
         budgetMinor: 150_000,
         pct: 41,
         daysLeft: 12,
+        daysInMonth: 30,
         dailyToBudgetMinor: 7_396,
         overBudget: false,
       },

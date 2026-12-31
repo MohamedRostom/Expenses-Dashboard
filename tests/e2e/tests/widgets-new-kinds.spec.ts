@@ -8,6 +8,7 @@ import {
   setTodayFlag,
   signUpAndVerify,
 } from '../fixtures/index.js';
+import { mockEveryWidget } from '../fixtures/widgets-all.js';
 import { setUserFlag } from '../fixtures/event-horizon.js';
 
 // Not a real phrase, see tests/e2e/fixtures/index.ts's signUpAndVerify comment.
@@ -86,7 +87,7 @@ test('add each kind through the sheet, edit it, star it to Month and reload', as
   await addSheet(page).getByTestId('place-candidate').click();
   await expect(addSheet(page)).toBeHidden();
   await expect(frame(page, 'Rain and UV')).toContainText('70% chance of rain');
-  await expect(frame(page, 'Rain and UV')).toContainText('UV 2 · Low');
+  await expect(frame(page, 'Rain and UV')).toContainText('2 Low UV');
   await expect(page.locator('.desk-widget-attribution')).toContainText('Open-Meteo');
 
   await choose(page, 'countdown');
@@ -219,16 +220,15 @@ test('360 wide: full tiles and sheets without sideways scroll', async ({ page })
     await frame(page, name).getByTestId('widget-toggle').click();
   }
   await noSidewaysScroll();
-  // The three coming days line up in columns.
+  // Today and the three coming days stand in columns: level, and evenly spaced.
   const columns = await frame(page, 'Rain and UV')
     .locator('.desk-rain-days li')
-    .evaluateAll((rows) =>
-      rows.map((row) =>
-        [...row.children].map((c) => Math.round(c.getBoundingClientRect().left)).join(),
-      ),
-    );
-  expect(columns).toHaveLength(3);
-  expect(new Set(columns).size).toBe(1);
+    .evaluateAll((items) => items.map((li) => li.getBoundingClientRect()));
+  expect(columns).toHaveLength(4);
+  expect(new Set(columns.map((c) => Math.round(c.top))).size).toBe(1);
+  const gaps = columns.slice(1).map((c, i) => c.left - columns[i]!.left);
+  expect(gaps[0]).toBeGreaterThan(0);
+  expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1);
   await axeCheck(page, { include: '[data-testid="widget-strip"]' });
   for (const name of ['Countdown', 'World clock']) {
     await openSettings(page, name);
@@ -243,6 +243,40 @@ test('360 wide: full tiles and sheets without sideways scroll', async ({ page })
   }
 });
 
+test('no widget overflows its frame', async ({ page }) => {
+  await signedIn(page, 'nk-overflow');
+  const long = [1, 2, 3, 4, 5, 6].map((n) => `${'W'.repeat(79)}${n}`);
+  const ids = await mockEveryWidget(page, { cities: long, dates: long });
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/today');
+    await expect(page.getByTestId('widget-frame')).toHaveCount(ids.length);
+    if (width === 360) {
+      for (const toggle of await page.getByTestId('widget-toggle').all()) await toggle.click();
+    }
+    const bodies = page.locator('.desk-widget-body');
+    await expect(bodies).toHaveCount(ids.length);
+    await expect(bodies.getByText('Savers move cash')).toBeVisible();
+    // Text hidden for screen readers is clipped on purpose.
+    const wide = await bodies.evaluateAll((els) =>
+      els.flatMap((body) =>
+        [body, ...body.querySelectorAll('*')]
+          .filter((n) => !n.matches('.desk-sr-only, .desk-currency-since'))
+          .filter((n) => n.scrollWidth > n.clientWidth + 1)
+          .map((n) => {
+            const widget = body.closest('[data-widget-id]')!.getAttribute('data-widget-id');
+            return `${widget} ${n.tagName}.${n.getAttribute('class')} ${n.scrollWidth}/${n.clientWidth}`;
+          }),
+      ),
+    );
+    expect(wide, `${width} wide`).toEqual([]);
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await axeCheck(page, { include: '[data-testid="widget-strip"]' });
+    }
+  }
+});
+
 test('air quality and top headlines: added, starred to Month, one line each on a phone', async ({
   page,
 }) => {
@@ -254,7 +288,7 @@ test('air quality and top headlines: added, starred to Month, one line each on a
   await addSheet(page).getByLabel('Search for a place').fill(place.name);
   await addSheet(page).getByTestId('place-candidate').click();
   const air = frame(page, 'Air quality');
-  await expect(air).toContainText('European AQI 25 · Fair');
+  await expect(air).toContainText('25 Fair European AQI');
   await expect(air).toContainText('PM2.5 3.3 µg/m³');
   await expect(page.locator('.desk-widget-attribution')).toContainText(
     'Air quality by CAMS ENSEMBLE data provider, via Open-Meteo.com',

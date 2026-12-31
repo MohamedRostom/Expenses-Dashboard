@@ -310,7 +310,7 @@ test('adding a currency widget shows rate, date and both changes with direction'
   const frame = page.getByTestId('widget-frame');
   await expect(frame).toContainText('EUR', { timeout: 1000 });
   await expect(frame).toContainText('1.1634');
-  await expect(frame).toContainText('2026-10-02');
+  await expect(frame).toContainText('Rate of Oct 2');
   await expect(frame).toContainText('up 0.4%');
   await expect(frame).toContainText('down 1.2%');
   await expect(frame).toContainText('since 2026-09-02');
@@ -320,7 +320,7 @@ test('on a weekend the widget names the Friday the rate is from', async ({ page 
   await openCurrencyScene(page, 'cur-sat', () => [
     currencyWidget([{ ...eurRow, rateDate: '2026-10-02' }]), // 2 Oct 2026 is a Friday
   ]);
-  await expect(page.getByTestId('widget-frame')).toContainText('2026-10-02');
+  await expect(page.getByTestId('widget-frame')).toContainText('Rate of Oct 2');
 });
 
 test('the default currency row has no figures', async ({ page }) => {
@@ -549,15 +549,17 @@ test.describe('weather and sunrise (shared mock state, serial)', () => {
     await expect(weather).toContainText('10°C', { timeout: 5000 });
     await expect(weather).toContainText(place.name);
     await expect(weather.getByRole('img').first()).toBeVisible(); // condition icon, labelled
-    await expect(weather).toContainText(/H -?\d+° · L -?\d+°/);
     await expect(weather.getByTestId('outlook-day')).toHaveCount(3);
     for (const day of await weather.getByTestId('outlook-day').all()) {
       await expect(day.getByRole('img', { name: /\S/ })).toBeVisible(); // condition word, not hidden
     }
     await expect(weather).toContainText(/as of \d{2}:\d{2}/);
-    const rangeC = (await weather.locator('.desk-weather-range').innerText())
-      .match(/-?\d+/g)!
-      .map(Number);
+    // Today is the first row of the outlook: its low, then its high.
+    const todayRange = weather.locator('.desk-weather-outlook li').first();
+    await expect(todayRange.locator('.desk-weather-num')).toHaveText([/^-?\d+°$/, /^-?\d+°$/]);
+    const range = async () =>
+      (await todayRange.locator('.desk-weather-num').allInnerTexts()).map((t) => parseInt(t, 10));
+    const rangeC = await range();
     await axeBoth(page);
 
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -567,9 +569,7 @@ test.describe('weather and sunrise (shared mock state, serial)', () => {
     const f = (c: number) => Math.round((c * 9) / 5 + 32);
     await expect(weather).toContainText('50°F');
     // The widget converts the unrounded Celsius, the test only saw it rounded: allow 1 degree.
-    const rangeF = (await weather.locator('.desk-weather-range').innerText())
-      .match(/-?\d+/g)!
-      .map(Number);
+    const rangeF = await range();
     expect(Math.abs(rangeF[0]! - f(rangeC[0]!))).toBeLessThanOrEqual(1);
     expect(Math.abs(rangeF[1]! - f(rangeC[1]!))).toBeLessThanOrEqual(1);
     expect(rangeF[0]).toBeGreaterThan(rangeC[0]!);
@@ -679,8 +679,8 @@ test.describe('weather and sunrise (shared mock state, serial)', () => {
     await addWidget(page, 'Sunrise and sunset');
 
     const sun = frame(page, 'Sunrise and sunset');
-    await expect(sun).toContainText(/Sunrise \d{2}:\d{2}/, { timeout: 5000 });
-    await expect(sun).toContainText(/Sunset \d{2}:\d{2}/);
+    await expect(sun).toContainText(/Rise\s+\d{2}:\d{2}/, { timeout: 5000 });
+    await expect(sun).toContainText(/Set\s+\d{2}:\d{2}/);
     await expect(sun).toContainText(/Day length \d+ h/);
     await expect(sun).not.toContainText(user.timeZone);
     await axeBoth(page);
@@ -716,7 +716,8 @@ test.describe('weather and sunrise (shared mock state, serial)', () => {
     const sun = frame(page, 'Sunrise and sunset');
     await expect(sun).toContainText('Sun down all day', { timeout: 5000 });
     await expect(sun).toContainText('Day length 0 h');
-    await expect(sun).not.toContainText(/Sunrise \d/);
+    await expect(sun).not.toContainText(/Rise\s*\d/);
+    await expect(sun).not.toContainText(/Set\s*\d/);
     await expect(sun.getByRole('alert')).toHaveCount(0);
     await expect(sun).toHaveAttribute('data-state', 'ready');
     await axeBoth(page);
@@ -935,7 +936,8 @@ test.describe('expense widgets (US4)', () => {
     );
     const shown = /of (\S+ [A-Z]{3})/.exec(await pace.innerText())![1]!;
     expect(shown.replace(/\D/g, '')).toBe(String(summary.budgeted));
-    await expect(pace).toContainText(/\d+% · \d+ days? left/);
+    await expect(pace).toContainText(/\d+%/);
+    await expect(pace).toContainText(/\d+ days? left/);
     await expect(pace).toContainText('a day to stay on budget');
     const colour = () =>
       frame(page, 'Spend pace')
