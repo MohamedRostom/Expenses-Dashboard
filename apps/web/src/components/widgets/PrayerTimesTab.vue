@@ -75,7 +75,10 @@ async function add(place?: PlaceCandidateT) {
 </template>
 
 <style scoped>
+/* The width PrayerSettings lays out by. Not on PrayerSettings itself: the sheet sizes to its
+   content, and a container adds nothing to that. */
 .desk-prayer-tab {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);

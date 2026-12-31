@@ -216,9 +216,6 @@ function nudge(key: OffsetKey, step: number) {
 </template>
 
 <style scoped>
-.desk-prayer-settings {
-  container-type: inline-size;
-}
 .desk-prayer-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

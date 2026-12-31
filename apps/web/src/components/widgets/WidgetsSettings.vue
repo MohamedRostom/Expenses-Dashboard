@@ -66,6 +66,13 @@ const rows = computed(() =>
   }),
 );
 
+/** A second press changes no hash, so the router would not scroll again. */
+function showNews(to: object | string) {
+  if (typeof to === 'object' && 'hash' in to && to.hash === '#st-news') {
+    document.getElementById('st-news')?.scrollIntoView();
+  }
+}
+
 const editingId = ref<string | null>(null);
 const editing = computed(() => store.widgets.find((w) => w.id === editingId.value) ?? null);
 
@@ -99,6 +106,7 @@ async function changeUnit(unit: TemperatureUnitT) {
           :to="r.to"
           class="desk-widgets-link"
           :aria-label="`${r.label} for ${r.name}`"
+          @click="showNews(r.to)"
           >{{ r.label }}</RouterLink
         >
       </li>

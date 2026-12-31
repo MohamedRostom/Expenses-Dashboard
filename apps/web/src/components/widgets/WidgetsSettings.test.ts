@@ -104,6 +104,17 @@ describe('WidgetsSettings', () => {
     expect(el.querySelectorAll('[data-testid="widget-place"]')).toHaveLength(3);
   });
 
+  it('scrolls to News topics on every press, the hash already set or not', async () => {
+    const el = await mount([widget('headlines')]);
+    const news = document.body.appendChild(document.createElement('div'));
+    news.id = 'st-news';
+    news.scrollIntoView = vi.fn();
+    const link = el.querySelector<HTMLAnchorElement>('a')!;
+    link.click();
+    link.click();
+    expect(news.scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
   it('opens the widget’s own sheet from Change', async () => {
     const el = await mount([widget('weather', { place })]);
     el.querySelector<HTMLButtonElement>('button[aria-label^="Change"]')!.click();
