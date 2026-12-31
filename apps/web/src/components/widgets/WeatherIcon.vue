@@ -11,11 +11,14 @@ const RAIN_CLOUD = 'M7 14a4 4 0 010-8 5 5 0 019.5 1A3.5 3.5 0 0116 14z';
 const ICONS: Record<string, [string, string][]> = {
   sun: [
     ['M12 7a5 5 0 100 10 5 5 0 000-10z', 'sun'],
-    ['M12 1v3M12 20v3M1 12h3M20 12h3', 'ray'],
+    [
+      'M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7',
+      'ray',
+    ],
   ],
   'partly-cloudy': [
     ['M16.5 3.5a4 4 0 100 8 4 4 0 000-8z', 'sun'],
-    ['M16.5 1v1M22.5 7.5h1M21 3l.7-.7', 'ray'],
+    ['M16.5 1v1M22.5 7.5h.5M21 3l.7-.7', 'ray'],
     [CLOUD, 'cloud'],
   ],
   cloud: [[CLOUD, 'cloud']],

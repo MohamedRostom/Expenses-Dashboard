@@ -82,3 +82,21 @@ describe('RangeBar', () => {
     expect(find(el, '.desk-range-bar-fill')!.style.left).toBe('100%');
   });
 });
+
+describe('WeatherIcon', () => {
+  it('draws the sun with eight rays', async () => {
+    const { default: WeatherIcon } = await import('./WeatherIcon.vue');
+    const el = document.createElement('div');
+    createApp(WeatherIcon, { icon: 'sun', label: 'Clear', size: 24 }).mount(el);
+    const ray = el.querySelector('.desk-weather-ray')!.getAttribute('d')!;
+    expect(ray.match(/M/g)).toHaveLength(8);
+  });
+  it("keeps the partly cloudy sun's right ray and its round cap inside the box", async () => {
+    const { default: WeatherIcon } = await import('./WeatherIcon.vue');
+    const el = document.createElement('div');
+    createApp(WeatherIcon, { icon: 'partly-cloudy', label: 'Partly cloudy', size: 24 }).mount(el);
+    const d = el.querySelector('.desk-weather-ray')!.getAttribute('d')!;
+    const [, x, length] = /M([\d.]+) 7\.5h([\d.]+)/.exec(d)!;
+    expect(Number(x) + Number(length) + 1).toBeLessThanOrEqual(24); // the cap is half the stroke of 2
+  });
+});

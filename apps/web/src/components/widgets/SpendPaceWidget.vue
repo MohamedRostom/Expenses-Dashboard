@@ -67,7 +67,7 @@ const day = computed(() => {
   line-height: var(--leading-xs);
 }
 .desk-spend-pace p {
-  margin: var(--space-1) 0;
+  margin: 0; /* long amounts wrap the daily line; the frame has no room to spare */
 }
 .desk-spend-pace-money {
   font-family: var(--font-mono);
