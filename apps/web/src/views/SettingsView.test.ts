@@ -44,9 +44,9 @@ const LINK_PATHS = [
 
 let lastRouter: ReturnType<typeof createRouter>;
 
-async function mountSettings(flags: Record<string, boolean>, hash = '') {
+async function mountSettings(flags: Record<string, boolean>, hash = '', widgets: WidgetT[] = []) {
   const api = await import('../api/widgets.js');
-  vi.mocked(api.getWidgets).mockResolvedValue({ widgets: [], limit: 8, temperatureUnit: 'C' });
+  vi.mocked(api.getWidgets).mockResolvedValue({ widgets, limit: 8, temperatureUnit: 'C' });
   const { default: SettingsView } = await import('./SettingsView.vue');
   const { useFlagsStore } = await import('../stores/flags.js');
   const router = createRouter({
@@ -314,6 +314,28 @@ describe('SettingsView Prayer times tab', () => {
       'Widgets',
       'Prayer times',
     ]);
+  });
+
+  it('takes focus to its tab when a link in the Widgets panel opens it', async () => {
+    document.body.innerHTML = '';
+    const el = await mountSettings({ 'widgets.prayer_times': true }, '#sg-widgets', [
+      widget('p', 'prayer_times'),
+    ]);
+    const link = [...el.querySelectorAll('a')].find(
+      (a) => a.textContent!.trim() === 'Prayer times tab',
+    )!;
+    link.focus();
+    expect(document.activeElement).toBe(link);
+    link.click();
+    await new Promise((r) => setTimeout(r, 0));
+    await nextTick();
+    expect(document.activeElement!.id).toBe('sg-tab-prayer');
+  });
+
+  it('takes no focus when it opens from the address', async () => {
+    document.body.innerHTML = '';
+    await mountSettings({ 'widgets.prayer_times': true }, '#sg-prayer');
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('selects it when the flags arrive after mount, and leaves it when they take it away', async () => {

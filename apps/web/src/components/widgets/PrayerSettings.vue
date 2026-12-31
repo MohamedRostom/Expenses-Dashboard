@@ -9,6 +9,7 @@ import PlaceSettings from './PlaceSettings.vue';
 import { timeIn, timesOn, type PrayerKey } from './prayer-times.js';
 import { clockIn } from './widget-time.js';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
+import { onEachMinute } from '../../utils/minute-tick.js';
 
 const props = defineProps<{ widget: WidgetT; patch: (body: WidgetPatchT) => Promise<unknown> }>();
 
@@ -55,6 +56,17 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const error = ref<PanelErrorKind | null>(null);
 const announcement = ref('');
 
+// The place and the options are saved by different controls: answered out of order, an older
+// answer would put old settings on screen. One request at a time; idle, it goes out at once.
+let queued = 0;
+let tail: Promise<unknown> = Promise.resolve();
+function save(body: WidgetPatchT): Promise<unknown> {
+  const run = queued ? tail.then(() => props.patch(body)) : Promise.resolve(props.patch(body));
+  queued++;
+  tail = run.catch(() => {}).finally(() => queued--);
+  return run;
+}
+
 async function flush() {
   clearTimeout(timer);
   timer = undefined;
@@ -66,7 +78,7 @@ async function flush() {
     const sent = local.value;
     error.value = null;
     try {
-      await props.patch({ settings: sent });
+      await save({ settings: sent });
       saved = sent;
     } catch (err) {
       if (!dirty) local.value = saved;
@@ -94,7 +106,11 @@ watch(
     if (!saving && !dirty) local.value = saved = prayerSettings(props.widget.settings);
   },
 );
+// A tab left open over midnight moves to the new day.
+const now = shallowRef(new Date());
+const stopTick = onEachMinute(() => (now.value = new Date()));
 onBeforeUnmount(() => {
+  stopTick();
   if (timer) void flush();
 });
 
@@ -105,7 +121,7 @@ function todays(settings: PrayerSettings) {
   const f = figures.value && { ...figures.value, ...settings };
   if (!f) return null;
   try {
-    const entries = timesOn(f, clockIn(f.placeTimeZone, new Date()).slice(0, 10));
+    const entries = timesOn(f, clockIn(f.placeTimeZone, now.value).slice(0, 10));
     return new Map(entries.map((e) => [e.key, e.at && timeIn(f.placeTimeZone, e.at)]));
   } catch {
     return null; // a zone this browser cannot read
@@ -149,7 +165,7 @@ function nudge(key: OffsetKey, step: number) {
   <div class="desk-prayer-settings">
     <div class="desk-prayer-columns">
       <div class="desk-prayer-options">
-        <PlaceSettings :widget="widget" :patch="patch" />
+        <PlaceSettings :widget="widget" :patch="save" />
         <fieldset v-for="g in groups" :key="g.key">
           <legend>{{ g.legend }}</legend>
           <p v-if="g.hint" :id="`${uid}-${g.key}-hint`" class="desk-prayer-hint">{{ g.hint }}</p>

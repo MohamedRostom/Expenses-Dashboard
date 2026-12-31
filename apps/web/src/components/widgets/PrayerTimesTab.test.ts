@@ -85,10 +85,22 @@ describe('PrayerTimesTab', () => {
     expect(api.createWidget).toHaveBeenCalledWith({
       kind: 'prayer_times',
       place: { name: 'Leeds' },
-      starred: false,
+      starred: true,
     });
-    expect(api.patchWidget).toHaveBeenCalledWith('new', { starred: true });
+    expect(api.patchWidget).not.toHaveBeenCalled();
     expect(useToast().toasts.map((t) => t.text)).toContain('Added to this month.');
+  });
+
+  it('says how to make room when this month is full', async () => {
+    const api = await import('../../api/widgets.js');
+    const { ApiError } = await import('../../api/client.js');
+    vi.mocked(api.createWidget).mockRejectedValue(new ApiError('month_full', 'Full.', 409));
+    const el = await mount([], {});
+    el.querySelector<HTMLButtonElement>('[data-testid="fake-pick"]')!.click();
+    await settle();
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain(
+      'This month is full. Remove a widget there first.',
+    );
   });
 
   it('says why an add failed', async () => {

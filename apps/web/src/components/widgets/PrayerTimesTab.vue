@@ -31,17 +31,22 @@ async function add(place?: PlaceCandidateT) {
   adding.value = true;
   failed.value = '';
   try {
-    const added = await store.add({ kind: 'prayer_times', ...(place && { place }) });
-    // Without Today there is no other page to see it on.
+    // Without Today there is no other page to see it on, so it is starred as it is made.
     const today = flags.isOn('panels.today');
-    if (!today && added) await store.star(added.id, true);
+    await store.add({
+      kind: 'prayer_times',
+      ...(place && { place }),
+      ...(!today && { starred: true }),
+    });
     toast.push(today ? 'Added to Today.' : 'Added to this month.');
   } catch (err) {
     const taken = err instanceof ApiError && err.code === 'kind_taken';
     failed.value = taken
       ? 'You already have this widget.'
       : err instanceof ApiError
-        ? err.message
+        ? err.code === 'month_full'
+          ? 'This month is full. Remove a widget there first.'
+          : err.message
         : 'Failed to add widget.';
     if (taken) emit('retry');
   } finally {

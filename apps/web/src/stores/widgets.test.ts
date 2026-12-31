@@ -115,6 +115,14 @@ describe('Widgets store', () => {
     expect(store.widgets.map((w) => w.id)).toEqual(['w2']);
   });
 
+  it('add() keeps a star the caller asks for', async () => {
+    const { api, store } = await setup();
+    store.open('today');
+    vi.mocked(api.createWidget).mockResolvedValue({ widget: widget({ starred: true }) });
+    await store.add({ kind: 'spend_pace', starred: true });
+    expect(api.createWidget).toHaveBeenCalledWith({ kind: 'spend_pace', starred: true });
+  });
+
   it('reorder() sends the full id list and applies the returned order', async () => {
     const { api, store } = await setup();
     store.widgets = [widget({ id: 'a' }), widget({ id: 'b' }), widget({ id: 'c' })];

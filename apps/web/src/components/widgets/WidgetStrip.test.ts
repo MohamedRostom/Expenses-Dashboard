@@ -84,6 +84,7 @@ async function mount(
 // being charged to the first test's 5 s timeout; warm the module cache once instead.
 beforeAll(async () => {
   await import('./WidgetStrip.vue');
+  await import('./PrayerTimesWidget.vue');
 }, 60_000);
 
 describe('WidgetStrip', () => {
@@ -288,7 +289,7 @@ describe('WidgetStrip', () => {
         },
       } as Partial<WidgetT>),
     ]);
-    expect(el.querySelectorAll('.desk-prayer li')).toHaveLength(6);
+    await vi.waitFor(() => expect(el.querySelectorAll('.desk-prayer li')).toHaveLength(6));
     expect(el.querySelector('.desk-weather')?.textContent).toContain('20°C');
     expect(el.textContent).toContain('Day length');
     expect(el.textContent).toContain('50%');
@@ -513,6 +514,30 @@ describe('WidgetStrip: place and credit once, compact on phones (review 2026-11-
     const toggles = [...el.querySelectorAll('[data-testid="widget-toggle"]')];
     expect(toggles).toHaveLength(2);
     expect(toggles[0]!.textContent).toContain('5° Overcast · H 7° L 1°');
+  });
+
+  it('gives a prayer widget its line once the times code has loaded', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    const figures = {
+      place: 'Manchester',
+      lat: 53.48,
+      lon: -2.24,
+      placeTimeZone: 'Europe/London',
+      showZone: false,
+      method: 'muslim_world_league',
+      asr: 'standard',
+      shortNights: 'twilight_angle',
+      offsets: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
+    };
+    const { el, app } = await mount([widget('m', { kind: 'prayer_times', figures } as never)]);
+    await vi.waitFor(() =>
+      expect(el.querySelector('.desk-widget-summary')?.textContent).toMatch(/\d\d:\d\d · in /),
+    );
+    app.unmount();
   });
 });
 

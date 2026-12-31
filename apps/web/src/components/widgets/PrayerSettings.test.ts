@@ -199,6 +199,34 @@ describe('PrayerSettings', () => {
     expect(new Set(names).size).toBe(2);
   });
 
+  it('moves to the new day after midnight in the place', async () => {
+    vi.setSystemTime(new Date('2026-03-20T23:59:30Z'));
+    const { el, app } = await mount(vi.fn());
+    const before = row(el, 'fajr');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(row(el, 'fajr')).not.toBe(before);
+    app.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('holds an option until the place save is answered, even a failed one', async () => {
+    let fail!: (e: Error) => void;
+    const patch = vi
+      .fn()
+      .mockReturnValueOnce(new Promise((_r, j) => (fail = j)))
+      .mockResolvedValue(undefined);
+    const { el } = await mount(patch);
+    el.querySelector<HTMLButtonElement>('[data-testid="fake-pick"]')!.click();
+    radio(el, 'hanafi').click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(patch).toHaveBeenCalledTimes(1);
+    fail(new Error('x'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(patch.mock.calls[1]).toEqual([settings({ asr: 'hanafi' })]);
+    // The place picker still hears about its own failure.
+    expect(el.querySelector('.desk-place-settings [role="alert"]')).not.toBeNull();
+  });
+
   it('saves a waiting press when it goes away', async () => {
     const patch = vi.fn().mockResolvedValue(undefined);
     const { el, app } = await mount(patch);

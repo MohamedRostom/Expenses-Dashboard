@@ -41,7 +41,7 @@ Three layouts were drawn with the real tokens at the real frame size (12rem high
 4. Sunrise is listed but is never the next prayer.
 5. The list shows the day that owns the next prayer, so the dial and the list always agree. After Isha that is tomorrow.
 6. The short-nights rule is always passed. The library's own default is the middle of the night, which gives Manchester 01:11 for Isha on 21 June instead of 23:40.
-7. In polar places some times do not exist. Each missing time is a dash read out as "not available"; the others stay. With no next prayer at all: "Prayer times can't be worked out here today."
+7. In polar places some times do not exist. Each missing time is a dash read out as "not available"; the others stay. With no next prayer at all: "Prayer times can't be worked out here today." Near polar night the library also gives nonsense Asr values, so Asr is kept only between Dhuhr and Maghrib (offsets aside), or with no Maghrib only in polar day.
 
 ### Settings, in `widgets.settings`
 

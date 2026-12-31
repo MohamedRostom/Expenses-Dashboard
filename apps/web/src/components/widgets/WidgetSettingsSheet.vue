@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, defineAsyncComponent, h, ref } from 'vue';
 import { Dialog, PanelFrame } from '@desk/ui';
 import { CURRENCY_CAP } from '@desk/core';
 import type { WidgetPatchT, WidgetT } from '@desk/contracts';
@@ -7,9 +7,16 @@ import { useWidgetsStore } from '../../stores/widgets.js';
 import CurrencyPicker from './CurrencyPicker.vue';
 import WeatherSettings from './WeatherSettings.vue';
 import PlaceSettings from './PlaceSettings.vue';
-import PrayerSettings from './PrayerSettings.vue';
 import ListSettings from './ListSettings.vue';
 import { toPanelErrorKind, type PanelErrorKind } from '../../utils/errors.js';
+
+// Lazy with the prayer widget: it brings the calculation library.
+const PrayerSettings = defineAsyncComponent({
+  loader: () => import('./PrayerSettings.vue'),
+  loadingComponent: () => h(PanelFrame, { kind: 'loading' }),
+  errorComponent: () => h(PanelFrame, { kind: 'error', code: 'server_error' }),
+  delay: 200,
+});
 
 const props = defineProps<{ open: boolean; widget: WidgetT | null }>();
 defineEmits<{ close: [] }>();

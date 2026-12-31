@@ -84,7 +84,7 @@ describe('WidgetSettingsSheet errors', () => {
     const air = { ...widget, kind, settings: {}, place: { name: 'Leeds' } };
     createApp(Sheet, { open: true, widget: air }).use(pinia).mount(el);
     await nextTick();
-    expect(document.body.textContent).toContain('Current place: Leeds');
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Current place: Leeds'));
     expect(document.body.textContent).not.toContain('This widget has no options.');
   });
 

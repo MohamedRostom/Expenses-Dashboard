@@ -173,7 +173,18 @@ function selectFromHash() {
   if (sectionId && (sectionId !== 'appearance' || showAppearance.value))
     void nextTick(() => document.getElementById(`st-${sectionId}`)?.scrollIntoView());
 }
-watch(() => route.hash, selectFromHash);
+watch(
+  () => route.hash,
+  () => {
+    // A link inside a panel that opens another tab: its own panel is hidden, taking focus with it.
+    const before = activeTab.value;
+    const inside = !!document.activeElement?.closest(`#sg-${before}`);
+    selectFromHash();
+    const after = activeTab.value;
+    if (inside && after !== before)
+      void nextTick(() => document.getElementById(`sg-tab-${after}`)?.focus());
+  },
+);
 // Flags can arrive after mount, or take a tab away.
 watch(
   () => groups.value.length,
@@ -185,7 +196,6 @@ watch(
 );
 // Six tabs do not fit a phone: keep the chosen one in the row, moving the row only, never the page.
 const tabRow = ref<HTMLElement | null>(null);
-/** Tabs are hidden past the right edge: the row fades there. */
 /** Which ends of the row hide more tabs: that end fades. */
 const moreBefore = ref(false);
 const moreAfter = ref(false);

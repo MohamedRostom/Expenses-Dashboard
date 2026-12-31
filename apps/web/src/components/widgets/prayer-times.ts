@@ -1,7 +1,7 @@
 /** Prayer times for a place, worked out in the browser. Pure: no DOM, no stores. */
 import { CalculationMethod, Coordinates, HighLatitudeRule, Madhab, PrayerTimes } from 'adhan';
 import type { PrayerTimesFiguresT } from '@desk/contracts';
-import { clockIn } from './widget-time.js';
+import { clockIn, minutesLeft } from './widget-time.js';
 
 const NAMES = [
   ['fajr', 'Fajr'],
@@ -52,10 +52,20 @@ function calculate(f: PrayerTimesFiguresT, date: string): Entry[] {
     new Date(y!, m! - 1, d!, 12),
     params,
   );
-  return NAMES.map(([key, label]) => {
+  const day: Entry[] = NAMES.map(([key, label]) => {
     const at = times[key];
     return { key, label, at: Number.isNaN(at.getTime()) ? null : at };
   });
+  // Near polar night the library's Asr is nonsense. Judged without the person's offsets.
+  const own = (i: number, key: 'dhuhr' | 'asr' | 'maghrib') => {
+    const at = day[i]!.at;
+    return at && at.getTime() - f.offsets[key] * 60_000;
+  };
+  const [dhuhr, asr, maghrib] = [own(2, 'dhuhr'), own(3, 'asr'), own(4, 'maghrib')];
+  const sunIsSouth = date.slice(5) < '03-21' || date.slice(5) > '09-22';
+  const real = maghrib ? asr! > dhuhr! && asr! < maghrib : f.lat > 0 !== sunIsSouth;
+  if (!real) day[3]!.at = null;
+  return day;
 }
 
 /** The six times of the place's calendar day `date` ("YYYY-MM-DD"), in order. */
@@ -107,4 +117,13 @@ export function prayerNow(f: PrayerTimesFiguresT, now: Date): PrayerNow | null {
       : 0;
   const tomorrow = !!next && dateIn(f.placeTimeZone, next.at) > today;
   return { next, previous, fraction, day, tomorrow };
+}
+
+/** The widget's one line on a phone. */
+export function prayerSummary(f: PrayerTimesFiguresT, at: Date): string {
+  const p = prayerNow(f, at);
+  if (!p) return 'Prayer times not available';
+  if (!p.next) return NO_TIMES;
+  const time = timeIn(f.placeTimeZone, p.next.at);
+  return `${p.next.label} ${time} · in ${minutesLeft(p.next.at, at)}`;
 }

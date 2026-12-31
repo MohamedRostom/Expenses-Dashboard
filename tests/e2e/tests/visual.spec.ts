@@ -1193,6 +1193,11 @@ export const SCREENS: Screen[] = [
     mock: mockNewKinds,
     panels: ['[role="dialog"]'],
     afterLoad: async (page) => {
+      // The prayer tile behind the dialog loads its code on its own: rows, or its phone line.
+      const prayer = page.locator('[data-widget-id="n6"]');
+      await expect(
+        prayer.locator('.desk-prayer li').first().or(prayer.locator('.desk-widget-summary')),
+      ).toBeVisible();
       await page.locator('summary[aria-label="Countdown menu"]').click();
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();

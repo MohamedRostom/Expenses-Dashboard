@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PrayerTimesFiguresT } from '@desk/contracts';
-import { prayerNow, timeIn, timesOn } from './prayer-times.js';
+import { prayerNow, prayerSummary, timeIn, timesOn } from './prayer-times.js';
 
 const figures = (
   lat: number,
@@ -87,7 +87,43 @@ describe('timesOn', () => {
 
   it('rule 7: a time that does not exist is null, and the others stay', () => {
     expect(day(tromso, '2026-06-21')).toBe('-- -- 12:47 17:58 -- --');
-    expect(day(tromso, '2026-12-21')).toBe('06:28 -- 11:43 12:14 -- 16:44');
+    expect(day(tromso, '2026-12-21')).toBe('06:28 -- 11:43 -- -- 16:44');
+  });
+
+  it('rule 7: near polar night an Asr outside Dhuhr to Maghrib does not exist', () => {
+    const south = figures(-68, -68, 'America/Punta_Arenas');
+    for (const [place, winter] of [
+      [tromso, ['11', '12', '01']],
+      [south, ['05', '06', '07']],
+    ] as const)
+      for (const method of ['muslim_world_league', 'moonsighting_committee'] as const)
+        for (const asr of ['standard', 'hanafi'] as const)
+          for (let n = 0; n < 365; n++) {
+            const date = new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+            const [, sunrise, dhuhr, a, maghrib] = timesOn({ ...place, method, asr }, date).map(
+              (e) => e.at?.getTime(),
+            );
+            const where = `${place.lat} ${date} ${method} ${asr}`;
+            if (a && maghrib) {
+              expect(a, where).toBeGreaterThan(dhuhr!);
+              expect(a, where).toBeLessThan(maghrib);
+            }
+            if (!sunrise && !maghrib && (winter as readonly string[]).includes(date.slice(5, 7)))
+              expect(a, where).toBeUndefined();
+          }
+  });
+
+  it('rule 7: offsets do not decide whether Asr exists', () => {
+    const moved = { ...tromso, ...offsets({ asr: -60, maghrib: 60, dhuhr: -30 }) };
+    const exists = (f: PrayerTimesFiguresT, date: string) => !!timesOn(f, date)[3]!.at;
+    for (const [year, month] of [
+      [2026, 10],
+      [2027, 0],
+    ] as const)
+      for (let d = 1; d <= 30; d++) {
+        const date = new Date(Date.UTC(year, month, d)).toISOString().slice(0, 10);
+        expect(exists(moved, date), date).toBe(exists(tromso, date));
+      }
   });
 
   it('applies the Hanafi Asr and each offset', () => {
@@ -179,6 +215,25 @@ describe('prayerNow', () => {
 
   it('answers null for a time zone it cannot read', () => {
     expect(prayerNow(figures(1, 1, 'Not/AZone'), new Date())).toBeNull();
+  });
+});
+
+describe('prayerSummary', () => {
+  const line = (over: Partial<PrayerTimesFiguresT>, iso: string) =>
+    prayerSummary(manchester(over), new Date(iso));
+
+  it('is the next prayer, its time and how long is left', () => {
+    expect(line({}, '2026-12-31T12:38:30Z')).toBe('Asr 13:44 · in 1 h 6 min');
+    expect(line({}, '2026-12-31T12:39:00Z')).toBe('Asr 13:44 · in 1 h 5 min');
+  });
+
+  it('says why when there is nothing to show', () => {
+    expect(line({ lon: NaN }, '2026-12-31T12:00:00Z')).toBe(
+      'Prayer times can’t be worked out here today.',
+    );
+    expect(line({ placeTimeZone: 'Not/AZone' }, '2026-12-31T12:00:00Z')).toBe(
+      'Prayer times not available',
+    );
   });
 });
 

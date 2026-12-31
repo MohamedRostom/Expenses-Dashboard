@@ -10,8 +10,7 @@ import {
   uvBand,
   zoneOffset,
 } from '@desk/core';
-import { NO_TIMES, prayerNow, timeIn } from './prayer-times.js';
-import { clockIn, duration, minutesLeft } from './widget-time.js';
+import { clockIn, duration } from './widget-time.js';
 
 export { clockIn, duration };
 
@@ -205,15 +204,7 @@ export function summary(
       if (rows.length > 2) shown.push(`+${rows.length - 2} more`);
       return shown.join(' · ');
     }
-    case 'prayer_times': {
-      const f = w.figures as FiguresOf<'prayer_times'>;
-      const p = prayerNow(f, at);
-      if (!p) return 'Prayer times not available';
-      if (!p.next) return NO_TIMES;
-      const time = timeIn(f.placeTimeZone, p.next.at);
-      return `${p.next.label} ${time} · in ${minutesLeft(p.next.at, at)}`;
-    }
-    // A kind this build does not know.
+    // A kind this build does not know, and prayer times: see prayerSummary, loaded on its own.
     default:
       return null;
   }
