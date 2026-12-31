@@ -53,6 +53,7 @@ const rows = (el: Element) =>
     const hidden = li.querySelector('.desk-sr-only');
     return (hidden ? [hidden] : [...li.children])
       .map((c) => c.textContent!.replace(/\s+/g, ' ').trim())
+      .filter(Boolean) // a drawing has no words
       .join(' ');
   });
 const text = (el: Element) => el.textContent!.replace(/\s+/g, ' ').trim();
@@ -145,13 +146,22 @@ describe('WorldClockWidget', () => {
   it('shows each city with its time and difference from your own zone', async () => {
     const el = await mount(WorldClockWidget, { figures: CITIES, now: NOW });
     const [tokyo, kolkata, york, lisbon, nowhere] = rows(el);
-    expect(tokyo).toMatch(/^Tokyo 0?7:24.*\+9 h.*tomorrow$/);
+    expect(tokyo).toMatch(/^Tokyo \+9 h, tomorrow 0?7:24(\s[AP]M)?$/);
     expect(kolkata).toContain('+5 h 30 min');
     expect(york).toContain('−5 h');
     expect(york).not.toMatch(/tomorrow|yesterday/);
     expect(lisbon).toContain('Same time');
     expect(nowhere).toBe('Nowhere not available');
     expect(el.querySelector('[aria-live]')).toBeNull();
+  });
+  it('draws daylight and the time of day under each city whose zone it can read', async () => {
+    const el = await mount(WorldClockWidget, { figures: CITIES, now: NOW });
+    expect(el.querySelectorAll('.desk-range-bar')).toHaveLength(4); // five cities, one unreadable
+    const [tokyo] = cityRows(CITIES, NOW);
+    expect(tokyo!.dayFraction).toBeCloseTo(0.3083, 3); // 07:24
+    expect(cityRows(CITIES, NOW)[4]!.dayFraction).toBeNull();
+    const fill = el.querySelector<HTMLElement>('.desk-range-bar-fill')!;
+    expect([fill.style.left, fill.style.right]).toEqual(['25%', '25%']);
   });
   it('says yesterday when the date there is behind yours', async () => {
     const figures = { timeZone: 'Asia/Tokyo', cities: [CITIES.cities[2]!] };

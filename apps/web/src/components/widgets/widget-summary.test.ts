@@ -19,10 +19,18 @@ describe('clockIn', () => {
 
 describe('nextSunEvent', () => {
   it('before sunrise: sunrise, with the time left', () => {
-    expect(nextSunEvent(SUN, '2026-11-25T05:00')).toEqual({ label: 'Sunrise', in: '2 h 36 min' });
+    expect(nextSunEvent(SUN, '2026-11-25T05:00')).toEqual({
+      label: 'Sunrise',
+      at: '07:36',
+      in: '2 h 36 min',
+    });
   });
   it('during the day: sunset', () => {
-    expect(nextSunEvent(SUN, '2026-11-25T13:45')).toEqual({ label: 'Sunset', in: '2 h 10 min' });
+    expect(nextSunEvent(SUN, '2026-11-25T13:45')).toEqual({
+      label: 'Sunset',
+      at: '15:55',
+      in: '2 h 10 min',
+    });
   });
   it('after sunset, or under polar day/night: nothing', () => {
     expect(nextSunEvent(SUN, '2026-11-25T18:03')).toBeNull();

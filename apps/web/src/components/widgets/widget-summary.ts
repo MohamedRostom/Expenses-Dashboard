@@ -40,7 +40,10 @@ export function duration(mins: number): string {
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
-export function nextSunEvent(sun: Sun, now: string): { label: string; in: string } | null {
+export function nextSunEvent(
+  sun: Sun,
+  now: string,
+): { label: string; at: string; in: string } | null {
   if (sun.polar || !sun.sunrise || !sun.sunset) return null;
   const t = minutes(now);
   for (const [label, at] of [
@@ -48,7 +51,7 @@ export function nextSunEvent(sun: Sun, now: string): { label: string; in: string
     ['Sunset', sun.sunset],
   ] as const) {
     const left = minutes(at) - t;
-    if (left > 0) return { label, in: duration(left) };
+    if (left > 0) return { label, at: hhmm(at), in: duration(left) };
   }
   return null;
 }
@@ -120,6 +123,8 @@ export interface CityRow {
   /** "+9 h", "Same time"; null when either zone cannot be read. */
   difference: string | null;
   day: 'tomorrow' | 'yesterday' | null;
+  /** How far through its own day the city is, 0 to 1; null when its zone cannot be read. */
+  dayFraction: number | null;
 }
 
 /** A name as it can be saved: a control character (a pasted tab) becomes a space. */
@@ -131,9 +136,11 @@ export const cityName = (name: string): string => [...plainName(name)].slice(0, 
 /** Each city's time now and how far it is from the person's own zone. */
 export function cityRows(f: FiguresOf<'world_clock'>, now: Date): CityRow[] {
   return f.cities.map(({ name, timeZone }) => {
-    const row: CityRow = { name, time: null, difference: null, day: null };
+    const row: CityRow = { name, time: null, difference: null, day: null, dayFraction: null };
     try {
       row.time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone });
+      const [h, min] = hhmm(clockIn(timeZone, now)).split(':').map(Number);
+      row.dayFraction = (h! * 60 + min!) / 1440;
       const { minutes: m, dayDiff } = zoneOffset(timeZone, f.timeZone, now);
       row.difference = m === 0 ? 'Same time' : `${m > 0 ? '+' : '\u2212'}${duration(Math.abs(m))}`;
       row.day = dayDiff > 0 ? 'tomorrow' : dayDiff < 0 ? 'yesterday' : null;
@@ -164,10 +171,7 @@ export function summary(
       const f = w.figures as Sun;
       if (f.polar) return f.polar === 'day' ? 'Sun up all day' : 'Sun down all day';
       const next = nextSunEvent(f, now);
-      if (next) {
-        const at = next.label === 'Sunrise' ? f.sunrise! : f.sunset!;
-        return `${next.label} ${hhmm(at)} · in ${next.in}`;
-      }
+      if (next) return `${next.label} ${next.at} · in ${next.in}`;
       return `Sunrise ${hhmm(f.sunrise!)} · Sunset ${hhmm(f.sunset!)}`;
     }
     case 'currency': {
