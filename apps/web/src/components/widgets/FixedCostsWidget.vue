@@ -40,8 +40,9 @@ defineProps<{
 }
 .desk-fixed-costs li {
   display: flex;
+  flex-wrap: wrap; /* a long amount goes under its name rather than past the edge */
   justify-content: space-between;
-  gap: var(--space-3);
+  column-gap: var(--space-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
@@ -51,7 +52,6 @@ defineProps<{
 .desk-fixed-costs-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 .desk-fixed-costs-total {
   font-size: var(--text-lg);
@@ -63,6 +63,9 @@ defineProps<{
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   color: var(--color-fg-muted);
+}
+.desk-fixed-costs li span:last-child {
+  margin-inline-start: auto;
 }
 .desk-fixed-costs-name {
   min-inline-size: 0;

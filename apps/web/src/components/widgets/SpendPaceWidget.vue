@@ -72,7 +72,6 @@ const day = computed(() => {
 .desk-spend-pace-money {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 .desk-spend-pace-num {
   display: flex;
