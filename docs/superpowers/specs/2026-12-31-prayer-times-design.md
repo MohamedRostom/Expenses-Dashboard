@@ -29,7 +29,7 @@ Three layouts were drawn with the real tokens at the real frame size (12rem high
 - Times are worked out in the browser by `adhan` 4.4.6 (MIT, no dependencies), a dependency of `apps/web` only. No API, no key; it works offline.
 - Left: `ScaleDial`, filled in the text colour from the previous prayer to the next, with the next time, its name and "in 1 h 5 min". No scale or weather colour: `DESIGN.md` keeps those for other widgets.
 - Right: Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha with their times in the place's zone, 24-hour like Sunrise. The next prayer's row is marked by the selection colour, by weight, and by `aria-current="time"`. The list is at most 12rem wide.
-- Below, only when needed: "Tomorrow" when the next prayer is on the place's next calendar day, and the zone name when the place's zone is not the person's.
+- Below, only when needed: "Tomorrow" when the next prayer is on the place's next calendar day, and the zone by its city ("Buenos Aires time") when the place's zone is not the person's.
 - Phone line: "Asr 13:44 · in 1 h 5 min".
 - No "as of", no stale or offline note: nothing here is a reading.
 
