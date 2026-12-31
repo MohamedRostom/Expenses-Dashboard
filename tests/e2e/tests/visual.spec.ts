@@ -696,7 +696,7 @@ const mockWidgets = async (page: Page, many = false) => {
   await page.route('**/widgets/refresh', (route) => route.fulfill(json({ queued: 0 })));
 };
 
-// Rain and UV, Countdown, World clock, Air quality and Top headlines get their own list, so the
+// Rain and UV, Countdown, World clock, Air quality, Top headlines and Prayer times get their own list, so the
 // other widget screens keep theirs. Figures are fixed; the browser works days, times and story ages
 // out against the pinned clock.
 const mockNewKinds = async (page: Page) => {
@@ -745,6 +745,23 @@ const mockNewKinds = async (page: Page) => {
       },
     },
     { kind: 'headlines', settings: {}, figures: {} },
+    {
+      kind: 'prayer_times',
+      settings: {},
+      place: { name: 'Leeds', country: 'UK', lat: 53.8, lon: -1.55, timeZone: 'Europe/London' },
+      // The browser works the times out for the pinned clock's day.
+      figures: {
+        place: 'Leeds',
+        lat: 53.8,
+        lon: -1.55,
+        placeTimeZone: 'Europe/London',
+        showZone: false,
+        method: 'muslim_world_league',
+        asr: 'standard',
+        shortNights: 'twilight_angle',
+        offsets: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
+      },
+    },
   ].map((w, position) => ({
     ...w,
     id: `n${position + 1}`,
@@ -1157,9 +1174,9 @@ export const SCREENS: Screen[] = [
     signedIn: true,
     flags: 'widgets',
     mock: mockNewKinds,
-    panels: ['n1', 'n2', 'n3', 'n4', 'n5'].map((id) => `[data-widget-id="${id}"]`),
+    panels: ['n1', 'n2', 'n3', 'n4', 'n5', 'n6'].map((id) => `[data-widget-id="${id}"]`),
     afterLoad: async (page) => {
-      for (const id of ['n1', 'n2', 'n3', 'n4', 'n5']) {
+      for (const id of ['n1', 'n2', 'n3', 'n4', 'n5', 'n6']) {
         const widget = page.locator(`[data-widget-id="${id}"]`);
         const toggle = widget.getByTestId('widget-toggle');
         if (await toggle.isVisible()) await toggle.click();
@@ -1180,6 +1197,24 @@ export const SCREENS: Screen[] = [
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
     },
+  },
+  {
+    // Spec 013: the Widgets tab, one row per widget, with News topics below.
+    name: 'settings-widgets',
+    route: '/settings#sg-widgets',
+    signedIn: true,
+    flags: 'widgets',
+    mock: mockNewKinds,
+    panels: ['#st-widgets'],
+  },
+  {
+    // Spec 013: the Prayer times tab: the options and the pinned day's times.
+    name: 'settings-prayer',
+    route: '/settings#sg-prayer',
+    signedIn: true,
+    flags: 'widgets',
+    mock: mockNewKinds,
+    panels: ['#st-prayer'],
   },
   {
     // T053: the Stocks tab with two companies; the flag and the board are mocked in the browser.
