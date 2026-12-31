@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { TemperatureUnitT, WidgetT } from '@desk/contracts';
+import RangeBar from './RangeBar.vue';
+import WeatherIcon from './WeatherIcon.vue';
 
 type Figures = NonNullable<Extract<WidgetT, { kind: 'weather' }>['figures']>;
 const props = defineProps<{ figures: Figures; unit: TemperatureUnitT }>();
@@ -9,67 +12,69 @@ const show = (c: number) => Math.round(props.unit === 'F' ? (c * 9) / 5 + 32 : c
 const day = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString([], { weekday: 'short', timeZone: 'UTC' });
 
-// Names mirror WEATHER_ICONS in @desk/connectors/open-meteo/wmo (not a web dependency).
-const ICONS: Record<string, string> = {
-  sun: 'M12 7a5 5 0 100 10 5 5 0 000-10zM12 1v3M12 20v3M1 12h3M20 12h3',
-  'partly-cloudy': 'M7 18a4 4 0 010-8 5 5 0 019.5 1A3.5 3.5 0 0116 18zM17 4v2M21 8h-2',
-  cloud: 'M7 18a4 4 0 010-8 5 5 0 019.5 1A3.5 3.5 0 0116 18z',
-  fog: 'M4 9h16M2 13h18M5 17h16',
-  drizzle: 'M7 14a4 4 0 010-8 5 5 0 019.5 1A3.5 3.5 0 0116 14zM9 17v2M13 17v2',
-  rain: 'M7 14a4 4 0 010-8 5 5 0 019.5 1A3.5 3.5 0 0116 14zM8 17l-1 4M12 17l-1 4M16 17l-1 4',
-  snow: 'M12 2v20M3 7l18 10M21 7L3 17',
-  thunder: 'M7 14a4 4 0 010-8 5 5 0 019.5 1A3.5 3.5 0 0116 14zM12 14l-2 4h4l-2 4',
-};
-const path = (icon: string) => ICONS[icon] ?? ICONS.cloud;
+// One scale for every bar, in Celsius whatever unit is shown: the coldest to the warmest of all the
+// lows, highs and the temperature now.
+const scale = computed(() => {
+  const f = props.figures;
+  const all = [
+    f.temperatureC,
+    f.todayMinC,
+    f.todayMaxC,
+    ...f.outlook.flatMap((d) => [d.minC, d.maxC]),
+  ];
+  const min = Math.min(...all);
+  return { min, span: Math.max(...all) - min || 1 };
+});
+const share = (c: number) => (c - scale.value.min) / scale.value.span;
+
+// Today leads the outlook, with the icon shown above and the only mark of the temperature now.
+const rows = computed(() => {
+  const f = props.figures;
+  const today = {
+    date: '',
+    label: 'Today',
+    icon: f.icon,
+    condition: f.condition,
+    minC: f.todayMinC,
+    maxC: f.todayMaxC,
+  };
+  return [today, ...f.outlook.map((d) => ({ ...d, label: day(d.date) }))];
+});
 </script>
 
 <template>
   <div class="desk-weather">
     <div class="desk-weather-now">
-      <svg
+      <WeatherIcon
         class="desk-weather-icon"
-        :data-icon="figures.icon"
-        viewBox="0 0 24 24"
-        width="36"
-        height="36"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        role="img"
-        :aria-label="figures.condition"
-      >
-        <path :d="path(figures.icon)" />
-      </svg>
+        :icon="figures.icon"
+        :label="figures.condition"
+        :size="36"
+      />
       <strong class="desk-weather-temp">{{ show(figures.temperatureC) }}°{{ unit }}</strong>
-      <div class="desk-weather-side">
-        <p class="desk-weather-condition">{{ figures.condition }}</p>
-        <p class="desk-weather-range">
-          H <span class="desk-weather-num">{{ show(figures.todayMaxC) }}°</span> · L
-          <span class="desk-weather-num">{{ show(figures.todayMinC) }}°</span>
-        </p>
-      </div>
+      <p class="desk-weather-condition">{{ figures.condition }}</p>
     </div>
     <ul class="desk-weather-outlook" data-layout="row">
-      <li v-for="d in figures.outlook" :key="d.date" data-testid="outlook-day">
-        <span class="desk-weather-day">{{ day(d.date) }}</span>
-        <svg
-          :data-icon="d.icon"
-          viewBox="0 0 24 24"
-          width="20"
-          height="20"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          role="img"
-          :aria-label="d.condition"
-        >
-          <path :d="path(d.icon)" />
-        </svg>
-        <span class="desk-weather-num">{{ show(d.maxC) }}° / {{ show(d.minC) }}°</span>
+      <!-- The to of a bar is never 0: a flat day at the coldest value still shows a stretch. -->
+      <li v-for="(d, i) in rows" :key="d.date" :data-testid="i ? 'outlook-day' : undefined">
+        <span class="desk-weather-day">{{ d.label }}</span>
+        {{ ' ' }}
+        <WeatherIcon :icon="d.icon" :label="d.condition" :size="18" />
+        <span class="desk-weather-low">
+          <span class="desk-sr-only">low</span>{{ ' ' }}
+          <span class="desk-weather-num">{{ show(d.minC) }}°</span>
+        </span>
+        <RangeBar
+          :from="share(d.minC)"
+          :to="Math.max(share(d.maxC), 0.01)"
+          :at="i ? null : share(figures.temperatureC)"
+          color="var(--weather-water)"
+        />
+        {{ ' ' }}
+        <span class="desk-weather-high">
+          <span class="desk-sr-only">high</span>{{ ' ' }}
+          <span class="desk-weather-num">{{ show(d.maxC) }}°</span>
+        </span>
       </li>
     </ul>
   </div>
@@ -91,39 +96,66 @@ const path = (icon: string) => ICONS[icon] ?? ICONS.cloud;
   align-items: center;
   gap: var(--space-2);
 }
+/* The icon gives way first, so a long condition never overflows. */
+.desk-weather-icon {
+  flex: 0 1 36px;
+  min-width: 16px;
+}
 .desk-weather-temp,
 .desk-weather-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .desk-weather-temp {
-  font-size: var(--text-xl);
-  line-height: var(--leading-xl);
+  flex: none;
+  white-space: nowrap;
+  font-size: var(--text-2xl);
+  line-height: var(--text-2xl);
   font-weight: 500;
 }
-.desk-weather-outlook {
-  list-style: none;
-  margin: var(--space-1) 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-2);
-}
-.desk-weather-outlook li {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-}
-.desk-weather-side {
-  display: flex;
-  flex-direction: column;
-  margin-inline-start: var(--space-2);
-  color: var(--color-fg-muted);
-}
-.desk-weather-day {
+.desk-weather-condition {
+  flex: 1 1 0;
+  min-width: min-content;
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   color: var(--color-fg-muted);
+}
+/* One set of columns for every row, so they line up however many days there are. */
+.desk-weather-outlook {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+.desk-weather-outlook li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.desk-weather-day,
+.desk-weather-low {
+  color: var(--color-fg-muted);
+}
+.desk-weather-outlook li:first-child .desk-weather-day {
+  color: var(--color-fg);
+}
+.desk-weather-low,
+.desk-weather-high {
+  position: relative; /* holds the hidden word inside the scrolling body */
+  text-align: end;
+}
+.desk-sr-only {
+  position: absolute;
+  inset-inline-end: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 </style>
