@@ -10,19 +10,28 @@ import { useExpensesStore } from '../stores/expenses.js';
 import { dailyTotals, fillStep, leadingBlanks } from '../utils/daily-totals.js';
 import { formatMoney } from '../utils/format.js';
 
-const props = defineProps<{ month: string; currency: string; today: string }>();
+const props = defineProps<{
+  month: string;
+  currency: string;
+  today: string;
+  /** The date of each entry still waiting to sync: on its day, not in its total. */
+  queued?: string[];
+}>();
 const store = useExpensesStore();
 
 // The store holds the first page only (500 rows); the other pages are read here.
-const rest = ref<{ month: string; rows: ListExpensesResponseT['expenses'] }>();
+const rest = ref<{ month: string; from: string; rows: ListExpensesResponseT['expenses'] }>();
 const failed = ref(false);
 let latest = 0;
 async function loadRest() {
   const mine = ++latest;
   const month = store.summary?.month;
-  let cursor = store.nextCursor;
+  const from = store.nextCursor;
+  let cursor = from;
   failed.value = false;
-  if (!month || !cursor) return;
+  // Another month's pages are never kept for later: they may have changed by then.
+  if (rest.value?.month !== month) rest.value = undefined;
+  if (!month || !from) return;
   const rows: ListExpensesResponseT['expenses'] = [];
   try {
     while (cursor) {
@@ -33,23 +42,25 @@ async function loadRest() {
       rows.push(...page.expenses);
       cursor = page.nextCursor ?? null;
     }
-    rest.value = { month, rows };
+    rest.value = { month, from, rows };
   } catch {
-    if (mine === latest) failed.value = true;
+    if (mine !== latest) return;
+    rest.value = undefined;
+    failed.value = true;
   }
 }
 watch(() => store.summary, loadRest, { immediate: true });
 
-/** Every entry of the month is at hand: a total that is short is never shown. */
-const whole = computed(
-  () => !failed.value && (!store.nextCursor || rest.value?.month === props.month),
+/** The later pages, if they follow on from the first page the store now holds. */
+const later = computed(() =>
+  rest.value?.month === props.month && rest.value.from === store.nextCursor
+    ? rest.value.rows
+    : undefined,
 );
+/** Every entry of the month is at hand: a total that is short is never shown. */
+const whole = computed(() => !failed.value && (!store.nextCursor || !!later.value));
 const days = computed(() => {
-  const rows = new Map(
-    (store.nextCursor && rest.value?.month === props.month ? rest.value.rows : [])
-      .concat(store.expenses)
-      .map((e) => [e.id, e]),
-  );
+  const rows = new Map((later.value ?? []).concat(store.expenses).map((e) => [e.id, e]));
   return dailyTotals([...rows.values()], props.month, props.currency);
 });
 const pending = computed(() => days.value.reduce((n, d) => n + d.pending, 0));
@@ -67,25 +78,32 @@ const weekdays = Array.from({ length: 7 }, (_, i) => {
     new Intl.DateTimeFormat(undefined, { weekday, timeZone: 'UTC' }).format(date);
   return { short: name('short'), long: name('long') };
 });
-const entries = (n: number) => `${n} rate${n === 1 ? '' : 's'} pending`;
+const rates = (n: number) => `${n} rate${n === 1 ? '' : 's'} pending`;
+const unsynced = (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'} waiting to sync`;
+const queuedDates = computed(() =>
+  (props.queued ?? []).filter((date) => date.startsWith(props.month)),
+);
 
 const weeks = computed(() => {
   const max = Math.max(0, ...days.value.map((d) => d.total));
   const cells = [
     ...Array<null>(leadingBlanks(props.month)).fill(null),
     ...days.value.map((d) => {
+      const queued = queuedDates.value.filter((date) => date === d.date).length;
+      const left = d.pending + queued;
       // A day ahead with nothing on it is blank; one with an entry already is not.
-      const blank = !whole.value || (d.date > props.today && !d.total && !d.pending);
+      const blank = !whole.value || (d.date > props.today && !d.total && !left);
       const words = [longDay.format(new Date(`${d.date}T00:00:00Z`))];
-      if (!blank && (d.total || !d.pending))
+      if (!blank && (d.total || !left))
         words.push(d.total ? formatMoney(d.total, props.currency) : 'nothing spent');
-      if (!blank && d.pending) words.push(`${entries(d.pending)}, not in the total`);
+      if (!blank && d.pending) words.push(`${rates(d.pending)}, not in the total`);
+      if (!blank && queued) words.push(`${unsynced(queued)}, not in the total`);
       return {
         ...d,
         words: words.join(', '),
-        figure: blank || (!d.total && d.pending) ? null : compact.format(d.total / major.value),
+        figure: blank || (!d.total && left) ? null : compact.format(d.total / major.value),
         step: blank ? 0 : fillStep(d.total, max),
-        waiting: !blank && d.pending > 0,
+        waiting: !blank && left > 0,
       };
     }),
   ];
@@ -135,9 +153,15 @@ const weeks = computed(() => {
       <Button variant="secondary" size="sm" @click="loadRest">Retry</Button>
     </div>
     <p v-else-if="!whole" class="desk-calendar-note" role="status">Adding up the whole month…</p>
-    <p v-else-if="pending > 0" class="desk-calendar-note">
-      +? {{ entries(pending) }} {{ pending === 1 ? 'is' : 'are' }} left out of the totals.
-    </p>
+    <template v-else>
+      <p v-if="pending > 0" class="desk-calendar-note">
+        +? {{ rates(pending) }} {{ pending === 1 ? 'is' : 'are' }} left out of the totals.
+      </p>
+      <p v-if="queuedDates.length > 0" class="desk-calendar-note">
+        +? {{ unsynced(queuedDates.length) }} {{ queuedDates.length === 1 ? 'is' : 'are' }} left out
+        of the totals.
+      </p>
+    </template>
   </PanelFrame>
 </template>
 

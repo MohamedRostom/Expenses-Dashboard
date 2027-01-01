@@ -251,6 +251,23 @@ describe('MonthView expense delete confirms in the app, never with window.confir
       );
     });
 
+    it('marks the day of an entry waiting to sync', async () => {
+      queue.rows = [
+        {
+          id: 'q1',
+          status: 'pending',
+          input: {
+            date: `${month}-01`,
+            description: 'Bus',
+            amount: { minor: 100, currency: 'GBP' },
+          },
+        },
+      ];
+      await mountCalendar();
+      expect(words(1)).toContain('1 entry waiting to sync, not in the total');
+      queue.rows = [];
+    });
+
     it('totals a month that is longer than one page', async () => {
       money.rows = [row('a', '01', 1000)];
       money.nextPage = [row('z', '01', 234), row('a', '01', 1000)];

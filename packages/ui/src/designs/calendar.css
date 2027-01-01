@@ -217,7 +217,7 @@
   color: var(--color-accent-fg);
 }
 :root[data-design='calendar'] .desk-calendar td[aria-current='date'] {
-  outline: 2px solid var(--color-fg);
+  outline: 2px solid currentColor; /* shows on the darkest step too */
   outline-offset: -2px;
 }
 :root[data-design='calendar'] .desk-calendar-note {

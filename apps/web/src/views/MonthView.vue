@@ -47,6 +47,7 @@ import {
   type ExpenseOrder,
 } from '../utils/sort-expenses.js';
 import { budgetShare } from '../utils/budget-ring.js';
+import { lazyMonthCalendar } from '../utils/lazy-month-calendar.js';
 import { DESIGNS, effectiveDesign } from '../looks/registry.js';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import ExpenseForm from '../components/ExpenseForm.vue';
@@ -68,8 +69,7 @@ const importStrip = () => import('../components/widgets/WidgetStrip.vue');
 let stripChunk: ReturnType<typeof importStrip> | undefined;
 const loadStrip = () => (stripChunk ??= importStrip());
 const WidgetStrip = defineAsyncComponent(loadStrip);
-// Its own chunk, fetched only under the Calendar design (pwa/designsCache.ts keeps it for offline).
-const MonthCalendar = defineAsyncComponent(() => import('../components/MonthCalendar.vue'));
+const MonthCalendar = lazyMonthCalendar();
 
 const route = useRoute();
 const router = useRouter();
@@ -772,6 +772,7 @@ const entryColumns: BoardColumn[] = [
               :month="shownMonth"
               :currency="store.summary.currency"
               :today="todayInZone()"
+              :queued="pendingQueued.map((q) => q.input.date)"
             />
           </div>
           <div class="desk-month-view-stats">
