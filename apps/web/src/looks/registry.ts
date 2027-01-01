@@ -144,7 +144,7 @@ export const DESIGNS: Record<DesignId, Design> = {
     dark: true,
     load: () => stylesheet(blueprint),
     // blueprint.css's paper.
-    surfaces: { light: ['#061b38'], dark: ['#061b38'] },
+    surfaces: { light: ['#05184a'], dark: ['#05184a'] },
   }),
   ticket: design('Ticket', 'Boarding-pass cards with perforated edges.', {
     load: () => stylesheet(ticket),

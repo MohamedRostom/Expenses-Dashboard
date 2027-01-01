@@ -4,11 +4,10 @@
    near-black ground, solid panels (the registry's `glass: false`). The sheet colour is repeated in
    the registry's `surfaces`. `:root` twice where a token must beat tokens.css's theme blocks. */
 :root[data-design='transit']:root {
-  --color-bg: light-dark(#f5f6f7, #0a0b0d);
+  --color-bg: light-dark(#ffffff, #0a0b0d);
   --color-surface-raised: light-dark(#ffffff, #111214);
   --color-glass-line: light-dark(#14171b, #8d939a);
   --ground-base: light-dark(#ffffff, #0a0b0d);
-  --ground-cap: 6;
   --shadow-raised: 0 0 #0000;
   --shadow-lift: 0 6px 16px light-dark(rgb(20 23 27 / 0.16), rgb(0 0 0 / 0.5));
 }
@@ -19,6 +18,11 @@
 :root[data-design='transit']:not([data-corners]) {
   --radius-xl: 10px;
   --radius-field: 8px;
+}
+
+/* The ground is plain white or near black; a chosen background still paints over it. */
+:root[data-design='transit'] .desk-motion .desk-motion__ground {
+  background: var(--color-bg);
 }
 
 /* Signage: white on ink, over a stripe of the line's colour. */
@@ -110,6 +114,12 @@
   font-weight: 700;
 }
 
+/* A company's and a widget's name stand on the line. */
+:root[data-design='transit'] .desk-stock-name.desk-stock-name,
+:root[data-design='transit'] .desk-widget-name.desk-widget-name {
+  border-block-end: 3px solid var(--color-accent);
+}
+
 /* The line: down the first cell of every entry, with a white-filled stop on each row. */
 :root[data-design='transit'] .desk-entries-table tbody > tr:not(.desk-entries-none) > * {
   --stop: radial-gradient(
@@ -125,7 +135,11 @@
   tbody
   > tr.desk-entries-converted:not(.desk-entries-rate-row)
   > *,
-:root[data-design='transit'] .desk-entries-table tbody > tr:has(.desk-status-word--warn) > * {
+:root[data-design='transit']
+  .desk-entries-table
+  tbody
+  > tr:has(.desk-status-word--warn):not(.desk-entries-pending)
+  > * {
   --stop: radial-gradient(
     circle closest-side,
     var(--color-surface-raised) 0 52%,
@@ -197,6 +211,7 @@
 /* Category budgets: a line that ends in a terminus bar at the budget. */
 :root[data-design='transit'] .desk-category-bars-svg.desk-category-bars-svg {
   height: 1.125rem;
+  margin-block-start: var(--space-1); /* the terminus stands above the line */
   overflow: visible;
   border-radius: 0;
 }
@@ -207,7 +222,7 @@
   height: 4px;
 }
 :root[data-design='transit'] .desk-category-bars-svg .desk-category-bars-tick {
-  stroke-width: 6px;
+  stroke-width: 3px;
 }
 
 /* The menu is a line too: one station per screen. */

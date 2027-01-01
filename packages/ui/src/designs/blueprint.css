@@ -5,24 +5,25 @@
    hold 4.5:1 on it even where a grid line crosses. `:root` twice where a token must beat
    tokens.css's theme blocks. */
 :root[data-design='blueprint']:root {
-  --color-bg: #061b38;
-  --color-surface: #061b38;
-  --color-surface-raised: #061b38;
+  --color-bg: #05184a;
+  --color-surface: #05184a;
+  --color-surface-raised: #05184a;
   --color-fg: #eef6ff;
-  --color-fg-muted: #bcd4ef;
   --color-border: #86addb;
   --color-glass-line: #86addb;
   --color-glass-edge: transparent;
   /* A paler red: the stock one drops under 4.5:1 on its own tint over this blue. */
   --color-critical: #ffb1b1;
   --weather-cloud: #a9bdd6;
-  --ground-base: #061b38;
+  --ground-base: #05184a;
   --ground-tint: #3d7cc4;
-  --ground-cap: 8;
   --shadow-raised: 0 0 #0000;
   --shadow-lift: 0 0 0 1px #eef6ff;
   --bp-grid: rgb(160 205 255 / 0.07);
   --bp-tick: linear-gradient(#eef6ff, #eef6ff);
+  --bp-squares:
+    linear-gradient(90deg, var(--bp-grid) 1px, transparent 1px) 0 0 / 20px 20px,
+    linear-gradient(var(--bp-grid) 1px, transparent 1px) 0 0 / 20px 20px;
   /* Two strokes in each corner. */
   --bp-ticks:
     var(--bp-tick) left top / 12px 2px no-repeat, var(--bp-tick) left top / 2px 12px no-repeat,
@@ -31,6 +32,10 @@
     var(--bp-tick) left bottom / 2px 12px no-repeat,
     var(--bp-tick) right bottom / 12px 2px no-repeat,
     var(--bp-tick) right bottom / 2px 12px no-repeat;
+}
+/* Daylight and City lights bring their own muted text. */
+:root[data-design='blueprint']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: #bcd4ef;
 }
 :root[data-design='blueprint']:not([data-accent]):root {
   --color-accent: #9fd3ff;
@@ -51,6 +56,11 @@
 }
 :root[data-design='blueprint']:not([data-font]) {
   --bp-label: var(--font-mono);
+}
+
+/* Plain paper under the grid; a chosen background still paints over it. */
+:root[data-design='blueprint'] .desk-motion .desk-motion__ground {
+  background: var(--color-bg);
 }
 
 /* The drawing grid: fine squares, every fifth line stronger. */
@@ -75,13 +85,17 @@
 :root[data-design='blueprint']
   .surface:is(.desk-panel-frame-flap, .desk-tile-block, .desk-widget-frame, .desk-settings-tools) {
   border: 1px solid var(--color-glass-line);
-  background: var(--bp-ticks) var(--color-surface-raised);
+  background:
+    var(--bp-ticks),
+    var(--bp-squares) var(--color-surface-raised);
   background-origin: border-box;
   color: var(--color-fg);
 }
 :root[data-design='blueprint'] .surface.desk-tile-block.desk-tile-block--filled {
   border: 3px double var(--color-fg);
-  background: var(--bp-ticks) var(--color-surface-raised);
+  background:
+    var(--bp-ticks),
+    var(--bp-squares) var(--color-surface-raised);
   background-origin: border-box;
   color: var(--color-fg);
 }
@@ -94,7 +108,7 @@
   :is(
     .desk-tile-label,
     .desk-panel-frame-heading,
-    .desk-data-table th,
+    .desk-data-table thead th,
     .desk-data-table caption,
     .desk-settings-group-title
   ) {
@@ -108,7 +122,9 @@
   color: var(--color-fg);
 }
 :root[data-design='blueprint'] .top-title.top-title,
-:root[data-design='blueprint'] .desk-sidebar .nav-label {
+:root[data-design='blueprint'] .desk-sidebar .nav-label,
+:root[data-design='blueprint'] .desk-widget-name.desk-widget-name,
+:root[data-design='blueprint'] .desk-field-label {
   font-family: var(--bp-label, var(--font-sans));
 }
 
