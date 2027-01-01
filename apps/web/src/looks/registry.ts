@@ -61,6 +61,8 @@ export const DESIGNS: Record<DesignId, Design> = {
   }),
   ledger: design('Ledger', 'One ruled sheet with the most rows on a screen.', {
     load: () => stylesheet(ledger),
+    // ledger.css's sheet and stripe.
+    surfaces: { light: ['#ffffff', '#eef4f0'], dark: ['#101417', '#151c18'] },
   }),
   focus: design('Focus', 'What is left this month, in a ring, before anything else.', {
     glass: true,

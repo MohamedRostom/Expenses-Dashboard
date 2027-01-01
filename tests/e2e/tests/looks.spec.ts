@@ -1,0 +1,451 @@
+/**
+ * Dashboard looks (spec 2027-01-01): one audit (fixtures/look-audit.ts) that every design passes on
+ * every main screen, both themes, at 360 and 1280. `LOOK=ledger,glassy` runs only those designs;
+ * `LOOK_SHOTS=<dir>` also writes what it looked at there. `appearance.looks` is on per test user.
+ */
+import { mkdirSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { setUserFlag, setPrefs } from '../fixtures/event-horizon.js';
+import { axeCheck, csrfHeaders, signUpAndVerify } from '../fixtures/index.js';
+import { auditLook } from '../fixtures/look-audit.js';
+
+// Not a real phrase, see tests/e2e/fixtures/index.ts's signUpAndVerify comment.
+const PASSWORD = 'xk-e2e-Tr0ub4-fixture-2026';
+// The built designs: one stylesheet each. Glassy has none.
+const built = [
+  'glassy',
+  ...readdirSync(new URL('../../../packages/ui/src/designs', import.meta.url))
+    .filter((f) => f.endsWith('.css') && f !== 'options.css')
+    .map((f) => f.slice(0, -4)),
+];
+const only = process.env['LOOK']?.split(',');
+const designs = built.filter((id) => !only || only.includes(id));
+const SHOTS = process.env['LOOK_SHOTS'];
+// The production build: only its service worker keeps a design for offline (ci.yml's web-preview).
+const PREVIEW = process.env['E2E_PREVIEW_URL'] || 'http://localhost:4173';
+
+/**
+ * What the audit finds in the default look today, which this work may not change (Glassy stays
+ * pixel-identical): controls under 44 px by the screen's own layout, muted text against the
+ * ground's strongest stop, and the faded key hint. A design gets no such list: its colours must
+ * pass, and its targets are held to the default look's sizes.
+ */
+const KNOWN_GLASSY = [
+  /target button\.desk-btn "(Edit|Delete)"/, // two actions in a phone's table row
+  /target button\.desk-tab "Bars"/,
+  /target button\.desk-year-bars-col /, // twelve months across a phone
+  /target summary "Table of \w+ closes"/,
+  /target a\.desk-settings-tool "(Bin|Help)"/,
+  /contrast 3\.8\d kbd\.desk-key-hint/,
+  /contrast 4\.[234]\d span "(End-of-day closes|Data by EODHD)/,
+  /contrast 4\.[234]\d button\.desk-settings-tab/,
+  /contrast 4\.[234]\d p\.desk-empty-desc/,
+];
+const email = (tag: string) => `looks-${tag}-${Date.now()}@example.com`;
+
+test.describe('the audit catches what it says it does', () => {
+  const page360 = (body: string, css = '') =>
+    `<!doctype html><meta name="viewport" content="width=device-width"><style>
+     body{margin:0;background:#fff;color:#000;font:16px sans-serif}.surface{padding:8px}${css}
+     </style>${body}`;
+  const run = async (page: Page, html: string) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.setContent(html);
+    return auditLook(page);
+  };
+
+  test('a clean page has no findings', async ({ page }) => {
+    const found = await run(
+      page,
+      page360(
+        `<div class="surface"><p>Spent £12.00</p><button>Add</button></div>
+         <div class="surface"><p class="cut">A very long name that is cut with an ellipsis here</p></div>
+         <span class="sr">Only for screen readers</span>`,
+        `button{min-width:44px;min-height:44px}
+         .cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100px}
+         .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}`,
+      ),
+    );
+    expect(found).toEqual([]);
+  });
+
+  const broken: [string, RegExp, string, string?][] = [
+    [
+      'two panels on each other',
+      /^overlap/,
+      '<div class="surface">One</div><div class="surface b">Two</div>',
+      '.b{margin-top:-20px}',
+    ],
+    [
+      'text leaving its panel',
+      /^spill .* leaves/,
+      '<div class="surface"><p>Wide</p></div>',
+      '.surface{width:80px}p{margin-left:70px}',
+    ],
+    [
+      'a figure cut off',
+      /^spill .* cut off/,
+      '<div class="surface"><p>£1,234,567.89</p></div>',
+      'p{width:40px;overflow:hidden;white-space:nowrap}',
+    ],
+    ['text outside the window', /^offscreen/, '<p>Gone</p>', 'p{position:relative;left:-20px}'],
+    ['a sideways scroll', /^scroll/, '<div class="b"></div>', '.b{width:500px;height:10px}'],
+    [
+      'text under another element',
+      /^covered/,
+      '<p>Under</p><div class="b"></div>',
+      '.b{position:absolute;inset:0;height:60px;background:#fff}',
+    ],
+    ['pale text', /^contrast/, '<div class="surface"><p>Pale</p></div>', 'p{color:#999}'],
+    [
+      'a dark picture behind dark text',
+      /^contrast/,
+      '<p>Ink</p>',
+      'body{background:linear-gradient(#222,#222)}',
+    ],
+    [
+      'a pseudo-element behind the text',
+      /^contrast/,
+      '<p>Ink</p>',
+      'p{position:relative;z-index:0}p::before{content:"";position:absolute;inset:0;background:#333;z-index:-1}',
+    ],
+    ['faded text', /^contrast/, '<div><p>Faded</p></div>', 'div{opacity:.3}'],
+    [
+      'a worst ground stop',
+      /^contrast/,
+      '<div class="g"><p>Muted</p></div>',
+      '.g{--ground-s1:#777}p{color:#555}',
+    ],
+    ['a small target', /^target/, '<button>x</button>', 'button{width:30px;height:30px}'],
+  ];
+  for (const [name, finding, body, css] of broken) {
+    test(name, async ({ page }) => {
+      const found = await run(page, page360(body, css));
+      expect(found.join('\n')).toMatch(finding);
+    });
+  }
+
+  test('it waits for text to finish fading in', async ({ page }) => {
+    const found = await run(
+      page,
+      page360(
+        '<p>Fading in</p>',
+        `p{animation:in 2.5s both}@keyframes in{from{color:#eee}to{color:#000}}`,
+      ),
+    );
+    expect(found).toEqual([]);
+  });
+
+  test('a design is held to the default look sizes, not to 44 px it never had', async ({
+    page,
+  }) => {
+    const found = await run(
+      page,
+      page360(
+        '<button>Same</button><button class="b">Shrunk</button>',
+        `button{width:32px;height:44px;padding:0;font-size:8px}[data-design] .b{width:28px}`,
+      ).replace('<!doctype html>', '<!doctype html><html data-design="x">'),
+    );
+    expect(found).toEqual(['target button.b "Shrunk" is 28x44']);
+  });
+
+  test('a name a design squeezes to an ellipsis', async ({ page }) => {
+    const found = await run(
+      page,
+      page360(
+        '<p>Paperbacks from the market</p>',
+        `p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+         [data-design] p{width:60px}`,
+      ).replace('<!doctype html>', '<!doctype html><html data-design="x">'),
+    );
+    expect(found).toContain('hidden Paperbacks from the market');
+  });
+
+  test('a figure or a control a design hides', async ({ page }) => {
+    const found = await run(
+      page,
+      page360(
+        '<p class="n">Of 3 with a budget</p><button>Delete</button>',
+        `button{min-width:44px;min-height:44px}
+         [data-design] .n,[data-design] button{display:none}`,
+      ).replace('<!doctype html>', '<!doctype html><html data-design="x">'),
+    );
+    expect(found).toContain('hidden Of 3 with a budget');
+    expect(found).toContain('hidden button "Delete"');
+  });
+});
+
+/** A person whose screens hold the hard cases: a long name, another currency, over budget. */
+async function seed(page: Page, tag: string): Promise<string> {
+  const who = email(tag);
+  await signUpAndVerify(page, who, PASSWORD);
+  for (const flag of ['appearance.looks', 'appearance.motion', 'appearance.accent', 'news'])
+    setUserFlag(who, flag);
+  const headers = await csrfHeaders(page);
+  const post = async (url: string, data: object) => {
+    const res = await page.request.post(url, { headers, data });
+    expect(res.ok(), `${url} ${await res.text()}`).toBe(true);
+    return res.json();
+  };
+  const me = (await (await page.request.get('/me')).json()) as {
+    user: { defaultCurrency: string };
+  };
+  const currency = me.user.defaultCurrency;
+  const category = async (name: string, budgetMinor: number) =>
+    (
+      (await post('/categories', { name, colour: '#3a6ea5', budgetMinor })) as {
+        category: { id: string };
+      }
+    ).category.id;
+  const flat = await category('Flat and bills', 150_000);
+  const food = await category('Food shopping', 30_000);
+  const small = await category('Books', 1_000);
+  const today = new Date();
+  const day = today.toISOString().slice(0, 10);
+  const before = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 12))
+    .toISOString()
+    .slice(0, 10);
+  const spend: [string, number, string, string, string?, string?][] = [
+    ['Rent', 118_000, flat, day],
+    ['Weekly shop', 4_315, food, day],
+    ['A dinner with everyone from the old team, with a long name', 3_450, food, day, 'EUR'],
+    ['Train tickets', 1_800, food, day, 'GBP', '1.25'],
+    ['Paperbacks', 2_499, small, day],
+    ['Market', 2_640, food, before],
+  ];
+  for (const [description, minor, categoryId, date, other, rate] of spend) {
+    const made = (await post('/expenses', {
+      description,
+      amount: { minor, currency: other ?? currency },
+      date,
+      categoryId,
+      paidWith: 'card',
+      kind: 'variable',
+    })) as { expense: { id: string } };
+    if (!rate) continue; // stays "rate pending"
+    const res = await page.request.patch(`/expenses/${made.expense.id}`, {
+      headers,
+      data: { rateOverride: { rate } },
+    });
+    expect(res.ok(), await res.text()).toBe(true);
+  }
+  for (const kind of ['spend_pace', 'fixed_costs']) await post('/widgets', { kind, settings: {} });
+  for (const ticker of ['AAPL', 'VOD']) await page.request.get(`/stocks/search?q=${ticker}`);
+  await post('/stocks/list', { ids: ['AAPL.US', 'VOD.LSE'] });
+  return who;
+}
+
+/** The month chart needs two months of one year, which January has not: one is added on the way. */
+async function secondMonth(page: Page): Promise<void> {
+  await page.route('**/summary/year?*', async (route) => {
+    const json = (await (await route.fetch()).json()) as {
+      months: { month: string; spent: number }[];
+    };
+    const year = Number(new URL(route.request().url()).searchParams.get('year'));
+    json.months.unshift({ ...json.months[0]!, month: `${year - 1}-12`, spent: 90_000 });
+    await route.fulfill({ json });
+  });
+}
+
+async function ready(page: Page, design: string): Promise<void> {
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.desk-skeleton')).toHaveCount(0);
+  if (design === 'glassy')
+    await expect(page.locator('html')).not.toHaveAttribute('data-design', /./);
+  else await expect(page.locator('html')).toHaveAttribute('data-design', design);
+}
+
+const WIDTHS = [360, 1280];
+const THEMES = ['light', 'dark'] as const;
+
+/** One loaded screen, audited in both themes at both widths. */
+async function audit(
+  page: Page,
+  name: string,
+  found: string[],
+  open?: () => Promise<void>,
+): Promise<void> {
+  for (const theme of THEMES) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 800 });
+      await open?.();
+      const design = await page.locator('html').getAttribute('data-design');
+      const known = design ? [] : KNOWN_GLASSY;
+      found.push(
+        ...(await auditLook(page))
+          .filter((f) => !known.some((k) => k.test(f)))
+          .map((f) => `${name} ${theme} ${width}: ${f}`),
+      );
+      if (SHOTS)
+        await page.screenshot({
+          path: join(SHOTS, `${name}-${theme}-${width}.png`),
+          fullPage: true,
+          animations: 'disabled',
+        });
+      if (open) await page.keyboard.press('Escape');
+    }
+  }
+}
+
+for (const design of designs) {
+  test(`${design} passes the audit on every screen`, async ({ page }) => {
+    test.setTimeout(360_000);
+    if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+    await seed(page, design);
+    await setPrefs(page, { design, theme: 'system' });
+    const found: string[] = [];
+    const screens = {
+      month: '/',
+      year: '/year',
+      today: '/today',
+      news: '/news',
+      stocks: '/stocks',
+      settings: '/settings',
+      categories: '/settings/categories',
+    };
+    for (const [name, path] of Object.entries(screens)) {
+      if (name === 'month') await secondMonth(page);
+      await page.goto(path);
+      await ready(page, design);
+      if (name === 'month') {
+        await expect(page.locator('[data-panel="chart"]')).toBeVisible();
+        await expect(page.locator('.desk-entries-rate-row')).toBeVisible();
+        await expect(page.getByText('rate pending', { exact: true })).toBeVisible();
+      }
+      await audit(page, name, found);
+      await page.unroute('**/summary/year?*');
+    }
+
+    await page.goto('/');
+    await ready(page, design);
+    await audit(page, 'add-dialog', found, async () => {
+      await page.keyboard.press('n');
+      await expect(page.getByRole('dialog', { name: 'Add expense' })).toBeVisible();
+    });
+    await page.goto('/settings/categories');
+    await ready(page, design);
+    await audit(page, 'menu', found, async () => {
+      await page.locator('[aria-haspopup="menu"]').first().click();
+      await expect(page.getByRole('menu')).toBeVisible();
+    });
+    expect(found).toEqual([]);
+
+    // The month's other faces: over the whole budget, no budget at all, nothing spent.
+    const headers = await csrfHeaders(page);
+    const big = await page.request.post('/expenses', {
+      headers,
+      data: {
+        description: 'New boiler',
+        amount: { minor: 900_000, currency: 'USD' },
+        date: new Date().toISOString().slice(0, 10),
+        categoryId: null,
+        paidWith: 'card',
+        kind: 'one_off',
+      },
+    });
+    expect(big.ok(), await big.text()).toBe(true);
+    await page.goto('/');
+    await ready(page, design);
+    await expect(page.locator('.desk-tile-block--critical')).toBeVisible();
+    await audit(page, 'month-over', found);
+    const { categories } = (await (await page.request.get('/categories')).json()) as {
+      categories: { id: string; budgetMinor: number | null }[];
+    };
+    for (const c of categories.filter((c) => c.budgetMinor !== null))
+      await page.request.patch(`/categories/${c.id}`, { headers, data: { budgetMinor: null } });
+    await page.goto('/');
+    await ready(page, design);
+    await expect(page.getByRole('link', { name: 'Set a budget' }).first()).toBeVisible();
+    await audit(page, 'month-no-budget', found);
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press('[');
+    await ready(page, design);
+    await expect(page.getByText('No expenses this month')).toBeVisible();
+    await audit(page, 'month-empty', found);
+    expect(found).toEqual([]);
+
+    // Corners and spacing, each option once, on the screen with the most to lose.
+    for (const data of [
+      { corners: 'square', spacing: 'compact' },
+      { corners: 'round', spacing: 'comfortable' },
+    ]) {
+      await setPrefs(page, data);
+      for (const path of ['/', '/year']) {
+        await page.goto(path);
+        await ready(page, design);
+        await expect(page.locator('html')).toHaveAttribute('data-corners', data.corners);
+        await audit(
+          page,
+          `${data.corners}-${data.spacing}${path === '/' ? '-month' : '-year'}`,
+          found,
+        );
+      }
+    }
+    expect(found).toEqual([]);
+
+    await setPrefs(page, { corners: 'own', spacing: 'comfortable' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    for (const theme of THEMES) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      for (const path of ['/', '/settings']) {
+        await page.goto(path);
+        await ready(page, design);
+        await axeCheck(page);
+      }
+    }
+  });
+}
+
+test.describe('a chosen design', () => {
+  test.skip(!designs.includes('ledger'), 'uses Ledger');
+
+  test('looks the same picked live as after a reload', async ({ page }) => {
+    await seed(page, 'order');
+    await page.goto('/');
+    await ready(page, 'glassy');
+    await setPrefs(page, { design: 'ledger' });
+    await page.goto('/');
+    await ready(page, 'ledger');
+    // After a reload the sheet is ahead of the route's styles; picked live it is behind them.
+    for (const end of ['start', 'end'] as const) {
+      await page.evaluate(async (where) => {
+        const link = document.querySelector<HTMLLinkElement>('link[href*="ledger"]')!;
+        const loaded = new Promise((done) => (link.onload = done));
+        if (where === 'start') document.head.prepend(link);
+        else document.head.append(link);
+        await loaded;
+      }, end);
+      expect(await auditLook(page), `sheet at the ${end}`).toEqual([]);
+      const radius = await page
+        .locator('.desk-tile-block')
+        .first()
+        .evaluate((e) => getComputedStyle(e).borderTopLeftRadius);
+      expect(radius, `sheet at the ${end}`).toBe('0px');
+    }
+  });
+
+  test('is still drawn offline, from the service worker', async ({ page, context }) => {
+    await signUpAndVerify(page, email('offline'), PASSWORD);
+    const me = (await (await page.request.get('/me')).json()) as { user: { email: string } };
+    setUserFlag(me.user.email, 'appearance.looks');
+    await setPrefs(page, { design: 'ledger' });
+    // Cookies are per host, so the session made on the dev server signs in the built app too.
+    await page.goto(PREVIEW);
+    await ready(page, 'ledger');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload(); // now under the worker, which keeps the sheet as it passes
+    await ready(page, 'ledger');
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-design', 'ledger');
+    const sheets = () =>
+      page.evaluate(() =>
+        [...document.styleSheets].some(
+          (s) => s.href?.includes('/assets/designs/ledger-') && s.cssRules.length > 0,
+        ),
+      );
+    expect(await sheets()).toBe(true);
+    await context.setOffline(false);
+  });
+});
