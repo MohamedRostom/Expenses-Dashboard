@@ -232,7 +232,7 @@ const colClass = (c: BoardColumn) => [
 .desk-data-table :deep(td) {
   text-align: left;
   vertical-align: middle;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--row-pad, var(--space-2)) var(--space-3);
   height: var(--target-min);
   border-bottom: 1px solid color-mix(in srgb, var(--color-border) 25%, transparent);
 }

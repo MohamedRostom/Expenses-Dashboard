@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
-import type { AccentId, NewsTopicId } from '@desk/contracts';
+import type { AccentId, CornerId, DesignId, NewsTopicId, SpacingId } from '@desk/contracts';
 import { apiFetch, ApiError } from '../api/client.js';
+import { applyLook } from '../looks/boot.js';
 import { dropWidgets } from '../pwa/widgetsLast.js';
 
 // Local/minimal shape — packages/contracts/src/me.ts will supersede this in a later task.
@@ -23,6 +24,10 @@ export interface User {
   navColour?: string | null;
   /** Page font preset (FONT_IDS); absent or 'system' is the default. */
   font?: string;
+  /** Dashboard look (spec 2027-01-01): design, corners and spacing ids. */
+  design?: DesignId;
+  corners?: CornerId;
+  spacing?: SpacingId;
   /** News tab topics, in the fixed order; empty means none chosen. */
   newsTopics?: NewsTopicId[];
   newsPerTopic?: number;
@@ -47,9 +52,12 @@ function readCachedUser(): User | null {
   }
 }
 
-/** null forgets the person: their record, their flags and their widget figures. */
+/** null forgets the person: their record, their flags, their widget figures and their look. */
 function writeCachedUser(user: User | null): void {
-  if (!user) void dropWidgets();
+  if (!user) {
+    void dropWidgets();
+    void applyLook(null, false);
+  }
   try {
     if (user) localStorage.setItem(CACHE_KEY, JSON.stringify(user));
     else {

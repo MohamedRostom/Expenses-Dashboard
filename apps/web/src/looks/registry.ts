@@ -1,0 +1,96 @@
+/** Dashboard looks (spec 2027-01-01): what each design is, which one is on screen, and how its
+ * stylesheet is fetched. */
+import { DESIGN_IDS, type DesignId } from '@desk/contracts';
+import { readonly, ref } from 'vue';
+// `no-inline`: a small stylesheet would otherwise become a data: URL, which the CSP refuses.
+import ledger from '@desk/ui/designs/ledger.css?url&no-inline';
+
+export interface Design {
+  label: string;
+  blurb: string;
+  /** Always draws dark, whatever the saved theme. */
+  dark: boolean;
+  /** Glass panels; a design that isn't takes the solid panel path. */
+  glass: boolean;
+  /** Draws a budget ring (markup, not only CSS). */
+  ring: boolean;
+  /** What the accent must show against, when the design paints its own panels. */
+  surfaces?: { light: string[]; dark: string[] };
+  /** Fetches the stylesheet. Absent on Glassy (it has none) and on designs not built yet. */
+  load?: (() => Promise<unknown>) | undefined;
+}
+
+const sheets = new Map<string, Promise<void>>();
+
+/** Adds the stylesheet once; resolves when it has loaded. A failed one is forgotten and asked again.
+ * Not `import('x.css')`: Vite marks a sheet as seen before it loads, so a retry would "succeed"
+ * with no stylesheet. */
+export function stylesheet(href: string): Promise<void> {
+  let sheet = sheets.get(href);
+  if (!sheet) {
+    sheet = new Promise<void>((resolve, reject) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.onload = () => resolve();
+      link.onerror = () => {
+        link.remove();
+        sheets.delete(href);
+        reject(new Error(`stylesheet failed: ${href}`));
+      };
+      document.head.append(link);
+    });
+    sheets.set(href, sheet);
+  }
+  return sheet;
+}
+
+const design = (label: string, blurb: string, more: Partial<Design> = {}): Design => ({
+  label,
+  blurb,
+  dark: false,
+  glass: false,
+  ring: false,
+  ...more,
+});
+
+export const DESIGNS: Record<DesignId, Design> = {
+  glassy: design('Glassy', 'Frosted panels over a warm ground.', { glass: true }),
+  departures: design('Departures', 'A departure board: dark cells and split figures.', {
+    dark: true,
+  }),
+  ledger: design('Ledger', 'One ruled sheet with the most rows on a screen.', {
+    load: () => stylesheet(ledger),
+  }),
+  focus: design('Focus', 'What is left this month, in a ring, before anything else.', {
+    glass: true,
+    ring: true,
+  }),
+  mosaic: design('Mosaic', 'Tiles of different sizes, the biggest for what matters.'),
+  newspaper: design('Newspaper', 'Columns, rules and headlines.'),
+  terminal: design('Terminal', 'Green figures on black, in a fixed-width face.', { dark: true }),
+  receipt: design('Receipt', 'A till roll: entries first, totals underneath.'),
+  poster: design('Poster', 'Very large figures on flat colour.'),
+  instruments: design('Instruments', 'Dials and gauges for the month and its budgets.', {
+    ring: true,
+  }),
+  blocks: design('Blocks', 'Solid blocks with heavy outlines.'),
+  calendar: design('Calendar', 'The month as a grid of days, deeper where more was spent.'),
+  transit: design('Transit map', 'Entries as stops on a line, budgets ending at a terminus.'),
+  blueprint: design('Blueprint', 'White hairlines on a blue drawing grid.', { dark: true }),
+  ticket: design('Ticket', 'Boarding-pass cards with perforated edges.'),
+  chalkboard: design('Chalkboard', 'Chalk strokes on green slate.', { dark: true }),
+};
+
+/** The designs a person can pick: Glassy and those with a stylesheet. */
+export const availableDesigns = (): DesignId[] =>
+  DESIGN_IDS.filter((id) => id === 'glassy' || DESIGNS[id].load);
+
+const current = ref<DesignId>('glassy');
+/** The design on screen, set together with `data-design` (boot.ts). */
+export const effectiveDesign = readonly(current);
+export function showDesign(id: DesignId): void {
+  if (id === 'glassy') document.documentElement.removeAttribute('data-design');
+  else document.documentElement.setAttribute('data-design', id);
+  current.value = id;
+}

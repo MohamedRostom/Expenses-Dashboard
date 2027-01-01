@@ -349,7 +349,7 @@ function toggle(id: string) {
   flex: none;
   inline-size: 0.6rem;
   block-size: 0.6rem;
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   box-sizing: border-box;
 }
 .desk-year-lines-chip[aria-pressed='false'] .desk-year-lines-swatch {
@@ -415,7 +415,7 @@ function toggle(id: string) {
   inline-size: 0.375rem;
   block-size: 0.375rem;
   margin: calc(-0.1875rem) 0 0 calc(-0.1875rem);
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   pointer-events: none;
 }
 .desk-year-lines-diamond {

@@ -48,7 +48,7 @@ onUnmounted(() => {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--grid-gap, var(--space-6));
 }
 
 .sr-only {

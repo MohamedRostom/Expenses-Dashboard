@@ -319,7 +319,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3);
+  padding: calc(var(--panel-pad, var(--space-4)) - var(--space-1));
   font-family: var(--font-sans);
   color: var(--color-fg);
 }

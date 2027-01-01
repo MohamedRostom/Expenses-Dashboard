@@ -81,7 +81,7 @@ onMounted(() => settle(root.value!));
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-4);
+  padding: var(--panel-pad, var(--space-4));
   font-family: var(--font-sans);
   color: var(--color-fg);
 }

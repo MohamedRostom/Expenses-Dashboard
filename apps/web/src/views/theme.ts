@@ -1,12 +1,15 @@
 import { ACCENT_IDS, FONT_IDS, MOTION_DARK_TINT, MOTION_PRESET_IDS } from '@desk/contracts';
 import { GROUND_TINT, onColour, safeAccent } from '@desk/ui';
+import { DESIGNS, effectiveDesign } from '../looks/registry.js';
 
 /** Maps a user theme preference to the DOM attribute value per CLAUDE.md's
  * three-state convention. 'system' removes data-theme so prefers-color-scheme
- * takes over; 'light'/'dark' set it explicitly. */
+ * takes over; 'light'/'dark' set it explicitly. An always-dark design overrides the preference. */
 export function applyTheme(theme: string): void {
   if (typeof document === 'undefined') return;
-  if (theme === 'system') {
+  if (DESIGNS[effectiveDesign.value].dark) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  } else if (theme === 'system') {
     document.documentElement.removeAttribute('data-theme');
   } else {
     document.documentElement.setAttribute('data-theme', theme);
@@ -51,7 +54,9 @@ export function applyFreeColours(prefs: FreeColours | null, enabled: boolean): v
   const nav = on ? hexOrNull(prefs.navColour) : null;
   // Event horizon (spec 007) draws over pure black: the tint is not mixed into the ground.
   const ground = horizon() ? '#000000' : (tint ?? GROUND_TINT);
-  const drawn = accent ? safeAccent(accent, isDark(), ground) : null;
+  const dark = isDark();
+  const surfaces = DESIGNS[effectiveDesign.value].surfaces?.[dark ? 'dark' : 'light'];
+  const drawn = accent ? safeAccent(accent, dark, ground, surfaces) : null;
   set(['--ground-tint'], tint ? [tint] : null);
   set(['--color-accent', '--color-accent-fg'], drawn ? [drawn, onColour(drawn)] : null);
   set(['--nav-colour', '--nav-colour-fg'], nav ? [nav, onColour(nav)] : null);
@@ -78,12 +83,15 @@ function isDark(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
+/** Backgrounds that came with the dashboard looks (spec 2027-01-01), behind `appearance.looks`. */
+const LOOK_PRESETS = ['daylight', 'dunes', 'tide', 'city-lights', 'contours', 'drizzle'];
+
 /** Writes the effective background-motion state on <html> (spec 006, data-model Resolution rules).
  * `prefs` null means signed out (defaults). Flag off means still ground and translucent panels
  * whatever is saved. `hidden` is document.hidden, supplied by the caller's visibility listener. */
 export function applyMotion(
   prefs: MotionPrefs | null,
-  opts: { enabled: boolean; hidden: boolean; eventHorizon?: boolean },
+  opts: { enabled: boolean; hidden: boolean; eventHorizon?: boolean; looks?: boolean },
 ): void {
   if (typeof document === 'undefined') return;
   const el = document.documentElement;
@@ -93,6 +101,7 @@ export function applyMotion(
     : 'particles';
   // Spec 007: a saved event-horizon shows as still ground while its flag is off (the saved value stays).
   if (preset === 'event-horizon' && opts.eventHorizon !== true) preset = 'none';
+  if (LOOK_PRESETS.includes(preset) && opts.looks !== true) preset = 'none';
   const saved = /^#[0-9a-f]{6}$/i.test(prefs?.motionColour ?? '')
     ? prefs!.motionColour!
     : DEFAULT_TINT;
@@ -101,11 +110,13 @@ export function applyMotion(
 
   el.setAttribute('data-motion', on ? preset : 'none');
   el.style.setProperty('--motion-tint', isDark() ? MOTION_DARK_TINT : saved);
-  if (on && prefs?.panelsTranslucent === false) el.setAttribute('data-panels', 'solid');
+  // A design that isn't glass is solid whatever the translucency setting and its flag say.
+  const solid = !DESIGNS[effectiveDesign.value].glass || (on && prefs?.panelsTranslucent === false);
+  if (solid) el.setAttribute('data-panels', 'solid');
   else el.removeAttribute('data-panels');
   // Glass panel opacity (surface.css): only below 100 and only while the panels are glass.
   const opacity = prefs?.panelOpacity ?? 100;
-  if (on && prefs?.panelsTranslucent !== false && opacity >= 0 && opacity < 100)
+  if (on && !solid && opacity >= 0 && opacity < 100)
     el.style.setProperty('--panel-opacity', String(opacity / 100));
   else el.style.removeProperty('--panel-opacity');
   if (on && (prefs?.motionPaused === true || opts.hidden || saveData)) {

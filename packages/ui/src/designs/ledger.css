@@ -1,0 +1,5 @@
+/* Ledger (spec 2027-01-01): one ruled sheet. Only its corners for now; the rest comes with the pilot
+   design. The guard leaves a person's own corner choice alone. */
+:root[data-design='ledger']:not([data-corners]) {
+  --radius-xl: 4px;
+}

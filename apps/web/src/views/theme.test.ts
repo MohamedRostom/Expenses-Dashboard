@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MOTION_DARK_TINT } from '@desk/contracts';
 import { contrastRatio, GROUND_TINT, onColour, safeAccent } from '@desk/ui';
 import { applyAccent, applyFont, applyFreeColours, applyMotion, applyTheme } from './theme.js';
+import { applyLook } from '../looks/boot.js';
+import { DESIGNS } from '../looks/registry.js';
 
 describe('applyTheme', () => {
   afterEach(() => {
@@ -278,5 +280,67 @@ describe('applyFont (page font setting)', () => {
       applyFont(font, on);
       expect(document.documentElement.hasAttribute('data-font')).toBe(false);
     }
+  });
+});
+
+describe('selectable looks (spec 2027-01-01)', () => {
+  const html = document.documentElement;
+  const real = { ledger: DESIGNS.ledger.load, departures: DESIGNS.departures.load };
+  const pick = async (design: string) => {
+    DESIGNS.ledger.load = DESIGNS.departures.load = () => Promise.resolve();
+    await applyLook({ design }, true);
+  };
+  afterEach(async () => {
+    await applyLook(null, false);
+    DESIGNS.ledger.load = real.ledger;
+    DESIGNS.departures.load = real.departures;
+    delete DESIGNS.departures.surfaces;
+    for (const name of [...html.attributes].map((a) => a.name)) html.removeAttribute(name);
+  });
+
+  it('forces dark for an always-dark design, whatever the saved theme', async () => {
+    await pick('departures');
+    for (const theme of ['light', 'system', 'dark']) {
+      applyTheme(theme);
+      expect(html.getAttribute('data-theme')).toBe('dark');
+    }
+    await pick('glassy');
+    applyTheme('system');
+    expect(html.getAttribute('data-theme')).toBeNull();
+  });
+
+  it('draws an opaque design with solid panels and no opacity, motion flag on or off', async () => {
+    await pick('ledger');
+    for (const enabled of [true, false]) {
+      applyMotion({ panelOpacity: 40 }, { enabled, hidden: false, looks: true });
+      expect(html.getAttribute('data-panels')).toBe('solid');
+      expect(html.style.getPropertyValue('--panel-opacity')).toBe('');
+    }
+    await pick('glassy');
+    applyMotion({ panelOpacity: 40 }, { enabled: true, hidden: false, looks: true });
+    expect(html.getAttribute('data-panels')).toBeNull();
+    expect(html.style.getPropertyValue('--panel-opacity')).toBe('0.4');
+  });
+
+  it("nudges a custom accent against the design's own surfaces", async () => {
+    DESIGNS.departures.surfaces = { light: ['#ffffff'], dark: ['#000000'] };
+    await pick('departures');
+    applyTheme('light');
+    applyFreeColours({ accentCustom: '#101010' }, true);
+    const drawn = html.style.getPropertyValue('--color-accent');
+    expect(drawn).toBe(safeAccent('#101010', true, undefined, ['#000000']));
+    expect(contrastRatio(drawn, '#000000')).toBeGreaterThanOrEqual(3);
+  });
+
+  it('shows a new background as none while the looks flag is off', () => {
+    const scenes = ['daylight', 'dunes', 'tide', 'city-lights', 'contours', 'drizzle'];
+    for (const motionPreset of scenes) {
+      applyMotion({ motionPreset }, { enabled: true, hidden: false, looks: false });
+      expect(html.getAttribute('data-motion')).toBe('none');
+      applyMotion({ motionPreset }, { enabled: true, hidden: false, looks: true });
+      expect(html.getAttribute('data-motion')).toBe(motionPreset);
+    }
+    applyMotion({ motionPreset: 'aurora' }, { enabled: true, hidden: false, looks: false });
+    expect(html.getAttribute('data-motion')).toBe('aurora');
   });
 });

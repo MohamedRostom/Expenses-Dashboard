@@ -605,7 +605,7 @@ async function onDragEnd() {
   display: grid;
   /* auto-fit: the widgets share the whole row, resizing as one is added or removed. */
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--space-3);
+  gap: calc(var(--grid-gap, var(--space-4)) - var(--space-1));
   /* Frames are placed and hit-tested by their offsets from the grid. */
   position: relative;
 }

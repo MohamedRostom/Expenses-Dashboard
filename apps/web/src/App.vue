@@ -20,6 +20,8 @@ import {
   applyMotion,
   applyTheme,
 } from './views/theme.js';
+import { applyLook } from './looks/boot.js';
+import { effectiveDesign } from './looks/registry.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -32,9 +34,39 @@ async function signOut() {
 const flags = useFlagsStore();
 // Important-list fix: the saved theme used to apply only once SettingsView happened to mount —
 // every other screen showed the default light/dark-by-OS look regardless of the user's choice.
+// Until the first navigation resolves, nobody being signed in only means not asked yet: what boot
+// applied from the kept look stays.
+const resolved = () => !!session.user || route.matched.length > 0;
+const SIGNED_OUT_PAGES = new Set(['welcome', 'login', 'register', 'verify', 'forgot', 'reset']);
+const onSignedOutPage = computed(() => SIGNED_OUT_PAGES.has(String(route.name)));
+// Dashboard look (spec 2027-01-01). A signed-in person's waits for their flags; a signed-out page
+// shows the default one.
 watch(
-  () => session.user?.theme,
-  (theme) => applyTheme(theme ?? 'system'),
+  () =>
+    [
+      resolved(),
+      onSignedOutPage.value,
+      !!session.user,
+      session.user?.design,
+      session.user?.corners,
+      session.user?.spacing,
+      session.user?.theme,
+      flags.flags['appearance.looks'],
+    ] as const,
+  () => {
+    if (!resolved()) return;
+    const prefs = onSignedOutPage.value ? null : session.user;
+    const looks = flags.flags['appearance.looks'];
+    if (prefs && looks === undefined) return;
+    void applyLook(prefs, !prefs || looks === true);
+  },
+  { immediate: true },
+);
+watch(
+  () => [resolved(), session.user?.theme, effectiveDesign.value] as const,
+  ([ready, theme]) => {
+    if (ready) applyTheme(theme ?? 'system');
+  },
   { immediate: true },
 );
 // US5 (FR-019): the accent preset follows the account once the flag is known; flag off or signed
@@ -74,6 +106,8 @@ watch(
       session.user?.motionPaused,
       flags.isOn('appearance.motion'),
       flags.isOn('appearance.event_horizon'),
+      flags.isOn('appearance.looks'),
+      effectiveDesign.value,
       hidden.value,
       scheme.value,
     ] as const,
@@ -82,6 +116,7 @@ watch(
       enabled: flags.isOn('appearance.motion'),
       hidden: hidden.value,
       eventHorizon: flags.isOn('appearance.event_horizon'),
+      looks: flags.isOn('appearance.looks'),
     }),
   { immediate: true, flush: 'post' },
 );
@@ -100,6 +135,7 @@ watch(
       session.user?.navColour,
       !!session.user,
       flags.isOn('appearance.accent'),
+      effectiveDesign.value,
       scheme.value,
     ] as const,
   () => applyFreeColours(session.user, flags.isOn('appearance.accent')),
@@ -121,9 +157,6 @@ watch(
 const showNav = computed(
   () => !!session.user && !!route.meta.requiresAuth && route.name !== 'onboarding',
 );
-
-const SIGNED_OUT_PAGES = new Set(['welcome', 'login', 'register', 'verify', 'forgot', 'reset']);
-const onSignedOutPage = computed(() => SIGNED_OUT_PAGES.has(String(route.name)));
 
 // Keyboard and screen-reader users land on the new screen, not on the nav they just used: focus the
 // main container after each route change, but not on the first load and not for hash or query-only

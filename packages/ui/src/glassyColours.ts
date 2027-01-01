@@ -58,9 +58,15 @@ export const SOLID = { light: '#ffffff', dark: '#1f242a' } as const;
 
 /** The accent as drawn: moved toward black (light) or white (dark) until a bar in it shows at 3:1 on
  * every panel there can be over the ground: each ground stop under normal glass, with and without
- * the sheen, and the solid fallback. `tint` defaults to the worst case (black in light, white in dark). */
-export function safeAccent(hex: string, dark: boolean, tint = dark ? '#ffffff' : '#000000') {
-  const panels = [
+ * the sheen, and the solid fallback. `tint` defaults to the worst case (black in light, white in dark).
+ * A design that paints its own panels passes them as `surfaces`, which replace all of those. */
+export function safeAccent(
+  hex: string,
+  dark: boolean,
+  tint = dark ? '#ffffff' : '#000000',
+  surfaces?: readonly string[],
+) {
+  const panels = surfaces ?? [
     ...backdropStops(tint, dark).flatMap((s) => [glassAlone(s, dark), glassOver(s, dark)]),
     SOLID[dark ? 'dark' : 'light'],
   ];

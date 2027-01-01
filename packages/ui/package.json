@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./tokens.css": "./src/tokens.css",
     "./surface.css": "./src/surface.css",
-    "./layout.css": "./src/layout.css"
+    "./layout.css": "./src/layout.css",
+    "./designs/*.css": "./src/designs/*.css"
   },
   "scripts": {
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",

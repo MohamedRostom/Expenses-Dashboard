@@ -3,7 +3,7 @@
 .board-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: var(--space-6);
+  gap: var(--grid-gap, var(--space-6));
   max-width: 1160px;
   margin-inline: auto;
 }

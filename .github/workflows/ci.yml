@@ -130,6 +130,11 @@ jobs:
       - run: pnpm flags set "appearance.event_horizon" --global off
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # Dashboard looks: appearance.looks stays off (the e2e seed turns every flag on); each looks
+      # test switches it on per-user.
+      - run: pnpm flags set "appearance.looks" --global off
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       # Spec 009: charts.year_lines defaults off; each year-line test switches it on per-user.
       - run: pnpm flags set "charts.year_lines" --global off
         env:
@@ -242,6 +247,10 @@ jobs:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       # Spec 007 T038: the Event horizon still frame and its Settings option are in the baselines.
       - run: pnpm flags set "appearance.event_horizon" --global on
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # Dashboard looks: the baselines are of the default look, so appearance.looks stays off.
+      - run: pnpm flags set "appearance.looks" --global off
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       # Spec 009: the year view's line chart is in the baselines.

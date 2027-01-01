@@ -1,0 +1,75 @@
+/** Applies a person's look to <html>, and keeps the last one so the next start shows it at once. */
+import { CORNER_IDS, DESIGN_IDS, SPACING_IDS, type DesignId } from '@desk/contracts';
+import { applyTheme } from '../views/theme.js';
+import { DESIGNS, showDesign } from './registry.js';
+
+export const LOOK_KEY = 'desk-look';
+
+export interface LookPrefs {
+  design?: string | undefined;
+  corners?: string | undefined;
+  spacing?: string | undefined;
+  theme?: string | undefined;
+}
+
+/** `value` if it is a known id other than the default (first) one. */
+const chosen = <T extends string>(ids: readonly T[], value: unknown): T | undefined =>
+  ids.slice(1).find((id) => id === value);
+
+function store(value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(LOOK_KEY);
+    else localStorage.setItem(LOOK_KEY, value);
+  } catch {
+    // private browsing / storage blocked
+  }
+}
+
+function attribute(name: string, value: string | undefined): void {
+  if (value) document.documentElement.setAttribute(name, value);
+  else document.documentElement.removeAttribute(name);
+}
+
+let latest = 0;
+
+/** `prefs` null (signed out, or a signed-out page) shows the default look; `enabled` false
+ * (`appearance.looks` off, or signing out) also forgets the kept one. The last call wins, and a
+ * stylesheet that fails to load leaves the look as it was. Nothing is awaited on the way to the
+ * default look, so signing out clears it at once. */
+export async function applyLook(prefs: LookPrefs | null, enabled: boolean): Promise<void> {
+  if (typeof document === 'undefined') return;
+  const call = ++latest;
+  const look = enabled ? prefs : null;
+  if (!enabled) store(null);
+  const picked: DesignId = chosen(DESIGN_IDS, look?.design) ?? 'glassy';
+  const design = DESIGNS[picked].load ? picked : 'glassy';
+  const load = DESIGNS[design].load;
+  if (load) {
+    try {
+      await load();
+    } catch {
+      return;
+    }
+    if (call !== latest) return;
+  }
+  showDesign(design);
+  attribute('data-corners', chosen(CORNER_IDS, look?.corners));
+  attribute('data-spacing', chosen(SPACING_IDS, look?.spacing));
+  if (look) {
+    const { design, corners, spacing, theme } = look;
+    store(JSON.stringify({ design, corners, spacing, theme }));
+  }
+}
+
+/** Before mount (main.ts): the kept look, waiting at most a second for its stylesheet. */
+export async function bootLook(): Promise<void> {
+  let kept: LookPrefs | null;
+  try {
+    kept = JSON.parse(localStorage.getItem(LOOK_KEY) ?? 'null') as LookPrefs | null;
+  } catch {
+    return;
+  }
+  if (!kept || typeof kept !== 'object') return;
+  await Promise.race([applyLook(kept, true), new Promise((done) => setTimeout(done, 1000))]);
+  applyTheme(typeof kept.theme === 'string' ? kept.theme : 'system');
+}

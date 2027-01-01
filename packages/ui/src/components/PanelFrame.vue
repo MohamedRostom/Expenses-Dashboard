@@ -139,7 +139,8 @@ const errorCopy = computed(() => (props.code ? COPY[props.code] : COPY.server_er
 /* The label role (DESIGN.md Typography): small spaced capitals, muted, top-left inside the panel. */
 .desk-panel-frame-heading {
   margin: 0;
-  padding: var(--space-3) var(--space-4) var(--space-1);
+  padding: calc(var(--panel-pad, var(--space-4)) - var(--space-1)) var(--panel-pad, var(--space-4))
+    var(--space-1);
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   font-weight: 600;
@@ -151,7 +152,7 @@ const errorCopy = computed(() => (props.code ? COPY[props.code] : COPY.server_er
    flush, so label, row rule and first-cell text share one inset (the board). Nested tables keep theirs. */
 @media (min-width: 768px) {
   .desk-panel-frame-flap > :deep(.desk-data-table-wrap) {
-    margin-inline: var(--space-4);
+    margin-inline: var(--panel-pad, var(--space-4));
   }
   .desk-panel-frame-flap > :deep(.desk-data-table-wrap) tr > :first-child {
     padding-inline-start: 0;

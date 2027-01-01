@@ -1,0 +1,85 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf-8');
+const designs = readdirSync(new URL('.', import.meta.url)).filter(
+  (f) => f.endsWith('.css') && f !== 'options.css',
+);
+
+/** Every style rule of a stylesheet as [selector, body], at-rule wrappers looked through. */
+function rules(css: string): [string, string][] {
+  const out: [string, string][] = [];
+  const bare = css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+  for (const m of bare.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+    const prelude = m[1]!.trim();
+    if (prelude.startsWith('@')) continue;
+    for (const selector of prelude.split(/,(?![^(]*\))/)) out.push([selector.trim(), m[2]!]);
+  }
+  return out;
+}
+
+/** What a user's own choice sets on <html>: a design rule declaring these must stand aside. */
+const GUARDS: [RegExp, string][] = [
+  [/(^|[;{\s])--font-(sans|mono)\s*:/, ':not([data-font])'],
+  [/(^|[;{\s])--color-(accent|accent-fg|selection)\s*:/, ':not([data-accent])'],
+  [/(^|[;{\s])--radius-[a-z]+\s*:/, ':not([data-corners])'],
+  [/(^|[;{\s])--(panel-pad|grid-gap|row-pad)\s*:/, ':not([data-spacing])'],
+];
+
+describe('design stylesheets', () => {
+  it('has at least the pilot', () => expect(designs).toContain('ledger.css'));
+
+  it.each(designs)('%s only styles its own design and leaves the user choices alone', (file) => {
+    const id = file.replace(/\.css$/, '');
+    const found = rules(read(`./${file}`));
+    expect(found.length).toBeGreaterThan(0);
+    for (const [selector, body] of found) {
+      expect(selector.startsWith(`:root[data-design='${id}']`), selector).toBe(true);
+      for (const [declares, guard] of GUARDS)
+        if (declares.test(body)) expect(selector, `${selector} needs ${guard}`).toContain(guard);
+    }
+  });
+});
+
+describe('corners and spacing (options.css)', () => {
+  const found = new Map(rules(read('./options.css')));
+
+  it('squares every radius token and rounds the panel and field ones, over any design', () => {
+    const square = found.get(":root:root[data-corners='square']")!;
+    for (const name of ['sm', 'md', 'lg', 'xl', 'pill', 'field'])
+      expect(square).toContain(`--radius-${name}: 0px;`);
+    const round = found.get(":root:root[data-corners='round']")!;
+    expect(round).toContain('--radius-xl: 28px;');
+    expect(round).toContain('--radius-field: 14px;');
+  });
+
+  it('tightens padding and gaps without touching the touch target', () => {
+    const compact = found.get(":root:root[data-spacing='compact']")!;
+    expect(compact).toContain('--panel-pad: var(--space-3);');
+    expect(compact).toContain('--grid-gap: var(--space-3);');
+    expect(compact).toContain('--row-pad: var(--space-1);');
+    expect(compact).not.toContain('--target-min');
+  });
+
+  // Unset (comfortable), every use falls back to the value it had before the token.
+  it.each([
+    ['../components/Tile.vue', 'padding: var(--panel-pad, var(--space-4));'],
+    ['../components/DataTable.vue', 'padding: var(--row-pad, var(--space-2)) var(--space-3);'],
+    ['../components/PanelFrame.vue', 'margin-inline: var(--panel-pad, var(--space-4));'],
+    ['../layout.css', 'gap: var(--grid-gap, var(--space-6));'],
+    [
+      '../../../../apps/web/src/components/widgets/WidgetFrame.vue',
+      'padding: calc(var(--panel-pad, var(--space-4)) - var(--space-1));',
+    ],
+    [
+      '../../../../apps/web/src/components/widgets/WidgetStrip.vue',
+      'gap: calc(var(--grid-gap, var(--space-4)) - var(--space-1));',
+    ],
+    ['../../../../apps/web/src/views/MonthView.vue', 'gap: var(--grid-gap, var(--space-4));'],
+    ['../../../../apps/web/src/views/TodayView.vue', 'gap: var(--grid-gap, var(--space-6));'],
+  ])('%s keeps its own default', (file, declaration) => {
+    expect(read(file)).toContain(declaration);
+  });
+});

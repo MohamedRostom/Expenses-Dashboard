@@ -11,6 +11,8 @@ import topBarSource from './components/shell/TopBar.vue?raw';
 import navItemsSource from './components/shell/NavItems.vue?raw';
 import feedbackSource from './components/FeedbackWidget.vue?raw';
 import { useSessionStore } from './stores/session.js';
+import { applyLook, LOOK_KEY } from './looks/boot.js';
+import { DESIGNS } from './looks/registry.js';
 
 const stub = { template: '<div />' };
 const shellSources = [appSource, sidebarSource, bottomBarSource, topBarSource, navItemsSource];
@@ -508,5 +510,90 @@ describe('App flags retry', () => {
     window.dispatchEvent(new Event('online'));
     expect(asked()).toBe(before + 1);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('App dashboard looks (spec 2027-01-01)', () => {
+  const html = document.documentElement;
+  const design = () => html.getAttribute('data-design');
+  const withFlags = (flags: Record<string, boolean>) =>
+    vi
+      .fn()
+      .mockImplementation(async () => new Response(JSON.stringify({ flags }), { status: 200 }));
+  const flush = async () => {
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+  };
+  const real = DESIGNS.departures.load;
+  /** What main.ts does before mount when a look is cached. */
+  const booted = async () => {
+    DESIGNS.departures.load = () => Promise.resolve();
+    await applyLook({ design: 'departures' }, true);
+  };
+
+  afterEach(async () => {
+    await applyLook(null, false);
+    DESIGNS.departures.load = real;
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+    localStorage.clear();
+    html.removeAttribute('data-theme');
+    html.removeAttribute('data-panels');
+    html.removeAttribute('style');
+  });
+
+  it('keeps the booted look until the flags are known', async () => {
+    await booted();
+    const never = vi.fn().mockReturnValue(new Promise(() => {}));
+    const { app } = await mount('/', true, never);
+    await flush();
+    expect(design()).toBe('departures');
+    expect(localStorage.getItem(LOOK_KEY)).not.toBeNull();
+    app.unmount();
+  });
+
+  it('follows the account once the flag is on, forcing dark and solid panels', async () => {
+    DESIGNS.departures.load = () => Promise.resolve();
+    const { app } = await mount('/', true, withFlags({ 'appearance.looks': true }));
+    const session = useSessionStore();
+    session.user = { ...session.user, theme: 'light', design: 'departures' } as never;
+    await flush();
+    expect(design()).toBe('departures');
+    expect(html.getAttribute('data-theme')).toBe('dark');
+    expect(html.getAttribute('data-panels')).toBe('solid');
+    session.user = { ...(session.user as object), design: 'glassy' } as never;
+    await flush();
+    expect(design()).toBeNull();
+    expect(html.getAttribute('data-theme')).toBe('light');
+    expect(html.getAttribute('data-panels')).toBeNull();
+    app.unmount();
+  });
+
+  it('drops the look and its cache while the flag is off', async () => {
+    await booted();
+    const { app } = await mount('/', true, withFlags({ 'appearance.looks': false }));
+    await flush();
+    expect(design()).toBeNull();
+    expect(localStorage.getItem(LOOK_KEY)).toBeNull();
+    app.unmount();
+  });
+
+  it('shows no design on a signed-out page, even when one was booted', async () => {
+    await booted();
+    const { app } = await mount('/login', false);
+    await flush();
+    expect(design()).toBeNull();
+    app.unmount();
+  });
+
+  it('forgets the look on sign-out', async () => {
+    await booted();
+    const { app } = await mount('/', true, withFlags({ 'appearance.looks': true }));
+    const session = useSessionStore();
+    session.user = { ...session.user, design: 'departures' } as never;
+    await flush();
+    session.clear();
+    expect(design()).toBeNull();
+    expect(localStorage.getItem(LOOK_KEY)).toBeNull();
+    app.unmount();
   });
 });
