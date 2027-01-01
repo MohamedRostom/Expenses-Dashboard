@@ -150,7 +150,7 @@
   .desk-month-view
   .desk-month-view-stats
   .desk-tile-value.desk-tile-value {
-  font-size: clamp(var(--text-md), 11cqi, 2.25rem);
+  font-size: clamp(var(--text-sm), 11cqi, 2.25rem);
   line-height: 1.25;
   font-weight: 700;
 }
@@ -170,7 +170,7 @@
   .desk-month-view
   .desk-tile-block--primary
   .desk-tile-value:not(.desk-tile-value--words) {
-  font-size: clamp(2rem, 12cqi, 4.5rem);
+  font-size: clamp(1.5rem, 11cqi, 4.5rem);
   line-height: 1.15;
   font-weight: 700;
 }
@@ -199,5 +199,21 @@
 @media (forced-colors: active) {
   :root[data-design='mosaic'] .surface.surface.surface {
     border-color: CanvasText;
+  }
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='mosaic'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9.5rem;
+    white-space: normal;
+  }
+}
+/* What the wider amounts take from the item column, a long name gets back as a second line. */
+@media (min-width: 1024px) {
+  :root[data-design='mosaic'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    white-space: normal;
   }
 }
