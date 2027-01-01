@@ -6,6 +6,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Added
 
+- Glass that catches the light, and motion: panels have a bright edge (and a soft sheen in the light theme), lift under a pointer and settle in once; a changed figure turns over as light sweeps the panel once; entries and widgets drop in and glide; category bars slide on a month change. A month keeps its figures while it reloads, and deleting an expense now updates the totals at once. All of it is off under reduced motion.
 - Prayer times widget, on for everyone (migration 0030): the next prayer on a dial with the time left, and the day's six times beside it, for a place. The times are worked out in the browser (`adhan`), so it works offline and needs no key. Method (Muslim World League or Moonsighting Committee), Asr, the rule for short summer nights and a few minutes per prayer can be set.
 - Two Settings tabs. Widgets lists each widget with what it shows now and a Change button, with the temperature unit and News topics (moved here from Preferences). Prayer times has every option open beside today's times.
 - Two more widgets, on for everyone (migration 0029): Air quality (the European air quality index with its word, and PM2.5, PM10, NO₂ and ozone, for a place, from Open-Meteo with CAMS data) and Top headlines (the five newest Guardian stories from the topics chosen for News, each linking to the article; needs `GUARDIAN_API_KEY`). The News topics settings show for either, and the News tab itself stays behind `news`.

@@ -92,6 +92,19 @@ The owner decided on 2026-12-17 that the year view's line chart (spec 009, behin
 
 The owner approved coloured bands on the UV and air quality dials: six fixed scale colours of their own, used on those two dials only and always beside the figure and its word. The same day the owner chose coloured weather icons, which adds three weather colours (yellow, blue, cloud grey) for the drawings in the Weather, Sunrise, Rain and UV and World clock widgets. Delay Amber and Cancel Red keep their single meanings everywhere. Design: `docs/superpowers/specs/2026-12-30-widget-dials-design.md`.
 
+## As built, 2027-01-01: light that answers
+
+Design: `docs/superpowers/specs/2027-01-01-glass-motion-design.md`; values in root `DESIGN.md` (Reflections, Motion). No new dependency or flag. The panels gained a still edge and sheen, a single sweep of light when a figure changes, a hover lift, and the motion `DESIGN.md` had specified since T027a. Rostom approved these differences from the first design:
+
+1. The sweep passes under AA for an instant (filled tile 5.0:1 to 2.7:1, muted text on dark glass 3.9:1). Resting states pass.
+2. Dark panels have the bright edge and no sheen. The design allowed up to 6 %, but even 1 % takes red text under 4.5:1 over the palest Aurora.
+3. Deleting an expense reloads the month, so the totals are right and can turn over.
+4. A deleted entry disappears at once and the others close the gap.
+5. The spend-pace track does not glide on a month change; it always shows the current month.
+6. The text changes at the start of the flip, not halfway.
+
+Also as built: the filled tile's edge is white at 38 %, entry motion starts as the add sheet closes, and row divider lines move with their rows (`border-collapse: separate`).
+
 ## Alternatives considered
 
 - **Soften the tokens only.** Raise the radii and thin the glass under ADR-0007 and leave layout and navigation alone. Cheapest, and offered to the owner, who chose all four parts.
