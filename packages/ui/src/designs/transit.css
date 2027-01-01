@@ -1,0 +1,311 @@
+/* Transit map (spec 2027-01-01): a metro map. Entries are stops on a thick line in the accent, an
+   interchange where the currency was converted or the rate is pending; a category budget is a line
+   ending in a terminus bar; tiles are station signs with a roundel; headings are signage. White or
+   near-black ground, solid panels (the registry's `glass: false`). The sheet colour is repeated in
+   the registry's `surfaces`. `:root` twice where a token must beat tokens.css's theme blocks. */
+:root[data-design='transit']:root {
+  --color-bg: light-dark(#f5f6f7, #0a0b0d);
+  --color-surface-raised: light-dark(#ffffff, #111214);
+  --color-glass-line: light-dark(#14171b, #8d939a);
+  --ground-base: light-dark(#ffffff, #0a0b0d);
+  --ground-cap: 6;
+  --shadow-raised: 0 0 #0000;
+  --shadow-lift: 0 6px 16px light-dark(rgb(20 23 27 / 0.16), rgb(0 0 0 / 0.5));
+}
+/* Holds AA on the bare ground too; Daylight and City lights bring their own. */
+:root[data-design='transit']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: light-dark(#3a4149, #b9bfc5);
+}
+:root[data-design='transit']:not([data-corners]) {
+  --radius-xl: 10px;
+  --radius-field: 8px;
+}
+
+/* Signage: white on ink, over a stripe of the line's colour. */
+:root[data-design='transit'] .desk-panel-frame-heading.desk-panel-frame-heading {
+  margin-block-end: var(--space-2);
+  padding-block: var(--space-2);
+  background: var(--color-fg);
+  color: var(--color-surface-raised);
+  border-block-end: 5px solid var(--color-accent);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root[data-design='transit'] .desk-settings-group-title.desk-settings-group-title {
+  align-self: flex-start;
+  width: fit-content;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-field);
+  background: var(--color-fg);
+  color: var(--color-surface-raised);
+  font-size: var(--text-md);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root[data-design='transit'] .top-title.top-title {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+:root[data-design='transit'] .surface.desk-topbar.desk-topbar {
+  border-block-end: 6px solid var(--color-accent);
+}
+:root[data-design='transit'] .desk-panel-frame-flap.surface,
+:root[data-design='transit'] .desk-widget-frame.surface {
+  border: 2px solid var(--color-glass-line);
+}
+
+/* Station signs, each with its roundel. */
+:root[data-design='transit'] .surface.desk-tile-block.desk-tile-block {
+  border: 3px solid var(--color-glass-line);
+}
+:root[data-design='transit'] .surface.desk-tile-block.desk-tile-block--critical {
+  border-color: var(--color-critical);
+}
+:root[data-design='transit'] .desk-tile-block .desk-tile-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block-end: var(--space-1);
+  border-block-end: 3px solid var(--color-accent);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-fg);
+}
+:root[data-design='transit'] .desk-tile-block .desk-tile-label::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  border: 4px solid var(--color-accent);
+  border-radius: 50%;
+}
+:root[data-design='transit'] .desk-tile-block.desk-tile-block--filled .desk-tile-label {
+  color: inherit;
+  border-color: currentColor;
+}
+:root[data-design='transit'] .desk-tile-block.desk-tile-block--filled .desk-tile-label::before {
+  border-color: currentColor;
+}
+:root[data-design='transit'] .desk-tile-block.desk-tile-block--critical .desk-tile-label,
+:root[data-design='transit'] .desk-tile-block.desk-tile-block--critical .desk-tile-label::before {
+  border-color: var(--color-critical);
+}
+/* A total keeps its digits together on one line of its sign. */
+:root[data-design='transit']
+  .desk-tile-block.desk-tile-block--primary
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(var(--text-xl), 10cqi, 2.75rem);
+  font-weight: 700;
+}
+:root[data-design='transit'] .desk-tile-block:not(.desk-tile-block--primary) .desk-tile-value {
+  font-size: clamp(var(--text-sm), 9cqi, var(--text-figure));
+  font-weight: 700;
+}
+
+/* The line: down the first cell of every entry, with a white-filled stop on each row. */
+:root[data-design='transit'] .desk-entries-table tbody > tr:not(.desk-entries-none) > * {
+  --stop: radial-gradient(
+    circle closest-side,
+    #fff 0 45%,
+    var(--color-accent) 52% 95%,
+    transparent 100%
+  );
+}
+/* An interchange: bigger, ringed in ink. */
+:root[data-design='transit']
+  .desk-entries-table
+  tbody
+  > tr.desk-entries-converted:not(.desk-entries-rate-row)
+  > *,
+:root[data-design='transit'] .desk-entries-table tbody > tr:has(.desk-status-word--warn) > * {
+  --stop: radial-gradient(
+    circle closest-side,
+    var(--color-surface-raised) 0 52%,
+    var(--color-fg) 60% 95%,
+    transparent 100%
+  );
+  --stop-size: 1.125rem;
+}
+@media (min-width: 480px) {
+  :root[data-design='transit'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--date {
+    width: 3.5rem;
+    padding-inline: 1.875rem var(--space-1);
+  }
+  :root[data-design='transit']
+    .desk-data-table-wrap
+    .desk-entries-table
+    tbody
+    > tr:not(.desk-entries-none)
+    > .desk-col--date,
+  :root[data-design='transit']
+    .desk-data-table-wrap
+    .desk-entries-table
+    tbody
+    > tr.desk-entries-rate-row
+    > td {
+    padding-inline-start: 1.875rem;
+    background:
+      var(--stop) calc(1rem - var(--stop-size, 0.875rem) / 2) 50% / var(--stop-size, 0.875rem)
+        var(--stop-size, 0.875rem) no-repeat,
+      linear-gradient(var(--color-accent), var(--color-accent)) calc(1rem - 3px) 0 / 6px 100%
+        no-repeat;
+    background-origin: border-box;
+  }
+}
+/* Below 480 the date column is away, so the line runs down the item's cell. */
+@media (max-width: 479px) {
+  :root[data-design='transit']
+    .desk-data-table-wrap
+    .desk-entries-table
+    tbody
+    > tr:not(.desk-entries-none)
+    > .desk-col--date
+    + td,
+  :root[data-design='transit']
+    .desk-data-table-wrap
+    .desk-entries-table
+    tbody
+    > tr.desk-entries-rate-row
+    > td {
+    padding-inline-start: 1.625rem;
+    background:
+      var(--stop) calc(0.875rem - var(--stop-size, 0.875rem) / 2) 50% / var(--stop-size, 0.875rem)
+        var(--stop-size, 0.875rem) no-repeat,
+      linear-gradient(var(--color-accent), var(--color-accent)) calc(0.875rem - 3px) 0 / 6px 100%
+        no-repeat;
+    background-origin: border-box;
+  }
+}
+/* A rate row only carries the line on: no stop of its own. */
+:root[data-design='transit']
+  .desk-data-table-wrap
+  .desk-entries-table
+  tbody
+  > tr.desk-entries-rate-row
+  > td {
+  --stop: linear-gradient(transparent, transparent);
+}
+
+/* Category budgets: a line that ends in a terminus bar at the budget. */
+:root[data-design='transit'] .desk-category-bars-svg.desk-category-bars-svg {
+  height: 1.125rem;
+  overflow: visible;
+  border-radius: 0;
+}
+:root[data-design='transit']
+  .desk-category-bars-svg
+  :is(.desk-category-bars-track, .desk-category-bars-fill, .desk-category-bars-fill-critical) {
+  y: 2px;
+  height: 4px;
+}
+:root[data-design='transit'] .desk-category-bars-svg .desk-category-bars-tick {
+  stroke-width: 6px;
+}
+
+/* The menu is a line too: one station per screen. */
+@media (min-width: 1024px) {
+  :root[data-design='transit'] .desk-sidebar .nav-items {
+    position: relative;
+  }
+  :root[data-design='transit'] .desk-sidebar .nav-items::before {
+    content: '';
+    position: absolute;
+    inset-block: 1.25rem;
+    inset-inline-start: 0.6875rem;
+    width: 6px;
+    background: var(--color-accent);
+  }
+  :root[data-design='transit'] .desk-sidebar .nav-items .nav-item {
+    position: relative;
+    padding-inline-start: 2.25rem;
+  }
+  :root[data-design='transit'] .desk-sidebar .nav-items .nav-item::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0.4375rem;
+    inset-block-start: calc(50% - 0.4375rem);
+    box-sizing: border-box;
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 3px solid var(--color-accent);
+    border-radius: 50%;
+    background: #fff;
+  }
+  :root[data-design='transit'] .desk-sidebar .nav-items .nav-item[aria-current='page']::before {
+    inset-inline-start: 0.3125rem;
+    inset-block-start: calc(50% - 0.5625rem);
+    width: 1.125rem;
+    height: 1.125rem;
+    border-color: #14171b;
+  }
+}
+:root[data-design='transit'] .nav-items .nav-item[aria-current='page'] {
+  background: var(--nav-colour, var(--color-fg));
+  color: var(--nav-colour-fg, var(--color-surface-raised));
+  font-weight: 700;
+}
+@media (max-width: 1023px) {
+  :root[data-design='transit'] .surface.desk-bottom-bar.desk-bottom-bar {
+    border-block-start: 5px solid var(--color-accent);
+  }
+}
+:root[data-design='transit'] .desk-dialog {
+  border: 3px solid var(--color-glass-line);
+}
+:root[data-design='transit'] .desk-input::placeholder {
+  color: var(--color-fg-muted);
+  opacity: 1;
+}
+:root[data-design='transit'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+:root[data-design='transit'] .desk-sidebar .side-btn {
+  border-color: var(--color-glass-line);
+}
+
+/* A phone cannot pay for the line out of the entries' names. */
+@media (max-width: 479px) {
+  :root[data-design='transit'] .desk-month-view .desk-panel-entries .desk-data-table-wrap {
+    margin-inline: 0;
+  }
+  :root[data-design='transit'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 6rem;
+    padding-inline: var(--space-1);
+    white-space: normal;
+  }
+  :root[data-design='transit']
+    .desk-data-table-wrap
+    .desk-entries-table
+    tbody
+    > tr
+    > .desk-col--date
+    + td {
+    padding-inline-end: 0;
+  }
+}
+/* A currency written in letters ("EGP 101,770.64 EGP") puts its code under the figure rather than
+   under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='transit'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    white-space: normal;
+  }
+}
+@media (min-width: 1024px) {
+  :root[data-design='transit'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    white-space: normal;
+  }
+}
+@media (forced-colors: active) {
+  :root[data-design='transit'] .desk-sidebar .nav-items::before {
+    background: CanvasText;
+  }
+}

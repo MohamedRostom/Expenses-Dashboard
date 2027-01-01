@@ -10,6 +10,8 @@ import newspaper from '@desk/ui/designs/newspaper.css?url&no-inline';
 import poster from '@desk/ui/designs/poster.css?url&no-inline';
 import mosaic from '@desk/ui/designs/mosaic.css?url&no-inline';
 import blocks from '@desk/ui/designs/blocks.css?url&no-inline';
+import transit from '@desk/ui/designs/transit.css?url&no-inline';
+import blueprint from '@desk/ui/designs/blueprint.css?url&no-inline';
 import receipt from '@desk/ui/designs/receipt.css?url&no-inline';
 import ticket from '@desk/ui/designs/ticket.css?url&no-inline';
 
@@ -118,8 +120,17 @@ export const DESIGNS: Record<DesignId, Design> = {
     },
   }),
   calendar: design('Calendar', 'The month as a grid of days, deeper where more was spent.'),
-  transit: design('Transit map', 'Entries as stops on a line, budgets ending at a terminus.'),
-  blueprint: design('Blueprint', 'White hairlines on a blue drawing grid.', { dark: true }),
+  transit: design('Transit map', 'Entries as stops on a line, budgets ending at a terminus.', {
+    load: () => stylesheet(transit),
+    // transit.css's sheet.
+    surfaces: { light: ['#ffffff'], dark: ['#111214'] },
+  }),
+  blueprint: design('Blueprint', 'White hairlines on a blue drawing grid.', {
+    dark: true,
+    load: () => stylesheet(blueprint),
+    // blueprint.css's paper.
+    surfaces: { light: ['#061b38'], dark: ['#061b38'] },
+  }),
   ticket: design('Ticket', 'Boarding-pass cards with perforated edges.', {
     load: () => stylesheet(ticket),
     // ticket.css's paper.
