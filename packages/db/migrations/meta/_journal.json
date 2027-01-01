@@ -225,6 +225,13 @@
       "when": 1794100000000,
       "tag": "0031_looks",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1794200000000,
+      "tag": "0032_looks_on",
+      "breakpoints": true
     }
   ]
 }

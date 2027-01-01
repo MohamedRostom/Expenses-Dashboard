@@ -130,8 +130,8 @@ jobs:
       - run: pnpm flags set "appearance.event_horizon" --global off
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
-      # Dashboard looks: appearance.looks stays off (the e2e seed turns every flag on); each looks
-      # test switches it on per-user.
+      # Dashboard looks: on by default since migration 0032, pinned off here like accent and motion; each
+      # looks test switches it on per-user. The `looks` job below runs with it on.
       - run: pnpm flags set "appearance.looks" --global off
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
@@ -232,7 +232,7 @@ jobs:
           - poster,instruments,blocks,calendar
           - transit,blueprint,ticket,chalkboard
     needs: [worker-build, detect-changes]
-    if: needs.detect-changes.outputs.code == 'true'
+    if: github.event_name == 'pull_request' && needs.detect-changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -264,11 +264,6 @@ jobs:
       - run: pnpm flags set "appearance.event_horizon" --global off
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
-      # Dashboard looks: appearance.looks stays off (the e2e seed turns every flag on); each looks
-      # test switches it on per-user.
-      - run: pnpm flags set "appearance.looks" --global off
-        env:
-          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       # Spec 009: charts.year_lines defaults off; each year-line test switches it on per-user.
       - run: pnpm flags set "charts.year_lines" --global off
         env:
@@ -288,6 +283,21 @@ jobs:
           retention-days: 7
       - if: always()
         run: docker compose -f infra/docker-compose.yml down -v
+
+  # The one check to require on main: a skipped matrix never reports its four names, which would block
+  # a docs-only pull request for good.
+  looks-ok:
+    timeout-minutes: 5
+    needs: [detect-changes, looks]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CODE: ${{ needs.detect-changes.outputs.code }}
+          LOOKS: ${{ needs.looks.result }}
+        run: |
+          echo "code changed: $CODE, looks: $LOOKS"
+          [ "$LOOKS" = success ] || { [ "$LOOKS" = skipped ] && [ "$CODE" = false ]; }
 
   # R6: @visual snapshots render inside the pinned Playwright image; the compose stack stays on the runner.
   visual:

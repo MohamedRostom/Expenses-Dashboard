@@ -55,7 +55,7 @@ CSS and inline SVG only, drawn in the ground's tint at no more than the existing
 - **Unit:** the lists equal the migration's; flag off; the effective theme and panels; stylesheet before attribute; a failed stylesheet keeps the current look; boot from the cache; each CSS file's rules all start with its own selector.
 - **API:** save, reject an unknown id, ownership.
 - **e2e `ci`:** one audit, run for each design over each main screen, both themes, 360 and 1280: no overlap, no sideways scroll, no text outside its panel, contrast, axe. Picking a design survives a reload without a flash.
-- **Visual:** Month and Today for each design, and Glassy Month for each new background, both themes (always-dark ones once), 360 and 1280.
+- **Visual:** as built, Month for each design under the light colour scheme (always-dark designs draw dark), Glassy Month for each new background in both themes, and the picker, at 360 and 1280.
 - **Lighthouse:** unchanged for the default; no design stylesheet is requested.
 
 ## Docs

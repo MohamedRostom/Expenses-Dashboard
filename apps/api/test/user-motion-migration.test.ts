@@ -63,7 +63,7 @@ describe('users motion columns migration', () => {
     expect(list?.split(',').map((v) => v.trim().slice(1, -1))).toEqual([...ids]);
   });
 
-  it('0031 defaults a new row, rejects unknown looks and adds the flag off', async () => {
+  it('0031 defaults a new row and rejects unknown looks, and 0032 switches the flag on', async () => {
     const { db, close } = createDb(container.getConnectionUri());
     try {
       const [u] = await db
@@ -80,7 +80,7 @@ describe('users motion columns migration', () => {
         ).rejects.toThrow();
       }
       const [f] = await db.select().from(flags).where(eq(flags.key, 'appearance.looks'));
-      expect(f?.defaultOn).toBe(false);
+      expect(f?.defaultOn).toBe(true);
     } finally {
       await close();
     }
