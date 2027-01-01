@@ -13,6 +13,7 @@ import {
   mix,
   safeAccent,
 } from './glassyColours.js';
+import { SCENE_IDS, SCENE_STOPS, skyAt } from './motion/scenes.js';
 
 const css = readFileSync(fileURLToPath(new URL('./tokens.css', import.meta.url)), 'utf-8');
 
@@ -299,4 +300,55 @@ describe('still light contrast', () => {
       expect(Number(m?.[1])).toBe(SHEEN[theme]);
     }
   });
+});
+
+// The six scene backgrounds (dashboard looks): text on glass and on the bare ground over every colour a
+// scene paints. Tinted scenes paint capped ground stops; City lights adds two fixed companions; Daylight
+// paints its own sky and sun, sampled through the whole day.
+describe('scene background contrast matrix', () => {
+  const sky = (theme: 'light' | 'dark') =>
+    Array.from({ length: 96 }, (_, i) => Object.values(skyAt(i / 4)[theme])).flat();
+  for (const [theme, t] of Object.entries(THEMES)) {
+    const dark = theme === 'dark';
+    for (const id of SCENE_IDS) {
+      for (const tint of ['#000000', '#ffffff', GROUND_TINT]) {
+        const stops = backdropStops(tint, dark);
+        const paints = new Set(
+          id === 'daylight'
+            ? sky(dark ? 'dark' : 'light')
+            : SCENE_STOPS[id].map((n) => stops[n - 1]!),
+        );
+        if (id === 'city-lights')
+          for (const c of ['blue', 'amber']) paints.add(token(t.block, `--motion-bokeh-${c}`));
+        it(`${theme} ${id} ${tint}: text on glass >= 4.5:1, bars >= 3:1`, () => {
+          for (const paint of paints) {
+            const surfaces = [
+              bareGlass(paint, dark),
+              glassOver(paint, dark),
+              glassOver(paint, dark, true),
+            ];
+            for (const surface of surfaces) {
+              for (const name of TEXT)
+                expect(
+                  contrastRatio(token(t.block, name), surface),
+                  `${name} over ${paint}`,
+                ).toBeGreaterThanOrEqual(4.5);
+              // The app's own green. Picked accents are nudged against the ground stops only.
+              expect(
+                contrastRatio(safeAccent('#2c7452', dark, tint), surface),
+                `accent over ${paint}`,
+              ).toBeGreaterThanOrEqual(3);
+            }
+          }
+        });
+        it(`${theme} ${id} ${tint}: body text on the bare ground >= 4.5:1`, () => {
+          for (const paint of paints)
+            expect(
+              contrastRatio(token(t.block, '--color-fg'), paint),
+              `fg over ${paint}`,
+            ).toBeGreaterThanOrEqual(4.5);
+        });
+      }
+    }
+  }
 });

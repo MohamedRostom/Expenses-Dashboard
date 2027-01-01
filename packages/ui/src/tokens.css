@@ -46,6 +46,9 @@
   --motion-grid-line: var(--color-fg); /* Board Ink lines in light (DESIGN.md Background layer) */
   --motion-aurora-blue: #8fb3ff; /* Platform blue, fixed Aurora companion */
   --motion-aurora-amber: #f5c27a; /* Lamp amber, fixed Aurora companion */
+  /* City lights background: two fixed companions of the tint */
+  --motion-bokeh-blue: #b9cdf5;
+  --motion-bokeh-amber: #f7d39b;
   /* Signed-out backdrop palette, after the Desk sign (ADR-0007 amendment 2026-10-18) */
   --auth-backdrop-base: #e6eaf1;
   --auth-backdrop-1: #7f9bff; /* cobalt */
@@ -168,6 +171,8 @@
     --motion-alpha-aurora-blue: 0.32;
     --motion-aurora-blue: rgb(52 78 170); /* deep companions in dark (board) */
     --motion-aurora-amber: rgb(140 96 30);
+    --motion-bokeh-blue: #22386e;
+    --motion-bokeh-amber: #6b4a18;
     --auth-backdrop-base: #07080b;
     --auth-backdrop-1: #2f5bff;
     --auth-backdrop-2: #5aa8ff;
@@ -228,6 +233,8 @@
   --motion-alpha-aurora-blue: 0.32;
   --motion-aurora-blue: rgb(52 78 170); /* deep companions in dark (board) */
   --motion-aurora-amber: rgb(140 96 30);
+  --motion-bokeh-blue: #22386e;
+  --motion-bokeh-amber: #6b4a18;
   --auth-backdrop-base: #07080b;
   --auth-backdrop-1: #2f5bff;
   --auth-backdrop-2: #5aa8ff;
