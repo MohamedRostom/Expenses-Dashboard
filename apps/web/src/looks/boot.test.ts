@@ -159,3 +159,16 @@ describe('bootLook', () => {
     expect([attr('design'), attr('theme')]).toEqual([null, null]);
   });
 });
+
+describe('applyLook result', () => {
+  it('is false when the design on screen could not be loaded, and true once superseded', async () => {
+    DESIGNS.ledger.load = () => Promise.reject(new Error('offline'));
+    expect(await applyLook({ design: 'ledger' }, true)).toBe(false);
+    const slow = held();
+    DESIGNS.ledger.load = slow.load;
+    const first = applyLook({ design: 'ledger' }, true);
+    expect(await applyLook({ design: 'glassy' }, true)).toBe(true);
+    slow.reject();
+    expect(await first).toBe(true);
+  });
+});

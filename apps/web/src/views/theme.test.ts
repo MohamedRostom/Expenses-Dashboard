@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MOTION_DARK_TINT } from '@desk/contracts';
-import { contrastRatio, GROUND_TINT, onColour, safeAccent } from '@desk/ui';
-import { applyAccent, applyFont, applyFreeColours, applyMotion, applyTheme } from './theme.js';
+import { contrastRatio, GROUND_TINT, onColour, safeAccent, scenePaints } from '@desk/ui';
+import {
+  accentNudged,
+  applyAccent,
+  applyFont,
+  applyFreeColours,
+  applyMotion,
+  applyTheme,
+} from './theme.js';
 import { applyLook } from '../looks/boot.js';
 import { DESIGNS } from '../looks/registry.js';
 
@@ -342,5 +349,63 @@ describe('selectable looks (spec 2027-01-01)', () => {
     }
     applyMotion({ motionPreset: 'aurora' }, { enabled: true, hidden: false, looks: false });
     expect(html.getAttribute('data-motion')).toBe('aurora');
+  });
+});
+
+describe('accent over a sky with its own colours (Daylight, City lights)', () => {
+  const html = document.documentElement;
+  const inline = () => html.style.getPropertyValue('--color-accent');
+  // Too pale for a light sky, so it has to be drawn darker.
+  const css = document.createElement('style');
+  css.textContent = ':root { --color-accent: #7fd1a8; }';
+  document.head.append(css);
+
+  const scene = (motionPreset: string) =>
+    applyMotion({ motionPreset }, { enabled: true, hidden: false, looks: true });
+
+  afterEach(() => {
+    applyFreeColours(null, false);
+    html.removeAttribute('data-theme');
+    html.removeAttribute('data-motion');
+    html.removeAttribute('style');
+  });
+
+  it('draws the CSS accent darker, and gives it back when the scene goes', () => {
+    applyTheme('light');
+    for (const id of ['daylight', 'city-lights'] as const) {
+      scene(id);
+      applyFreeColours({}, false);
+      const want = safeAccent('#7fd1a8', false, GROUND_TINT, scenePaints(id, false));
+      expect(want).not.toBe('#7fd1a8');
+      expect(inline()).toBe(want);
+      // Again, from the CSS colour and not from the one just drawn.
+      applyFreeColours({}, false);
+      expect(inline()).toBe(want);
+      expect(accentNudged.value).toBe(true);
+    }
+    scene('aurora');
+    applyFreeColours({}, false);
+    expect(inline()).toBe('');
+    expect(accentNudged.value).toBe(false);
+  });
+
+  it('checks a custom accent against the sky too', () => {
+    applyTheme('light');
+    scene('daylight');
+    applyFreeColours({ accentCustom: '#e8c11a' }, true);
+    expect(inline()).toBe(
+      safeAccent('#e8c11a', false, GROUND_TINT, scenePaints('daylight', false)),
+    );
+  });
+
+  it("leaves the accent to a design's own surfaces", async () => {
+    const real = { ...DESIGNS.ledger };
+    DESIGNS.ledger.load = () => Promise.resolve();
+    await applyLook({ design: 'ledger' }, true);
+    scene('daylight');
+    applyFreeColours({}, true);
+    expect(inline()).toBe('');
+    await applyLook(null, false);
+    DESIGNS.ledger.load = real.load;
   });
 });

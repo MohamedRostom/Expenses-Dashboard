@@ -1,5 +1,6 @@
 import { ACCENT_IDS, FONT_IDS, MOTION_DARK_TINT, MOTION_PRESET_IDS } from '@desk/contracts';
-import { GROUND_TINT, onColour, safeAccent } from '@desk/ui';
+import { GROUND_TINT, onColour, safeAccent, scenePaints } from '@desk/ui';
+import { ref } from 'vue';
 import { DESIGNS, effectiveDesign } from '../looks/registry.js';
 
 /** Maps a user theme preference to the DOM attribute value per CLAUDE.md's
@@ -38,11 +39,31 @@ export interface FreeColours {
 const HEX = /^#[0-9a-f]{6}$/i;
 const hexOrNull = (v: string | null | undefined) => (v && HEX.test(v) ? v.toLowerCase() : null);
 
+/** `motion` (by default the one on screen) if it is a sky with colours of its own that shows
+ * through: glass panels only. */
+function fixedSky(motion = document.documentElement.getAttribute('data-motion')) {
+  if (!DESIGNS[effectiveDesign.value].glass) return undefined;
+  return motion === 'daylight' || motion === 'city-lights' ? motion : undefined;
+}
+
+/** What an accent bar sits on, when safeAccent's own ground is not it: a design's panels, else a
+ * fixed-colour sky. */
+export function accentSurfaces(dark: boolean, motion?: string): readonly string[] | undefined {
+  const own = DESIGNS[effectiveDesign.value].surfaces?.[dark ? 'dark' : 'light'];
+  const sky = fixedSky(motion);
+  return own ?? (sky && scenePaints(sky, dark));
+}
+
+/** The default or preset accent is being drawn nudged for the sky (the Settings note reads it). */
+export const accentNudged = ref(false);
+
 /** Free colours (ADR-0008): the accent, the ground's tint and the selected nav item, as inline
  * variables on <html>. A colour is never rejected: text on it is black or white (`onColour`) and
  * the accent is drawn nudged until a bar in it shows (`safeAccent`). A null colour removes its
  * variables, so the preset accent / default tint / default nav highlight come back. `prefs` null
- * (signed out) or the flag off removes all of them. Call again when the theme changes. */
+ * (signed out) or the flag off removes all of them. Under a fixed-colour sky the default and preset
+ * accents are nudged too, flag or not. Call again when the theme, accent, background or design
+ * changes. */
 export function applyFreeColours(prefs: FreeColours | null, enabled: boolean): void {
   if (typeof document === 'undefined') return;
   const style = document.documentElement.style;
@@ -55,8 +76,20 @@ export function applyFreeColours(prefs: FreeColours | null, enabled: boolean): v
   // Event horizon (spec 007) draws over pure black: the tint is not mixed into the ground.
   const ground = horizon() ? '#000000' : (tint ?? GROUND_TINT);
   const dark = isDark();
-  const surfaces = DESIGNS[effectiveDesign.value].surfaces?.[dark ? 'dark' : 'light'];
-  const drawn = accent ? safeAccent(accent, dark, ground, surfaces) : null;
+  const surfaces = accentSurfaces(dark);
+  let drawn = accent ? safeAccent(accent, dark, ground, surfaces) : null;
+  accentNudged.value = false;
+  if (!accent && fixedSky() && !DESIGNS[effectiveDesign.value].surfaces) {
+    // The CSS colour, not one drawn here last time.
+    style.removeProperty('--color-accent');
+    const own = getComputedStyle(document.documentElement).getPropertyValue('--color-accent');
+    const css = hexOrNull(own.trim());
+    const safe = css && safeAccent(css, dark, ground, surfaces);
+    if (safe !== css) {
+      drawn = safe;
+      accentNudged.value = true;
+    }
+  }
   set(['--ground-tint'], tint ? [tint] : null);
   set(['--color-accent', '--color-accent-fg'], drawn ? [drawn, onColour(drawn)] : null);
   set(['--nav-colour', '--nav-colour-fg'], nav ? [nav, onColour(nav)] : null);

@@ -3,7 +3,7 @@ import { createRouter, createMemoryHistory } from 'vue-router';
 import { createApp, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App.vue';
-import { GROUND_TINT, safeAccent } from '@desk/ui';
+import { GROUND_TINT, safeAccent, useToast } from '@desk/ui';
 import appSource from './App.vue?raw';
 import sidebarSource from './components/shell/AppSidebar.vue?raw';
 import bottomBarSource from './components/shell/BottomBar.vue?raw';
@@ -11,6 +11,7 @@ import topBarSource from './components/shell/TopBar.vue?raw';
 import navItemsSource from './components/shell/NavItems.vue?raw';
 import feedbackSource from './components/FeedbackWidget.vue?raw';
 import { useSessionStore } from './stores/session.js';
+import { useFlagsStore } from './stores/flags.js';
 import { applyLook, LOOK_KEY } from './looks/boot.js';
 import { DESIGNS } from './looks/registry.js';
 
@@ -582,6 +583,38 @@ describe('App dashboard looks (spec 2027-01-01)', () => {
     const { app } = await mount('/login', false);
     await flush();
     expect(design()).toBeNull();
+    app.unmount();
+  });
+
+  it('does not drop the look while the flags are still the signed-out set', async () => {
+    await booted();
+    const never = vi.fn().mockReturnValue(new Promise(() => {}));
+    const { app } = await mount('/', true, never);
+    await flush();
+    const session = useSessionStore();
+    session.user = { ...session.user, design: 'departures' } as never;
+    const flags = useFlagsStore();
+    flags.$patch({ flags: { 'appearance.looks': false }, loadedFor: 'public' });
+    await flush();
+    expect(design()).toBe('departures');
+    expect(localStorage.getItem(LOOK_KEY)).not.toBeNull();
+    flags.$patch({ flags: { 'appearance.looks': true }, loadedFor: 'auth', fromServer: true });
+    await flush();
+    expect(design()).toBe('departures');
+    app.unmount();
+  });
+
+  it('says so when a design cannot be loaded', async () => {
+    DESIGNS.departures.load = () => Promise.reject(new Error('offline'));
+    const { app } = await mount('/', true, withFlags({ 'appearance.looks': true }));
+    const session = useSessionStore();
+    session.user = { ...session.user, design: 'departures' } as never;
+    await flush();
+    const { toasts, dismiss } = useToast();
+    expect(toasts.map((t) => t.text)).toContain(
+      'Could not load this design. Check your connection and try again.',
+    );
+    [...toasts].forEach((t) => dismiss(t.id));
     app.unmount();
   });
 

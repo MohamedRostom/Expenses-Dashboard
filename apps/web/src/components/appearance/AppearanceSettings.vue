@@ -1,11 +1,29 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { Button, GROUND_TINT, safeAccent, useToast } from '@desk/ui';
+import {
+  BackgroundScene,
+  Button,
+  GROUND_TINT,
+  safeAccent,
+  SCENE_IDS,
+  useToast,
+  type SceneId,
+} from '@desk/ui';
 import { ACCENT_IDS, FONT_IDS, MOTION_PRESET_IDS, MOTION_SWATCHES } from '@desk/contracts';
-import type { AccentId, FontId, MotionPresetId, PatchMeResponseT } from '@desk/contracts';
+import type {
+  AccentId,
+  CornerId,
+  DesignId,
+  FontId,
+  MotionPresetId,
+  PatchMeResponseT,
+  SpacingId,
+} from '@desk/contracts';
 import { ApiError, apiFetch } from '../../api/client.js';
 import { useSessionStore } from '../../stores/session.js';
-import { applyAccent } from '../../views/theme.js';
+import { accentNudged, accentSurfaces, applyAccent } from '../../views/theme.js';
+import { DESIGNS, effectiveDesign } from '../../looks/registry.js';
+import LookPicker from './LookPicker.vue';
 
 /** Settings › Appearance › background motion (spec 006 US1). Every control previews at once by
  * writing session.user (App.vue's watch re-runs applyMotion) and saves through one coalesced
@@ -19,8 +37,10 @@ const props = withDefaults(
     colours?: boolean;
     /** Event horizon preset (appearance.event_horizon, spec 007). */
     eventHorizon?: boolean;
+    /** Designs, corners, spacing and the scene backgrounds (appearance.looks). */
+    looks?: boolean;
   }>(),
-  { motion: true, colours: false, eventHorizon: false },
+  { motion: true, colours: false, eventHorizon: false, looks: false },
 );
 
 const session = useSessionStore();
@@ -35,15 +55,14 @@ const PRESETS: Record<MotionPresetId, { label: string; blurb: string }> = {
     label: 'Event horizon',
     blurb: 'A black hole bending the light of its own disc',
   },
-  daylight: { label: 'Daylight', blurb: 'A sky that follows the time of day.' },
-  dunes: { label: 'Dunes', blurb: 'Soft hills of sand, shifting slowly.' },
-  tide: { label: 'Tide', blurb: 'Gentle waves rising and falling.' },
-  'city-lights': { label: 'City lights', blurb: 'Distant windows glowing over a skyline.' },
+  daylight: { label: 'Daylight', blurb: 'A sky that follows your local time.' },
+  dunes: { label: 'Dunes', blurb: 'Layered hills, swaying very slowly.' },
+  tide: { label: 'Tide', blurb: 'Three bands of water crossing slowly.' },
+  'city-lights': { label: 'City lights', blurb: 'Out-of-focus lights that drift and dim.' },
   contours: { label: 'Contours', blurb: 'Map lines drifting across the ground.' },
   drizzle: { label: 'Drizzle', blurb: 'A light rain falling.' },
 };
-// Saved but not drawn yet: not offered until the background picker shows them.
-const LATER: MotionPresetId[] = ['daylight', 'dunes', 'tide', 'city-lights', 'contours', 'drizzle'];
+const isScene = (id: string): id is SceneId => (SCENE_IDS as readonly string[]).includes(id);
 const SWATCH_NAMES: Record<string, string> = {
   'signal-mint': 'Signal mint',
   'platform-blue': 'Platform blue',
@@ -64,6 +83,9 @@ type Patch = {
   accentCustom?: string | null;
   groundTint?: string | null;
   navColour?: string | null;
+  design?: DesignId;
+  corners?: CornerId;
+  spacing?: SpacingId;
 };
 
 type ColourKey = 'accentCustom' | 'groundTint' | 'navColour';
@@ -88,7 +110,7 @@ const font = computed(() => session.user?.font ?? 'system');
 // (App.vue's applyMotion does the same for that one).
 const presetIds = computed(() =>
   MOTION_PRESET_IDS.filter(
-    (id) => !LATER.includes(id) && (props.eventHorizon || id !== 'event-horizon'),
+    (id) => (props.looks || !isScene(id)) && (props.eventHorizon || id !== 'event-horizon'),
   ),
 );
 const preset = computed(() => {
@@ -101,9 +123,10 @@ const opacity = computed(() => session.user?.panelOpacity ?? 100);
 const paused = computed(() => session.user?.motionPaused === true);
 
 // The colour row belongs to light only; "system" follows the OS (the same split as applyTheme).
-// Event horizon always draws dark (spec 007, tokens.css), whatever the theme.
+// Event horizon always draws dark (spec 007, tokens.css), and so do some designs, whatever the theme.
+const design = computed(() => DESIGNS[effectiveDesign.value]);
 const dark = computed(() =>
-  preset.value === 'event-horizon'
+  design.value.dark || preset.value === 'event-horizon'
     ? true
     : props.theme === 'system'
       ? typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
@@ -113,12 +136,16 @@ const dark = computed(() =>
 // "Drawn a little darker" note: the accent the screen draws (safeAccent, as in applyFreeColours)
 // differs from the picked one.
 const accentNote = computed(() => {
+  const note = `Drawn a little ${dark.value ? 'lighter' : 'darker'} so bars stay visible.`;
   const hex = picked('accentCustom');
-  if (!hex) return '';
-  const drawn = safeAccent(hex, dark.value, picked('groundTint') ?? GROUND_TINT);
-  return drawn.toLowerCase() === hex.toLowerCase()
-    ? ''
-    : `Drawn a little ${dark.value ? 'lighter' : 'darker'} so bars stay visible.`;
+  if (!hex) return accentNudged.value ? note : '';
+  const drawn = safeAccent(
+    hex,
+    dark.value,
+    picked('groundTint') ?? GROUND_TINT,
+    accentSurfaces(dark.value, props.motion ? preset.value : 'none'),
+  );
+  return drawn.toLowerCase() === hex.toLowerCase() ? '' : note;
 });
 
 // Radio-group keyboard pattern: one swatch in the tab order (the checked one, else the first),
@@ -249,6 +276,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="desk-appearance">
+    <LookPicker v-if="looks" @change="queue" />
+
     <div v-if="colours" class="desk-appearance-group desk-colour-rows">
       <div v-for="c in COLOURS" :key="c.key" class="desk-colour-row">
         <label class="desk-colour-label">
@@ -351,7 +380,9 @@ onBeforeUnmount(() => {
           :aria-describedby="`desk-motion-${id}-blurb`"
           @change="queue({ motionPreset: id })"
         />
-        <span class="motion-thumb" :data-preset="id" aria-hidden="true"></span>
+        <span class="motion-thumb" :data-preset="id" aria-hidden="true">
+          <BackgroundScene v-if="isScene(id)" :id="id" thumb />
+        </span>
         <span class="desk-appearance-text">
           <span :id="`desk-motion-${id}-name`" class="desk-appearance-name">{{
             PRESETS[id].label
@@ -363,8 +394,15 @@ onBeforeUnmount(() => {
       </label>
     </div>
 
+    <p v-if="motion && isScene(preset)" class="desk-appearance-hint">
+      {{
+        preset === 'daylight'
+          ? 'Daylight has its own sky colours.'
+          : 'This background takes its colour from Background colour.'
+      }}
+    </p>
     <div
-      v-if="motion && !dark"
+      v-else-if="motion && !dark"
       class="desk-appearance-group desk-appearance-colours"
       role="radiogroup"
       aria-label="Motion colour"
@@ -401,6 +439,7 @@ onBeforeUnmount(() => {
 
     <div v-if="motion" class="desk-appearance-switches">
       <button
+        v-if="design.glass"
         type="button"
         role="switch"
         class="desk-appearance-switch"
@@ -424,7 +463,9 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <label v-if="motion && translucent" class="desk-appearance-slider">
+    <p v-if="motion && !design.glass" class="desk-appearance-hint">This design has solid panels.</p>
+
+    <label v-if="motion && design.glass && translucent" class="desk-appearance-slider">
       <span>Panel opacity</span>
       <input
         type="range"
@@ -438,7 +479,7 @@ onBeforeUnmount(() => {
       />
       <output aria-hidden="true">{{ opacity }} %</output>
     </label>
-    <p v-if="motion && translucent && opacity < 100" class="desk-appearance-hint">
+    <p v-if="motion && design.glass && translucent && opacity < 100" class="desk-appearance-hint">
       The background shows through the panels, so text over a busy background can be harder to read.
     </p>
 
@@ -454,11 +495,6 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-}
-.desk-appearance-group {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: var(--space-2);
 }
 .desk-colour-rows {
   grid-template-columns: 1fr;
@@ -570,30 +606,6 @@ onBeforeUnmount(() => {
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
-.desk-appearance-preset {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--target-min);
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-field);
-  cursor: pointer;
-}
-.desk-appearance-preset[data-checked='true'] {
-  border: 2px solid var(--color-accent);
-}
-.desk-appearance-preset input {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.desk-appearance-preset:has(input:focus-visible),
 .desk-appearance-swatch:focus-visible,
 .desk-appearance-custom:has(input:focus-visible),
 .desk-appearance-switch:focus-visible {
@@ -602,21 +614,9 @@ onBeforeUnmount(() => {
 }
 .motion-thumb {
   flex: none;
+  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-field);
-}
-.desk-appearance-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.desk-appearance-name {
-  font-weight: 600;
-}
-.desk-appearance-blurb {
-  color: var(--color-fg-muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
 }
 .desk-appearance-colours {
   display: flex;
@@ -741,5 +741,63 @@ onBeforeUnmount(() => {
 .desk-appearance-error p {
   margin: 0;
   color: var(--color-critical);
+}
+</style>
+
+<!-- The card and group styles LookPicker shares with this screen, so not scoped. -->
+<style>
+.desk-appearance .desk-appearance-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-2);
+}
+.desk-appearance .desk-appearance-title {
+  grid-column: 1 / -1;
+  color: var(--color-fg-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+.desk-appearance .desk-appearance-preset {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target-min);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-field);
+  cursor: pointer;
+}
+.desk-appearance .desk-appearance-preset[data-checked='true'] {
+  border: 2px solid var(--color-accent);
+}
+.desk-appearance .desk-appearance-preset input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.desk-appearance .desk-appearance-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.desk-appearance .desk-appearance-name {
+  font-weight: 600;
+}
+.desk-appearance .desk-appearance-blurb {
+  color: var(--color-fg-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.desk-appearance .desk-appearance-preset:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 </style>

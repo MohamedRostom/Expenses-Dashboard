@@ -32,12 +32,15 @@ function attribute(name: string, value: string | undefined): void {
 
 let latest = 0;
 
+export const LOOK_FAILED = 'Could not load this design. Check your connection and try again.';
+
 /** `prefs` null (signed out, or a signed-out page) shows the default look; `enabled` false
  * (`appearance.looks` off, or signing out) also forgets the kept one. The last call wins, and a
- * stylesheet that fails to load leaves the look as it was. Nothing is awaited on the way to the
- * default look, so signing out clears it at once. */
-export async function applyLook(prefs: LookPrefs | null, enabled: boolean): Promise<void> {
-  if (typeof document === 'undefined') return;
+ * stylesheet that fails to load leaves the look as it was and answers false (unless a later call
+ * has taken over). Nothing is awaited on the way to the default look, so signing out clears it at
+ * once. */
+export async function applyLook(prefs: LookPrefs | null, enabled: boolean): Promise<boolean> {
+  if (typeof document === 'undefined') return true;
   const call = ++latest;
   const look = enabled ? prefs : null;
   if (!enabled) store(null);
@@ -48,9 +51,9 @@ export async function applyLook(prefs: LookPrefs | null, enabled: boolean): Prom
     try {
       await load();
     } catch {
-      return;
+      return call !== latest;
     }
-    if (call !== latest) return;
+    if (call !== latest) return true;
   }
   showDesign(design);
   attribute('data-corners', chosen(CORNER_IDS, look?.corners));
@@ -59,6 +62,7 @@ export async function applyLook(prefs: LookPrefs | null, enabled: boolean): Prom
     const { design, corners, spacing, theme } = look;
     store(JSON.stringify({ design, corners, spacing, theme }));
   }
+  return true;
 }
 
 /** Before mount (main.ts): the kept look, waiting at most a second for its stylesheet. */
