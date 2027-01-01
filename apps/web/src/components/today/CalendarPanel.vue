@@ -205,7 +205,7 @@ function lastRefreshedLabel(account: TodayAccountT): string {
   text-decoration: underline;
 }
 .panel-body {
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
   min-width: 0;
 }
 .offline-note {

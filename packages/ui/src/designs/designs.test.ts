@@ -82,4 +82,18 @@ describe('corners and spacing (options.css)', () => {
   ])('%s keeps its own default', (file, declaration) => {
     expect(read(file)).toContain(declaration);
   });
+
+  // Every panel's body is inset as its heading is (PanelFrame), or compact spacing leaves them apart.
+  it.each([
+    '../../../../apps/web/src/components/today/CalendarPanel.vue',
+    '../../../../apps/web/src/components/today/InboxPanel.vue',
+    '../../../../apps/web/src/views/CaptureView.vue',
+    '../../../../apps/web/src/views/ConnectionsView.vue',
+    '../../../../apps/web/src/views/ConnectorsView.vue',
+    '../../../../apps/web/src/views/ImportView.vue',
+    '../../../../apps/web/src/views/NewsView.vue',
+    '../../../../apps/web/src/views/OnboardingView.vue',
+  ])('%s insets its panel body with the panel padding', (file) => {
+    expect(read(file)).toMatch(/padding[^;\n]*var\(--panel-pad, var\(--space-4\)\)/);
+  });
 });

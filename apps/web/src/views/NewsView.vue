@@ -192,13 +192,13 @@ onMounted(() => {
   font-size: var(--text-sm);
 }
 .desk-news-none {
-  padding: var(--space-2) var(--space-4) var(--space-3);
+  padding: var(--space-2) var(--panel-pad, var(--space-4)) var(--space-3);
   color: var(--color-fg-muted);
 }
 .desk-news-list {
   list-style: none;
   margin: 0;
-  padding: 0 var(--space-4);
+  padding: 0 var(--panel-pad, var(--space-4));
 }
 .desk-news-list li {
   padding-block: var(--space-1) var(--space-3);

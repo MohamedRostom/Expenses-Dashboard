@@ -112,7 +112,7 @@ function leaveTo(name: string) {
   align-items: flex-start;
   gap: var(--space-3);
   max-width: 24rem;
-  padding: var(--space-2) var(--space-4) var(--space-3);
+  padding: var(--space-2) var(--panel-pad, var(--space-4)) var(--space-3);
 }
 .desk-onboarding-body p {
   margin: 0;
