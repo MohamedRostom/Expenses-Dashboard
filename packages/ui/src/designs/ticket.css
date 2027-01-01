@@ -142,7 +142,6 @@
    its paper starts where the head's row ends. `isolation` keeps that paper behind the words; an open
    menu still rises (WidgetFrame's z-index). */
 :root[data-design='ticket'] .surface.desk-widget-frame {
-  position: relative;
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -262,7 +261,8 @@
 
 /* Gradients are not replaced in forced colours: plain bordered cards. */
 @media (forced-colors: active) {
-  :root[data-design='ticket'] .surface.surface.surface {
+  :root[data-design='ticket'] .surface.surface.surface,
+  :root[data-design='ticket'] .surface.desk-tile-block.desk-tile-block:has(> .desk-tile-label) {
     background: Canvas;
     border: 1px solid CanvasText;
   }
@@ -295,14 +295,15 @@
     white-space: normal;
   }
 }
-/* A narrow category leaves the name its words. */
-@media (min-width: 1024px) {
-  :root[data-design='ticket'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
-    width: 8.5rem;
-  }
-}
 @media (min-width: 1024px) {
   :root[data-design='ticket'] .desk-month-view .desk-month-view-columns {
     grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
   }
+}
+/* The narrower column folds a sum in letters rather than cutting it. */
+:root[data-design='ticket'] .desk-category-bars-amounts.desk-category-bars-amounts {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  white-space: normal;
+  text-align: end;
 }
