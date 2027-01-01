@@ -1,0 +1,220 @@
+/* Newspaper (spec 2027-01-01): a broadsheet. Month is one sheet under a masthead, the departure
+   figure as its headline, columns divided by rules and the four totals along the foot under a double
+   rule; every other screen takes the same paper, rules and serif headlines. Solid panels (the
+   registry's `glass: false`). The paper is repeated in the registry's `surfaces`. `:root` twice where
+   a token must beat tokens.css's theme blocks. Installed serifs only. */
+:root[data-design='newspaper']:root {
+  --color-surface-raised: light-dark(#f2f2ef, #17181a);
+  --news-rule: color-mix(in srgb, var(--color-fg) 24%, transparent);
+  --color-glass-line: var(--news-rule);
+  --shadow-raised: 0 1px 2px light-dark(rgb(20 23 27 / 0.1), rgb(0 0 0 / 0.4));
+  --shadow-lift: 0 1px 2px light-dark(rgb(20 23 27 / 0.2), rgb(0 0 0 / 0.6));
+}
+/* Holds AA on the bare ground too; Daylight and City lights bring their own stronger one. */
+:root[data-design='newspaper']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: light-dark(#3a4149, #b4bac0);
+}
+:root[data-design='newspaper']:not([data-corners]) {
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-pill: 0px;
+  --radius-field: 0px;
+}
+/* Headlines in Georgia; figures in Cambria or Times, whose digits line up and share a width. */
+:root[data-design='newspaper']:not([data-font]) {
+  --news-serif: Georgia, Cambria, 'Times New Roman', serif;
+  --font-mono: Cambria, 'Times New Roman', Tinos, serif;
+}
+
+/* Headlines */
+:root[data-design='newspaper'] .desk-panel-frame-heading.desk-panel-frame-heading,
+:root[data-design='newspaper'] .desk-settings-group-title.desk-settings-group-title {
+  font-family: var(--news-serif, var(--font-sans));
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-fg);
+}
+:root[data-design='newspaper'] .top-title.top-title,
+:root[data-design='newspaper'] .desk-dialog-header.desk-dialog-header,
+:root[data-design='newspaper'] .desk-news-headline.desk-news-headline,
+:root[data-design='newspaper'] .desk-stock-name.desk-stock-name,
+:root[data-design='newspaper'] .desk-widget-name.desk-widget-name,
+:root[data-design='newspaper'] .desk-empty-title.desk-empty-title {
+  font-family: var(--news-serif, var(--font-sans));
+}
+:root[data-design='newspaper'] .top-title.top-title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* A selected tab is ruled under, not filled. */
+:root[data-design='newspaper'] .desk-tab.selected {
+  background: none;
+  border-block-end: 3px solid var(--color-accent);
+}
+:root[data-design='newspaper']:not([data-corners]) .desk-tab.selected {
+  border-radius: 0;
+}
+:root[data-design='newspaper'] input::placeholder {
+  color: var(--color-fg-muted);
+}
+:root[data-design='newspaper'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+:root[data-design='newspaper']:not([data-corners]) .desk-category-bars-svg.desk-category-bars-svg {
+  border-radius: 0;
+}
+
+/* Tiles on any screen: no box, a rule over each. */
+:root[data-design='newspaper'] .surface.desk-tile-block.desk-tile-block {
+  background: var(--color-surface-raised);
+  border-color: var(--news-rule);
+  border-block-start: 3px double var(--color-fg);
+  box-shadow: none;
+  color: var(--color-fg);
+}
+:root[data-design='newspaper'] .surface.desk-tile-block.desk-tile-block--critical {
+  border-block-start-color: var(--color-critical);
+}
+:root[data-design='newspaper'] .desk-tile-block--filled.desk-tile-block .desk-tile-label {
+  color: var(--color-fg);
+}
+
+/* The sheet */
+:root[data-design='newspaper'] main.desk-month-view {
+  margin: var(--space-4) var(--space-4) var(--space-12);
+  padding: var(--space-4) var(--panel-pad, var(--space-5)) var(--space-6);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-raised);
+}
+:root[data-design='newspaper'] .desk-month-view .surface:not(.desk-widget-frame) {
+  background: none;
+  box-shadow: none;
+}
+:root[data-design='newspaper'] .desk-month-view .desk-widget-frame.surface {
+  border-color: var(--news-rule);
+  box-shadow: none;
+}
+
+/* The masthead */
+:root[data-design='newspaper'] .desk-month-view .desk-month-view-hello {
+  justify-content: center;
+  text-align: center;
+  border-block-end: 1px solid var(--color-fg);
+}
+:root[data-design='newspaper'] .desk-month-view .desk-month-view-hello-title {
+  font-family: var(--news-serif, var(--font-sans));
+  font-size: clamp(2.25rem, 1.2rem + 4.2vw, 4rem);
+  line-height: 1.05;
+  font-weight: 900;
+}
+:root[data-design='newspaper'] .desk-month-view .desk-month-view-greeting p + p {
+  font-family: var(--news-serif, var(--font-sans));
+  font-style: italic;
+}
+
+/* The lead figure: a headline and its number, over the whole sheet. */
+:root[data-design='newspaper'] .desk-month-view .desk-month-view-bento {
+  display: contents;
+}
+:root[data-design='newspaper'] .desk-month-view .surface.desk-tile-block {
+  background: none;
+  border: 0;
+  padding-inline: 0;
+}
+:root[data-design='newspaper'] .desk-month-view .surface.desk-tile-block--primary {
+  border-block-end: 1px solid var(--news-rule);
+  padding-block-start: 0;
+}
+:root[data-design='newspaper'] .desk-month-view .surface.desk-tile-block--critical {
+  border-block-end: 3px solid var(--color-critical);
+}
+:root[data-design='newspaper'] .desk-month-view .desk-tile-block--primary .desk-tile-label {
+  font-family: var(--news-serif, var(--font-sans));
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root[data-design='newspaper']
+  .desk-month-view
+  .desk-tile-block--primary
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(2.25rem, 13cqi, 5.25rem);
+  line-height: 1.1;
+  font-weight: 700;
+}
+:root[data-design='newspaper'] .desk-month-view .desk-tile-block--primary .desk-tile-value--words {
+  font-family: var(--news-serif, var(--font-sans));
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+}
+
+/* Columns, each headline over a rule. */
+:root[data-design='newspaper'] .desk-month-view .desk-panel-frame-flap {
+  overflow: visible; /* a row lamp sits in the gutter */
+  padding-block-end: var(--space-2);
+  border: 0;
+  border-block-start: 1px solid var(--color-fg);
+}
+:root[data-design='newspaper'] .desk-month-view .desk-panel-frame-heading {
+  padding-inline: 0;
+}
+:root[data-design='newspaper'] .desk-month-view .desk-entries-tools,
+:root[data-design='newspaper'] .desk-month-view .desk-month-view-more,
+:root[data-design='newspaper'] .desk-month-view .desk-month-view-pad,
+:root[data-design='newspaper'] .desk-month-view .desk-month-view-bars {
+  padding-inline: 0;
+}
+:root[data-design='newspaper'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
+  margin-inline: 0;
+}
+:root[data-design='newspaper'] .desk-month-view .desk-entries-table .desk-item-name {
+  font-family: var(--news-serif, var(--font-sans));
+}
+
+/* A phone keeps the two-up totals where they are and pays little for the sheet's edges. */
+@media (max-width: 767px) {
+  :root[data-design='newspaper'] main.desk-month-view {
+    margin-inline: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+  :root[data-design='newspaper'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
+    margin-inline: calc(-1 * var(--space-2));
+  }
+}
+
+/* Wider, the four totals run along the foot: only they move, and they hold nothing to focus. */
+@media (min-width: 768px) {
+  :root[data-design='newspaper'] .desk-month-view .desk-month-view-stats {
+    order: 1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-block-start: 3px double var(--color-fg);
+  }
+  :root[data-design='newspaper']
+    .desk-month-view
+    .desk-month-view-stats
+    > .surface.desk-tile-block
+    + .desk-tile-block {
+    border-inline-start: 1px solid var(--news-rule);
+    padding-inline-start: var(--space-3);
+  }
+}
+@media (min-width: 1024px) {
+  :root[data-design='newspaper'] main.desk-month-view {
+    margin-inline: var(--space-8);
+    padding-inline: var(--panel-pad, var(--space-8));
+  }
+  :root[data-design='newspaper'] .desk-month-view .desk-month-view-side {
+    align-self: stretch;
+    align-content: start;
+    padding-inline-start: var(--space-4);
+    border-inline-start: 1px solid var(--news-rule);
+  }
+}

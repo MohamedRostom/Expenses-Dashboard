@@ -1,0 +1,179 @@
+/* Poster (spec 2027-01-01): a Swiss poster. Flat colour, no boxes: every block hangs from a heavy
+   rule, and the month's departure figure is as large as the sheet allows, with the four totals in a
+   row under it; every other screen takes the same rules, corners and face. Solid panels (the
+   registry's `glass: false`). The flat colour is repeated in the registry's `surfaces`. `:root` twice
+   where a token must beat tokens.css's theme blocks. Installed fonts only. */
+:root[data-design='poster']:root {
+  --color-surface-raised: light-dark(#ffffff, #141518);
+  --color-glass-line: transparent;
+  --shadow-raised: 0 0 #0000;
+  --shadow-lift: 0 0 #0000;
+}
+/* Holds AA on the bare ground too; Daylight and City lights bring their own stronger one. */
+:root[data-design='poster']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: light-dark(#3a4149, #b4bac0);
+}
+:root[data-design='poster']:not([data-corners]) {
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-pill: 0px;
+  --radius-field: 0px;
+}
+:root[data-design='poster']:not([data-font]) {
+  --font-sans: 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif;
+  --font-mono: 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif;
+}
+
+/* Every panel hangs from one heavy rule. A menu or a dialog keeps its own edge. */
+:root[data-design='poster'] .surface.surface {
+  border: 0;
+  border-block-start: 3px solid var(--color-fg);
+}
+:root[data-design='poster'] .surface.desk-tile-block.desk-tile-block {
+  background: var(--color-surface-raised);
+  box-shadow: none;
+  color: var(--color-fg);
+}
+:root[data-design='poster'] .surface.desk-tile-block.desk-tile-block--critical {
+  border-block-start-color: var(--color-critical);
+}
+:root[data-design='poster'] .desk-tile-block--filled.desk-tile-block .desk-tile-label {
+  color: var(--color-fg);
+}
+:root[data-design='poster'] .desk-tile-block .desk-tile-value {
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+}
+
+/* Headings */
+:root[data-design='poster'] .desk-panel-frame-heading.desk-panel-frame-heading,
+:root[data-design='poster'] .desk-settings-group-title.desk-settings-group-title {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: 800;
+  letter-spacing: var(--tracking-tight);
+  text-transform: none;
+  color: var(--color-fg);
+}
+:root[data-design='poster'] .top-title.top-title {
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: 800;
+  letter-spacing: var(--tracking-tight);
+}
+:root[data-design='poster'] .desk-dialog-header.desk-dialog-header,
+:root[data-design='poster'] .desk-news-headline.desk-news-headline,
+:root[data-design='poster'] .desk-stock-name.desk-stock-name {
+  font-weight: 800;
+  letter-spacing: var(--tracking-tight);
+}
+
+/* A selected tab hangs on a thick rule, not a fill. */
+:root[data-design='poster'] .desk-tab.selected {
+  background: none;
+  border-block-end: 3px solid var(--color-accent);
+}
+:root[data-design='poster']:not([data-corners]) .desk-tab.selected {
+  border-radius: 0;
+}
+:root[data-design='poster'] input::placeholder {
+  color: var(--color-fg-muted);
+}
+:root[data-design='poster'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+:root[data-design='poster']:not([data-corners]) .desk-category-bars-svg.desk-category-bars-svg {
+  border-radius: 0;
+}
+
+/* The poster */
+:root[data-design='poster'] main.desk-month-view {
+  margin: var(--space-4) var(--space-4) var(--space-12);
+  padding: var(--space-5) var(--panel-pad, var(--space-6)) var(--space-6);
+  background: var(--color-surface-raised);
+}
+:root[data-design='poster'] .desk-month-view .desk-month-view-hello {
+  border-block-start: 3px solid var(--color-fg);
+  padding-block-start: var(--space-3);
+}
+:root[data-design='poster'] .desk-month-view .desk-month-view-hello-title {
+  font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+:root[data-design='poster'] .desk-month-view .surface.desk-tile-block {
+  padding-inline: 0;
+}
+
+/* The figure */
+:root[data-design='poster'] .desk-month-view .desk-month-view-bento {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--grid-gap, var(--space-8));
+}
+:root[data-design='poster'] .desk-month-view .desk-tile-block--primary .desk-tile-label {
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root[data-design='poster']
+  .desk-month-view
+  .desk-tile-block--primary
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(2.5rem, 15.5cqi, 11.875rem);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+}
+:root[data-design='poster'] .desk-month-view .desk-tile-block--primary .desk-tile-value--words {
+  font-size: clamp(1.75rem, 9cqi, 5rem);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+:root[data-design='poster'] .desk-month-view .desk-tile-block--primary .desk-forecast-basis {
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
+/* Panels, flush with their rules. */
+:root[data-design='poster'] .desk-month-view .desk-panel-frame-flap {
+  overflow: visible; /* a row lamp sits in the gutter */
+  background: none;
+}
+:root[data-design='poster'] .desk-month-view .desk-panel-frame-heading {
+  padding-inline: 0;
+}
+:root[data-design='poster'] .desk-month-view .desk-entries-tools,
+:root[data-design='poster'] .desk-month-view .desk-month-view-more,
+:root[data-design='poster'] .desk-month-view .desk-month-view-pad,
+:root[data-design='poster'] .desk-month-view .desk-month-view-bars {
+  padding-inline: 0;
+}
+:root[data-design='poster'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
+  margin-inline: 0;
+}
+
+@media (max-width: 767px) {
+  :root[data-design='poster'] main.desk-month-view {
+    margin-inline: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+  :root[data-design='poster'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
+    margin-inline: calc(-1 * var(--space-2));
+  }
+}
+@media (min-width: 768px) {
+  :root[data-design='poster'] .desk-month-view .desk-month-view-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  :root[data-design='poster'] main.desk-month-view {
+    margin-inline: var(--space-8);
+    padding-inline: var(--panel-pad, var(--space-8));
+  }
+}

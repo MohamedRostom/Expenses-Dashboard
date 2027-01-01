@@ -4,6 +4,8 @@ import { DESIGN_IDS, type DesignId } from '@desk/contracts';
 import { readonly, ref } from 'vue';
 // `no-inline`: a small stylesheet would otherwise become a data: URL, which the CSP refuses.
 import ledger from '@desk/ui/designs/ledger.css?url&no-inline';
+import newspaper from '@desk/ui/designs/newspaper.css?url&no-inline';
+import poster from '@desk/ui/designs/poster.css?url&no-inline';
 
 export interface Design {
   label: string;
@@ -69,10 +71,16 @@ export const DESIGNS: Record<DesignId, Design> = {
     ring: true,
   }),
   mosaic: design('Mosaic', 'Tiles of different sizes, the biggest for what matters.'),
-  newspaper: design('Newspaper', 'Columns, rules and headlines.'),
+  newspaper: design('Newspaper', 'Columns, rules and headlines.', {
+    load: () => stylesheet(newspaper),
+    surfaces: { light: ['#f2f2ef'], dark: ['#17181a'] },
+  }),
   terminal: design('Terminal', 'Green figures on black, in a fixed-width face.', { dark: true }),
   receipt: design('Receipt', 'A till roll: entries first, totals underneath.'),
-  poster: design('Poster', 'Very large figures on flat colour.'),
+  poster: design('Poster', 'Very large figures on flat colour.', {
+    load: () => stylesheet(poster),
+    surfaces: { light: ['#ffffff'], dark: ['#141518'] },
+  }),
   instruments: design('Instruments', 'Dials and gauges for the month and its budgets.', {
     ring: true,
   }),
