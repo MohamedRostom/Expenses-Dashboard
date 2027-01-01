@@ -91,3 +91,29 @@ describe('panel opacity (Settings slider, --panel-opacity on <html>, 0 to 1)', (
       expect(css.indexOf(sel)).toBeGreaterThan(at);
   });
 });
+
+describe('hover lift (glass motion): tiles and widget frames', () => {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+  const hover = flat.slice(flat.indexOf('@media (hover: hover)'));
+  it('surface-lift moves only under (hover: hover), by `translate`, 1px', () => {
+    expect(hover).toMatch(/^@media \(hover: hover\) \{ \.surface-lift:where\(:hover\) \{/);
+    expect(hover).toContain('translate: 0 -1px;');
+    expect(flat.match(/translate: /g)).toHaveLength(1);
+    // Never `transform`, which belongs to the list glide.
+    expect(hover).not.toContain('transform:');
+  });
+  it('deepens the shadow and brightens the border through tokens, so each variant keeps its ring', () => {
+    const rule = hover.slice(0, hover.indexOf('}'));
+    expect(rule).toContain('--shadow-raised: var(--shadow-lift);');
+    expect(rule).toContain('--color-glass-line: var(--color-glass-edge);');
+    expect(rule).not.toContain('box-shadow:');
+  });
+  it('transitions over --motion-fast, and a moving widget still glides', () => {
+    const base = blockOf('.surface-lift {');
+    expect(base).toContain('translate var(--motion-fast)');
+    expect(base).toContain('box-shadow var(--motion-fast)');
+    expect(blockOf('.surface-lift.desk-list-move {')).toContain(
+      'transform var(--motion-base) var(--ease-standard)',
+    );
+  });
+});

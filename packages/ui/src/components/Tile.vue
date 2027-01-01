@@ -1,6 +1,8 @@
 <script setup lang="ts">
 /** One primary figure with a label and an optional note. Presentational: callers own the data. */
+import { onMounted, ref } from 'vue';
 import Skeleton from './Skeleton.vue';
+import { settle } from '../motion/settle.js';
 import { vArrive } from '../motion/arrive.js';
 
 withDefaults(
@@ -22,13 +24,17 @@ withDefaults(
   }>(),
   { value: undefined, note: undefined, variant: 'default', status: undefined, scope: '' },
 );
+const root = ref<HTMLElement>();
+onMounted(() => settle(root.value!));
 </script>
 
 <template>
   <div
+    ref="root"
     :class="[
       'desk-tile-block',
       'surface',
+      'surface-lift',
       {
         'desk-tile-block--primary': primary,
         'desk-tile-block--critical': primary && variant === 'critical',

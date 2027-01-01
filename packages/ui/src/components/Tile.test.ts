@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { createApp, h, nextTick } from 'vue';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import Tile from './Tile.vue';
+import { settle } from '../motion/settle.js';
+
+vi.mock('../motion/settle.js', () => ({ settle: vi.fn() }));
 
 async function mount(props: Record<string, unknown>, slots = {}) {
   const el = document.createElement('div');
@@ -162,5 +165,15 @@ describe('Tile sweep layer (glass motion)', () => {
     const src = readFileSync('src/components/Tile.vue', 'utf8');
     expect(src).not.toMatch(/overflow: *(hidden|clip)/);
     expect(src).toContain('var(--color-sweep-filled)');
+  });
+});
+
+describe('Tile settle-in and lift (glass motion)', () => {
+  it('settles its root once and lifts under a pointer', async () => {
+    vi.mocked(settle).mockClear();
+    const tile = (await mount({ label: 'L', value: '1' })).querySelector('[data-tile]')!;
+    expect(settle).toHaveBeenCalledTimes(1);
+    expect(settle).toHaveBeenCalledWith(tile);
+    expect(tile.classList.contains('surface-lift')).toBe(true);
   });
 });

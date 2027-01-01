@@ -637,3 +637,18 @@ describe('widget drawing tokens', () => {
     }
   });
 });
+
+describe('--shadow-lift (glass motion): one step deeper than --shadow-raised', () => {
+  it.each([
+    ['light', light],
+    ['system dark', systemDark],
+    ['explicit dark', explicitDark],
+  ] as const)('%s matches it layer for layer, so the shadow eases', (_theme, tokens) => {
+    // Layers that differ in number or in `inset` snap instead of transitioning.
+    const shape = (name: string) =>
+      (tokens.get(name) ?? '').split(/,(?![^(]*\))/).map((l) => l.trim().startsWith('inset'));
+    expect(tokens.get('--shadow-lift')).toBeDefined();
+    expect(tokens.get('--shadow-lift')).not.toBe(tokens.get('--shadow-raised'));
+    expect(shape('--shadow-lift')).toEqual(shape('--shadow-raised'));
+  });
+});

@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { createApp, h, nextTick } from 'vue';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import PanelFrame from './PanelFrame.vue';
+import { settle } from '../motion/settle.js';
+
+vi.mock('../motion/settle.js', () => ({ settle: vi.fn() }));
 
 type PanelErrorKind = string;
 
@@ -110,5 +113,22 @@ describe('PanelFrame heading inside the glass (T048)', () => {
     expect(src).toMatch(
       /tr > :first-child \.desk-row-lamp \{\s*left: calc\(-1 \* var\(--space-3\)\);/,
     );
+  });
+});
+
+describe('PanelFrame settle-in (glass motion)', () => {
+  it('settles the headed flap, the surface itself: a faded section would cut off its blur', () => {
+    vi.mocked(settle).mockClear();
+    const el = document.createElement('div');
+    createApp(PanelFrame, { heading: 'Panel', kind: 'loading' }).mount(el);
+    // One call: the state nested inside the headed panel is not a panel of its own.
+    expect(settle).toHaveBeenCalledTimes(1);
+    expect(settle).toHaveBeenCalledWith(el.querySelector('.desk-panel-frame-flap'));
+  });
+  it('a state without a heading does not settle', () => {
+    vi.mocked(settle).mockClear();
+    for (const kind of ['loading', 'empty', 'error'])
+      createApp(PanelFrame, { kind }).mount(document.createElement('div'));
+    expect(settle).not.toHaveBeenCalled();
   });
 });

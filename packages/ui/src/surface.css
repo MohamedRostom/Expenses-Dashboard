@@ -110,3 +110,24 @@
     transparent
   );
 }
+/* Tiles and widget frames lift under a pointer (plain panels do not). `translate`, so it never fights
+   the list glide's `transform`. The tokens change, not box-shadow, so each variant keeps its ring. */
+.surface-lift {
+  transition:
+    translate var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+/* A widget gliding while hovered: the list's move transition, restated so this one does not replace it. */
+.surface-lift.desk-list-move {
+  transition:
+    transform var(--motion-base) var(--ease-standard),
+    translate var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+@media (hover: hover) {
+  .surface-lift:where(:hover) {
+    translate: 0 -1px;
+    --shadow-raised: var(--shadow-lift);
+    --color-glass-line: var(--color-glass-edge);
+  }
+}
