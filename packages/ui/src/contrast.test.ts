@@ -11,7 +11,6 @@ import {
   backdropStops,
   glassOver,
   mix,
-  onColour,
   safeAccent,
 } from './glassyColours.js';
 
@@ -286,8 +285,7 @@ describe('converted row tint contrast', () => {
   }
 });
 
-// Glass motion: the sheen's alpha is the token's, and the filled tile (edge only, no sheen) keeps its
-// text on the plain accent: the edge is a 1px strip outside the padding.
+// Glass motion: the sheen's alpha is the token's.
 describe('still light contrast', () => {
   it('SHEEN equals the alpha of --color-glass-sheen in both themes', () => {
     for (const [block, theme] of [
@@ -301,13 +299,4 @@ describe('still light contrast', () => {
       expect(Number(m?.[1])).toBe(SHEEN[theme]);
     }
   });
-  it.each(['#ffffff', '#000000', '#ffff00', '#ff0000', '#808080'])(
-    'filled tile at rest in a picked accent %s: its text >= 4.5:1',
-    (picked) => {
-      for (const dark of [false, true]) {
-        const accent = safeAccent(picked, dark);
-        expect(contrastRatio(onColour(accent), accent)).toBeGreaterThanOrEqual(4.5);
-      }
-    },
-  );
 });

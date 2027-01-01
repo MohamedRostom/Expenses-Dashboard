@@ -88,9 +88,13 @@ describe('Tile accent ring (T044)', () => {
     expect(src).toContain('inset 0 0 0 1px var(--color-accent)');
     expect(src).toContain('inset 0 0 0 1px var(--color-critical)');
     // The ring adds to the raised shadow; a scoped box-shadow alone would drop the elevation.
-    expect(src.match(/var\(--shadow-raised\),\s*inset 0 0 0 1px/g)).toHaveLength(2);
-    // All three variants keep the glass edge, which a scoped box-shadow would otherwise drop.
-    expect(src.match(/box-shadow:[^;]*var\(--glass-edge\);/g)).toHaveLength(3);
+    // The edge is listed before the ring, or the ring would cover it (first shadow is on top).
+    expect(
+      src.match(/var\(--glass-edge\),\s*var\(--shadow-raised\),\s*inset 0 0 0 1px/g),
+    ).toHaveLength(2);
+    // The filled tile keeps the edge too, at 38 % white: a full-white one outlines the dark fill.
+    expect(src).toContain('box-shadow: var(--shadow-raised), var(--glass-edge);');
+    expect(src).toContain('--color-glass-edge: var(--color-glass-edge-filled)');
   });
 });
 

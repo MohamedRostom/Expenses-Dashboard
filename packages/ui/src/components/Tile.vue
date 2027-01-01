@@ -84,15 +84,18 @@ withDefaults(
   /* The hero tile: accent border plus a 1px inset ring; red instead when over budget. */
   border-color: var(--color-accent);
   box-shadow:
+    var(--glass-edge),
     var(--shadow-raised),
-    inset 0 0 0 1px var(--color-accent),
-    var(--glass-edge);
+    inset 0 0 0 1px var(--color-accent);
 }
 /* The departure tile is the one filled tile (ADR-0008): the accent itself. The doubled class beats the
    `.surface` opaque fallbacks, which would otherwise turn it raised-white under accent-coloured text. */
 .surface.desk-tile-block--filled {
   background: var(--color-accent);
   border-color: transparent;
+  /* Softer than on glass: a full-white edge draws a hard outline inside the dark fill. The token, not
+     --glass-edge, so the opaque fallbacks still switch the edge off. */
+  --color-glass-edge: var(--color-glass-edge-filled);
   box-shadow: var(--shadow-raised), var(--glass-edge);
   color: var(--color-accent-fg);
   -webkit-backdrop-filter: none;
@@ -110,9 +113,9 @@ withDefaults(
 .desk-tile-block--critical {
   border-color: var(--color-critical);
   box-shadow:
+    var(--glass-edge),
     var(--shadow-raised),
-    inset 0 0 0 1px var(--color-critical),
-    var(--glass-edge);
+    inset 0 0 0 1px var(--color-critical);
 }
 .desk-tile-action {
   font-size: var(--text-sm);

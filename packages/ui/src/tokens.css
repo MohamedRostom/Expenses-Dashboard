@@ -32,6 +32,7 @@
   --color-sweep: rgb(255 255 255 / 0.95);
   --color-sweep-rim: color-mix(in srgb, var(--ground-tint) 16%, transparent);
   --color-sweep-filled: rgb(255 255 255 / 0.3);
+  --color-glass-edge-filled: rgb(255 255 255 / 0.38);
   /* Warm ground (ADR-0008): the tint is user-chosen and shared by both themes, mixed into the base at
      no more than --ground-cap percent (glassyColours.ts GROUND_CAP). */
   --ground-tint: #a8501f;
@@ -158,6 +159,7 @@
     --color-sweep: rgb(255 255 255 / 0.2);
     --color-sweep-rim: rgb(255 255 255 / 0.03);
     --color-sweep-filled: rgb(255 255 255 / 0.3);
+    --color-glass-edge-filled: rgb(255 255 255 / 0.38);
     --ground-base: #000000;
     --ground-cap: 30;
     --motion-alpha-aurora: 0.39;
@@ -216,6 +218,7 @@
   --color-sweep: rgb(255 255 255 / 0.2);
   --color-sweep-rim: rgb(255 255 255 / 0.03);
   --color-sweep-filled: rgb(255 255 255 / 0.3);
+  --color-glass-edge-filled: rgb(255 255 255 / 0.38);
   --ground-base: #000000;
   --ground-cap: 30;
   --motion-alpha-aurora: 0.39;
