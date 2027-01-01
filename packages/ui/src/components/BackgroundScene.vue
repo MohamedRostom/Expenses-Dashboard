@@ -97,7 +97,7 @@ onBeforeUnmount(() => {
           :d="line.d"
           fill="none"
           :stroke-width="line.width"
-          :style="{ stroke: `var(--ground-s${line.stop})` }"
+          style="stroke: var(--scene-line)"
         />
       </svg>
     </div>
@@ -121,6 +121,11 @@ onBeforeUnmount(() => {
   block-size: 100%;
   overflow: hidden;
   container-type: size;
+  --scene-line: color-mix(
+    in srgb,
+    var(--ground-tint) calc(var(--scene-line-cap) * 1%),
+    var(--ground-base)
+  );
 }
 .desk-scene > * {
   position: absolute;
@@ -223,7 +228,7 @@ onBeforeUnmount(() => {
   inset-inline: 0;
   block-size: 200%;
   fill: none;
-  stroke: var(--ground-s1);
+  stroke: var(--scene-line);
   stroke-linecap: round;
 }
 .desk-scene__rain:nth-child(2) {

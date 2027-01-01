@@ -15,14 +15,15 @@ export type SceneId = (typeof SCENE_IDS)[number];
 
 /** The ground stops (`--ground-s1`…`--ground-s5`, strength s1 > s2 > s3 > s5 > s4) each scene paints:
  * its shapes first, back to front, then its backdrop (BackgroundScene.vue; Dunes also fades to
- * --ground-base). Daylight has its own skies. The contrast test reads this too. */
+ * --ground-base). Daylight has its own skies, and the hairlines of Contours and Drizzle their own
+ * --scene-line. The contrast test reads this too. */
 export const SCENE_STOPS = {
   daylight: [],
   dunes: [4, 3, 2, 1, 4],
   tide: [3, 2, 1, 4],
   'city-lights': [1, 4],
-  contours: [1, 4],
-  drizzle: [1, 3, 4],
+  contours: [4],
+  drizzle: [3, 4],
 } as const satisfies Record<SceneId, readonly number[]>;
 
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -63,7 +64,7 @@ export function waves() {
 
 /** Closed contour lines round three peaks, in a 1200 x 800 box; every fourth line is the heavy one. */
 export function contours() {
-  const out: { d: string; stop: number; width: number }[] = [];
+  const out: { d: string; width: number }[] = [];
   for (const [cx, cy, p, n] of [
     [260, 250, 1, 9],
     [900, 560, 3, 11],
@@ -78,8 +79,7 @@ export function contours() {
           i * 38 * (1 + 0.16 * Math.sin(3 * t + phase) + 0.09 * Math.sin(5 * t - phase * 2));
         d += `${k ? 'L' : 'M'}${(cx + q * 1.25 * Math.cos(t)).toFixed(1)} ${(cy + q * Math.sin(t)).toFixed(1)}`;
       }
-      const heavy = i % 4 === 0;
-      out.push({ d: `${d}Z`, stop: SCENE_STOPS.contours[0], width: heavy ? 2.6 : 1.4 });
+      out.push({ d: `${d}Z`, width: i % 4 === 0 ? 2.6 : 1.4 });
     }
   return out;
 }

@@ -39,6 +39,9 @@
   --ground-tint: #a8501f;
   --ground-base: #ffffff;
   --ground-cap: 40;
+  /* Contours and Drizzle lines: the share of --ground-tint, past the ground cap in dark because they are
+     hairlines; body text straight on one still holds 4.5:1 (contrast.test.ts). */
+  --scene-line-cap: 40;
   --motion-alpha-aurora: 0.49;
   --motion-alpha-aurora-blue: 0.35;
   --motion-alpha-aurora-amber: 0.32;
@@ -167,6 +170,7 @@
     --color-glass-edge-filled: rgb(255 255 255 / 0.38);
     --ground-base: #000000;
     --ground-cap: 30;
+    --scene-line-cap: 43;
     --motion-alpha-aurora: 0.39;
     --motion-alpha-aurora-blue: 0.32;
     --motion-aurora-blue: rgb(52 78 170); /* deep companions in dark (board) */
@@ -229,6 +233,7 @@
   --color-glass-edge-filled: rgb(255 255 255 / 0.38);
   --ground-base: #000000;
   --ground-cap: 30;
+  --scene-line-cap: 43;
   --motion-alpha-aurora: 0.39;
   --motion-alpha-aurora-blue: 0.32;
   --motion-aurora-blue: rgb(52 78 170); /* deep companions in dark (board) */

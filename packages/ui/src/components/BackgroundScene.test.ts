@@ -86,6 +86,15 @@ describe('BackgroundScene', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('draws the hairline scenes in their own line colour from the ground tint', () => {
+    const el = mount(BackgroundScene, { id: 'contours', thumb: true });
+    expect(el.querySelector('path')!.getAttribute('style')).toContain('var(--scene-line)');
+    expect(css).toMatch(
+      /--scene-line:\s*color-mix\([^;]*var\(--ground-tint\)[^;]*--scene-line-cap/,
+    );
+    expect(css).toMatch(/\.desk-scene__rain\s*\{[^}]*stroke:\s*var\(--scene-line\)/);
+  });
+
   it('animates transform and opacity only', () => {
     const frames = [...css.matchAll(/@keyframes[^{]+\{([\s\S]*?\n\})/g)].map((m) => m[1]!);
     expect(frames).toHaveLength(5);

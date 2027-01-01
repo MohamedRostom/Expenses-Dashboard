@@ -352,3 +352,38 @@ describe('scene background contrast matrix', () => {
     }
   }
 });
+
+// Contours and Drizzle are hairlines, so they have their own line colour past the ground cap in dark. The
+// greeting may sit straight on a line; a panel's blur averages the lines into the backdrop. The share of a
+// 48px square (the blur each side) that the lines cover was measured on screenshots of the drawings, white
+// on black, at 360 to 2560 wide: at most 0.32 for Contours and 0.21 for Drizzle.
+describe('hairline scene contrast', () => {
+  const LINE_COVERAGE = 0.33;
+  for (const [theme, t] of Object.entries(THEMES)) {
+    const dark = theme === 'dark';
+    for (const tint of ['#000000', '#ffffff', GROUND_TINT]) {
+      const line = mix(dark ? '#000000' : '#ffffff', tint, num(t.block, '--scene-line-cap') / 100);
+      it(`${theme} ${tint}: body text straight on a line >= 4.5:1`, () => {
+        expect(contrastRatio(token(t.block, '--color-fg'), line)).toBeGreaterThanOrEqual(4.5);
+      });
+      it.each(['contours', 'drizzle'] as const)(
+        `${theme} ${tint} %s: text on glass over the lines >= 4.5:1`,
+        (id) => {
+          for (const n of SCENE_STOPS[id]) {
+            const paint = mix(backdropStops(tint, dark)[n - 1]!, line, LINE_COVERAGE);
+            for (const surface of [
+              bareGlass(paint, dark),
+              glassOver(paint, dark),
+              glassOver(paint, dark, true),
+            ])
+              for (const name of TEXT)
+                expect(contrastRatio(token(t.block, name), surface)).toBeGreaterThanOrEqual(4.5);
+          }
+        },
+      );
+    }
+  }
+  it('draws the dark lines stronger than the ground goes', () => {
+    expect(num(DARK, '--scene-line-cap')).toBeGreaterThan(GROUND_CAP.dark * 100);
+  });
+});
