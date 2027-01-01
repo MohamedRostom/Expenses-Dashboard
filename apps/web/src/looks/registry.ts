@@ -8,12 +8,16 @@ import departures from '@desk/ui/designs/departures.css?url&no-inline';
 import terminal from '@desk/ui/designs/terminal.css?url&no-inline';
 import newspaper from '@desk/ui/designs/newspaper.css?url&no-inline';
 import poster from '@desk/ui/designs/poster.css?url&no-inline';
+import receipt from '@desk/ui/designs/receipt.css?url&no-inline';
+import ticket from '@desk/ui/designs/ticket.css?url&no-inline';
+import focus from '@desk/ui/designs/focus.css?url&no-inline';
+import instruments from '@desk/ui/designs/instruments.css?url&no-inline';
 import mosaic from '@desk/ui/designs/mosaic.css?url&no-inline';
 import blocks from '@desk/ui/designs/blocks.css?url&no-inline';
 import transit from '@desk/ui/designs/transit.css?url&no-inline';
 import blueprint from '@desk/ui/designs/blueprint.css?url&no-inline';
-import receipt from '@desk/ui/designs/receipt.css?url&no-inline';
-import ticket from '@desk/ui/designs/ticket.css?url&no-inline';
+import calendar from '@desk/ui/designs/calendar.css?url&no-inline';
+import chalkboard from '@desk/ui/designs/chalkboard.css?url&no-inline';
 
 export interface Design {
   label: string;
@@ -80,6 +84,7 @@ export const DESIGNS: Record<DesignId, Design> = {
   focus: design('Focus', 'What is left this month, in a ring, before anything else.', {
     glass: true,
     ring: true,
+    load: () => stylesheet(focus),
   }),
   mosaic: design('Mosaic', 'Tiles of different sizes, the biggest for what matters.', {
     load: () => stylesheet(mosaic),
@@ -110,6 +115,12 @@ export const DESIGNS: Record<DesignId, Design> = {
   }),
   instruments: design('Instruments', 'Dials and gauges for the month and its budgets.', {
     ring: true,
+    load: () => stylesheet(instruments),
+    // instruments.css's recessed screen, dial face and plate.
+    surfaces: {
+      light: ['#fafbfb', '#ffffff', '#f0f2f3'],
+      dark: ['#101316', '#15191d', '#0d0f11'],
+    },
   }),
   blocks: design('Blocks', 'Solid blocks with heavy outlines.', {
     load: () => stylesheet(blocks),
@@ -119,7 +130,11 @@ export const DESIGNS: Record<DesignId, Design> = {
       dark: ['#141416', '#171c04', '#071c11', '#09182f', '#290a26', '#190f39'],
     },
   }),
-  calendar: design('Calendar', 'The month as a grid of days, deeper where more was spent.'),
+  calendar: design('Calendar', 'The month as a grid of days, deeper where more was spent.', {
+    load: () => stylesheet(calendar),
+    // calendar.css's paper.
+    surfaces: { light: ['#ffffff'], dark: ['#1a1c20'] },
+  }),
   transit: design('Transit map', 'Entries as stops on a line, budgets ending at a terminus.', {
     load: () => stylesheet(transit),
     // transit.css's sheet.
@@ -136,7 +151,12 @@ export const DESIGNS: Record<DesignId, Design> = {
     // ticket.css's paper.
     surfaces: { light: ['#ffffff'], dark: ['#17181a'] },
   }),
-  chalkboard: design('Chalkboard', 'Chalk strokes on green slate.', { dark: true }),
+  chalkboard: design('Chalkboard', 'Chalk strokes on green slate.', {
+    dark: true,
+    load: () => stylesheet(chalkboard),
+    // chalkboard.css's slate.
+    surfaces: { light: ['#1d352c'], dark: ['#1d352c'] },
+  }),
 };
 
 /** The designs a person can pick: Glassy and those with a stylesheet. */
