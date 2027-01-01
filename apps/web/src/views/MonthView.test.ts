@@ -1,9 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, defineComponent, h, nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import MonthView from './MonthView.vue';
-import { useExpensesStore } from '../stores/expenses.js';
+import { currentMonth, useExpensesStore } from '../stores/expenses.js';
 import { showDesign } from '../looks/registry.js';
 
 vi.mock('../components/widgets/WidgetStrip.vue', () => ({
@@ -40,14 +40,21 @@ const money = vi.hoisted(() => ({
   catSpent: 1234,
   many: false,
   rows: null as Record<string, unknown>[] | null,
+  /** A month longer than one page: what `?cursor=` answers, or 'fail'. */
+  nextPage: null as Record<string, unknown>[] | 'fail' | null,
   budgetMode: 'mixed' as 'mixed' | 'none' | 'all',
 }));
 
 vi.mock('../api/client.js', () => ({
   ApiError: class extends Error {},
   apiFetch: vi.fn(async (path: string) => {
+    if (path.includes('cursor=')) {
+      if (money.nextPage === 'fail') throw new Error('offline');
+      return { expenses: money.nextPage, nextCursor: null };
+    }
     if (path.startsWith('/expenses'))
       return {
+        nextCursor: money.nextPage ? 'c' : null,
         expenses:
           money.rows ??
           Array.from({ length: money.many ? 10 : 1 }, (_, i) => ({
@@ -194,6 +201,78 @@ describe('MonthView expense delete confirms in the app, never with window.confir
       expect(ring(await mountView())).toBeNull();
     });
   });
+  describe('the month calendar', () => {
+    const month = currentMonth();
+    const row = (id: string, day: string, amountDefault: number | null) => ({
+      id,
+      description: id,
+      date: `${month}-${day}`,
+      categoryId: 'c1',
+      amountOriginal: 500,
+      amountDefault,
+      currencyOriginal: 'EUR',
+    });
+    const calendar = () => document.querySelector('.desk-month-calendar table');
+    const day = (n: number) =>
+      [...document.querySelectorAll('.desk-month-calendar td[data-date]')][n - 1]!;
+    const words = (n: number) => day(n).querySelector('.desk-calendar-words')!.textContent!.trim();
+    // The first compile of the lazy chunk outlasts waitFor under a full run.
+    beforeAll(() => import('../components/MonthCalendar.vue'), 60_000);
+    async function mountCalendar() {
+      showDesign('calendar');
+      await mountView();
+      await vi.waitFor(() => expect(calendar()).not.toBeNull());
+      await flush();
+    }
+    afterEach(() => {
+      showDesign('glassy');
+      Object.assign(money, { rows: null, nextPage: null });
+    });
+
+    it('is in the page only under the Calendar design', async () => {
+      const el = await mountView();
+      expect(el.querySelector('.desk-month-calendar')).toBeNull();
+      showDesign('calendar');
+      await vi.waitFor(() => expect(calendar()).not.toBeNull());
+    });
+
+    it('shows each day its total, in words too, with a pending rate left out and said', async () => {
+      money.rows = [row('a', '01', 1234), row('b', '01', null), row('c', '02', 100000)];
+      await mountCalendar();
+      expect(calendar()!.querySelectorAll('thead th')).toHaveLength(7);
+      expect(calendar()!.querySelector('thead th')!.getAttribute('abbr')).toBe('Monday');
+      expect(words(1)).toContain('£12.34 GBP');
+      expect(words(1)).toContain('1 rate pending, not in the total');
+      expect(words(2)).toContain('£1,000.00 GBP');
+      expect(day(2).getAttribute('data-step')).toBe('5');
+      expect(day(2).querySelector('.desk-calendar-figure')!.textContent).toBe('1K');
+      expect(document.querySelector('.desk-calendar-note')!.textContent).toContain(
+        '1 rate pending is left out',
+      );
+    });
+
+    it('totals a month that is longer than one page', async () => {
+      money.rows = [row('a', '01', 1000)];
+      money.nextPage = [row('z', '01', 234), row('a', '01', 1000)];
+      await mountCalendar();
+      expect(words(1)).toContain('£12.34 GBP');
+    });
+
+    it('shows no totals rather than short ones when a page fails', async () => {
+      money.rows = [row('a', '01', 1000)];
+      money.nextPage = 'fail';
+      await mountCalendar();
+      expect(document.querySelector('.desk-calendar-note')!.textContent).toContain(
+        'could not be loaded',
+      );
+      expect(day(1).querySelector('.desk-calendar-figure')).toBeNull();
+      money.nextPage = [row('z', '01', 234)];
+      document.querySelector<HTMLButtonElement>('.desk-calendar-note button')!.click();
+      await flush();
+      expect(words(1)).toContain('£12.34 GBP');
+    });
+  });
+
   const inDialog = (label: string) =>
     [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
       (b) => b.textContent?.trim() === label,

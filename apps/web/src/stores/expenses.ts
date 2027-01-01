@@ -20,6 +20,8 @@ let loadMonthSeq = 0;
 export const useExpensesStore = defineStore('expenses', {
   state: () => ({
     expenses: [] as ExpenseResponseT[],
+    /** Set when the month has more entries than the first page, which is all `expenses` holds. */
+    nextCursor: null as string | null,
     summary: null as MonthSummaryT | null,
     currentMonth: currentMonth(),
     loading: false,
@@ -36,12 +38,15 @@ export const useExpensesStore = defineStore('expenses', {
       this.loading = true;
       this.error = null;
       try {
-        const res = await apiFetch<{ expenses: ExpenseResponseT[]; summary: MonthSummaryT }>(
-          `/expenses?month=${encodeURIComponent(this.currentMonth)}`,
-        );
+        const res = await apiFetch<{
+          expenses: ExpenseResponseT[];
+          summary: MonthSummaryT;
+          nextCursor?: string | null;
+        }>(`/expenses?month=${encodeURIComponent(this.currentMonth)}`);
         if (seq !== loadMonthSeq) return;
         this.expenses = res.expenses;
         this.summary = res.summary;
+        this.nextCursor = res.nextCursor ?? null;
       } catch (err) {
         if (seq !== loadMonthSeq) return;
         this.error = err instanceof ApiError ? err.code : String(err);
@@ -49,6 +54,7 @@ export const useExpensesStore = defineStore('expenses', {
         if (this.summary?.month !== this.currentMonth) {
           this.summary = null;
           this.expenses = [];
+          this.nextCursor = null;
         }
       } finally {
         if (seq === loadMonthSeq) this.loading = false;

@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { DESIGNS_CACHE_URL, designAssetName } from './designsCache.js';
 
 describe('design stylesheets are fetched on demand, not precached', () => {
-  it.each(['/assets/designs/ledger-4p9UvcOH.css', '/assets/designs/chalkboard-a_b-1.css'])(
-    'the cache rule matches %s',
-    (path) => expect(DESIGNS_CACHE_URL.test(`https://x${path}`)).toBe(true),
+  it.each([
+    '/assets/designs/ledger-4p9UvcOH.css',
+    '/assets/designs/chalkboard-a_b-1.css',
+    '/assets/MonthCalendar-C1x_9a.js',
+  ])('the cache rule matches %s', (path) =>
+    expect(DESIGNS_CACHE_URL.test(`https://x${path}`)).toBe(true),
   );
 
   it.each([

@@ -68,6 +68,8 @@ const importStrip = () => import('../components/widgets/WidgetStrip.vue');
 let stripChunk: ReturnType<typeof importStrip> | undefined;
 const loadStrip = () => (stripChunk ??= importStrip());
 const WidgetStrip = defineAsyncComponent(loadStrip);
+// Its own chunk, fetched only under the Calendar design (pwa/designsCache.ts keeps it for offline).
+const MonthCalendar = defineAsyncComponent(() => import('../components/MonthCalendar.vue'));
 
 const route = useRoute();
 const router = useRouter();
@@ -398,16 +400,19 @@ const ringShare = computed(() =>
 const userZone = computed(
   () => session.user?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
 );
-/** The viewed month is the current one in the user's zone (days left only make sense then). */
-const isThisMonth = computed(() => {
+/** Today's date (YYYY-MM-DD) in the user's zone. */
+function todayInZone() {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: userZone.value,
     year: 'numeric',
     month: '2-digit',
+    day: '2-digit',
   }).formatToParts(new Date());
   const get = (t: string) => parts.find((p) => p.type === t)!.value;
-  return shownMonth.value === `${get('year')}-${get('month')}`;
-});
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+/** The viewed month is the current one in the user's zone (days left only make sense then). */
+const isThisMonth = computed(() => todayInZone().startsWith(shownMonth.value));
 // No "spent" in the hero's own words: e2e finds the Spent stat tile by that text.
 const leftNote = computed(() => {
   if (!store.summary || !budgeted.value || !isThisMonth.value) return undefined;
@@ -761,6 +766,14 @@ const entryColumns: BoardColumn[] = [
               </svg>
             </template>
           </Tile>
+          <!-- The wrapper holds the room while the chunk arrives. -->
+          <div v-if="effectiveDesign === 'calendar'" class="desk-month-calendar">
+            <MonthCalendar
+              :month="shownMonth"
+              :currency="store.summary.currency"
+              :today="todayInZone()"
+            />
+          </div>
           <div class="desk-month-view-stats">
             <Tile
               :scope="shownMonth"

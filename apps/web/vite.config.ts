@@ -57,7 +57,7 @@ export default defineConfig(({ command }) => ({
         // Spec 007 FR-011: the Event horizon renderer is a lazy chunk fetched only when that preset
         // is chosen; precaching it would download it for every user.
         // The design stylesheets likewise: each is fetched when chosen (the rule below keeps it).
-        globIgnores: ['**/eventHorizon-*.js', `${DESIGNS_DIR}/**`],
+        globIgnores: ['**/eventHorizon-*.js', `${DESIGNS_DIR}/**`, '**/MonthCalendar-*.js'],
         navigateFallback: '/index.html',
         // C9: same API prefixes as the dev proxy list below — the SW must never serve the SPA
         // shell for these (OAuth redirects, capture webhooks, etc. need the real response).

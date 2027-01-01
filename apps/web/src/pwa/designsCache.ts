@@ -10,6 +10,7 @@ export const designAssetName = (asset: { originalFileNames?: readonly string[] }
     : 'assets/[name]-[hash][extname]';
 
 /** The service worker keeps a design once it has been chosen, so it works offline afterwards; a
- * person who never picks one downloads none. The names carry a hash, so cache first is safe. */
-export const DESIGNS_CACHE_URL = /\/assets\/designs\/[^/]+\.css$/;
+ * person who never picks one downloads none (nor
+ * the Calendar design's month calendar, the one component only a design draws). The names carry a hash, so cache first is safe. */
+export const DESIGNS_CACHE_URL = /\/assets\/(designs\/[^/]+\.css|MonthCalendar-[^/]+\.js)$/;
 export const DESIGNS_CACHE_NAME = 'designs';

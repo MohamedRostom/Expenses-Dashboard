@@ -1,0 +1,141 @@
+<!-- The Calendar design's month (spec 2027-01-01): each day with its total, deeper where more was
+     spent. Loaded and drawn only under that design; designs/calendar.css dresses it. -->
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import type { ListExpensesResponseT } from '@desk/contracts';
+import { getCurrency } from '@desk/core';
+import { Button, PanelFrame } from '@desk/ui';
+import { apiFetch } from '../api/client.js';
+import { useExpensesStore } from '../stores/expenses.js';
+import { dailyTotals, fillStep, leadingBlanks } from '../utils/daily-totals.js';
+import { formatMoney } from '../utils/format.js';
+
+const props = defineProps<{ month: string; currency: string; today: string }>();
+const store = useExpensesStore();
+
+// The store holds the first page only (500 rows); the other pages are read here.
+const rest = ref<{ month: string; rows: ListExpensesResponseT['expenses'] }>();
+const failed = ref(false);
+let latest = 0;
+async function loadRest() {
+  const mine = ++latest;
+  const month = store.summary?.month;
+  let cursor = store.nextCursor;
+  failed.value = false;
+  if (!month || !cursor) return;
+  const rows: ListExpensesResponseT['expenses'] = [];
+  try {
+    while (cursor) {
+      const page: ListExpensesResponseT = await apiFetch(
+        `/expenses?month=${month}&cursor=${cursor}`,
+      );
+      if (mine !== latest) return;
+      rows.push(...page.expenses);
+      cursor = page.nextCursor ?? null;
+    }
+    rest.value = { month, rows };
+  } catch {
+    if (mine === latest) failed.value = true;
+  }
+}
+watch(() => store.summary, loadRest, { immediate: true });
+
+/** Every entry of the month is at hand: a total that is short is never shown. */
+const whole = computed(
+  () => !failed.value && (!store.nextCursor || rest.value?.month === props.month),
+);
+const days = computed(() => {
+  const rows = new Map(
+    (store.nextCursor && rest.value?.month === props.month ? rest.value.rows : [])
+      .concat(store.expenses)
+      .map((e) => [e.id, e]),
+  );
+  return dailyTotals([...rows.values()], props.month, props.currency);
+});
+const pending = computed(() => days.value.reduce((n, d) => n + d.pending, 0));
+
+const major = computed(() => 10 ** getCurrency(props.currency).exponent);
+const compact = new Intl.NumberFormat(undefined, {
+  notation: 'compact',
+  maximumSignificantDigits: 3,
+});
+const longDay = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 'UTC' });
+// 1 January 2024 was a Monday.
+const weekdays = Array.from({ length: 7 }, (_, i) => {
+  const date = new Date(Date.UTC(2024, 0, 1 + i));
+  const name = (weekday: 'short' | 'long') =>
+    new Intl.DateTimeFormat(undefined, { weekday, timeZone: 'UTC' }).format(date);
+  return { short: name('short'), long: name('long') };
+});
+const entries = (n: number) => `${n} rate${n === 1 ? '' : 's'} pending`;
+
+const weeks = computed(() => {
+  const max = Math.max(0, ...days.value.map((d) => d.total));
+  const cells = [
+    ...Array<null>(leadingBlanks(props.month)).fill(null),
+    ...days.value.map((d) => {
+      // A day ahead with nothing on it is blank; one with an entry already is not.
+      const blank = !whole.value || (d.date > props.today && !d.total && !d.pending);
+      const words = [longDay.format(new Date(`${d.date}T00:00:00Z`))];
+      if (!blank) words.push(d.total ? formatMoney(d.total, props.currency) : 'nothing spent');
+      if (!blank && d.pending) words.push(`${entries(d.pending)}, not in the total`);
+      return {
+        ...d,
+        words: words.join(', '),
+        figure: blank || (!d.total && d.pending) ? null : compact.format(d.total / major.value),
+        step: blank ? 0 : fillStep(d.total, max),
+        waiting: !blank && d.pending > 0,
+      };
+    }),
+  ];
+  return Array.from({ length: Math.ceil(cells.length / 7) }, (_, i) =>
+    cells.slice(i * 7, i * 7 + 7),
+  );
+});
+</script>
+
+<template>
+  <PanelFrame heading="Spending by day" data-panel="calendar">
+    <table class="desk-calendar">
+      <caption>
+        Each day's total in
+        {{
+          currency
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th v-for="w in weekdays" :key="w.long" scope="col" :abbr="w.long">{{ w.short }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(week, i) in weeks" :key="i">
+          <template v-for="(d, j) in week" :key="j">
+            <td
+              v-if="d"
+              :data-date="d.date"
+              :data-step="d.step"
+              :aria-current="d.date === today ? 'date' : undefined"
+            >
+              <span class="desk-calendar-day" aria-hidden="true">{{ d.day }}</span>
+              <span v-if="d.figure !== null" class="desk-calendar-figure" aria-hidden="true">{{
+                d.figure
+              }}</span>
+              <span v-if="d.waiting" class="desk-calendar-waiting" aria-hidden="true">+?</span>
+              <span class="desk-calendar-words">{{ d.words }}</span>
+            </td>
+            <td v-else />
+          </template>
+        </tr>
+      </tbody>
+    </table>
+    <div v-if="failed" class="desk-calendar-note" role="status">
+      <span>Some entries could not be loaded, so the days have no totals.</span>
+      <Button variant="secondary" size="sm" @click="loadRest">Retry</Button>
+    </div>
+    <p v-else-if="!whole" class="desk-calendar-note" role="status">Adding up the whole month…</p>
+    <p v-else-if="pending > 0" class="desk-calendar-note">
+      +? {{ entries(pending) }} {{ pending === 1 ? 'is' : 'are' }} left out of the totals.
+    </p>
+  </PanelFrame>
+</template>
