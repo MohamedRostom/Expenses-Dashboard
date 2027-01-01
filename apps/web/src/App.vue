@@ -143,6 +143,7 @@ watch(
       flags.isOn('appearance.accent'),
       // A sky with fixed colours also nudges the default and preset accents.
       session.user?.accent,
+      session.user?.panelsTranslucent,
       flags.isOn('appearance.looks'),
       effectiveDesign.value,
       scheme.value,

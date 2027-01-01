@@ -402,17 +402,32 @@ async function changeCurrency(value: string) {
   }
 }
 
-async function changeTheme(value: string) {
+let themeSeq = 0;
+let savedTheme: string | undefined;
+/** The account's theme, here and in the session, which App.vue redraws accents from. */
+function showTheme(value: string) {
   theme.value = value;
   applyTheme(value);
+  if (session.user) session.user = { ...session.user, theme: value as typeof session.user.theme };
+}
+// Optimistic: show at once, go back to the saved theme if the save fails. Only the latest pick
+// writes back.
+async function changeTheme(value: string) {
+  const seq = ++themeSeq;
+  savedTheme ??= session.user?.theme ?? theme.value;
+  showTheme(value);
   themeSubmitting.value = true;
   try {
     const res = await apiFetch<PatchMeResponseT>('/me', {
       method: 'PATCH',
       body: JSON.stringify({ theme: value }),
     });
+    if (seq !== themeSeq) return;
+    savedTheme = value;
     if (res.user) session.user = res.user as typeof session.user;
   } catch (err) {
+    if (seq !== themeSeq) return;
+    showTheme(savedTheme);
     toast.push(err instanceof ApiError ? err.message : 'Something went wrong.', 'critical');
   } finally {
     themeSubmitting.value = false;

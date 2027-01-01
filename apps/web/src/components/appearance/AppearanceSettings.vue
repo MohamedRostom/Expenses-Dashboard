@@ -143,7 +143,8 @@ const accentNote = computed(() => {
     hex,
     dark.value,
     picked('groundTint') ?? GROUND_TINT,
-    accentSurfaces(dark.value, props.motion ? preset.value : 'none'),
+    // Solid panels hide the sky.
+    accentSurfaces(dark.value, props.motion && translucent.value ? preset.value : 'none'),
   );
   return drawn.toLowerCase() === hex.toLowerCase() ? '' : note;
 });
@@ -744,9 +745,10 @@ onBeforeUnmount(() => {
 }
 </style>
 
-<!-- The card and group styles LookPicker shares with this screen, so not scoped. -->
+<!-- The card and group styles LookPicker shares with this screen, so not scoped. The group rule
+     stays at one class (:where), so .desk-colour-rows and .desk-appearance-colours still win. -->
 <style>
-.desk-appearance .desk-appearance-group {
+:where(.desk-appearance) .desk-appearance-group {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
   gap: var(--space-2);

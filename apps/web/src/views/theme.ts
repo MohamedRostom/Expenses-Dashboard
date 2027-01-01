@@ -40,9 +40,10 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const hexOrNull = (v: string | null | undefined) => (v && HEX.test(v) ? v.toLowerCase() : null);
 
 /** `motion` (by default the one on screen) if it is a sky with colours of its own that shows
- * through: glass panels only. */
+ * through: glass panels only, and translucent ones (applyMotion marks the others solid). */
 function fixedSky(motion = document.documentElement.getAttribute('data-motion')) {
-  if (!DESIGNS[effectiveDesign.value].glass) return undefined;
+  const solid = document.documentElement.getAttribute('data-panels') === 'solid';
+  if (solid || !DESIGNS[effectiveDesign.value].glass) return undefined;
   return motion === 'daylight' || motion === 'city-lights' ? motion : undefined;
 }
 

@@ -630,3 +630,34 @@ describe('App dashboard looks (spec 2027-01-01)', () => {
     app.unmount();
   });
 });
+
+describe('App accent over a sky', () => {
+  const html = document.documentElement;
+  const css = document.createElement('style');
+  css.textContent = ':root { --color-accent: #7fd1a8; }';
+
+  afterEach(() => {
+    css.remove();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+    for (const name of ['data-motion', 'data-panels', 'style']) html.removeAttribute(name);
+  });
+
+  it('is given back as soon as translucent panels are switched off', async () => {
+    document.head.append(css);
+    const flags = { 'appearance.motion': true, 'appearance.looks': true };
+    const answer = async () => new Response(JSON.stringify({ flags }), { status: 200 });
+    const { app } = await mount('/', true, vi.fn().mockImplementation(answer));
+    const session = useSessionStore();
+    const flush = async () => {
+      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    };
+    session.user = { ...session.user, theme: 'light', motionPreset: 'daylight' } as never;
+    await flush();
+    expect(html.style.getPropertyValue('--color-accent')).not.toBe('');
+    session.user = { ...(session.user as object), panelsTranslucent: false } as never;
+    await flush();
+    expect(html.style.getPropertyValue('--color-accent')).toBe('');
+    app.unmount();
+  });
+});

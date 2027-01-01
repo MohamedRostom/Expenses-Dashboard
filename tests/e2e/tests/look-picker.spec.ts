@@ -115,3 +115,21 @@ test('with the flag off none of it is there', async ({ page }) => {
   }
   await expect(page.getByRole('radio', { name: 'Dunes' })).toHaveCount(0);
 });
+
+test("the looks styles leave this screen's own rows as they were", async ({ page }) => {
+  const address = email('layout');
+  await signUpAndVerify(page, address, PASSWORD);
+  setUserFlag(address, 'appearance.looks', 'off');
+  setUserFlag(address, 'appearance.motion', 'on');
+  setUserFlag(address, 'appearance.accent', 'on');
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/settings#sg-look');
+    await page.waitForLoadState('networkidle');
+    await expect(choices(page, 'Motion colour')).toHaveCSS('display', 'flex');
+    const columns = await page
+      .locator('#st-appearance .desk-colour-rows')
+      .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    expect(columns).toBe(1);
+  }
+});

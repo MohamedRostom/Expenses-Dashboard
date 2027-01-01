@@ -409,3 +409,22 @@ describe('accent over a sky with its own colours (Daylight, City lights)', () =>
     DESIGNS.ledger.load = real.load;
   });
 });
+
+describe('accent over a sky with solid panels', () => {
+  const html = document.documentElement;
+  afterEach(() => {
+    applyFreeColours(null, false);
+    for (const name of ['data-theme', 'data-motion', 'data-panels', 'style'])
+      html.removeAttribute(name);
+  });
+
+  it('is not nudged for a sky the panels hide', () => {
+    applyTheme('light');
+    applyMotion(
+      { motionPreset: 'daylight', panelsTranslucent: false },
+      { enabled: true, hidden: false, looks: true },
+    );
+    applyFreeColours({ accentCustom: '#0084f0' }, true);
+    expect(html.style.getPropertyValue('--color-accent')).toBe('#0084f0');
+  });
+});

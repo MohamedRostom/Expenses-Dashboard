@@ -628,3 +628,27 @@ describe('SettingsView dashboard looks', () => {
     expect(el.querySelector('#st-theme')!.textContent).toContain('This design is always dark.');
   });
 });
+
+describe('SettingsView theme change', () => {
+  afterEach(() => document.documentElement.removeAttribute('data-theme'));
+
+  it('is the account theme at once, and goes back if the save fails', async () => {
+    const api = vi.mocked((await import('../api/client.js')).apiFetch);
+    const { useSessionStore } = await import('../stores/session.js');
+    const el = await mountSettings({});
+    useSessionStore().user = { id: 'u1', theme: 'light' } as never;
+    let fail!: (e: Error) => void;
+    api.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+    const panel = el.querySelector('#st-theme')!;
+    const option = (v: string) => panel.querySelector<HTMLButtonElement>(`[data-value="${v}"]`)!;
+    option('dark').click();
+    await nextTick();
+    // App.vue watches this: the accent is recomputed before the save answers.
+    expect(useSessionStore().user?.theme).toBe('dark');
+    fail(new Error('offline'));
+    for (let i = 0; i < 4; i++) await nextTick();
+    expect(useSessionStore().user?.theme).toBe('light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(option('light').getAttribute('aria-checked')).toBe('true');
+  });
+});
