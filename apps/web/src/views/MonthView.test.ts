@@ -1387,6 +1387,13 @@ describe('MonthView keeps its figures while it reloads', () => {
       expect(flippedTiles()).not.toContain('Over budget');
     });
 
+    it('a month change glides the category bars', async () => {
+      await mount();
+      money.catSpent = 2000;
+      await click('Previous month');
+      expect(animated.some((e) => e.matches('.desk-category-bars-fill'))).toBe(true);
+    });
+
     it('a month change flips nothing', async () => {
       const el = await mount();
       newTotals();

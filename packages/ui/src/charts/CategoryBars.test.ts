@@ -108,6 +108,13 @@ describe('CategoryBars motion', () => {
     expect(rects('b')[0]!.style.clipPath).toBe('inset(-50% -50% -50% 2.5%)');
   });
 
+  it('over to under budget: the accent starts from the old total length, not the old budget', async () => {
+    const { set, shares } = await mount([cat('a', 800, 500), scale]);
+    await set([cat('a', 300, 500), scale], '2026-11');
+    expect(shares('a')).toEqual([['fill', 'scaleX(0.3)']]);
+    expect(calls).toEqual([{ bar: 'fill', category: 'a', frames: frames(0.8, 0.3) }]);
+  });
+
   it('a zero budget stays all red', async () => {
     const { shares, rects } = await mount([cat('a', 300, 0), scale]);
     expect(rects('a')[0]!.style.clipPath).toBe('inset(-50% -50% -50% 0%)');

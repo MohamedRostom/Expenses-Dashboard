@@ -78,8 +78,9 @@ watch(
       const to = last.get(c.id)!;
       for (const bar of ['fill', 'fill-critical'] as const) {
         const el = root.value!.children[i]!.querySelector(`.desk-category-bars-${bar}`);
-        if (el && from[bar] !== to[bar])
-          play(el, [scaleX(from[bar]), scaleX(to[bar])], '--motion-slow');
+        // No longer over: the red is gone, so the accent takes over from the old total length.
+        const start = bar === 'fill' && !isOverBudget(c) ? from['fill-critical'] : from[bar];
+        if (el && start !== to[bar]) play(el, [scaleX(start), scaleX(to[bar])], '--motion-slow');
       }
     });
   },
