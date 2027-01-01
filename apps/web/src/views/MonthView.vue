@@ -46,6 +46,8 @@ import {
   sortExpenses,
   type ExpenseOrder,
 } from '../utils/sort-expenses.js';
+import { budgetShare } from '../utils/budget-ring.js';
+import { DESIGNS, effectiveDesign } from '../looks/registry.js';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import ExpenseForm from '../components/ExpenseForm.vue';
 import ForecastTile from '../components/ForecastTile.vue';
@@ -387,6 +389,12 @@ const isRatePending = (e: ExpenseResponseT) =>
 // budget, the tile goes red with the word.
 const budgeted = computed(() => (store.summary?.budgeted ?? 0) > 0);
 const over = computed(() => budgeted.value && (store.summary?.remaining ?? 0) < 0);
+// Designs that show one draw the same figures as a ring (spec 2027-01-01); the words stay.
+const ringShare = computed(() =>
+  DESIGNS[effectiveDesign.value].ring && store.summary
+    ? budgetShare(store.summary.spent, store.summary.budgeted)
+    : null,
+);
 const userZone = computed(
   () => session.user?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
 );
@@ -734,6 +742,22 @@ const entryColumns: BoardColumn[] = [
           >
             <template #action>
               <RouterLink v-if="!budgeted" to="/settings/categories">Set a budget</RouterLink>
+              <svg
+                v-if="ringShare !== null"
+                :class="['desk-budget-ring', { 'desk-budget-ring--over': over }]"
+                viewBox="0 0 100 100"
+                aria-hidden="true"
+              >
+                <circle cx="50" cy="50" r="47" />
+                <circle
+                  class="desk-budget-ring-fill"
+                  cx="50"
+                  cy="50"
+                  r="47"
+                  pathLength="100"
+                  :stroke-dasharray="`${+(ringShare * 100).toFixed(2)} 100`"
+                />
+              </svg>
             </template>
           </Tile>
           <div class="desk-month-view-stats">
@@ -1200,6 +1224,31 @@ const entryColumns: BoardColumn[] = [
 .desk-month-view-figures[data-stale] :deep(.desk-empty-state),
 .desk-month-view-figures[data-stale] .desk-month-view-pending {
   opacity: 0.55;
+}
+.desk-month-view-bento :deep(.desk-tile--primary:has(.desk-budget-ring)) {
+  isolation: isolate; /* keeps the ring above the tile's own fill */
+}
+/* The budget ring sits behind the primary tile's words; a design shapes the tile round it. */
+.desk-budget-ring {
+  position: absolute;
+  inset: var(--ring-inset, var(--space-3));
+  inline-size: calc(100% - 2 * var(--ring-inset, var(--space-3)));
+  block-size: calc(100% - 2 * var(--ring-inset, var(--space-3)));
+  z-index: -1;
+  transform: rotate(-90deg); /* starts at twelve o'clock */
+  pointer-events: none;
+}
+.desk-budget-ring circle {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-fg) 16%, transparent);
+  stroke-width: 4.5;
+  forced-color-adjust: none;
+}
+.desk-budget-ring .desk-budget-ring-fill {
+  stroke: var(--color-accent);
+}
+.desk-budget-ring--over .desk-budget-ring-fill {
+  stroke: var(--color-critical);
 }
 .desk-month-view-pending {
   margin: 0;

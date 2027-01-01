@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MonthView from './MonthView.vue';
 import { useExpensesStore } from '../stores/expenses.js';
+import { showDesign } from '../looks/registry.js';
 
 vi.mock('../components/widgets/WidgetStrip.vue', () => ({
   __esModule: true,
@@ -148,6 +149,41 @@ describe('MonthView expense delete confirms in the app, never with window.confir
     return el;
   }
   const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+
+  describe('the budget ring', () => {
+    const ring = (el: Element) => el.querySelector('.desk-tile--primary svg.desk-budget-ring');
+    const dash = (el: Element) =>
+      ring(el)!.querySelector('.desk-budget-ring-fill')!.getAttribute('stroke-dasharray');
+    afterEach(() => {
+      showDesign('glassy');
+      Object.assign(money, { spent: 1234, budgeted: 5000, remaining: 3766 });
+    });
+
+    it('is drawn only by a design that has one, decorative', async () => {
+      expect(ring(await mountView())).toBeNull();
+      showDesign('focus');
+      await nextTick();
+      const el = document.body;
+      expect(ring(el)!.getAttribute('aria-hidden')).toBe('true');
+      expect(dash(el)).toBe('24.68 100');
+      expect(ring(el)!.classList.contains('desk-budget-ring--over')).toBe(false);
+    });
+
+    it('is full and critical over budget, and the words still say so', async () => {
+      Object.assign(money, { spent: 6000, remaining: -1000 });
+      showDesign('instruments');
+      const el = await mountView();
+      expect(dash(el)).toBe('100 100');
+      expect(ring(el)!.classList.contains('desk-budget-ring--over')).toBe(true);
+      expect(el.querySelector('.desk-tile--primary')!.textContent).toContain('over the budget');
+    });
+
+    it('is not there without a budget', async () => {
+      Object.assign(money, { budgeted: 0, remaining: 0 });
+      showDesign('focus');
+      expect(ring(await mountView())).toBeNull();
+    });
+  });
   const inDialog = (label: string) =>
     [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
       (b) => b.textContent?.trim() === label,
