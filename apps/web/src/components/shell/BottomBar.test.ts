@@ -37,3 +37,9 @@ describe('BottomBar Add', () => {
     expect(source).not.toMatch(/border-radius:\s*32px/);
   });
 });
+
+describe('BottomBar glass edge', () => {
+  it('keeps the edge when it overrides the surface shadow', () => {
+    expect(source).toMatch(/box-shadow:\s*var\(--shadow-overlay\),\s*var\(--glass-edge\);/);
+  });
+});

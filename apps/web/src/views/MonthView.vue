@@ -1053,7 +1053,9 @@ const entryColumns: BoardColumn[] = [
   flex-direction: column;
   gap: var(--space-6);
 }
-.desk-month-view-figures[data-stale] :deep(.surface) {
+.desk-month-view-figures[data-stale] :deep(.surface),
+.desk-month-view-figures[data-stale] :deep(.desk-empty-state),
+.desk-month-view-figures[data-stale] .desk-month-view-pending {
   opacity: 0.55;
 }
 .desk-month-view-pending {

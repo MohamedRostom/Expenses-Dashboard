@@ -1352,3 +1352,13 @@ describe('MonthView keeps its figures while it reloads', () => {
     expect(el.querySelector('.desk-month-view-figures')).toBeNull();
   });
 });
+
+describe('MonthView stale mute', () => {
+  it('covers the empty state and the estimated line, not only the surfaces', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/views/MonthView.vue', 'utf8');
+    const selectors = src.match(/([^{}]*\[data-stale\][^{}]*)\{\s*opacity/)![1]!;
+    for (const part of ['.surface', '.desk-empty-state', '.desk-month-view-pending'])
+      expect(selectors).toContain(part);
+  });
+});

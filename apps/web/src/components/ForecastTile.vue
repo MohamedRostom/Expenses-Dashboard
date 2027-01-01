@@ -14,17 +14,21 @@ const forecast = ref<ForecastSummaryT | null>(null);
 const loading = ref(false);
 const errorKind = ref<PanelErrorKind | null>(null);
 
+// Only the newest request applies: a slow earlier answer must not overwrite a later one.
+let latest = 0;
 async function load() {
+  const seq = ++latest;
   loading.value = true;
   errorKind.value = null;
   try {
-    forecast.value = await apiFetch<ForecastSummaryT>(
+    const res = await apiFetch<ForecastSummaryT>(
       `/summary/forecast?month=${encodeURIComponent(props.month)}`,
     );
+    if (seq === latest) forecast.value = res;
   } catch (err) {
-    errorKind.value = toPanelErrorKind(err);
+    if (seq === latest) errorKind.value = toPanelErrorKind(err);
   } finally {
-    loading.value = false;
+    if (seq === latest) loading.value = false;
   }
 }
 
@@ -45,7 +49,13 @@ const note = computed(() => {
 });
 
 onMounted(load);
-watch(() => props.month, load);
+watch(
+  () => props.month,
+  () => {
+    forecast.value = null; // another month's figure is not this one's
+    void load();
+  },
+);
 
 defineExpose({ load });
 </script>
@@ -54,8 +64,8 @@ defineExpose({ load });
   <Tile
     data-testid="forecast-tile"
     label="Forecast"
-    :loading="loading"
-    :value="!loading && forecast ? formatMoney(forecast.forecast, forecast.currency) : undefined"
+    :loading="loading && !forecast"
+    :value="forecast ? formatMoney(forecast.forecast, forecast.currency) : undefined"
     :note="note"
   >
     <PanelFrame v-if="errorKind" kind="error" :code="errorKind" />

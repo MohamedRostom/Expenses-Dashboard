@@ -34,7 +34,7 @@ import NavItems from './NavItems.vue';
     max-width: 24rem;
     padding: var(--space-2);
     border-radius: var(--radius-pill);
-    box-shadow: var(--shadow-overlay);
+    box-shadow: var(--shadow-overlay), var(--glass-edge);
   }
   /* Seven narrow cells: panel corners would cut the selected highlight in under "Settings". */
   .desk-bottom-bar:has(.nav-items > :nth-child(7)) :deep(.nav-item) {
