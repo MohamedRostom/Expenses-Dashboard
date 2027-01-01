@@ -237,3 +237,98 @@ describe('expenses store loadMonth() failure', () => {
     expect(store.expenses).toHaveLength(1);
   });
 });
+
+describe('expenses store: a deleted entry stays gone while the month reloads', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const rows = (...ids: string[]) =>
+    ids.map((id) => ({ id })) as ReturnType<typeof useExpensesStore>['expenses'];
+  const month = (ids: string[], m = '2026-10') =>
+    jsonResponse({ expenses: rows(...ids), summary: { month: m } });
+  const deletedOk = () => new Response(null, { status: 204 });
+  const refused = () => jsonResponse({ error: { code: 'internal', message: 'down' } }, 500);
+
+  /** Loaded October (a, b, c); every later request is answered by hand, in any order. */
+  async function october() {
+    setActivePinia(createPinia());
+    const store = useExpensesStore();
+    const open: ((r: Response) => void)[] = [];
+    const fetchMock = vi.fn(() => new Promise<Response>((r) => open.push(r)));
+    vi.stubGlobal('fetch', fetchMock);
+    const loading = store.loadMonth('2026-10');
+    open[0]!(month(['a', 'b', 'c']));
+    await loading;
+    /** Starts a request and returns it with the function that answers it. */
+    function held<T>(start: () => Promise<T>) {
+      const n = open.length;
+      const done = start();
+      return { done, answer: (r: Response) => open[n]!(r) };
+    }
+    const ids = () => store.expenses.map((e) => e.id);
+    return { store, held, ids };
+  }
+
+  it('a second delete is not undone by the reload of the first', async () => {
+    const { store, held, ids } = await october();
+    const first = held(() => store.remove('a'));
+    first.answer(deletedOk());
+    await first.done;
+    const reload = held(() => store.loadMonth());
+    const second = held(() => store.remove('b'));
+    reload.answer(month(['b', 'c']));
+    await reload.done;
+    expect(ids()).toEqual(['c']);
+    second.answer(deletedOk());
+    await second.done;
+  });
+
+  it('a delete that fails after a load answered restores one row, not two', async () => {
+    const { store, held, ids } = await october();
+    const reload = held(() => store.loadMonth());
+    const removing = held(() => store.remove('b'));
+    reload.answer(month(['a', 'b', 'c']));
+    await reload.done;
+    expect(ids()).toEqual(['a', 'c']);
+    removing.answer(refused());
+    await expect(removing.done).rejects.toThrow();
+    expect(ids()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('a delete that fails after the month changed leaves the other month alone', async () => {
+    const { store, held, ids } = await october();
+    const removing = held(() => store.remove('b'));
+    const next = held(() => store.loadMonth('2026-11'));
+    next.answer(month(['x'], '2026-11'));
+    await next.done;
+    removing.answer(refused());
+    await expect(removing.done).rejects.toThrow();
+    expect(ids()).toEqual(['x']);
+  });
+
+  it('a load started before the server confirmed cannot bring the row back', async () => {
+    const { store, held, ids } = await october();
+    const removing = held(() => store.remove('b'));
+    const stale = held(() => store.loadMonth());
+    removing.answer(deletedOk());
+    await removing.done;
+    stale.answer(month(['a', 'b', 'c']));
+    await stale.done;
+    expect(ids()).toEqual(['a', 'c']);
+  });
+
+  it('a restored entry shows again in the next load', async () => {
+    const { store, held, ids } = await october();
+    const removing = held(() => store.remove('b'));
+    removing.answer(deletedOk());
+    await removing.done;
+    const restoring = held(() => store.restore('b'));
+    restoring.answer(jsonResponse({ expense: { id: 'b' } }));
+    await restoring.done;
+    const reload = held(() => store.loadMonth());
+    reload.answer(month(['a', 'b', 'c']));
+    await reload.done;
+    expect(ids()).toEqual(['a', 'b', 'c']);
+  });
+});
