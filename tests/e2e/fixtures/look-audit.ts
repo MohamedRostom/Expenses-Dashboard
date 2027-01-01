@@ -2,17 +2,22 @@
  * The audit every dashboard design must pass (spec 2027-01-01), run on the screen as it stands.
  * It returns one line per finding, so an empty array is a pass:
  *
- *   hidden    text or a control that the default look shows and the design does not, or shows only
- *             in part (a name squeezed to an ellipsis)
+ *   hidden    text (field values, placeholders and the selected option too), a control or a graphic
+ *             that the default look shows and the design does not, or shows only in part (a name
+ *             squeezed to an ellipsis), or a scrolling box that the default look did not need
  *   overlap   two panels lie on each other
  *   spill     text outside its panel, or cut off by something that does not mean to cut it
  *   offscreen text outside the viewport
  *   scroll    the page scrolls sideways
- *   covered   text with something else drawn over it
+ *   covered   text with something else drawn over it, or that leaves no pixel of its own
  *   contrast  text under 4.5:1 against the pixels really behind it; text on the bare ground is also
  *             held to every ground stop, because the ground moves with the window
  *   target    a control under 44 px, below 1024 px wide; under a design, only one that the default
  *             look does not draw just as small
+ *   graphic   a bar's fill under 3:1 against what is round its track, or an input, select or button
+ *             whose edge or fill is under 3:1 against the surface; under a design, only one that the
+ *             default look does not draw just as faint
+ *   ground    there are no ground stops to hold bare text to
  *
  * With a dialog or a menu open only that is read: the rest is behind it.
  */
@@ -30,10 +35,21 @@ interface Run {
   boxes: Box[];
   grounds: number[][];
 }
+/** A shape to be told apart from what is round it: a control's edge, or a bar's fill. */
+interface Mark {
+  name: string;
+  box: Box;
+  /** Whether it paints an edge or a fill of its own: a text button that has none has none to see. */
+  own: boolean;
+  /** A fill's track: what is round this is what the fill must stand out from. */
+  track?: Box;
+}
 
 const HIDE_TEXT = `*, *::before, *::after, *::placeholder {
   -webkit-text-fill-color: transparent !important; text-shadow: none !important;
-  text-decoration-color: transparent !important; transition: none !important; }`;
+  text-decoration-color: transparent !important; transition: none !important;
+  caret-color: transparent !important; }
+  svg text, svg tspan { fill: transparent !important; stroke: transparent !important; }`;
 
 /** Waits for a frame, then for every animation that ends. */
 async function settle(page: Page): Promise<void> {
@@ -74,12 +90,7 @@ function read(compare: boolean) {
   const root: Element = openDialog.at(-1) ?? openMenu.at(-1) ?? document.body;
 
   const texts: string[] = [];
-  const runs: {
-    what: string;
-    rgba: number[];
-    boxes: { x: number; y: number; w: number; h: number }[];
-    grounds: number[][];
-  }[] = [];
+  const runs: Run[] = [];
   const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!;
   const rgba = (colour: string) => {
     canvas.clearRect(0, 0, 1, 1);
@@ -116,6 +127,7 @@ function read(compare: boolean) {
     }
     probe.remove();
   }
+  if (grounds.length === 0) out.push('ground no --ground-s1 to read');
   const bare = (e: Element) => {
     for (let n: Element | null = e; n && n !== document.body; n = n.parentElement) {
       const s = getComputedStyle(n);
@@ -128,7 +140,7 @@ function read(compare: boolean) {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.textContent!.replace(/\s+/g, ' ').trim();
     const el = node.parentElement!;
-    if (!text || el.closest('option, script, style, noscript') || !shown(el)) continue;
+    if (!text || el.closest('option, textarea, script, style, noscript') || !shown(el)) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
     const rects = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1);
@@ -170,6 +182,7 @@ function read(compare: boolean) {
       }
       if (cut) out.push(`spill ${what} is cut off`);
       if (right - left <= 1 || bottom - top <= 1) continue; // scrolled out of its list
+      if (bottom + scrollY <= 0) continue; // the skip link, until it is focused
       if (frame && (left < frame.left - 1 || right > frame.right + 1))
         out.push(`spill ${what} leaves ${show(panel!)}`);
       if (left < -0.5 || right > W + 0.5) out.push(`offscreen ${what}`);
@@ -187,6 +200,120 @@ function read(compare: boolean) {
     }
   }
 
+  const name = (e: Element) =>
+    `${show(e)} "${(
+      e.getAttribute('aria-label') ??
+      (e.matches('input, select, textarea')
+        ? (e.getAttribute('placeholder') ?? e.getAttribute('name') ?? e.getAttribute('type'))
+        : e.textContent) ??
+      ''
+    )
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 24)}"`;
+  const box = (e: Element): Box => {
+    const r = e.getBoundingClientRect();
+    return { x: r.left, y: r.top + scrollY, w: r.width, h: r.height };
+  };
+
+  // What a field shows is text too: its value, its placeholder or the option picked.
+  const typed = ['text', 'search', 'email', 'password', 'number', 'date', 'month', 'time', 'tel'];
+  for (const e of root.querySelectorAll('input, textarea, select')) {
+    const field = e as HTMLInputElement;
+    if (e.matches('input') && ![...typed, 'url'].includes(field.type)) continue;
+    const picked = (e as HTMLSelectElement).selectedOptions?.[0];
+    const empty = !picked && !field.value;
+    const text = (picked ? picked.text : field.value || field.placeholder || '').trim();
+    if (!text || !shown(e)) continue;
+    const s = getComputedStyle(e);
+    const side = (a: string, b: string) =>
+      parseFloat(s.getPropertyValue(a)) + parseFloat(s.getPropertyValue(b));
+    const r = e.getBoundingClientRect();
+    const left = r.left + side('border-left-width', 'padding-left');
+    const room =
+      r.width -
+      side('border-left-width', 'border-right-width') -
+      side('padding-left', 'padding-right');
+    canvas.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    const wide = canvas.measureText(text).width;
+    const short = !['date', 'month', 'time'].includes(field.type) && wide > room + 1;
+    texts.push(short ? `${text} (cut short)` : text);
+    const own = empty ? getComputedStyle(e, '::placeholder') : s;
+    const colour = rgba(own.color);
+    if (empty) colour[3]! *= Number(own.opacity);
+    for (let n: Element | null = e; n; n = n.parentElement)
+      colour[3]! *= Number(getComputedStyle(n).opacity);
+    const w = Math.max(0, Math.min(room, wide));
+    const x = /right|end/.test(s.textAlign) ? left + room - w : left;
+    if (!e.closest(':disabled, [aria-disabled="true"]'))
+      runs.push({
+        what: `${show(e)} "${text.slice(0, 24)}"`,
+        rgba: colour,
+        boxes: [{ x, y: r.top + scrollY, w, h: r.height }],
+        grounds: [],
+      });
+  }
+
+  // Pictures, bars, ticks and dials. An icon that only decorates a button may go.
+  const graphics: string[] = [];
+  const parts = ['bar', 'fill', 'track', 'tick', 'dial', 'lamp'];
+  const graphic = `svg, img, [role="img"], [role="meter"], [role="progressbar"], svg [class], ${parts
+    .map((p) => `[class*="-${p}"]`)
+    .join(', ')}`;
+  for (const e of root.querySelectorAll(graphic)) {
+    if (e.closest('button') && e.closest('svg[aria-hidden="true"]')) continue;
+    const r = e.getBoundingClientRect();
+    if ((r.width <= 0.5 && r.height <= 0.5) || !shown(e)) continue;
+    const label = e.getAttribute('aria-label') ?? e.getAttribute('alt');
+    const kind = e.tagName.toLowerCase();
+    graphics.push(
+      `graphic ${label ? `${kind} "${label}"` : e.classList[0] ? `${kind}.${e.classList[0]}` : kind}`,
+    );
+  }
+
+  const scrollers = [root, ...root.querySelectorAll('*')]
+    .filter((e) => {
+      const s = getComputedStyle(e);
+      return (
+        e !== document.body &&
+        ((/auto|scroll/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1) ||
+          (/auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1)) &&
+        shown(e)
+      );
+    })
+    .map((e) => `scroll box ${show(e)}`);
+
+  const marks: Mark[] = [];
+  const onTop = (e: Element) => {
+    const r = e.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !hit || e.contains(hit) || hit.contains(e);
+  };
+  for (const e of root.querySelectorAll('input, select, textarea, button')) {
+    if (e.matches(':disabled, [aria-disabled="true"]')) continue;
+    if (e.matches('[type="checkbox"], [type="radio"], [type="range"], [type="hidden"]')) continue;
+    const b = box(e);
+    const s = getComputedStyle(e);
+    const p = s as unknown as Record<string, string>;
+    const own =
+      rgba(s.backgroundColor)[3]! > 0 ||
+      s.backgroundImage !== 'none' ||
+      s.boxShadow !== 'none' ||
+      ['Top', 'Right', 'Bottom', 'Left'].some(
+        (side) =>
+          parseFloat(p[`border${side}Width`]!) > 0 && rgba(p[`border${side}Color`]!)[3]! > 0,
+      );
+    if (b.w > 4 && b.h > 4 && shown(e) && onTop(e)) marks.push({ name: name(e), box: b, own });
+  }
+  for (const e of root.querySelectorAll('[class*="-fill"]')) {
+    // Not `--filled` or `--fill`, which say how a whole block or column is laid out.
+    if (![...e.classList].some((c) => /[^-]-fill(-critical)?$/.test(c))) continue;
+    const b = box(e);
+    const host = (e as SVGElement).ownerSVGElement ?? e.parentElement!;
+    if (b.w >= 4 && b.h >= 3 && shown(e))
+      marks.push({ name: show(e), box: b, own: true, track: box(host) });
+  }
+
   const controls: string[] = [];
   const small: { name: string; w: number; h: number; line: string }[] = [];
   const selector =
@@ -200,23 +327,16 @@ function read(compare: boolean) {
     if (!e.checkVisibility({ visibilityProperty: true })) continue;
     const r = e.getBoundingClientRect();
     if (r.width <= 1 || r.height <= 1) continue;
-    const name = `${show(control)} "${(
-      control.getAttribute('aria-label') ??
-      control.textContent ??
-      ''
-    )
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 24)}"`;
-    controls.push(name);
+    const called = name(control);
+    controls.push(called);
     const inline = getComputedStyle(e).display === 'inline' && e.closest('p, li, small, span');
     const off = r.right <= 0 || r.bottom <= 0; // the skip link, until it is focused
     if (innerWidth < 1024 && !inline && !off && (r.width < 43.5 || r.height < 43.5))
       small.push({
-        name,
+        name: called,
         w: r.width,
         h: r.height,
-        line: `target ${name} is ${Math.round(r.width)}x${Math.round(r.height)}`,
+        line: `target ${called} is ${Math.round(r.width)}x${Math.round(r.height)}`,
       });
   }
   if (!compare) {
@@ -237,17 +357,32 @@ function read(compare: boolean) {
     if (document.documentElement.scrollWidth > W)
       out.push(`scroll the page is ${document.documentElement.scrollWidth}px wide in ${W}px`);
   }
-  return { out, texts, controls, small, runs };
+  return { out, texts, controls, graphics, scrollers, small, runs, marks };
 }
 
-/** Runs in the page: each run against the pixels of `shot`, which was taken with no text. */
-async function contrast({ shot, runs }: { shot: string; runs: Run[] }) {
-  const bytes = Uint8Array.from(atob(shot), (c) => c.charCodeAt(0));
-  const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-  const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d', {
-    willReadFrequently: true,
-  })!;
-  canvas.drawImage(image, 0, 0);
+/**
+ * Runs in the page, on pictures of it: `bare` was taken with no text, `lit` with it. Each run of
+ * text against what is really behind it, and each mark against what is round it.
+ */
+async function measure(given: { bare: string; lit?: string; runs: Run[]; marks: Mark[] }) {
+  const pixels = async (shot: string) => {
+    const bytes = Uint8Array.from(atob(shot), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d', {
+      willReadFrequently: true,
+    })!;
+    canvas.drawImage(image, 0, 0);
+    const { data } = canvas.getImageData(0, 0, image.width, image.height);
+    const at = (x: number, y: number) => {
+      const col = Math.min(image.width - 1, Math.max(0, Math.floor(x)));
+      const row = Math.min(image.height - 1, Math.max(0, Math.floor(y)));
+      const i = (row * image.width + col) * 4;
+      return [data[i]!, data[i + 1]!, data[i + 2]!, 1];
+    };
+    return { at, w: image.width, h: image.height };
+  };
+  const bare = await pixels(given.bare);
+  const lit = given.lit ? await pixels(given.lit) : undefined;
   const light = (c: number[]) => {
     const f = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
     return 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!);
@@ -257,23 +392,22 @@ async function contrast({ shot, runs }: { shot: string; runs: Run[] }) {
     const [a, b] = [light(mixed), light(bg)];
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   };
+
   const out: string[] = [];
-  for (const run of runs) {
+  for (const run of given.runs) {
     const seen: number[] = [];
+    let drawn = !lit || run.rgba[3] === 0;
     for (const box of run.boxes) {
-      const x = Math.max(0, Math.floor(box.x + 1));
-      const y = Math.max(0, Math.floor(box.y + box.h * 0.2));
-      const w = Math.min(image.width - x, Math.ceil(box.w - 2));
-      const h = Math.min(image.height - y, Math.ceil(box.h * 0.6));
-      if (w < 1 || h < 1) continue;
-      const { data } = canvas.getImageData(x, y, w, h);
-      for (let row = 0; row < h; row += 3)
-        for (let col = 0; col < w; col += 3) {
-          const i = (row * w + col) * 4;
-          seen.push(ratio(run.rgba, [data[i]!, data[i + 1]!, data[i + 2]!]));
-        }
+      const [right, bottom] = [Math.min(bare.w, box.x + box.w), Math.min(bare.h, box.y + box.h)];
+      for (let y = Math.max(0, box.y); !drawn && y < bottom; y += 1)
+        for (let x = Math.max(0, box.x); !drawn && x < right; x += 1)
+          drawn = lit!.at(x, y).some((v, i) => v !== bare.at(x, y)[i]);
+      const end = Math.min(bare.h, box.y + box.h * 0.8);
+      for (let y = box.y + box.h * 0.2; y < end; y += 3)
+        for (let x = box.x + 1; x < right - 1; x += 3) seen.push(ratio(run.rgba, bare.at(x, y)));
     }
     if (seen.length === 0) continue;
+    if (!drawn) out.push(`covered ${run.what} draws nothing`);
     // The 5th percentile: a hairline or a tick mark crossing a word is not its background.
     seen.sort((a, b) => a - b);
     const worst = Math.min(
@@ -282,7 +416,54 @@ async function contrast({ shot, runs }: { shot: string; runs: Run[] }) {
     );
     if (worst < 4.5) out.push(`contrast ${worst.toFixed(2)} ${run.what}`);
   }
-  return out;
+
+  const middle = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1]!;
+  const shapes = given.marks.map(({ name, box, track, own }) => {
+    const { x, y, w, h } = box;
+    if (track) {
+      const points = [0.25, 0.5, 0.75].map((t) => {
+        const inside = bare.at(x + w * t, y + h / 2);
+        return Math.max(
+          ratio(inside, bare.at(x + w * t, track.y - 3)),
+          ratio(inside, bare.at(x + w * t, track.y + track.h + 2)),
+        );
+      });
+      return { name, own, ratio: middle(points) };
+    }
+    // Each side: the pixel 3 px outside against the best of the first five inside (edge, then fill).
+    const sides = [
+      (t: number, d: number) => [x + w * t, y + d],
+      (t: number, d: number) => [x + w * t, y + h - 1 - d],
+      (t: number, d: number) => [x + d, y + h * t],
+      (t: number, d: number) => [x + w - 1 - d, y + h * t],
+    ].map((point) =>
+      middle(
+        [0.3, 0.5, 0.7].map((t) => {
+          const [ox, oy] = point(t, -3);
+          const outside = bare.at(ox!, oy!);
+          return Math.max(
+            ...[0, 1, 2, 3, 4].map((d) => {
+              const [ix, iy] = point(t, d);
+              return ratio(bare.at(ix!, iy!), outside);
+            }),
+          );
+        }),
+      ),
+    );
+    return { name, own, ratio: Math.max(...sides) };
+  });
+  return { out, shapes };
+}
+
+/** The page with its text taken out, as the pixels behind it and round its shapes. */
+async function picture(page: Page, hidden: boolean): Promise<string> {
+  const hide = hidden ? await page.addStyleTag({ content: HIDE_TEXT }) : undefined;
+  // The protocol's own capture, packed for speed: a full-page PNG per audit is most of its time.
+  const cdp = await page.context().newCDPSession(page);
+  const { data } = await cdp.send('Page.captureScreenshot', { optimizeForSpeed: true });
+  await cdp.detach();
+  await hide?.evaluate((e) => (e as Element).remove());
+  return data;
 }
 
 export async function auditLook(page: Page): Promise<string[]> {
@@ -296,10 +477,13 @@ export async function auditLook(page: Page): Promise<string[]> {
     await settle(page);
     const design = await page.evaluate(() => document.documentElement.getAttribute('data-design'));
     let plain: Awaited<ReturnType<typeof read>> | undefined;
+    let faint: Awaited<ReturnType<typeof measure>>['shapes'] = [];
     if (design) {
       await page.evaluate(() => document.documentElement.removeAttribute('data-design'));
       await settle(page);
       plain = await page.evaluate(read, true);
+      const bare = await picture(page, true);
+      faint = (await page.evaluate(measure, { bare, runs: [], marks: plain.marks })).shapes;
       await page.evaluate((d) => document.documentElement.setAttribute('data-design', d), design);
       await settle(page);
     }
@@ -311,7 +495,13 @@ export async function auditLook(page: Page): Promise<string[]> {
       if (at < 0) out.push(t.line);
       else before.splice(at, 1);
     }
-    for (const kind of plain ? (['texts', 'controls'] as const) : []) {
+    const had = [...(plain?.scrollers ?? [])];
+    for (const box of plain ? seen.scrollers : []) {
+      const at = had.indexOf(box);
+      if (at < 0) out.push(`hidden ${box}`);
+      else had.splice(at, 1);
+    }
+    for (const kind of plain ? (['texts', 'controls', 'graphics'] as const) : []) {
       const left = [...seen[kind]];
       // Whole ones first, so that a whole copy is never spent on a cut one.
       const cut = (t: string) => Number(t.endsWith(' (cut short)'));
@@ -323,12 +513,18 @@ export async function auditLook(page: Page): Promise<string[]> {
         else left.splice(at, 1);
       }
     }
-    const hide = await page.addStyleTag({ content: HIDE_TEXT });
-    const shot = await page.screenshot({ animations: 'disabled', caret: 'hide', scale: 'css' });
-    await hide.evaluate((e) => (e as Element).remove());
-    out.push(
-      ...(await page.evaluate(contrast, { shot: shot.toString('base64'), runs: seen.runs })),
-    );
+    const lit = await picture(page, false);
+    const bare = await picture(page, true);
+    const found = await page.evaluate(measure, { bare, lit, runs: seen.runs, marks: seen.marks });
+    out.push(...found.out);
+    for (const shape of found.shapes) {
+      const at = faint.findIndex((p) => p.name === shape.name);
+      const was = at < 0 ? undefined : faint.splice(at, 1)[0]!;
+      // Neither look paints it an edge or a fill: a text button, told apart by its words.
+      if (!shape.own && !was?.own) continue;
+      if (shape.ratio < 3 && !(was && was.ratio <= shape.ratio + 0.1))
+        out.push(`graphic ${shape.name} ${shape.ratio.toFixed(2)}`);
+    }
     return [...new Set(out)];
   } finally {
     await page.setViewportSize(size);

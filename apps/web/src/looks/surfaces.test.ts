@@ -43,6 +43,12 @@ const cases = DESIGN_IDS.flatMap((design) => {
 });
 
 describe('preset accents on a design’s own surfaces', () => {
+  const opaque = DESIGN_IDS.filter((id) => DESIGNS[id].load && !DESIGNS[id].glass);
+  it.each(opaque)('%s is built and opaque, so it names its surfaces', (design) => {
+    const { surfaces, dark } = DESIGNS[design];
+    expect(surfaces?.dark.length).toBeGreaterThan(0);
+    if (!dark) expect(surfaces?.light.length).toBeGreaterThan(0);
+  });
   it.each(cases)('%s: %s in %s shows on %s at 3:1', (_design, id, theme, surface) => {
     expect(ratio(accent(id, theme === 'dark'), surface)).toBeGreaterThanOrEqual(3);
   });

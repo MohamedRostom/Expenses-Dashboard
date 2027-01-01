@@ -49,13 +49,27 @@ preset accents at 3:1; the audit holds the rest.
 ## The audit
 
 `tests/e2e/tests/looks.spec.ts` runs `fixtures/look-audit.ts` over every screen, a dialog and a
-menu, both themes, 360 and 1280, then corners, spacing and axe. One design takes about 50 s.
+menu, both themes, 360 and 1280, then corners, spacing and axe. One design takes about 70 s.
+
+The compose `web` service has the code baked in, so serve the web app from the working tree
+instead: the rest from compose, and the dev server on 5173 beside the compose API.
 
 ```bash
+docker compose -f infra/docker-compose.yml up -d --build --wait postgres mailpit mocks api web-preview
+pnpm --filter @desk/web dev
 LOOK=<id> LOOK_SHOTS=<dir> pnpm test:e2e --project=ci looks --workers=2
 ```
 
 The design is found by its `.css` file. Read the screenshots too: the audit knows nothing about
-ugly. The offline test needs the built app (`web-preview`, 4173, or `E2E_PREVIEW_URL`).
-A design's controls may be no smaller than the default look's where those are under 44 px.
+ugly. The offline test needs the built app (`web-preview`, 4173, or `E2E_PREVIEW_URL`); rebuild it
+after a change.
+
+What the findings hold a design to, beside the default look:
+
+- Controls may be no smaller than the default look's where those are under 44 px.
+- `graphic`: a bar fill needs 3:1 against what is round its track, and a field or button that paints
+  an edge or a fill needs 3:1 against the surface, or to be no fainter than the default look's.
+- `hidden`: every word, field value, placeholder, control and graphic (`svg`, `img`, and classes
+  with `-bar`, `-fill`, `-track`, `-tick`, `-dial`, `-lamp`) stays, and no new scrolling box appears.
+
 `KNOWN_GLASSY` in the spec is what the default look itself fails today; it never covers a design.

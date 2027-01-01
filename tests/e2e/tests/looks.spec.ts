@@ -5,7 +5,7 @@
  */
 import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { setUserFlag, setPrefs } from '../fixtures/event-horizon.js';
 import { axeCheck, csrfHeaders, signUpAndVerify } from '../fixtures/index.js';
 import { auditLook } from '../fixtures/look-audit.js';
@@ -41,13 +41,18 @@ const KNOWN_GLASSY = [
   /contrast 4\.[234]\d span "(End-of-day closes|Data by EODHD)/,
   /contrast 4\.[234]\d button\.desk-settings-tab/,
   /contrast 4\.[234]\d p\.desk-empty-desc/,
+  /contrast 3\.\d\d input\.desk-input "new@example\.com"/, // a placeholder, dark
+  /graphic button\.desk-tab "(Chart|Bars)"/, // the selected tab's faint fill
+  /graphic button\.side-btn "(Feedback|Sign out)"/,
+  /graphic (input\.desk-input|select\.desk-select) "\w*" 2\.\d\d/, // the dialog's fields, dark
+  /graphic button\.desk-btn "Add expense" 2\.\d\d/,
 ];
 const email = (tag: string) => `looks-${tag}-${Date.now()}@example.com`;
 
 test.describe('the audit catches what it says it does', () => {
   const page360 = (body: string, css = '') =>
     `<!doctype html><meta name="viewport" content="width=device-width"><style>
-     body{margin:0;background:#fff;color:#000;font:16px sans-serif}.surface{padding:8px}${css}
+     html{--ground-s1:#fff}body{margin:0;background:#fff;color:#000;font:16px sans-serif}.surface{padding:8px}${css}
      </style>${body}`;
   const run = async (page: Page, html: string) => {
     await page.setViewportSize({ width: 360, height: 640 });
@@ -111,20 +116,123 @@ test.describe('the audit catches what it says it does', () => {
       'p{position:relative;z-index:0}p::before{content:"";position:absolute;inset:0;background:#333;z-index:-1}',
     ],
     ['faded text', /^contrast/, '<div><p>Faded</p></div>', 'div{opacity:.3}'],
+    ['a worst ground stop', /^contrast/, '<p>Muted</p>', 'html{--ground-s1:#777}p{color:#555}'],
+    ['no ground stops to read', /^ground/, '<p>Ink</p>', 'html{--ground-s1:initial}'],
     [
-      'a worst ground stop',
+      'a pseudo-element over the text',
+      /^covered/,
+      '<p>Under</p>',
+      'p{position:relative}p::after{content:"";position:absolute;inset:0;background:#fff}',
+    ],
+    [
+      'a click-through layer over the text',
+      /^covered/,
+      '<p>Under</p><div class="b"></div>',
+      '.b{position:absolute;inset:0;height:60px;background:#fff;pointer-events:none}',
+    ],
+    ['a pale typed value', /^contrast/, '<input value="Typed">', 'input{color:#bbb;height:44px}'],
+    [
+      'a pale placeholder',
       /^contrast/,
-      '<div class="g"><p>Muted</p></div>',
-      '.g{--ground-s1:#777}p{color:#555}',
+      '<input placeholder="Search">',
+      'input{height:44px}::placeholder{color:#bbb}',
+    ],
+    [
+      'a pale selected option',
+      /^contrast/,
+      '<select><option>Monthly</option></select>',
+      'select{color:#bbb;background:#fff;height:44px;width:200px}',
+    ],
+    [
+      'a bar fill its surroundings swallow',
+      /^graphic div\.x-bar-fill/,
+      '<div class="surface"><div class="x-bar"><div class="x-bar-fill"></div></div></div>',
+      '.x-bar{height:12px;background:#eee}.x-bar-fill{height:12px;width:50%;background:#ddd}',
+    ],
+    [
+      'a red over-budget fill lost on a red ground',
+      /^graphic rect\.x-fill-critical/,
+      '<div class="surface"><svg viewBox="0 0 10 1" preserveAspectRatio="none"><rect class="x-fill-critical" width="10" height="1"/></svg></div>',
+      '.surface{background:#a00}svg{display:block;width:100%;height:12px}rect{fill:#b00020}',
+    ],
+    [
+      'an input with no visible edge',
+      /^graphic input/,
+      '<input aria-label="Name">',
+      'input{border:1px solid #eee;background:#fff;height:44px}',
     ],
     ['a small target', /^target/, '<button>x</button>', 'button{width:30px;height:30px}'],
   ];
   for (const [name, finding, body, css] of broken) {
     test(name, async ({ page }) => {
       const found = await run(page, page360(body, css));
-      expect(found.join('\n')).toMatch(finding);
+      expect(found).toContainEqual(expect.stringMatching(finding));
     });
   }
+
+  const design = (html: string) =>
+    html.replace('<!doctype html>', '<!doctype html><html data-design="x">');
+
+  test('an edge the default look draws as faint is no finding, a fainter one is', async ({
+    page,
+  }) => {
+    const found = await run(
+      page,
+      design(
+        page360(
+          '<input aria-label="Same"><input class="b" aria-label="Fainter">',
+          `input{border:1px solid #ccc;background:#fff;height:44px;width:200px;margin:8px}
+           [data-design] .b{border-color:#eee}`,
+        ),
+      ),
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^graphic input\.b "Fainter"/);
+  });
+
+  test('a bar, a tick or a dial a design hides', async ({ page }) => {
+    const found = await run(
+      page,
+      design(
+        page360(
+          `<div class="surface"><svg role="img" aria-label="Rent: 5 of 9" viewBox="0 0 100 8">
+             <line class="x-tick" x1="50" x2="50" y1="0" y2="8" stroke="#000"/></svg>
+             <div role="meter" aria-label="Pace">.</div><div class="x-scale-dial">.</div></div>`,
+          `[data-design] .x-tick,[data-design] [role="meter"],[data-design] .x-scale-dial{display:none}`,
+        ),
+      ),
+    );
+    expect(found).toContain('hidden graphic line.x-tick');
+    expect(found).toContain('hidden graphic div "Pace"');
+    expect(found).toContain('hidden graphic div.x-scale-dial');
+  });
+
+  test('a typed value or a placeholder a design cuts short', async ({ page }) => {
+    const found = await run(
+      page,
+      design(
+        page360(
+          '<input value="Paperbacks from the market"><input placeholder="Search your expenses">',
+          `input{height:44px;width:300px;border:1px solid #000}[data-design] input{width:60px}`,
+        ),
+      ),
+    );
+    expect(found).toContain('hidden Paperbacks from the market');
+    expect(found).toContain('hidden Search your expenses');
+  });
+
+  test('figures a design puts in a scrolling box the default look had not', async ({ page }) => {
+    const found = await run(
+      page,
+      design(
+        page360(
+          '<div class="list"><p>£1</p><p>£2</p><p>£3</p></div>',
+          `[data-design] .list{height:40px;overflow:auto}`,
+        ),
+      ),
+    );
+    expect(found).toContain('hidden scroll box div.list');
+  });
 
   test('it waits for text to finish fading in', async ({ page }) => {
     const found = await run(
@@ -147,7 +255,9 @@ test.describe('the audit catches what it says it does', () => {
         `button{width:32px;height:44px;padding:0;font-size:8px}[data-design] .b{width:28px}`,
       ).replace('<!doctype html>', '<!doctype html><html data-design="x">'),
     );
-    expect(found).toEqual(['target button.b "Shrunk" is 28x44']);
+    expect(found.filter((f) => !f.startsWith('graphic'))).toEqual([
+      'target button.b "Shrunk" is 28x44',
+    ]);
   });
 
   test('a name a design squeezes to an ellipsis', async ({ page }) => {
@@ -256,6 +366,14 @@ async function ready(page: Page, design: string): Promise<void> {
   else await expect(page.locator('html')).toHaveAttribute('data-design', design);
 }
 
+/** What each screen must be showing, so that an empty or an error state cannot pass as the design. */
+const SHOWS: Record<string, (page: Page) => Locator> = {
+  year: (page) => page.locator('.desk-year-bars-col, .desk-year-lines'),
+  today: (page) => page.locator('.desk-spend-pace'),
+  news: (page) => page.locator('.desk-news-headline'),
+  stocks: (page) => page.locator('svg.desk-price-line'),
+  categories: (page) => page.getByRole('button', { name: 'Edit Food shopping' }),
+};
 const WIDTHS = [360, 1280];
 const THEMES = ['light', 'dark'] as const;
 
@@ -314,6 +432,8 @@ for (const design of designs) {
         await expect(page.locator('.desk-entries-rate-row')).toBeVisible();
         await expect(page.getByText('rate pending', { exact: true })).toBeVisible();
       }
+      const shows = SHOWS[name];
+      if (shows) await expect(shows(page).first()).toBeVisible();
       await audit(page, name, found);
       await page.unroute('**/summary/year?*');
     }
@@ -375,6 +495,10 @@ for (const design of designs) {
         await page.goto(path);
         await ready(page, design);
         await expect(page.locator('html')).toHaveAttribute('data-corners', data.corners);
+        // Comfortable is the designs' own spacing, so it sets nothing.
+        if (data.spacing === 'compact')
+          await expect(page.locator('html')).toHaveAttribute('data-spacing', 'compact');
+        else await expect(page.locator('html')).not.toHaveAttribute('data-spacing', /./);
         await audit(
           page,
           `${data.corners}-${data.spacing}${path === '/' ? '-month' : '-year'}`,

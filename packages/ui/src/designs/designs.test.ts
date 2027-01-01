@@ -41,6 +41,13 @@ describe('design stylesheets', () => {
         if (declares.test(body)) expect(selector, `${selector} needs ${guard}`).toContain(guard);
     }
   });
+
+  // A tab is a box that shows when hovered or focused: squaring it must yield to the chosen corners.
+  it.each(designs)('%s squares a tab only where no corners were chosen', (file) => {
+    for (const [selector, body] of rules(read(`./${file}`)))
+      if (selector.includes('.desk-tab') && /border-radius\s*:\s*0/.test(body))
+        expect(selector).toContain(':not([data-corners])');
+  });
 });
 
 describe('corners and spacing (options.css)', () => {
