@@ -96,7 +96,7 @@ onMounted(() => settle(root.value!));
 }
 /* The departure tile is the one filled tile (ADR-0008): the accent itself. The doubled class beats the
    `.surface` opaque fallbacks, which would otherwise turn it raised-white under accent-coloured text. */
-.surface.desk-tile-block--filled {
+.surface.desk-tile-block--filled.desk-tile-block {
   background: var(--color-accent);
   border-color: transparent;
   /* Softer than on glass: a full-white edge draws a hard outline inside the dark fill. The token, not
