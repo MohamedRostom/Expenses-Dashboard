@@ -93,6 +93,7 @@ describe('corners and spacing (options.css)', () => {
     '../../../../apps/web/src/views/ImportView.vue',
     '../../../../apps/web/src/views/NewsView.vue',
     '../../../../apps/web/src/views/OnboardingView.vue',
+    '../../../../apps/web/src/views/SettingsView.vue',
   ])('%s insets its panel body with the panel padding', (file) => {
     expect(read(file)).toMatch(/padding[^;\n]*var\(--panel-pad, var\(--space-4\)\)/);
   });
