@@ -183,6 +183,8 @@ State: Approved (ADR-0008, accepted by the owner on 2026-11-24 together with con
 
 Desk is a calm, warm place to read the month's money. The figures sit on soft glass panels with 24px corners over a still, warm blurred ground, under a greeting, with navigation that floats as a sidebar or a pill bar. The board's discipline stays: every row keeps its columns, every figure sits in tabular mono, and status is said once, in a fixed place, in a colour that means one thing: amber is pending, red is over. When a pending rate arrives, the converted amount flips into place, once.
 
+Glassy is the default of a family (ADR-0015, accepted 2027-01-01). A person may pick another design; see Components, Designs. The rest of this file describes Glassy unless it says otherwise.
+
 **Character: premium, calm, legible, warmer and rounder.** Premium because surfaces have depth and finish, not decoration. Calm because the ground is still and any motion is the user's choice and stops whenever the person or the device asks. Legible because the figures are always the loudest thing on the screen and every text pair meets AA over the ground, over every preset and over every colour a person can pick. Warmer and rounder than ADR-0007: pills, 24px panels and a burnt-sienna ground in place of the cool steel.
 
 The ground is felt, not read. It never carries information, never sits above content, never takes input and never competes with a figure. It is always drawn, whether or not any motion is on. A user may add one moving preset above it (None, Aurora drift, Board grid, Particles, Grain), may colour the ground and the accent freely, may turn the panels opaque, and may pause the motion. The owner's guardrails still hold (2026-10-05): not decorative, not dense at 360 px, not sparse.
@@ -432,6 +434,43 @@ In Settings › Appearance, behind `appearance.motion`: a "Background motion" ra
 ### MenuButton, ThemeToggle, Skeleton, EmptyState, ErrorState, Kbd
 MenuButton is a ghost pill button opening an Overlay menu; ThemeToggle a pill segmented radiogroup; Skeleton blocks are blank flaps (Board Ink at 6%) that pulse in opacity, static under reduced motion; EmptyState and ErrorState use Title and Body with one action; Kbd is figure-small on a raised flap.
 
+### Designs (ADR-0015)
+Behind `appearance.looks`, Settings › Appearance offers a design, corners (own, square, round) and spacing (comfortable, compact). Glassy is the default, has no stylesheet and does not change. Each other design is one file in `packages/ui/src/designs`, fetched only when picked and then kept for offline use.
+
+| Design | What it is |
+|---|---|
+| Glassy (default) | Frosted panels over a warm ground. |
+| Departures | A departure board: dark cells and split figures. Always dark. |
+| Ledger | One ruled sheet with the most rows on a screen. |
+| Focus | What is left this month, in a ring, before anything else. |
+| Mosaic | Tiles of different sizes, the biggest for what matters. |
+| Newspaper | Columns, rules and headlines. |
+| Terminal | Green figures on black, in a fixed-width face. Always dark. |
+| Receipt | A till roll: entries first, totals underneath. |
+| Poster | Very large figures on flat colour. |
+| Instruments | Dials and gauges for the month and its budgets. |
+| Blocks | Solid blocks with heavy outlines. |
+| Calendar | The month as a grid of days, deeper where more was spent. |
+| Transit map | Entries as stops on a line, budgets ending at a terminus. |
+| Blueprint | White hairlines on a blue drawing grid. Always dark. |
+| Ticket | Boarding-pass cards with perforated edges. |
+| Chalkboard | Chalk strokes on green slate. Always dark. |
+
+Every design must meet these rules. Where the Do's and Don'ts below are about Glassy's look, a design may differ; these it may not.
+
+- No figure, control or word is hidden or changed.
+- Text reaches 4.5:1, and bars and control edges 3:1, in both themes, also on the bare ground.
+- Status is a word as well as a colour.
+- Nothing overlaps or scrolls sideways at 360. Targets stay 44 px on phones, also in compact.
+- Focus is always visible. Forced colours fall back to system colours.
+- Reading and tab order follow the HTML; a block moves visually only past things that take no focus.
+- The person's accent, font, corners and spacing beat the design's. Round dials stay round.
+- No downloaded font, no chart library, and no new loop.
+- A design that is not glass takes the solid panel path.
+
+### Designs and backgrounds in Settings
+Behind `appearance.looks`, the Design, Corners and Spacing radiogroups come first, each choice with a name and one line, and a small drawing for a design. The six scene backgrounds join the Background motion radiogroup. With the flag off, saved choices are kept and Glassy shows.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -568,6 +607,21 @@ Coded mock-ups on the dev-only catalogue route (built in T027; preview deploymen
 - Glassy V2 month view (ADR-0008 reference rendering): `/__ui/mockups/glassy-month`
 - Every Concourse Board mock-up is interactive over fixtures (switch month, add or remove an expense or widget, reorder, open sheets, switch theme) and plays simulated live data unless `?live=off`; the visual baselines load with `?live=off`.
 - "Before" screenshots of the shipped screens: `docs/design/before/*.png` (T027)
+
+### Scene backgrounds (ADR-0015)
+
+Six more backgrounds, behind `appearance.looks` and `appearance.motion`. Each is CSS and inline SVG, drawn from a fixed seed so it looks the same on each visit. Only the chosen one is in the page. Only `transform` and `opacity` animate, and every stop rule above applies.
+
+| Preset (`data-motion`) | What it draws |
+|---|---|
+| Daylight (`daylight`) | a sky chosen by the local time, with a sun or a moon, refreshed each minute; its dark skies stay under mid grey |
+| Dunes (`dunes`) | four hill lines that sway |
+| Tide (`tide`) | three bands of water that travel |
+| City lights (`city-lights`) | soft points of light |
+| Contours (`contours`) | map contour hairlines |
+| Drizzle (`drizzle`) | fine falling rain |
+
+The tinted scenes paint the ground's own stops, so a stop is never stronger than the warm ground. The hairlines of Contours and Drizzle may carry up to 43 % of the tint in dark, with text held at 4.5:1 on the line itself. Panels are never made more opaque for a scene: under Daylight and City lights the accent is nudged until bars reach 3:1, and muted text is mixed towards the text colour.
 
 ## Fallback
 
