@@ -1,0 +1,261 @@
+/* Calendar (spec 2027-01-01): a tear-off desk calendar. Every tile and panel is a leaf with a bound
+   band across its head and more leaves under it; Month adds the month itself, a day to a square,
+   deeper where more was spent (components/MonthCalendar.vue). Light and dark, solid. The paper is
+   repeated in the registry's `surfaces`. `:root` twice where a token must beat tokens.css's theme
+   blocks. */
+:root[data-design='calendar']:root {
+  --color-surface-raised: light-dark(#ffffff, #1a1c20);
+  --cal-rule: color-mix(in srgb, var(--color-fg) 22%, transparent);
+  --color-glass-line: var(--cal-rule);
+  --color-glass-edge: var(--cal-rule);
+  /* Two more leaves showing under the top one. */
+  --shadow-raised:
+    0 3px 0 -1px var(--color-surface-raised), 0 3px 0 0 var(--cal-rule),
+    0 6px 0 -2px var(--color-surface-raised), 0 6px 0 -1px var(--cal-rule);
+  --shadow-lift: var(--shadow-raised), 0 12px 20px rgb(0 0 0 / 0.18);
+}
+/* Holds AA on the bare ground too; Daylight and City lights bring their own. */
+:root[data-design='calendar']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: light-dark(#3a4149, #b9bfc6);
+}
+:root[data-design='calendar']:not([data-accent]):root {
+  --color-accent: light-dark(#1f4b8f, #6fa4ee);
+  --color-accent-fg: light-dark(#ffffff, #0b1424);
+  --color-selection: light-dark(#dbe6f7, #22324d);
+}
+:root[data-design='calendar']:not([data-corners]) {
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-pill: 6px;
+  --radius-field: 6px;
+}
+
+/* A tile's label is the band of its leaf. */
+:root[data-design='calendar'] .surface.desk-tile-block.desk-tile-block .desk-tile-label {
+  margin: calc(-1 * var(--panel-pad, var(--space-4))) calc(-1 * var(--panel-pad, var(--space-4)))
+    var(--space-2);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
+  border-start-start-radius: calc(var(--radius-xl) - 1px);
+  border-start-end-radius: calc(var(--radius-xl) - 1px);
+  background: var(--color-accent);
+  color: var(--color-accent-fg);
+}
+:root[data-design='calendar'] .surface.desk-tile-block.desk-tile-block--filled {
+  background: var(--color-surface-raised);
+  border-color: var(--cal-rule);
+  box-shadow: var(--shadow-raised);
+  color: var(--color-fg);
+}
+/* Over budget the band turns red, and the label says so. */
+:root[data-design='calendar'] .surface.desk-tile-block.desk-tile-block--critical .desk-tile-label {
+  background: var(--color-critical);
+  color: light-dark(#ffffff, #14171b);
+}
+/* A panel's heading is its band too. */
+:root[data-design='calendar'] .desk-panel-frame-heading.desk-panel-frame-heading {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
+  border-start-start-radius: calc(var(--radius-xl) - 1px);
+  border-start-end-radius: calc(var(--radius-xl) - 1px);
+  background: var(--color-accent);
+  color: var(--color-accent-fg);
+}
+:root[data-design='calendar'] .surface.desk-widget-frame {
+  border-block-start: 6px solid var(--color-accent);
+}
+:root[data-design='calendar'] .desk-settings-group-title.desk-settings-group-title {
+  padding-block-end: var(--space-1);
+  border-block-end: 3px solid var(--color-accent);
+  color: var(--color-fg);
+}
+:root[data-design='calendar'] .desk-dialog {
+  border-block-start: 8px solid var(--color-accent);
+}
+:root[data-design='calendar'] .desk-input::placeholder {
+  color: var(--color-fg-muted);
+  opacity: 1;
+}
+:root[data-design='calendar'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+
+/* Month: what is left beside the month of days, the four totals under both. */
+:root[data-design='calendar'] .desk-month-view .desk-month-view-bento {
+  row-gap: var(--grid-gap, var(--space-5));
+}
+:root[data-design='calendar'] .desk-month-calendar {
+  display: grid;
+  min-width: 0;
+  min-height: 24rem; /* holds the room while the chunk arrives */
+}
+/* Two punched holes in the band of the two big leaves. */
+:root[data-design='calendar'] .desk-month-calendar .desk-panel-frame-flap::before,
+:root[data-design='calendar'] .desk-month-view .desk-tile-block--primary::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline: 0;
+  block-size: 10px;
+  background:
+    radial-gradient(circle closest-side, var(--color-surface-raised) 90%, transparent) right 22px
+      top / 10px 10px no-repeat,
+    radial-gradient(circle closest-side, var(--color-surface-raised) 90%, transparent) right 46px
+      top / 10px 10px no-repeat;
+  pointer-events: none;
+}
+:root[data-design='calendar'] .desk-month-calendar .desk-panel-frame-flap {
+  position: relative;
+}
+:root[data-design='calendar']
+  .desk-month-view
+  .desk-tile-block--primary
+  .desk-tile-value:not(.desk-tile-value--words) {
+  margin-block: auto;
+  font-size: clamp(1.5rem, 15cqi, 5.5rem);
+  line-height: 1.15;
+  font-weight: 700;
+  text-align: center;
+}
+:root[data-design='calendar']
+  .desk-month-view
+  .desk-tile-block--primary[data-long]
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(1.5rem, 11cqi, 4rem);
+}
+:root[data-design='calendar'] .desk-month-view .desk-tile-block--primary .desk-forecast-basis {
+  text-align: center;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+@media (min-width: 768px) {
+  :root[data-design='calendar'] .desk-month-view .desk-month-view-bento {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+  :root[data-design='calendar'] .desk-month-view .desk-month-view-stats {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1280px) {
+  :root[data-design='calendar'] .desk-month-view .desk-month-view-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The days */
+:root[data-design='calendar'] .desk-calendar {
+  inline-size: calc(100% - 2 * var(--space-2));
+  margin: 0 var(--space-2) var(--space-3);
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+:root[data-design='calendar'] .desk-calendar caption {
+  padding-block-end: var(--space-2);
+  text-align: start;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--color-fg-muted);
+}
+:root[data-design='calendar'] .desk-calendar th {
+  padding-block: var(--space-1);
+  border-block-end: 2px solid var(--color-fg);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: 600;
+  color: var(--color-fg-muted);
+}
+:root[data-design='calendar'] .desk-calendar td {
+  position: relative;
+  block-size: 3.25rem;
+  padding: 2px 3px;
+  border: 1px solid var(--cal-rule);
+  vertical-align: top;
+}
+:root[data-design='calendar'] :is(.desk-calendar-day, .desk-calendar-figure) {
+  display: block;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+:root[data-design='calendar'] .desk-calendar-day {
+  font-weight: 700;
+}
+:root[data-design='calendar'] .desk-calendar-figure {
+  margin-block-start: var(--space-2);
+  text-align: end;
+  white-space: nowrap;
+}
+:root[data-design='calendar'] .desk-calendar td[data-step='0'] .desk-calendar-figure {
+  color: var(--color-fg-muted);
+}
+:root[data-design='calendar'] .desk-calendar-waiting {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 3px;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: 700;
+}
+/* Five depths of the accent. The figure is always written, so the fill only ranks the days. */
+:root[data-design='calendar'] .desk-calendar td[data-step='1'] {
+  background: color-mix(in srgb, var(--color-accent) 9%, var(--color-surface-raised));
+}
+:root[data-design='calendar'] .desk-calendar td[data-step='2'] {
+  background: color-mix(in srgb, var(--color-accent) 17%, var(--color-surface-raised));
+}
+:root[data-design='calendar'] .desk-calendar td[data-step='3'] {
+  background: color-mix(in srgb, var(--color-accent) 25%, var(--color-surface-raised));
+}
+:root[data-design='calendar'] .desk-calendar td[data-step='4'] {
+  background: color-mix(in srgb, var(--color-accent) 34%, var(--color-surface-raised));
+}
+:root[data-design='calendar'] .desk-calendar td[data-step='5'] {
+  background: var(--color-accent);
+  color: var(--color-accent-fg);
+}
+:root[data-design='calendar'] .desk-calendar td[aria-current='date'] {
+  outline: 3px solid var(--color-fg);
+  outline-offset: -3px;
+}
+:root[data-design='calendar'] .desk-calendar-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 var(--panel-pad, var(--space-4)) var(--space-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='calendar'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9.5rem;
+    white-space: normal;
+  }
+}
+/* What the wider amounts take from the item column, a long name gets back as a second line. */
+@media (min-width: 1024px) {
+  :root[data-design='calendar'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    white-space: normal;
+  }
+}
+@media (min-width: 768px) {
+  :root[data-design='calendar'] .desk-data-table-wrap .desk-entries-table tr > * {
+    padding-inline: var(--space-2);
+  }
+  /* The two row icons keep the column's own width. */
+  :root[data-design='calendar'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--action {
+    padding-inline: 0;
+  }
+}
+/* A total and its currency keep their number whole. */
+:root[data-design='calendar'] .desk-tile-block:not(.desk-tile-block--primary) .desk-tile-value {
+  font-size: clamp(var(--text-sm), 9cqi, var(--text-figure));
+}

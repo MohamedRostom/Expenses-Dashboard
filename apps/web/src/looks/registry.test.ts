@@ -20,12 +20,15 @@ describe('design registry', () => {
     expect(DESIGNS.glassy.load).toBeUndefined();
   });
 
+  it('offers every design, each now built', () => {
+    expect(availableDesigns()).toEqual([...DESIGN_IDS]);
+  });
+
   it('offers only Glassy and the designs that are built', () => {
-    expect(availableDesigns()).toEqual(
-      DESIGN_IDS.filter((id) => id === 'glassy' || DESIGNS[id].load),
-    );
-    expect(availableDesigns()).toContain('ledger');
-    expect(availableDesigns()).not.toContain('chalkboard');
+    const { load } = DESIGNS.chalkboard;
+    DESIGNS.chalkboard.load = undefined;
+    expect(availableDesigns()).toEqual(DESIGN_IDS.filter((id) => id !== 'chalkboard'));
+    DESIGNS.chalkboard.load = load;
   });
 
   it('resolves once the stylesheet has loaded, and adds it once', async () => {

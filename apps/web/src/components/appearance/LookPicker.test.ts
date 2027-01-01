@@ -70,7 +70,10 @@ describe('LookPicker (dashboard looks)', () => {
   });
 
   it('reads a saved design that is not available as Glassy', async () => {
+    const { load } = DESIGNS.chalkboard;
+    DESIGNS.chalkboard.load = undefined; // as if not built
     const { el } = await setup({ design: 'chalkboard' });
+    DESIGNS.chalkboard.load = load;
     expect(checked(el, 'Design')).toBe('glassy');
   });
 

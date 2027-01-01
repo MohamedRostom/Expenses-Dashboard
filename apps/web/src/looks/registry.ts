@@ -155,7 +155,7 @@ export const DESIGNS: Record<DesignId, Design> = {
     dark: true,
     load: () => stylesheet(chalkboard),
     // chalkboard.css's slate.
-    surfaces: { light: ['#1d352c'], dark: ['#1d352c'] },
+    surfaces: { light: ['#0f1f18'], dark: ['#0f1f18'] },
   }),
 };
 
