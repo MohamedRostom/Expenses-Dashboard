@@ -472,7 +472,11 @@ async function audit(
           fullPage: true,
           animations: 'disabled',
         });
-      if (open) await page.keyboard.press('Escape');
+      if (open) {
+        await page.keyboard.press('Escape');
+        // A fading dialog still holds the focus, and a shortcut typed in its field is ignored.
+        await expect(page.locator('[role="dialog"], [role="menu"]')).toHaveCount(0);
+      }
     }
   }
 }
@@ -510,6 +514,9 @@ for (const design of designs) {
 
     await page.goto('/');
     await ready(page, design);
+    // `n` is only heard once MonthView is up.
+    await expect(page.getByRole('button', { name: 'Add expense' }).first()).toBeVisible();
+    await expect(page.getByTestId('tile-amount').first()).toBeVisible();
     await audit(page, 'add-dialog', found, async () => {
       await page.keyboard.press('n');
       await expect(page.getByRole('dialog', { name: 'Add expense' })).toBeVisible();
