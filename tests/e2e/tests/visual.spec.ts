@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { DESIGN_IDS } from '../../../packages/contracts/src/look.js';
+import { SCENE_IDS } from '../../../packages/ui/src/motion/scenes.js';
 import {
   axeCheck,
   csrfHeaders,
@@ -2157,5 +2159,82 @@ test.describe('@visual event horizon', () => {
         await expect(page).toHaveScreenshot(`event-horizon-month-${theme}-${vp.width}.png`);
       });
     }
+  }
+});
+
+// Dashboard looks (spec 2027-01-01): Month in each new design at both widths, each new background
+// behind the default Month, and the picker. Same seeded month, pinned forecast and clock as the
+// screens above (the clock also fixes Daylight's sky); the scenes are seeded drawings, held still by
+// reduced motion. appearance.looks stays off in the job: each page's own /flags answer turns it on.
+test.describe('@visual looks', () => {
+  // Each seeds a month of 33 entries over HTTP and then changes the account's look.
+  test.describe.configure({ timeout: 60_000 });
+  const month = SCREENS.find((s) => s.name === 'month')!;
+
+  const open = async (
+    page: Page,
+    vp: (typeof viewports)[number],
+    theme: 'light' | 'dark',
+    prefs: Record<string, unknown>,
+    screen: Screen = month,
+  ) => {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    const ctx = await prepare(page, screen);
+    const res = await page.request.patch('/me', {
+      headers: await csrfHeaders(page),
+      data: prefs,
+    });
+    expect(res.ok(), await res.text()).toBe(true);
+    // One call for all flags: a second route would never reach the first.
+    await withFlags(page, 'appearance.looks', 'appearance.motion');
+    await openScreen(page, screen, ctx, 'default');
+    // The widget row comes in its own chunk and can land after the page has gone quiet.
+    if (screen === month)
+      await expect(page.getByRole('button', { name: /^Add widget/ })).toBeVisible();
+  };
+
+  // Departures, Terminal, Blueprint and Chalkboard draw dark under the light scheme by themselves.
+  for (const design of DESIGN_IDS.filter((id) => id !== 'glassy')) {
+    for (const vp of viewports) {
+      test(`@visual look ${design} month ${vp.width}`, async ({ page }) => {
+        await open(page, vp, 'light', { design, motionPreset: 'none' });
+        // Without this a flag that did not arrive would record Glassy as the baseline.
+        await expect(page.locator('html')).toHaveAttribute('data-design', design);
+        // So does the Calendar design's grid, with its own figures.
+        if (design === 'calendar')
+          await expect(page.locator('.desk-calendar-figure').first()).toBeVisible();
+        await ready(page);
+        await expect(page).toHaveScreenshot(`look-${design}-${vp.width}.png`);
+      });
+    }
+  }
+
+  for (const scene of SCENE_IDS) {
+    for (const vp of viewports) {
+      for (const theme of ['light', 'dark'] as const) {
+        test(`@visual look background ${scene} ${theme} ${vp.width}`, async ({ page }) => {
+          await open(page, vp, theme, { motionPreset: scene, motionPaused: true });
+          await expect(page.locator(`.desk-scene--live[data-scene="${scene}"]`)).toBeVisible();
+          await expect(page).toHaveScreenshot(`look-bg-${scene}-${theme}-${vp.width}.png`);
+        });
+      }
+    }
+  }
+
+  for (const vp of viewports) {
+    test(`@visual look picker ${vp.width}`, async ({ page }) => {
+      const picker = { name: 'look-picker', route: '/settings#sg-look', signedIn: true };
+      await open(page, vp, 'light', { motionPreset: 'none' }, picker);
+      for (const [name, selector] of [
+        ['designs', '.desk-look'],
+        ['backgrounds', '[role="radiogroup"][aria-label="Background motion"]'],
+      ] as const) {
+        const group = page.locator(selector);
+        await group.scrollIntoViewIfNeeded();
+        await hideChrome(group);
+        await expect(group).toHaveScreenshot(`look-picker-${name}-${vp.width}.png`);
+      }
+    });
   }
 });
