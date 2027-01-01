@@ -1,6 +1,12 @@
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import {
+  DESIGNS_CACHE_NAME,
+  DESIGNS_CACHE_URL,
+  DESIGNS_DIR,
+  designAssetName,
+} from './src/pwa/designsCache.js';
 import { WIDGETS_CACHE_NAME, WIDGETS_CACHE_URL } from './src/pwa/widgetsCache.js';
 
 // Every API prefix the app calls (client.ts uses relative paths); anything else is a client
@@ -50,7 +56,8 @@ export default defineConfig(({ command }) => ({
       workbox: {
         // Spec 007 FR-011: the Event horizon renderer is a lazy chunk fetched only when that preset
         // is chosen; precaching it would download it for every user.
-        globIgnores: ['**/eventHorizon-*.js'],
+        // The design stylesheets likewise: each is fetched when chosen (the rule below keeps it).
+        globIgnores: ['**/eventHorizon-*.js', `${DESIGNS_DIR}/**`],
         navigateFallback: '/index.html',
         // C9: same API prefixes as the dev proxy list below — the SW must never serve the SPA
         // shell for these (OAuth redirects, capture webhooks, etc. need the real response).
@@ -96,6 +103,15 @@ export default defineConfig(({ command }) => ({
               ]
             : []),
           {
+            urlPattern: DESIGNS_CACHE_URL,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: DESIGNS_CACHE_NAME,
+              expiration: { maxEntries: 20 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
             urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
             handler: 'CacheFirst',
             options: {
@@ -133,6 +149,7 @@ export default defineConfig(({ command }) => ({
   html: {
     cspNonce: '%NONCE%',
   },
+  build: { rolldownOptions: { output: { assetFileNames: designAssetName } } },
   server: {
     port: 5173,
     strictPort: true,
