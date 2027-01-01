@@ -153,7 +153,7 @@ describe('MonthView expense delete confirms in the app, never with window.confir
   describe('the budget ring', () => {
     const ring = (el: Element) => el.querySelector('.desk-tile--primary svg.desk-budget-ring');
     const dash = (el: Element) =>
-      ring(el)!.querySelector('.desk-budget-ring-fill')!.getAttribute('stroke-dasharray');
+      ring(el)!.querySelector('.desk-budget-ring-spent')!.getAttribute('stroke-dasharray');
     afterEach(() => {
       showDesign('glassy');
       Object.assign(money, { spent: 1234, budgeted: 5000, remaining: 3766 });
@@ -176,6 +176,16 @@ describe('MonthView expense delete confirms in the app, never with window.confir
       expect(dash(el)).toBe('100 100');
       expect(ring(el)!.classList.contains('desk-budget-ring--over')).toBe(true);
       expect(el.querySelector('.desk-tile--primary')!.textContent).toContain('over the budget');
+    });
+
+    // A design's round dial sets a long sum smaller, or it breaks inside the number.
+    it('marks a long sum on the tile, and only a long one', async () => {
+      const marked = (el: Element) => el.querySelector('.desk-tile--primary[data-long]');
+      expect(marked(await mountView())).toBeNull();
+      app!.unmount();
+      document.body.innerHTML = '';
+      Object.assign(money, { budgeted: 200000000, remaining: 123456789 });
+      expect(marked(await mountView())).not.toBeNull();
     });
 
     it('is not there without a budget', async () => {

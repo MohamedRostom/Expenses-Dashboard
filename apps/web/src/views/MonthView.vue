@@ -728,6 +728,7 @@ const entryColumns: BoardColumn[] = [
           <Tile
             :scope="shownMonth"
             class="desk-tile desk-tile--primary"
+            :data-long="(budgeted && fmt(store.summary.remaining).length > 13) || undefined"
             primary
             :words="!budgeted"
             :label="over ? 'Over budget this month' : 'Left this month'"
@@ -750,7 +751,7 @@ const entryColumns: BoardColumn[] = [
               >
                 <circle cx="50" cy="50" r="47" />
                 <circle
-                  class="desk-budget-ring-fill"
+                  class="desk-budget-ring-spent"
                   cx="50"
                   cy="50"
                   r="47"
@@ -1244,10 +1245,10 @@ const entryColumns: BoardColumn[] = [
   stroke-width: 4.5;
   forced-color-adjust: none;
 }
-.desk-budget-ring .desk-budget-ring-fill {
+.desk-budget-ring .desk-budget-ring-spent {
   stroke: var(--color-accent);
 }
-.desk-budget-ring--over .desk-budget-ring-fill {
+.desk-budget-ring--over .desk-budget-ring-spent {
   stroke: var(--color-critical);
 }
 .desk-month-view-pending {
