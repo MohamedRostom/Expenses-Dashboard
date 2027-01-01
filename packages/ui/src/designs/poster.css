@@ -125,7 +125,7 @@
   .desk-month-view
   .desk-tile-block--primary
   .desk-tile-value:not(.desk-tile-value--words) {
-  font-size: clamp(2.5rem, 13cqi, 10rem);
+  font-size: clamp(1.75rem, 10cqi, 10rem);
   line-height: 1.15;
   font-weight: 800;
   letter-spacing: -0.055em;
@@ -188,5 +188,21 @@
   :root[data-design='poster'] main.desk-month-view {
     margin-inline: var(--space-8);
     padding-inline: var(--panel-pad, var(--space-8));
+  }
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than against the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='poster'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9rem;
+    white-space: normal;
+  }
+}
+/* What the wider amounts take from the item column, a long name gets back as a second line. */
+@media (min-width: 1024px) {
+  :root[data-design='poster'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    white-space: normal;
   }
 }

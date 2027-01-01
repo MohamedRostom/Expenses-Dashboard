@@ -210,3 +210,19 @@
     border-inline-end: 1px solid var(--ledger-rule);
   }
 }
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='ledger'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9.5rem;
+    white-space: normal;
+  }
+}
+/* What the wider amounts take from the item column, a long name gets back as a second line. */
+@media (min-width: 1024px) {
+  :root[data-design='ledger'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    white-space: normal;
+  }
+}

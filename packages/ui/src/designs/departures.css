@@ -68,7 +68,7 @@
   .desk-tile-value:not(.desk-tile-value--words) {
   --departures-track: 0.16em; /* tighter on a phone, so a six-figure deficit stays large */
   padding: 2px 0 2px calc(var(--departures-track) / 2);
-  font-size: clamp(1rem, 7.8cqi, 2.875rem);
+  font-size: clamp(1rem, 5.8cqi, 2.875rem);
   line-height: 1.4;
   letter-spacing: var(--departures-track);
   white-space: nowrap;
@@ -94,6 +94,9 @@
 /* Table rows are board rows: one cell each, parted by the sheet. */
 :root[data-design='departures'] .desk-data-table tbody {
   font-family: var(--font-mono);
+}
+/* Capitals for the board of entries only: other tables keep names as they were typed. */
+:root[data-design='departures'] .desk-entries-table tbody {
   text-transform: uppercase;
 }
 :root[data-design='departures'] .desk-data-table tbody > tr > * {
@@ -252,17 +255,26 @@
     .desk-tile-block.desk-tile-block--primary
     .desk-tile-value:not(.desk-tile-value--words) {
     --departures-track: 0.24em;
-    font-size: clamp(1rem, 6.5cqi, 2.875rem);
+    font-size: clamp(1rem, 5.5cqi, 2.875rem);
   }
   :root[data-design='departures'] .desk-month-view .desk-month-view-stats {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  /* The words on the left, the figure at the far end. */
+}
+/* The words on the left, the figure at the far end: only where a seven-figure sum and its words
+   both fit. */
+@media (min-width: 1280px) {
+  :root[data-design='departures']:not([data-font])
+    .desk-month-view
+    .desk-tile-block.desk-tile-block--primary
+    .desk-tile-value:not(.desk-tile-value--words) {
+    font-size: clamp(1rem, 4cqi, 2.875rem);
+  }
   :root[data-design='departures']
     .desk-month-view
     .surface.desk-tile-block.desk-tile-block--primary {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(14rem, 1fr) auto;
     align-content: center;
     column-gap: var(--space-4);
   }
@@ -295,7 +307,8 @@
 }
 /* Spaced capitals do not fit a phone's item column. */
 @media (max-width: 479px) {
-  :root[data-design='departures'] .desk-data-table tbody {
+  :root[data-design='departures'] .desk-data-table .desk-entries-table tbody,
+  :root[data-design='departures'] .desk-data-table.desk-entries-table tbody {
     text-transform: none;
   }
   :root[data-design='departures']:not([data-font]) .desk-data-table tbody {
@@ -307,5 +320,14 @@
     .desk-tile-block.desk-tile-block.desk-tile-block
     .desk-tile-value.desk-tile-value {
     background: none;
+  }
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='departures'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9.5rem;
+    white-space: normal;
   }
 }

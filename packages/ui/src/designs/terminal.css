@@ -88,11 +88,18 @@
   font-size: clamp(var(--text-xl), 10cqi, 2.5rem);
 }
 
+:root[data-design='terminal'] .desk-tile-block:not(.desk-tile-block--primary) .desk-tile-value {
+  font-size: clamp(var(--text-sm), 8.5cqi, var(--text-figure));
+}
+:root[data-design='terminal'] .desk-data-table .desk-data-table-sort {
+  min-inline-size: var(--target-min);
+}
+
 /* Block bars. The gaps are thinned, not cut, so the 1px budget tick can never fall into one. */
 :root[data-design='terminal'] .desk-category-bars-svg.desk-category-bars-svg {
   height: 12px;
-  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 6px, rgb(0 0 0 / 0.4) 6px 8px);
-  mask-image: repeating-linear-gradient(90deg, #000 0 6px, rgb(0 0 0 / 0.4) 6px 8px);
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 6px, rgb(0 0 0 / 0.65) 6px 8px);
+  mask-image: repeating-linear-gradient(90deg, #000 0 6px, rgb(0 0 0 / 0.65) 6px 8px);
 }
 :root[data-design='terminal']:not([data-corners]) .desk-category-bars-svg.desk-category-bars-svg {
   border-radius: 0;
@@ -196,10 +203,7 @@
 
 /* The one big figure sits in the middle of its box. */
 :root[data-design='terminal'] .desk-month-view .desk-tile-block--primary .desk-tile-value {
-  margin-block-start: auto;
-}
-:root[data-design='terminal'] .desk-month-view .desk-tile-block--primary > :last-of-type {
-  margin-block-end: auto;
+  margin-block: auto;
 }
 @media (max-width: 767px) {
   :root[data-design='terminal'] main.desk-month-view {
@@ -216,5 +220,14 @@
   :root[data-design='terminal'] .desk-category-bars-svg.desk-category-bars-svg {
     -webkit-mask-image: none;
     mask-image: none;
+  }
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='terminal'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9rem;
+    white-space: normal;
   }
 }
