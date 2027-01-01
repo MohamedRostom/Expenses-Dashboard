@@ -27,8 +27,14 @@ const look = (page: Page) =>
     const { design, corners, spacing } = document.documentElement.dataset;
     return { design, corners, spacing };
   });
+/** What the account holds: the picks may go out in one save or several. */
 const saved = (page: Page) =>
-  page.waitForResponse((r) => r.url().endsWith('/me') && r.request().method() === 'PATCH');
+  expect.poll(async () => {
+    const { user } = (await (await page.request.get('/me')).json()) as {
+      user: Record<string, string>;
+    };
+    return { design: user['design'], corners: user['corners'], spacing: user['spacing'] };
+  });
 
 test('Ledger, square corners and compact spacing survive a reload, then switch back', async ({
   page,
@@ -36,7 +42,6 @@ test('Ledger, square corners and compact spacing survive a reload, then switch b
   await signedIn(page, 'keep');
   await expect(choice(page, 'Design', 'Glassy')).toBeChecked();
 
-  const done = saved(page);
   await choice(page, 'Design', 'Ledger').check();
   await choice(page, 'Corners', 'Square').check();
   await choice(page, 'Spacing', 'Compact').check();
@@ -45,7 +50,7 @@ test('Ledger, square corners and compact spacing survive a reload, then switch b
   await expect(page.getByText('This design has solid panels.')).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Translucent panels' })).toHaveCount(0);
   await expect(page.getByRole('slider', { name: 'Panel opacity' })).toHaveCount(0);
-  await done;
+  await saved(page).toEqual(ledger);
 
   await page.reload();
   await expect.poll(() => look(page)).toEqual(ledger);
@@ -53,7 +58,6 @@ test('Ledger, square corners and compact spacing survive a reload, then switch b
   await expect(choice(page, 'Corners', 'Square')).toBeChecked();
   await expect(choice(page, 'Spacing', 'Compact')).toBeChecked();
 
-  const back = saved(page);
   await choice(page, 'Design', 'Glassy').check();
   await choice(page, 'Corners', "The design's own").check();
   await choice(page, 'Spacing', 'Comfortable').check();
@@ -61,7 +65,7 @@ test('Ledger, square corners and compact spacing survive a reload, then switch b
     .poll(() => look(page))
     .toEqual({ design: undefined, corners: undefined, spacing: undefined });
   await expect(page.getByRole('switch', { name: 'Translucent panels' })).toBeVisible();
-  await back;
+  await saved(page).toEqual({ design: 'glassy', corners: 'own', spacing: 'comfortable' });
 });
 
 test('arrow keys move through a group and pick', async ({ page }) => {
