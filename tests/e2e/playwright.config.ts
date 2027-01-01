@@ -25,7 +25,8 @@ export default defineConfig({
       name: 'ci',
       grepInvert: /@local|@visual|@manual|@screenshots|@no-notion/,
       // Run alone as ci-stocks-failures: it fails and pauses the shared stocks mock.
-      testIgnore: /widgets-stocks-failures\.spec\.ts/,
+      // looks.spec.ts is too long for this job: it is ci-looks.
+      testIgnore: [/widgets-stocks-failures\.spec\.ts/, /looks\.spec\.ts/],
       use: {
         ...devices['Desktop Edge'],
         baseURL: process.env['E2E_BASE_URL'] || 'http://localhost:5173',
@@ -37,6 +38,17 @@ export default defineConfig({
     {
       name: 'ci-stocks-failures',
       testMatch: /widgets-stocks-failures\.spec\.ts/,
+      use: {
+        ...devices['Desktop Edge'],
+        baseURL: process.env['E2E_BASE_URL'] || 'http://localhost:5173',
+        channel: 'msedge',
+      },
+    },
+    // Dashboard looks: one audit per design, about 80 s each, so ci.yml's `looks` job runs it in
+    // groups picked by LOOK.
+    {
+      name: 'ci-looks',
+      testMatch: /looks\.spec\.ts/,
       use: {
         ...devices['Desktop Edge'],
         baseURL: process.env['E2E_BASE_URL'] || 'http://localhost:5173',

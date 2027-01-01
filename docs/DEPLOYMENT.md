@@ -4,11 +4,11 @@ What runs on a pull request, how a change reaches staging and production, and th
 
 ## Pipelines
 
-`ci.yml` runs on every PR: `detect-changes` → `lint` → `typecheck` → `unit` → `api` → `worker-build` → `e2e-ci` and `visual`, skipping the jobs a change can't affect. Branch protection on `main` requires the CI jobs and blocks direct pushes. `deploy-preview.yml` deploys a Fly app per PR and destroys it on close; `deploy-staging.yml` deploys `main` to `ros-desk-staging.fly.dev`; `deploy-fly.yml` runs on `v0.*` tags: it deploys to staging, smoke-tests, then promotes the same build to `ros-desk-production` behind the `production` environment's required reviewer; `deploy-cf.yml` runs on `v1.*` tags for the Stage 2 cut-over (one Worker serving the API and the web app, ADR-0014; then the smoke tests). `deploy-cf-trial.yml` deploys `main` to the Cloudflare trial beside Fly, migrating its own database first (`docs/runbooks/cloudflare-trial.md`). `jobs-safety-net.yml` runs the background jobs once an hour in case the app was asleep. `update-snapshots.yml` re-records the visual baselines and the landing page's pictures on demand. `codeql.yml` and Dependabot run on a schedule.
+`ci.yml` runs on every PR: `detect-changes` → `lint` → `typecheck` → `unit` → `api` → `worker-build` → `e2e-ci`, `looks` (the design audit, in four groups) and `visual`, skipping the jobs a change can't affect. Branch protection on `main` requires the CI jobs and blocks direct pushes. `deploy-preview.yml` deploys a Fly app per PR and destroys it on close; `deploy-staging.yml` deploys `main` to `ros-desk-staging.fly.dev`; `deploy-fly.yml` runs on `v0.*` tags: it deploys to staging, smoke-tests, then promotes the same build to `ros-desk-production` behind the `production` environment's required reviewer; `deploy-cf.yml` runs on `v1.*` tags for the Stage 2 cut-over (one Worker serving the API and the web app, ADR-0014; then the smoke tests). `deploy-cf-trial.yml` deploys `main` to the Cloudflare trial beside Fly, migrating its own database first (`docs/runbooks/cloudflare-trial.md`). `jobs-safety-net.yml` runs the background jobs once an hour in case the app was asleep. `update-snapshots.yml` re-records the visual baselines and the landing page's pictures on demand. `codeql.yml` and Dependabot run on a schedule.
 
 ```mermaid
 flowchart LR
-  pr[Pull request] --> ci["ci.yml<br/>lint · typecheck · unit · api · worker-build · e2e-ci · visual"]
+  pr[Pull request] --> ci["ci.yml<br/>lint · typecheck · unit · api · worker-build · e2e-ci · looks · visual"]
   pr --> preview["deploy-preview.yml<br/>Fly app per PR, destroyed on close"]
   ci -- required checks --> main[merge to main]
   main --> staging["deploy-staging.yml<br/>ros-desk-staging"]

@@ -107,7 +107,7 @@ Calendar adds `apps/web/src/components/MonthCalendar.vue` (rendered only when `e
 **Each of Tasks 6–12:**
 - [ ] Before building: `redesign-existing-projects` on Month under the new attribute. While building: `impeccable` and `design-taste-frontend`. Spec and constraints win over their advice.
 - [ ] Write `designs/<id>.css`, its registry entry (`load`, `surfaces`), and let the audit fail first.
-- [ ] `LOOK=<id> pnpm test:e2e --project=ci looks` empty for both designs; read the screenshots at 360 and 1280, both themes, next to the reference; fix what looks wrong even when the audit passes.
+- [ ] `LOOK=<id> pnpm test:e2e --project=ci-looks` empty for both designs; read the screenshots at 360 and 1280, both themes, next to the reference; fix what looks wrong even when the audit passes.
 - [ ] `npx -y impeccable@4.1.0 detect` on the stylesheet and on `/` at 360 and 1280: zero non-advisory findings or each justified.
 - [ ] Commit `feat(ui): the <A> and <B> designs`
 

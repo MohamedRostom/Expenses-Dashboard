@@ -57,7 +57,7 @@ instead: the rest from compose, and the dev server on 5173 beside the compose AP
 ```bash
 docker compose -f infra/docker-compose.yml up -d --build --wait postgres mailpit mocks api web-preview
 pnpm --filter @desk/web dev
-LOOK=<id> LOOK_SHOTS=<dir> pnpm test:e2e --project=ci looks --workers=2
+LOOK=<id> LOOK_SHOTS=<dir> pnpm test:e2e --project=ci-looks --workers=2
 ```
 
 It also holds every design to a long sum in letters ("-EGP 100,270.64") and to forced colours.

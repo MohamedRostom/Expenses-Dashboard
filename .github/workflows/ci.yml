@@ -218,6 +218,77 @@ jobs:
       - if: always()
         run: docker compose -f infra/docker-compose.yml down -v
 
+  # Dashboard looks: tests/looks.spec.ts takes about 80 s a design, too long for e2e-ci, so the designs
+  # are split between four runners. fixtures/looks-groups.test.ts fails if a design is in no group.
+  looks:
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        designs:
+          # Ledger's group also runs the audit's self-tests, the offline and the picked-live tests.
+          - glassy,ledger,departures,focus
+          - mosaic,newspaper,terminal,receipt
+          - poster,instruments,blocks,calendar
+          - transit,blueprint,ticket,chalkboard
+    needs: [worker-build, detect-changes]
+    if: needs.detect-changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @desk/e2e exec playwright install --with-deps chromium
+      - run: docker compose -f infra/docker-compose.yml up --build --wait
+        env:
+          GIT_SHA: ${{ github.sha }}
+      # Migration 0009 seeds the panels.* flags off; these run with them on (spec 002 T004).
+      - run: for f in today google_calendar google_mail microsoft standards; do pnpm flags set "panels.$f" --global on; done
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # The widgets.* flags are on by default (migrations 0021, 0027). Set here too, before any test,
+      # because the stocks specs' own psql write can sit behind the API's 60 s flag cache (ADR-0010).
+      - run: for f in currency weather sunrise spend_pace fixed_costs stocks; do pnpm flags set "widgets.$f" --global on; done
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # T056 (spec 004 US5): appearance.accent defaults off; each accent test switches it on per-user.
+      # --global off (not on): the "flag off" test needs defaultOn false for a user with no override.
+      - run: pnpm flags set "appearance.accent" --global off
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # Spec 006: appearance.motion defaults off; each motion test switches it on per-user.
+      - run: pnpm flags set "appearance.motion" --global off
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # Spec 007: appearance.event_horizon defaults off (the e2e seed turns every flag on); each
+      # event-horizon test switches it on per-user.
+      - run: pnpm flags set "appearance.event_horizon" --global off
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # Dashboard looks: appearance.looks stays off (the e2e seed turns every flag on); each looks
+      # test switches it on per-user.
+      - run: pnpm flags set "appearance.looks" --global off
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # Spec 009: charts.year_lines defaults off; each year-line test switches it on per-user.
+      - run: pnpm flags set "charts.year_lines" --global off
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      - run: pnpm test:e2e --project=ci-looks
+        env:
+          CI: 'true'
+          E2E_WAIT_FOR_STACK: 'true'
+          LOOK: ${{ matrix.designs }}
+      - if: failure()
+        run: docker compose -f infra/docker-compose.yml logs
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-looks-${{ strategy.job-index }}
+          path: tests/e2e/playwright-report
+          retention-days: 7
+      - if: always()
+        run: docker compose -f infra/docker-compose.yml down -v
+
   # R6: @visual snapshots render inside the pinned Playwright image; the compose stack stays on the runner.
   visual:
     timeout-minutes: 30
@@ -249,7 +320,7 @@ jobs:
       - run: pnpm flags set "appearance.event_horizon" --global on
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
-      # Dashboard looks: the baselines are of the default look, so appearance.looks stays off.
+      # Dashboard looks: appearance.looks stays off globally; the looks screenshots switch it on themselves.
       - run: pnpm flags set "appearance.looks" --global off
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk

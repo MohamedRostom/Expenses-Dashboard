@@ -33,7 +33,7 @@ jobs:
       - run: pnpm flags set "appearance.event_horizon" --global on
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
-      # Dashboard looks: the baselines are of the default look, so appearance.looks stays off.
+      # Dashboard looks: appearance.looks stays off globally; the looks screenshots switch it on themselves.
       - run: pnpm flags set "appearance.looks" --global off
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk

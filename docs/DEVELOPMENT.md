@@ -84,6 +84,7 @@ pnpm flags set news --global on                  # everyone, within a minute
 | `appearance.accent`, `appearance.motion` | Colours, page font, background motion | On |
 | `widgets.stocks` | Stocks tab and widget; also needs `STOCKS_API_KEY` | On |
 | `appearance.event_horizon` | The Event horizon background | Off |
+| `appearance.looks` | Designs, the six newest backgrounds, corners and spacing | Off |
 | `charts.year_lines` | The year view's line chart | Off |
 | `news` | News tab; also needs `GUARDIAN_API_KEY` | Off |
 | `panels.today` | The Today page | On |
@@ -102,6 +103,7 @@ pnpm test:api                      # apps/api, Vitest + Testcontainers Postgres 
 pnpm worker:build                  # wrangler deploy --dry-run: proves the Worker bundle
 pnpm worker:smoke                  # runs the Worker in workerd against Postgres (Docker); after worker:build
 pnpm test:e2e --project=ci         # Playwright against the compose stack on :5173
+pnpm test:e2e --project=ci-looks   # the audit of every design; LOOK=ledger,glassy runs only those
 pnpm test                          # core + api together
 pnpm --filter @desk/contracts generate:openapi   # regenerate openapi.json (CI fails if stale)
 ```

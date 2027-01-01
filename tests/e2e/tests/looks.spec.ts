@@ -1,6 +1,7 @@
 /**
  * Dashboard looks (spec 2027-01-01): one audit (fixtures/look-audit.ts) that every design passes on
  * every main screen, both themes, at 360 and 1280. `LOOK=ledger,glassy` runs only those designs;
+ * Playwright project `ci-looks`, which ci.yml's `looks` job splits between four runners by LOOK.
  * `LOOK_SHOTS=<dir>` also writes what it looked at there. `appearance.looks` is on per test user.
  */
 import { mkdirSync, readdirSync } from 'node:fs';
@@ -54,6 +55,8 @@ const KNOWN_GLASSY = [
 const email = (tag: string) => `looks-${tag}-${Date.now()}@example.com`;
 
 test.describe('the audit catches what it says it does', () => {
+  // Once is enough: these run with Ledger's group, as the tests at the end do.
+  test.skip(!designs.includes('ledger'), "runs with Ledger's group");
   const page360 = (body: string, css = '') =>
     `<!doctype html><meta name="viewport" content="width=device-width"><style>
      html{--ground-s1:#fff}body{margin:0;background:#fff;color:#000;font:16px sans-serif}.surface{padding:8px}${css}
