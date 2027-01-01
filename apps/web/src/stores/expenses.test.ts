@@ -174,3 +174,35 @@ describe('expenses store: edits show before the server answers', () => {
     expect(store.expenses.map((e) => e.id)).toEqual(['a', 'b', 'c']);
   });
 });
+
+describe('expenses store loadMonth() failure', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function loadedOctober() {
+    setActivePinia(createPinia());
+    const store = useExpensesStore();
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ expenses: [{ id: 'e1' }], summary: { month: '2026-10' } }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await store.loadMonth('2026-10');
+    fetchMock.mockRejectedValueOnce(new Error('down'));
+    return store;
+  }
+
+  it('a failed load of another month drops the old month', async () => {
+    const store = await loadedOctober();
+    await store.loadMonth('2026-11');
+    expect(store.summary).toBeNull();
+    expect(store.expenses).toEqual([]);
+  });
+
+  it('a failed reload of the same month keeps it', async () => {
+    const store = await loadedOctober();
+    await store.loadMonth();
+    expect(store.summary?.month).toBe('2026-10');
+    expect(store.expenses).toHaveLength(1);
+  });
+});

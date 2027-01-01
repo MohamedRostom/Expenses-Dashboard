@@ -201,6 +201,22 @@ function onBackOnline() {
 }
 
 const monthLabel = computed(() => formatMonth(store.currentMonth));
+// The figures on screen stay while a load runs, so they may still be the month before the one in the
+// switcher: then they are stale (muted, inert) and everything said about them follows their month.
+const shownMonth = computed(() => store.summary?.month ?? store.currentMonth);
+const stale = computed(
+  () => store.loading && !!store.summary && store.summary.month !== store.currentMonth,
+);
+
+// The forecast reloads itself on a month change; a new summary for the same month (add, edit, undo,
+// delete, back online) has to ask it.
+const forecastTile = ref<InstanceType<typeof ForecastTile>>();
+watch(
+  () => store.summary,
+  (now, before) => {
+    if (now && before && now.month === before.month) void forecastTile.value?.load();
+  },
+);
 
 function shiftMonth(delta: number) {
   const [y, m] = store.currentMonth.split('-').map(Number);
@@ -284,6 +300,7 @@ async function onDelete() {
   if (ids.length === 1) {
     try {
       await store.remove(ids[0]!);
+      void store.loadMonth();
       offerUndo(ids[0]!, `Deleted "${description}".`, ids);
     } catch (err) {
       toast.push(err instanceof ApiError ? err.message : 'Failed to delete expense.', 'critical');
@@ -301,7 +318,10 @@ async function onDelete() {
     }
   }
   selected.value = [];
-  if (done.length > 0) offerUndo(`bulk-${done[0]}`, `Deleted ${done.length} entries.`, done);
+  if (done.length > 0) {
+    void store.loadMonth();
+    offerUndo(`bulk-${done[0]}`, `Deleted ${done.length} entries.`, done);
+  }
   const failed = ids.length - done.length;
   if (failed > 0) toast.push(`${failed} could not be deleted`, 'critical');
 }
@@ -366,7 +386,7 @@ const isThisMonth = computed(() => {
     month: '2-digit',
   }).formatToParts(new Date());
   const get = (t: string) => parts.find((p) => p.type === t)!.value;
-  return store.currentMonth === `${get('year')}-${get('month')}`;
+  return shownMonth.value === `${get('year')}-${get('month')}`;
 });
 // No "spent" in the hero's own words: e2e finds the Spent stat tile by that text.
 const leftNote = computed(() => {
@@ -381,7 +401,7 @@ const leftNote = computed(() => {
   return `${fmt(pace.dailyToBudgetMinor)} a day for ${pace.daysLeft} ${pace.daysLeft === 1 ? 'day' : 'days'}`;
 });
 const greetingMonth = computed(() => {
-  const [y, m] = store.currentMonth.split('-').map(Number);
+  const [y, m] = shownMonth.value.split('-').map(Number);
   return new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(
     new Date(y!, m! - 1, 1),
   );
@@ -389,7 +409,7 @@ const greetingMonth = computed(() => {
 // Days the average runs over: the elapsed days of the current month, the whole month otherwise.
 const dailyAverage = computed(() => {
   if (!store.summary) return 0;
-  const [y, m] = store.currentMonth.split('-').map(Number);
+  const [y, m] = shownMonth.value.split('-').map(Number);
   const now = new Date();
   const isNow = now.getFullYear() === y && now.getMonth() === m! - 1;
   const days = isNow ? now.getDate() : new Date(y!, m!, 0).getDate();
@@ -551,7 +571,7 @@ const entryColumns: BoardColumn[] = [
          cached widget figures show (spec edge case "app is offline"). -->
     <WidgetStrip v-if="settled" page="month" />
 
-    <Skeleton v-if="store.loading || !settled" height="12rem" />
+    <Skeleton v-if="(store.loading && !store.summary) || !settled" height="12rem" />
     <!-- A pending/rejected queue is IndexedDB-backed, independent of the failed network summary
          fetch (store.error) — e.g. offline.spec.ts adds an expense while offline, where
          store.loadMonth() necessarily fails. Falling through to the full-page ErrorState would
@@ -564,7 +584,13 @@ const entryColumns: BoardColumn[] = [
         </template>
       </ErrorState>
     </template>
-    <template v-else-if="store.summary || pendingQueued.length > 0 || rejectedQueued.length > 0">
+    <div
+      v-else-if="store.summary || pendingQueued.length > 0 || rejectedQueued.length > 0"
+      class="desk-month-view-figures"
+      :inert="stale || undefined"
+      :aria-busy="store.loading"
+      :data-stale="stale || undefined"
+    >
       <template v-if="store.summary">
         <div class="desk-month-view-bento">
           <Tile
@@ -798,7 +824,7 @@ const entryColumns: BoardColumn[] = [
                 </td>
               </tr>
               <!-- The rate gets the whole row so it reads in full; the entry's checkbox and actions stay
-                 above, and the name's aria-describedby points here. -->
+                   above, and the name's aria-describedby points here. -->
               <tr v-if="isConverted(e)" class="desk-entries-converted desk-entries-rate-row">
                 <td :colspan="visibleCols">
                   <span :id="`rate-${e.id}`" class="desk-item-rate">{{ conversionLine(e) }}</span>
@@ -837,7 +863,7 @@ const entryColumns: BoardColumn[] = [
               </Tabs>
             </div>
           </PanelFrame>
-          <ForecastTile v-if="store.summary" :month="store.currentMonth" />
+          <ForecastTile v-if="store.summary" ref="forecastTile" :month="shownMonth" />
           <PanelFrame
             v-if="store.summary"
             heading="Category budgets"
@@ -890,7 +916,7 @@ const entryColumns: BoardColumn[] = [
           </PanelFrame>
         </div>
       </div>
-    </template>
+    </div>
 
     <Dialog
       :open="showDialog"
@@ -1014,6 +1040,16 @@ const entryColumns: BoardColumn[] = [
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-md);
+}
+/* The wrapper takes over the page's own row gap. Stale fades each surface, not the wrapper: opacity
+   on a parent would switch off the glass blur inside it. */
+.desk-month-view-figures {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.desk-month-view-figures[data-stale] :deep(.surface) {
+  opacity: 0.55;
 }
 .desk-month-view-pending {
   margin: 0;

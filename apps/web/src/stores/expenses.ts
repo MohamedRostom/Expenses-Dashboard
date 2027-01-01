@@ -45,6 +45,11 @@ export const useExpensesStore = defineStore('expenses', {
       } catch (err) {
         if (seq !== loadMonthSeq) return;
         this.error = err instanceof ApiError ? err.code : String(err);
+        // Another month's figures must not sit under the month now asked for.
+        if (this.summary?.month !== this.currentMonth) {
+          this.summary = null;
+          this.expenses = [];
+        }
       } finally {
         if (seq === loadMonthSeq) this.loading = false;
       }

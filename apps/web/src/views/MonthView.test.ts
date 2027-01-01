@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia';
-import { createApp, h, nextTick } from 'vue';
+import { createApp, defineComponent, h, nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MonthView from './MonthView.vue';
@@ -12,9 +12,20 @@ vi.mock('../components/widgets/WidgetStrip.vue', () => ({
     { props: ['page'] },
   ),
 }));
-vi.mock('../components/ForecastTile.vue', () => ({ __esModule: true, default: () => h('div') }));
+const forecastLoad = vi.hoisted(() => vi.fn());
+const queue = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[] }));
+vi.mock('../components/ForecastTile.vue', () => ({
+  __esModule: true,
+  default: defineComponent({
+    props: ['month'],
+    setup(props, { expose }) {
+      expose({ load: forecastLoad });
+      return () => h('div', { 'data-testid': 'forecast-stub', 'data-month': props.month });
+    },
+  }),
+}));
 vi.mock('../offline/queue.js', () => ({
-  list: async () => [],
+  list: async () => queue.rows,
   discard: async () => {},
   retry: async () => {},
   flushWhenOnline: async () => {},
@@ -47,7 +58,7 @@ vi.mock('../api/client.js', () => ({
             currencyOriginal: 'GBP',
           })),
         summary: {
-          month: '2026-10',
+          month: new URL(path, 'http://desk').searchParams.get('month'),
           currency: 'GBP',
           spent: money.spent,
           budgeted: money.budgeted,
@@ -1134,5 +1145,207 @@ describe('MonthView holds the bento for the widget strip on first load only (spe
     await advance(0);
     expect(bento(el)).not.toBeNull();
     expect(strip(el)).not.toBeNull();
+  });
+});
+
+describe('MonthView keeps its figures while it reloads', () => {
+  type Held = { answer: () => void; fail: () => void };
+  let app: ReturnType<typeof createApp> | undefined;
+  let restore: (() => void) | undefined;
+  let holding = false;
+  let held: Held[] = [];
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-20T12:00:00Z'));
+    Object.assign(money, {
+      spent: 1234,
+      budgeted: 5000,
+      remaining: 3766,
+      catSpent: 1234,
+      many: false,
+      rows: null,
+      budgetMode: 'mixed',
+    });
+    holding = false;
+    held = [];
+    queue.rows = [];
+    forecastLoad.mockClear();
+    const { apiFetch } = await import('../api/client.js');
+    const mocked = vi.mocked(apiFetch);
+    const impl = mocked.getMockImplementation()!;
+    mocked.mockClear();
+    mocked.mockImplementation((path: string, init?: RequestInit) =>
+      holding && path.startsWith('/expenses?')
+        ? new Promise((resolve, reject) =>
+            held.push({
+              answer: () => resolve(impl(path, init)),
+              fail: () => reject(new Error('down')),
+            }),
+          )
+        : impl(path, init),
+    );
+    restore = () => mocked.mockImplementation(impl);
+  });
+  afterEach(() => {
+    app?.unmount();
+    restore?.();
+    queue.rows = [];
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+
+  async function mount() {
+    setActivePinia(createPinia());
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: MonthView }],
+    });
+    app = createApp(MonthView);
+    app.use(router).use(createPinia());
+    const bar = document.createElement('div');
+    bar.id = 'top-bar-actions';
+    document.body.appendChild(bar);
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    await router.push('/');
+    app.mount(el);
+    await flush();
+    return el;
+  }
+  const figures = (el: Element) => el.querySelector<HTMLElement>('.desk-month-view-figures')!;
+  const greeting = (el: Element) => el.querySelector('.desk-month-view-greeting')!.textContent;
+  const average = (el: Element) =>
+    el.querySelectorAll('.desk-month-view-stats [data-tile]')[1]!.textContent;
+  const label = () => document.querySelector('.desk-month-label')!.textContent;
+  const click = async (name: string) => {
+    document.querySelector<HTMLElement>(`button[aria-label="${name}"]`)!.click();
+    await flush();
+  };
+  const reloadSameMonth = async () => {
+    window.dispatchEvent(new Event('online'));
+    await flush();
+  };
+  const monthGets = async () => {
+    const { apiFetch } = await import('../api/client.js');
+    return vi.mocked(apiFetch).mock.calls.filter(([p]) => String(p).startsWith('/expenses?'))
+      .length;
+  };
+
+  it('same-month reload: figures stay, busy, not inert, no skeleton', async () => {
+    const el = await mount();
+    holding = true;
+    await reloadSameMonth();
+    expect(el.querySelector('.desk-skeleton')).toBeNull();
+    expect(figures(el).getAttribute('aria-busy')).toBe('true');
+    expect(figures(el).hasAttribute('inert')).toBe(false);
+    expect(figures(el).hasAttribute('data-stale')).toBe(false);
+    held[0]!.answer();
+    await flush();
+    expect(figures(el).getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('another month: old figures stay, stale and inert, with the OLD month in the greeting and daily average', async () => {
+    const el = await mount();
+    const before = { greeting: greeting(el), average: average(el), label: label() };
+    holding = true;
+    await click('Previous month');
+    expect(figures(el).dataset.stale).toBe('true');
+    expect(figures(el).hasAttribute('inert')).toBe(true);
+    expect(label()).not.toBe(before.label);
+    expect(greeting(el)).toBe(before.greeting);
+    expect(average(el)).toBe(before.average);
+    held[0]!.answer();
+    await flush();
+    expect(figures(el).hasAttribute('data-stale')).toBe(false);
+    expect(figures(el).hasAttribute('inert')).toBe(false);
+    expect(greeting(el)).not.toBe(before.greeting);
+  });
+
+  it('next then previous before either answers ends unmuted on the month asked for last', async () => {
+    const el = await mount();
+    const before = greeting(el);
+    holding = true;
+    await click('Next month');
+    await click('Previous month');
+    held[1]!.answer();
+    await flush();
+    held[0]!.answer();
+    await flush();
+    expect(greeting(el)).toBe(before);
+    expect(figures(el).hasAttribute('data-stale')).toBe(false);
+    expect(figures(el).hasAttribute('inert')).toBe(false);
+    expect(figures(el).getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('a failed month change with a queued expense shows the queue and none of the old figures', async () => {
+    queue.rows = [
+      {
+        id: 'q1',
+        status: 'pending',
+        input: {
+          description: 'Bus',
+          date: '2026-10-19',
+          categoryId: null,
+          amount: { minor: 200, currency: 'GBP' },
+        },
+      },
+    ];
+    const el = await mount();
+    holding = true;
+    await click('Previous month');
+    held[0]!.fail();
+    await flush();
+    expect(el.querySelector('[data-testid="pending-row"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="tile-amount"]')).toBeNull();
+    expect(el.textContent).not.toContain('Shop');
+  });
+
+  it('deleting an expense reloads the month once, also for a bulk delete', async () => {
+    money.many = true;
+    const el = await mount();
+    const confirm = async () => {
+      await flush();
+      [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+        .find((b) => b.textContent?.trim() === 'Delete')!
+        .click();
+      await flush();
+    };
+    let gets = await monthGets();
+    el.querySelector<HTMLButtonElement>('button[aria-label="Delete"]')!.click();
+    await confirm();
+    expect(await monthGets()).toBe(gets + 1);
+    gets = await monthGets();
+    for (const name of ['Item 2', 'Item 3']) {
+      el.querySelector<HTMLInputElement>(`input[aria-label="Select ${name}"]`)!.click();
+      await nextTick();
+    }
+    [...el.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Delete selected (2)')!
+      .click();
+    await confirm();
+    expect(await monthGets()).toBe(gets + 1);
+  });
+
+  it('a same-month reload refreshes the forecast, and it follows the month shown', async () => {
+    const el = await mount();
+    const forecast = () => el.querySelector<HTMLElement>('[data-testid="forecast-stub"]')!;
+    await reloadSameMonth();
+    expect(forecastLoad).toHaveBeenCalledTimes(1);
+    holding = true;
+    await click('Previous month');
+    expect(forecast().dataset.month).toBe('2026-10');
+    held[0]!.answer();
+    await flush();
+    expect(forecast().dataset.month).toBe('2026-09');
+    // the month prop reloads it on a month change, so no second call
+    expect(forecastLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('the first load still shows the skeleton', async () => {
+    holding = true;
+    const el = await mount();
+    expect(el.querySelector('.desk-skeleton')).not.toBeNull();
+    expect(el.querySelector('.desk-month-view-figures')).toBeNull();
   });
 });
