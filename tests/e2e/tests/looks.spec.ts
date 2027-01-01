@@ -636,6 +636,7 @@ test.describe('a chosen design', () => {
   test.skip(!designs.includes('ledger'), 'uses Ledger');
 
   test('looks the same picked live as after a reload', async ({ page }) => {
+    test.setTimeout(90_000);
     await seed(page, 'order');
     await page.goto('/');
     await ready(page, 'glassy');
@@ -658,6 +659,14 @@ test.describe('a chosen design', () => {
         .evaluate((e) => getComputedStyle(e).borderTopLeftRadius);
       expect(radius, `sheet at the ${end}`).toBe('0px');
     }
+
+    // Round corners stop at the top of the selected tab, or its underline bends into a crescent.
+    await setPrefs(page, { corners: 'round' });
+    await ready(page, 'ledger');
+    await expect(page.locator('html')).toHaveAttribute('data-corners', 'round');
+    const tab = page.locator('.desk-tab.selected').first();
+    await expect(tab).toHaveCSS('border-bottom-left-radius', '0px');
+    await expect(tab).not.toHaveCSS('border-top-left-radius', '0px');
   });
 
   test('is still drawn offline, from the service worker', async ({ page, context }) => {
