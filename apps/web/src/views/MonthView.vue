@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { ExpenseResponseT, YearSummaryT } from '@desk/contracts';
 import { spendPace } from '@desk/core';
@@ -12,6 +12,7 @@ import {
   ErrorState,
   Input,
   PanelFrame,
+  play,
   Select,
   Skeleton,
   Tabs,
@@ -216,6 +217,59 @@ watch(
   () => store.summary,
   (now, before) => {
     if (now && before && now.month === before.month) void forecastTile.value?.load();
+  },
+);
+
+// Lists (DESIGN.md Motion): an added entry drops in and the rows below a change glide. Only new data
+// moves rows (an id appearing or going); a month change, sort, filter and View all stay instant.
+const root = ref<HTMLElement>();
+const entryRows = () => [...(root.value?.querySelectorAll<HTMLElement>('[data-entry]') ?? [])];
+watch(
+  [
+    // sorted: the saved answer may list the same entries in another order
+    () =>
+      store.expenses
+        .map((e) => e.id)
+        .sort()
+        .join(),
+    () => store.summary?.month,
+  ],
+  async ([, month], [, before]) => {
+    if (month !== before || stale.value) return;
+    // An entry is placed by its first row, so its rate row always moves with it. offsetTop ignores
+    // a glide still running and anything above the table changing height.
+    const tops = () => {
+      const at = new Map<string, number>();
+      for (const row of entryRows())
+        if (!at.has(row.dataset.entry!)) at.set(row.dataset.entry!, row.offsetTop);
+      return at;
+    };
+    const was = tops();
+    await nextTick();
+    const now = tops();
+    for (const row of entryRows()) {
+      const from = was.get(row.dataset.entry!);
+      const shift = (from ?? 0) - now.get(row.dataset.entry!)!;
+      if (from === undefined)
+        play(
+          row,
+          [
+            { transform: 'translateY(-8px)', opacity: 0 },
+            { transform: 'none', opacity: 1 },
+          ],
+          '--motion-base',
+        );
+      // `add`: a second change mid-glide carries on from where the row is drawn.
+      else if (shift)
+        play(
+          row,
+          [
+            { transform: `translateY(${shift}px)`, composite: 'add' },
+            { transform: 'none', composite: 'add' },
+          ],
+          '--motion-base',
+        );
+    }
   },
 );
 
@@ -512,7 +566,7 @@ const entryColumns: BoardColumn[] = [
 </script>
 
 <template>
-  <main class="desk-month-view">
+  <main ref="root" class="desk-month-view">
     <div v-for="[key, entry] in recentlyDeleted" :key="key" class="desk-undo-banner" role="status">
       <span>{{ entry.text }}</span>
       <Button variant="ghost" size="sm" @click="onUndoDelete(key)">Undo</Button>
@@ -760,6 +814,7 @@ const entryColumns: BoardColumn[] = [
             </tr>
             <template v-for="e in shownExpenses" :key="e.id">
               <tr
+                :data-entry="e.id"
                 :class="{
                   'desk-entries-converted': isConverted(e),
                   'desk-entries-has-rate': isConverted(e),
@@ -837,7 +892,11 @@ const entryColumns: BoardColumn[] = [
               </tr>
               <!-- The rate gets the whole row so it reads in full; the entry's checkbox and actions stay
                    above, and the name's aria-describedby points here. -->
-              <tr v-if="isConverted(e)" class="desk-entries-converted desk-entries-rate-row">
+              <tr
+                v-if="isConverted(e)"
+                :data-entry="e.id"
+                class="desk-entries-converted desk-entries-rate-row"
+              >
                 <td :colspan="visibleCols">
                   <span :id="`rate-${e.id}`" class="desk-item-rate">{{ conversionLine(e) }}</span>
                 </td>

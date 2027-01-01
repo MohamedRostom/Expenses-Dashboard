@@ -1499,6 +1499,124 @@ describe('MonthView keeps its figures while it reloads', () => {
       expect(amounts[0]!.closest('tr')!.textContent).toContain('Cafe');
     });
   });
+
+  describe('entries drop in and glide (glass motion)', () => {
+    /** What was played on entry rows. */
+    let played: { el: Element; frames: Keyframe[] }[] = [];
+    let offsetTop: PropertyDescriptor;
+    beforeEach(() => {
+      played = [];
+      document.documentElement.style.setProperty('--motion-base', '200ms');
+      Element.prototype.animate = vi.fn(function (this: Element, frames: Keyframe[]) {
+        if (this.matches('[data-entry]')) played.push({ el: this, frames });
+        return { finished: Promise.resolve() } as unknown as Animation;
+      }) as never;
+      // jsdom has no layout: every table row is 40 px tall.
+      offsetTop = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')!;
+      Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
+        configurable: true,
+        get(this: HTMLElement) {
+          return [...(this.parentElement?.children ?? [])].indexOf(this) * 40;
+        },
+      });
+    });
+    afterEach(() => {
+      delete (Element.prototype as Partial<Element>).animate;
+      Object.defineProperty(HTMLElement.prototype, 'offsetTop', offsetTop);
+      document.documentElement.removeAttribute('style');
+      localStorage.removeItem('desk.entries.order');
+    });
+
+    const row = (id: string, description: string, date: string, currency = 'GBP') => ({
+      id,
+      description,
+      date,
+      categoryId: 'c1',
+      amountOriginal: 500,
+      currencyOriginal: currency,
+      amountDefault: 500,
+    });
+    const shop = row('e1', 'Shop', '2026-10-03');
+    const cafe = row('e2', 'Cafe', '2026-10-02', 'EUR'); // converted: two <tr>s
+    const bus = row('e3', 'Bus', '2026-10-19');
+    const on = (id: string) => played.filter((p) => p.el.getAttribute('data-entry') === id);
+    const shifts = (id: string) => on(id).map((p) => p.frames[0]!.transform);
+    const drop = [
+      { transform: 'translateY(-8px)', opacity: 0 },
+      { transform: 'none', opacity: 1 },
+    ];
+
+    it('an added entry drops in and the rows below glide; its rate row moves with it', async () => {
+      money.rows = [shop, cafe];
+      await mount();
+      expect(played).toHaveLength(0);
+      money.rows = [bus, shop, cafe];
+      await reloadSameMonth();
+      expect(on('e3').map((p) => p.frames)).toEqual([drop]);
+      expect(shifts('e1')).toEqual(['translateY(-40px)']);
+      // the entry row and its rate row
+      expect(shifts('e2')).toEqual(['translateY(-40px)', 'translateY(-40px)']);
+    });
+
+    it('a removed entry goes at once and the rows below glide up', async () => {
+      money.rows = [bus, shop, cafe];
+      const el = await mount();
+      money.rows = [shop, cafe];
+      await reloadSameMonth();
+      expect(el.textContent).not.toContain('Bus');
+      expect(shifts('e1')).toEqual(['translateY(40px)']);
+      expect(shifts('e2')).toEqual(['translateY(40px)', 'translateY(40px)']);
+      expect(on('e3')).toHaveLength(0);
+    });
+
+    it('a month change, sort, filter and View all play nothing', async () => {
+      money.many = true;
+      const el = await mount();
+      const button = (name: string) =>
+        [...el.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(name))!;
+      button('View all').click();
+      await flush();
+      el.querySelector<HTMLButtonElement>('th button')!.click();
+      await flush();
+      const filter = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+      filter.value = 'Item 3';
+      filter.dispatchEvent(new Event('input'));
+      await flush();
+      expect(el.querySelectorAll('[data-entry]')).toHaveLength(1);
+      filter.value = '';
+      filter.dispatchEvent(new Event('input'));
+      await flush();
+      money.rows = [bus, cafe];
+      await click('Previous month');
+      expect(el.textContent).toContain('Bus');
+      expect(played).toHaveLength(0);
+    });
+
+    it('the saved answer replacing the optimistic row plays no second entrance', async () => {
+      money.rows = [shop];
+      await mount();
+      const { apiFetch } = await import('../api/client.js');
+      const mocked = vi.mocked(apiFetch);
+      const impl = mocked.getMockImplementation()!;
+      mocked.mockImplementation((path: string, init?: RequestInit) => {
+        if (path !== '/expenses' || init?.method !== 'POST') return impl(path, init);
+        const saved = { ...bus, id: JSON.parse(String(init.body)).id };
+        money.rows = [shop, saved]; // the reload answers in another order
+        return Promise.resolve({ expense: saved } as never);
+      });
+      await useExpensesStore().create({
+        description: 'Bus',
+        date: '2026-10-19',
+        categoryId: 'c1',
+        paidWith: 'card',
+        kind: 'variable',
+        amount: { minor: 500, currency: 'GBP' },
+      } as never);
+      await flush();
+      expect(played.filter((p) => 'opacity' in p.frames[0]!)).toHaveLength(1);
+      expect(shifts('e1')).toEqual(['translateY(-40px)']);
+    });
+  });
 });
 
 describe('MonthView stale mute', () => {
