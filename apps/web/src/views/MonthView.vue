@@ -232,6 +232,11 @@ watch(
 // Lists (DESIGN.md Motion): an added entry drops in and the rows below a change glide. Only new data
 // moves rows (an id appearing or going); a month change, sort, filter and View all stay instant.
 const root = ref<HTMLElement>();
+/** A motion token in milliseconds (a minifier may rewrite 280ms as .28s); 0 under reduced motion. */
+function ms(token: string) {
+  const value = getComputedStyle(root.value!).getPropertyValue(token).trim();
+  return (parseFloat(value) || 0) * (value.endsWith('ms') ? 1 : 1000);
+}
 const entryRows = () => [...(root.value?.querySelectorAll<HTMLElement>('[data-entry]') ?? [])];
 watch(
   [
@@ -254,6 +259,8 @@ watch(
       return at;
     };
     const was = tops();
+    // Behind the add or edit sheet the motion waits, so it runs as the sheet leaves.
+    const wait = showDialog.value ? { delay: ms('--motion-slow'), fill: 'backwards' as const } : {};
     await nextTick();
     const now = tops();
     for (const row of entryRows()) {
@@ -267,6 +274,7 @@ watch(
             { transform: 'none', opacity: 1 },
           ],
           '--motion-base',
+          wait,
         );
       // `add`: a second change mid-glide carries on from where the row is drawn.
       else if (shift)
@@ -277,6 +285,7 @@ watch(
             { transform: 'none', composite: 'add' },
           ],
           '--motion-base',
+          wait,
         );
     }
   },

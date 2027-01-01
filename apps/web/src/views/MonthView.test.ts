@@ -1558,6 +1558,37 @@ describe('MonthView keeps its figures while it reloads', () => {
       expect(shifts('e2')).toEqual(['translateY(-40px)', 'translateY(-40px)']);
     });
 
+    it('behind the add sheet the drop and glide wait --motion-slow; otherwise nothing waits', async () => {
+      // not the token's real value, and in seconds, as a minifier may write it
+      document.documentElement.style.setProperty('--motion-slow', '.3s');
+      money.rows = [shop];
+      await mount();
+      const timings: KeyframeAnimationOptions[] = [];
+      Element.prototype.animate = vi.fn(function (
+        this: Element,
+        _frames: Keyframe[],
+        options: KeyframeAnimationOptions,
+      ) {
+        if (this.matches('[data-entry]')) timings.push(options);
+        return { finished: Promise.resolve() } as unknown as Animation;
+      }) as never;
+      const waits = () => timings.splice(0).map((o) => [o.delay, o.fill]);
+      money.rows = [bus, shop];
+      await reloadSameMonth();
+      expect(waits()).toEqual([
+        [undefined, undefined],
+        [undefined, undefined],
+      ]);
+      document.querySelector<HTMLButtonElement>('.desk-topbar-add')!.click();
+      await flush();
+      money.rows = [{ ...cafe, date: '2026-10-25' }, bus, shop];
+      await reloadSameMonth();
+      const after = waits();
+      // the two rows of the new converted entry drop, the two below it glide
+      expect(after).toHaveLength(4);
+      expect(after).toEqual(after.map(() => [300, 'backwards']));
+    });
+
     it('a converted entry arriving whole drops both its rows once', async () => {
       money.rows = [shop];
       await mount();

@@ -199,7 +199,9 @@ const colClass = (c: BoardColumn) => [
 }
 .desk-data-table {
   width: 100%;
-  border-collapse: collapse;
+  /* separate: collapsed borders are painted by the table and would stay put under a gliding row. */
+  border-collapse: separate;
+  border-spacing: 0;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
