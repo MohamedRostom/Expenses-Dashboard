@@ -8,6 +8,8 @@ import departures from '@desk/ui/designs/departures.css?url&no-inline';
 import terminal from '@desk/ui/designs/terminal.css?url&no-inline';
 import newspaper from '@desk/ui/designs/newspaper.css?url&no-inline';
 import poster from '@desk/ui/designs/poster.css?url&no-inline';
+import mosaic from '@desk/ui/designs/mosaic.css?url&no-inline';
+import blocks from '@desk/ui/designs/blocks.css?url&no-inline';
 
 export interface Design {
   label: string;
@@ -75,7 +77,14 @@ export const DESIGNS: Record<DesignId, Design> = {
     glass: true,
     ring: true,
   }),
-  mosaic: design('Mosaic', 'Tiles of different sizes, the biggest for what matters.'),
+  mosaic: design('Mosaic', 'Tiles of different sizes, the biggest for what matters.', {
+    load: () => stylesheet(mosaic),
+    // mosaic.css's plain panel and tile colours.
+    surfaces: {
+      light: ['#ffffff', '#cfe6ff', '#e8e2fd', '#fbddf2', '#e8f1c2', '#d3f0de', '#c9eef0'],
+      dark: ['#17181c', '#09182f', '#190f39', '#290a26', '#141a05', '#041d15', '#031f22'],
+    },
+  }),
   newspaper: design('Newspaper', 'Columns, rules and headlines.', {
     load: () => stylesheet(newspaper),
     surfaces: { light: ['#f2f2ef'], dark: ['#17181a'] },
@@ -94,7 +103,14 @@ export const DESIGNS: Record<DesignId, Design> = {
   instruments: design('Instruments', 'Dials and gauges for the month and its budgets.', {
     ring: true,
   }),
-  blocks: design('Blocks', 'Solid blocks with heavy outlines.'),
+  blocks: design('Blocks', 'Solid blocks with heavy outlines.', {
+    load: () => stylesheet(blocks),
+    // blocks.css's plain panel and tile colours.
+    surfaces: {
+      light: ['#ffffff', '#e4f57a', '#bdf0ce', '#d3e6ff', '#ffdbee', '#e8e2fd'],
+      dark: ['#141416', '#171c04', '#071c11', '#09182f', '#290a26', '#190f39'],
+    },
+  }),
   calendar: design('Calendar', 'The month as a grid of days, deeper where more was spent.'),
   transit: design('Transit map', 'Entries as stops on a line, budgets ending at a terminus.'),
   blueprint: design('Blueprint', 'White hairlines on a blue drawing grid.', { dark: true }),
