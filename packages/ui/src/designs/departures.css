@@ -8,12 +8,17 @@
   --color-surface-raised: #0c0f12;
   --color-border: #6a737c;
   --color-fg: #f2f3f1;
-  --color-fg-muted: #b3b9bf;
   --color-glass-line: #2c333a;
   --color-glass-edge: #6a737c;
   --departures-cell: #171c21;
   --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.4);
   --shadow-lift: 0 10px 28px rgb(0 0 0 / 0.55);
+}
+/* Daylight and City lights bring their own muted text. */
+:root[data-design='departures']:root:not([data-motion='daylight']):not(
+    [data-motion='city-lights']
+  ) {
+  --color-fg-muted: #b3b9bf;
 }
 :root[data-design='departures']:not([data-accent]):root {
   --color-accent: #58b98a;
@@ -330,4 +335,27 @@
     width: 9.5rem;
     white-space: normal;
   }
+}
+
+/* A narrow category leaves the name its words. */
+@media (min-width: 1024px) {
+  :root[data-design='departures'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
+    width: 7rem;
+  }
+}
+
+/* On a phone the big figure has room to outgrow its heading. */
+@media (max-width: 479px) {
+  :root[data-design='departures']:not([data-font])
+    .desk-tile-block.desk-tile-block--primary
+    .desk-tile-value:not(.desk-tile-value--words) {
+    --departures-track: 0.04em;
+    font-size: clamp(1rem, 8.4cqi, 2.875rem);
+    white-space: normal; /* a seven-figure sum drops its trailing code; the number never breaks */
+  }
+}
+
+/* The frame's height is fixed: without the gap under the head, its fifth row shows whole. */
+:root[data-design='departures'] .desk-widget-frame:not(.desk-widget-frame--compact) {
+  gap: 0;
 }

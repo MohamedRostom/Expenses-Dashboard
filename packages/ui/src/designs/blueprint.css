@@ -132,6 +132,8 @@
 :root[data-design='blueprint'] .desk-tile-block .desk-tile-value:not(.desk-tile-value--words) {
   align-self: flex-start;
   max-width: 100%;
+  /* Under a single digit the two end ticks and the line read as a letter H. */
+  min-inline-size: 3rem;
   margin-block-end: var(--space-1);
   padding-block-end: 12px;
   background:

@@ -190,10 +190,10 @@
 /* Three columns only where the narrow tile still holds a six-figure sum unbroken. */
 @media (min-width: 1280px) {
   :root[data-design='mosaic'] .desk-month-view .desk-month-view-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.4fr);
   }
   :root[data-design='mosaic'] .desk-month-view .desk-month-view-bento {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
   }
 }
 @media (forced-colors: active) {
@@ -215,5 +215,18 @@
   :root[data-design='mosaic'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
     display: -webkit-box;
     white-space: normal;
+  }
+}
+
+/* A narrow category leaves the name its words. */
+@media (min-width: 1024px) {
+  :root[data-design='mosaic'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
+    width: 7rem;
+  }
+}
+
+@media (max-width: 479px) {
+  :root[data-design='mosaic'] .desk-month-view .desk-month-view-stats {
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
   }
 }

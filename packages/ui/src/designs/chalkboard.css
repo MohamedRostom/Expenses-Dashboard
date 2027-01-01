@@ -8,7 +8,6 @@
   --color-surface-raised: #0f1f18;
   --color-border: #93a89a;
   --color-fg: #f2f5ec;
-  --color-fg-muted: #c6d4c8;
   --color-critical: #ff8a8a;
   --color-glass-line: rgb(242 245 236 / 0.55);
   --color-glass-edge: #f2f5ec;
@@ -21,6 +20,12 @@
   --shadow-lift: 1.5px 1.5px 0 rgb(242 245 236 / 0.4);
   --chalk-board: #19312a;
   --chalk-line: rgb(242 245 236 / 0.55);
+}
+/* Daylight and City lights bring their own muted text. */
+:root[data-design='chalkboard']:root:not([data-motion='daylight']):not(
+    [data-motion='city-lights']
+  ) {
+  --color-fg-muted: #c6d4c8;
 }
 :root[data-design='chalkboard']:not([data-accent]):root {
   --color-accent: #a8d8f0;
@@ -176,7 +181,7 @@
   align-self: flex-end;
   inline-size: 72px;
   block-size: 7px;
-  margin-block-end: calc(-1 * var(--space-5));
+  margin-block-end: calc(-1 * var(--space-5) - 7px);
   margin-inline-start: auto;
   background: linear-gradient(90deg, #f2f5ec 0 34px, transparent 34px 42px, #a8d8f0 42px 72px);
   border-radius: 3px;

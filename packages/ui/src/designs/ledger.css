@@ -4,12 +4,15 @@
    `:root` twice where a token must beat tokens.css's theme blocks. */
 :root[data-design='ledger']:root {
   --color-surface-raised: light-dark(#ffffff, #101417);
-  --color-fg-muted: light-dark(#3a4149, #b4bac0); /* holds AA on the bare ground too */
   --ledger-rule: color-mix(in srgb, var(--color-fg) 18%, transparent);
   --ledger-stripe: light-dark(#eef4f0, #151c18);
   --color-glass-line: var(--ledger-rule);
   --shadow-raised: 0 1px 2px light-dark(rgb(20 23 27 / 0.08), rgb(0 0 0 / 0.4));
   --shadow-lift: 0 1px 2px light-dark(rgb(20 23 27 / 0.16), rgb(0 0 0 / 0.6));
+}
+/* Holds AA on the bare ground too; Daylight and City lights bring their own muted text. */
+:root[data-design='ledger']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: light-dark(#3a4149, #b4bac0);
 }
 :root[data-design='ledger']:not([data-corners]) {
   --radius-xl: 4px;
@@ -227,5 +230,12 @@
   :root[data-design='ledger'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
     display: -webkit-box;
     white-space: normal;
+  }
+}
+
+/* A narrow category leaves the name its words. */
+@media (min-width: 1024px) {
+  :root[data-design='ledger'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
+    width: 7rem;
   }
 }

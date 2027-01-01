@@ -42,6 +42,14 @@ describe('design stylesheets', () => {
     }
   });
 
+  // tokens.css gives these two scenes their own muted ink, which a design's own must not beat.
+  it.each(designs)('%s leaves Daylight and City lights their own muted text', (file) => {
+    for (const [selector, body] of rules(read(`./${file}`)))
+      if (/(^|[;{\s])--color-fg-muted\s*:/.test(body))
+        for (const scene of ['daylight', 'city-lights'])
+          expect(selector.replace(/\s/g, '')).toContain(`:not([data-motion='${scene}'])`);
+  });
+
   // A tab is a box that shows when hovered or focused: squaring it must yield to the chosen corners.
   it.each(designs)('%s squares a tab only where no corners were chosen', (file) => {
     for (const [selector, body] of rules(read(`./${file}`)))

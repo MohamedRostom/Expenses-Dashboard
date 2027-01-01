@@ -227,3 +227,8 @@
     border-inline-start: 1px solid var(--news-rule);
   }
 }
+
+/* The frame's height is fixed: without the gap under the head, its fifth row shows whole. */
+:root[data-design='newspaper'] .desk-widget-frame:not(.desk-widget-frame--compact) {
+  gap: 0;
+}

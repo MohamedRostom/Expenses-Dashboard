@@ -206,3 +206,15 @@
     white-space: normal;
   }
 }
+
+/* A narrow category leaves the name its words. */
+@media (min-width: 1024px) {
+  :root[data-design='poster'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
+    width: 7rem;
+  }
+}
+
+/* The frame's height is fixed: without the gap under the head, its fifth row shows whole. */
+:root[data-design='poster'] .desk-widget-frame:not(.desk-widget-frame--compact) {
+  gap: 0;
+}

@@ -8,13 +8,16 @@
   --color-surface-raised: #08100b;
   --color-border: #3f7a50;
   --color-fg: #c8f7d0;
-  --color-fg-muted: #95c4a1;
   --color-glass-line: #2f5a3b;
   --color-glass-edge: #5fd37a;
   --shadow-raised: 0 0 #0000;
   --shadow-lift: 0 0 #0000;
   --tracking-wide: 0;
   --tracking-tight: 0;
+}
+/* Daylight and City lights bring their own muted text. */
+:root[data-design='terminal']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: #95c4a1;
 }
 :root[data-design='terminal']:not([data-accent]):root {
   --color-accent: #5fd37a;
@@ -230,4 +233,19 @@
     width: 9rem;
     white-space: normal;
   }
+}
+
+/* A narrow category leaves the name its words. */
+@media (min-width: 1024px) {
+  :root[data-design='terminal'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
+    width: 7rem;
+  }
+  :root[data-design='terminal'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 8.5rem;
+  }
+}
+
+/* The frame's height is fixed: without the gap under the head, its fifth row shows whole. */
+:root[data-design='terminal'] .desk-widget-frame:not(.desk-widget-frame--compact) {
+  gap: 0;
 }

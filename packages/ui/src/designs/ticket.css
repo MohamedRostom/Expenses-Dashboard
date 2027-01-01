@@ -307,3 +307,14 @@
   white-space: normal;
   text-align: end;
 }
+
+/* A slim stub on a wide screen leaves the fixed frame its rows; phones keep the taller one. */
+@media (min-width: 1024px) {
+  :root[data-design='ticket'] .desk-widget-frame > .desk-widget-head {
+    min-block-size: 0;
+    padding-block: var(--space-1);
+  }
+  :root[data-design='ticket'] .desk-widget-frame > .desk-widget-body {
+    margin-block-start: var(--space-1);
+  }
+}

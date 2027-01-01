@@ -208,3 +208,23 @@
     white-space: normal;
   }
 }
+
+/* A narrow category leaves the name its words. */
+@media (min-width: 1024px) {
+  :root[data-design='blocks'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
+    width: 7rem;
+  }
+  :root[data-design='blocks'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 8.5rem;
+  }
+}
+
+/* The currency stays on its figure's line in a phone's half-width tile. */
+@media (max-width: 479px) {
+  :root[data-design='blocks']
+    .desk-month-view
+    .desk-month-view-stats
+    .desk-tile-value.desk-tile-value {
+    font-size: clamp(var(--text-xs), 10.5cqi, var(--text-figure));
+  }
+}
