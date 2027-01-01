@@ -55,7 +55,7 @@ const days = computed(() => {
 const pending = computed(() => days.value.reduce((n, d) => n + d.pending, 0));
 
 const major = computed(() => 10 ** getCurrency(props.currency).exponent);
-const compact = new Intl.NumberFormat(undefined, {
+const compact = new Intl.NumberFormat('en', {
   notation: 'compact',
   maximumSignificantDigits: 3,
 });
@@ -77,7 +77,8 @@ const weeks = computed(() => {
       // A day ahead with nothing on it is blank; one with an entry already is not.
       const blank = !whole.value || (d.date > props.today && !d.total && !d.pending);
       const words = [longDay.format(new Date(`${d.date}T00:00:00Z`))];
-      if (!blank) words.push(d.total ? formatMoney(d.total, props.currency) : 'nothing spent');
+      if (!blank && (d.total || !d.pending))
+        words.push(d.total ? formatMoney(d.total, props.currency) : 'nothing spent');
       if (!blank && d.pending) words.push(`${entries(d.pending)}, not in the total`);
       return {
         ...d,

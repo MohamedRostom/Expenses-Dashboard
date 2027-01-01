@@ -113,7 +113,7 @@
   .desk-tile-block--primary
   .desk-tile-value:not(.desk-tile-value--words) {
   margin-block: auto;
-  font-size: clamp(1.5rem, 15cqi, 5.5rem);
+  font-size: clamp(1.5rem, 12cqi, 4.5rem);
   line-height: 1.15;
   font-weight: 700;
   text-align: center;
@@ -217,8 +217,8 @@
   color: var(--color-accent-fg);
 }
 :root[data-design='calendar'] .desk-calendar td[aria-current='date'] {
-  outline: 3px solid var(--color-fg);
-  outline-offset: -3px;
+  outline: 2px solid var(--color-fg);
+  outline-offset: -2px;
 }
 :root[data-design='calendar'] .desk-calendar-note {
   display: flex;

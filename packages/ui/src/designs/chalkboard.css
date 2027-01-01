@@ -273,3 +273,7 @@
 :root[data-design='chalkboard'] .desk-stocks-view summary {
   min-block-size: var(--target-min);
 }
+/* The selected tab is ruled on the board, where a preset accent is too dark. */
+:root[data-design='chalkboard'] .desk-settings-tab[aria-selected='true'] {
+  border-bottom-color: var(--color-fg);
+}
