@@ -13,15 +13,16 @@ export const SCENE_IDS = [
 ] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
 
-/** The ground stops (`--ground-s1`…`--ground-s5`, strength s1 > s2 > s3 > s5 > s4) each scene paints,
- * back to front. Daylight has its own skies. The contrast test reads this too. */
+/** The ground stops (`--ground-s1`…`--ground-s5`, strength s1 > s2 > s3 > s5 > s4) each scene paints:
+ * its shapes first, back to front, then its backdrop (BackgroundScene.vue; Dunes also fades to
+ * --ground-base). Daylight has its own skies. The contrast test reads this too. */
 export const SCENE_STOPS = {
   daylight: [],
-  dunes: [4, 3, 2, 1],
-  tide: [4, 3, 1],
-  'city-lights': [1],
-  contours: [1],
-  drizzle: [1],
+  dunes: [4, 3, 2, 1, 4],
+  tide: [3, 2, 1, 4],
+  'city-lights': [1, 4],
+  contours: [1, 4],
+  drizzle: [1, 3, 4],
 } as const satisfies Record<SceneId, readonly number[]>;
 
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;

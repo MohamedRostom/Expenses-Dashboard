@@ -333,7 +333,7 @@ describe('scene background contrast matrix', () => {
                   contrastRatio(token(t.block, name), surface),
                   `${name} over ${paint}`,
                 ).toBeGreaterThanOrEqual(4.5);
-              // The app's own green. Picked accents are nudged against the ground stops only.
+              // A picked green as safeAccent draws it. Other picks can fall short: it knows only the ground stops.
               expect(
                 contrastRatio(safeAccent('#2c7452', dark, tint), surface),
                 `accent over ${paint}`,

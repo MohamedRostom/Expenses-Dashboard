@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One scene background (dashboard looks): drawn by BackgroundMotion for the chosen preset, and by the
 // Settings thumbnails (`thumb`: still, and Daylight at a fixed evening hour). The tinted scenes paint the
-// --ground-s* stops declared in BackgroundMotion.vue and leave the ground showing between their shapes.
+// --ground-s* stops declared in BackgroundMotion.vue, over a backdrop of their own.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { contours, drizzle, dunes, lights, skyAt, waves, type SceneId } from '../motion/scenes.js';
 
@@ -122,9 +122,6 @@ onBeforeUnmount(() => {
   overflow: hidden;
   container-type: size;
 }
-.desk-scene--thumb {
-  background-color: var(--color-bg);
-}
 .desk-scene > * {
   position: absolute;
 }
@@ -132,6 +129,19 @@ onBeforeUnmount(() => {
   display: block;
   inline-size: 100%;
   block-size: 100%;
+}
+
+/* The tinted scenes' backdrops: a calm base under the shapes, so depth reads the right way round. */
+.desk-scene--dunes {
+  background: linear-gradient(var(--ground-s4), var(--ground-base) 60%);
+}
+.desk-scene--tide,
+.desk-scene--city-lights,
+.desk-scene--contours {
+  background: var(--ground-s4);
+}
+.desk-scene--drizzle {
+  background: linear-gradient(var(--ground-s3), var(--ground-s4));
 }
 
 /* Daylight: its own sky, so the background colour does not apply. */
