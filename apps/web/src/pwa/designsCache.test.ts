@@ -6,6 +6,7 @@ describe('design stylesheets are fetched on demand, not precached', () => {
     '/assets/designs/ledger-4p9UvcOH.css',
     '/assets/designs/chalkboard-a_b-1.css',
     '/assets/MonthCalendar-C1x_9a.js',
+    '/assets/MonthCalendar-D4k2.css',
   ])('the cache rule matches %s', (path) =>
     expect(DESIGNS_CACHE_URL.test(`https://x${path}`)).toBe(true),
   );

@@ -139,3 +139,18 @@ const weeks = computed(() => {
     </p>
   </PanelFrame>
 </template>
+
+<!-- Only what must hold with no design sheet: the words are for a screen reader. -->
+<style scoped>
+.desk-calendar td {
+  position: relative;
+}
+.desk-calendar-words {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+</style>
