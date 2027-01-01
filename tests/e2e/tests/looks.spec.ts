@@ -46,6 +46,10 @@ const KNOWN_GLASSY = [
   /graphic button\.side-btn "(Feedback|Sign out)"/,
   /graphic (input\.desk-input|select\.desk-select) "\w*" 2\.\d\d/, // the dialog's fields, dark
   /graphic button\.desk-btn "Add expense" 2\.\d\d/,
+  // A currency in letters: stat tiles break the number, and the amount runs under the row icons.
+  /split span\.desk-tile-value /,
+  /(covered|contrast [\d.]+) span\.desk-amount-code "EGP"/,
+  /target button\.desk-tab "Table"/,
 ];
 const email = (tag: string) => `looks-${tag}-${Date.now()}@example.com`;
 
@@ -167,12 +171,45 @@ test.describe('the audit catches what it says it does', () => {
       '<input aria-label="Name">',
       'input{border:1px solid #eee;background:#fff;height:44px}',
     ],
+    [
+      'a number broken across two lines',
+      /^split .*100,270\.64/,
+      '<div class="surface"><p>EGP 100,270.64</p></div>',
+      'p{width:50px;overflow-wrap:anywhere}',
+    ],
     ['a small target', /^target/, '<button>x</button>', 'button{width:30px;height:30px}'],
   ];
   for (const [name, finding, body, css] of broken) {
     test(name, async ({ page }) => {
       const found = await run(page, page360(body, css));
       expect(found).toContainEqual(expect.stringMatching(finding));
+    });
+  }
+
+  const forcedBroken: [string, RegExp, string, string][] = [
+    [
+      'text the forced palette swallows',
+      /^covered .* draws nothing/,
+      '<p>Gone</p>',
+      'p{forced-color-adjust:none;color:#fff}',
+    ],
+    [
+      'a field with no edge',
+      /^graphic input/,
+      '<input aria-label="Name">',
+      'input{forced-color-adjust:none;border:0;background:#fff;height:44px}',
+    ],
+    [
+      'an unmarked current nav item',
+      /^graphic current a/,
+      '<a class="nav-item" aria-current="page" href="#">Month</a>',
+      '.nav-item{display:block;height:44px;width:80px}',
+    ],
+  ];
+  for (const [name, finding, body, css] of forcedBroken) {
+    test(`forced colours: ${name}`, async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      expect(await run(page, page360(body, css))).toContainEqual(expect.stringMatching(finding));
     });
   }
 
@@ -402,10 +439,12 @@ async function audit(
   name: string,
   found: string[],
   open?: () => Promise<void>,
+  themes: readonly (typeof THEMES)[number][] = THEMES,
+  widths = WIDTHS,
 ): Promise<void> {
-  for (const theme of THEMES) {
+  for (const theme of themes) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
-    for (const width of WIDTHS) {
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 800 });
       await open?.();
       const design = await page.locator('html').getAttribute('data-design');
@@ -537,6 +576,56 @@ for (const design of designs) {
         await axeCheck(page);
       }
     }
+  });
+}
+
+// A currency written in letters makes the longest figures; forced colours takes the design's paint.
+for (const design of designs) {
+  test(`${design} keeps a long sum whole and shows in forced colours`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const who = email(`${design}-egp`);
+    await signUpAndVerify(page, who, PASSWORD);
+    setUserFlag(who, 'appearance.looks');
+    await setPrefs(page, { design, theme: 'system', defaultCurrency: 'EGP' });
+    const headers = await csrfHeaders(page);
+    const post = async (url: string, data: object) => {
+      const res = await page.request.post(url, { headers, data });
+      expect(res.ok(), `${url} ${await res.text()}`).toBe(true);
+      return res.json();
+    };
+    const { category } = (await post('/categories', {
+      name: 'Flat and bills',
+      colour: '#3a6ea5',
+      budgetMinor: 150_000,
+    })) as { category: { id: string } };
+    await post('/expenses', {
+      description: 'New boiler',
+      amount: { minor: 10_177_064, currency: 'EGP' },
+      date: new Date().toISOString().slice(0, 10),
+      categoryId: category.id,
+      paidWith: 'card',
+      kind: 'one_off',
+    });
+    await page.goto('/');
+    await ready(page, design);
+    const figure = page.locator('.desk-tile-block--critical [data-testid="tile-amount"]');
+    await expect(figure).toContainText('100,270.64');
+    const found: string[] = [];
+    const light = ['light'] as const;
+    const widths = [360, 768, 1280];
+    await audit(page, 'egp', found, undefined, light, widths);
+    // Seven figures, without waiting for another currency's rows to be worked out.
+    const shown = await figure.textContent();
+    await figure.evaluate((e) => (e.textContent = '-CHF\u00a01,234,567.89 CHF'));
+    await audit(page, 'chf', found, undefined, light, widths);
+    await figure.evaluate((e, text) => (e.textContent = text), shown);
+
+    await page.emulateMedia({ forcedColors: 'active' });
+    await audit(page, 'forced-month', found, undefined, light);
+    await page.goto('/settings');
+    await ready(page, design);
+    await audit(page, 'forced-settings', found, undefined, light);
+    expect(found).toEqual([]);
   });
 }
 

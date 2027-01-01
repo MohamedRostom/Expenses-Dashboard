@@ -60,6 +60,7 @@ pnpm --filter @desk/web dev
 LOOK=<id> LOOK_SHOTS=<dir> pnpm test:e2e --project=ci looks --workers=2
 ```
 
+It also holds every design to a long sum in letters ("-EGP 100,270.64") and to forced colours.
 The design is found by its `.css` file. Read the screenshots too: the audit knows nothing about
 ugly. The offline test needs the built app (`web-preview`, 4173, or `E2E_PREVIEW_URL`); rebuild it
 after a change.

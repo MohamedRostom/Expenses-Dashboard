@@ -18,6 +18,10 @@
  *             whose edge or fill is under 3:1 against the surface; under a design, only one that the
  *             default look does not draw just as faint
  *   ground    there are no ground stops to hold bare text to
+ *   split     a number broken across two lines
+ *
+ * Under forced colours the palette is the system's, so contrast and bar fills are not read; field
+ * edges and the selected nav item must show instead, whatever the default look does.
  *
  * With a dialog or a menu open only that is read: the rest is behind it.
  */
@@ -34,6 +38,8 @@ interface Run {
   rgba: number[];
   boxes: Box[];
   grounds: number[][];
+  /** A field's own text, which only the browser paints. */
+  field?: boolean;
 }
 /** A shape to be told apart from what is round it: a control's edge, or a bar's fill. */
 interface Mark {
@@ -156,6 +162,15 @@ function read(compare: boolean) {
     }
     texts.push(short ? `${text} (cut short)` : text);
     const what = `${show(el)} "${text.slice(0, 24)}"`;
+    // A figure may wrap at a space, never inside its digits.
+    for (const number of node.textContent!.matchAll(/\d+(?:[.,]\d+)+/g)) {
+      const part = document.createRange();
+      part.setStart(node, number.index);
+      part.setEnd(node, number.index + number[0].length);
+      const lines = [...part.getClientRects()].filter((r) => r.width > 0);
+      if (lines.some((r) => r.top > lines[0]!.top + lines[0]!.height / 2))
+        out.push(`split ${what} breaks inside ${number[0]}`);
+    }
     const panel = el.closest('.surface, [data-panel], dialog, [role="menu"]');
     const frame = panel?.getBoundingClientRect();
     const boxes: { x: number; y: number; w: number; h: number }[] = [];
@@ -251,6 +266,7 @@ function read(compare: boolean) {
         rgba: colour,
         boxes: [{ x, y: r.top + scrollY, w, h: r.height }],
         grounds: [],
+        field: true,
       });
   }
 
@@ -316,6 +332,14 @@ function read(compare: boolean) {
       marks.push({ name: show(e), box: b, own: true, track: box(host) });
   }
 
+  // Forced colours drop fills, so the page you are on needs a mark of its own.
+  if (matchMedia('(forced-colors: active)').matches)
+    for (const e of root.querySelectorAll('.nav-item[aria-current="page"]')) {
+      const b = box(e);
+      if (b.w > 4 && b.h > 4 && shown(e) && onTop(e))
+        marks.push({ name: `current ${name(e)}`, box: b, own: true });
+    }
+
   const controls: string[] = [];
   const small: { name: string; w: number; h: number; line: string }[] = [];
   const selector =
@@ -366,7 +390,13 @@ function read(compare: boolean) {
  * Runs in the page, on pictures of it: `bare` was taken with no text, `lit` with it. Each run of
  * text against what is really behind it, and each mark against what is round it.
  */
-async function measure(given: { bare: string; lit?: string; runs: Run[]; marks: Mark[] }) {
+async function measure(given: {
+  bare: string;
+  lit?: string;
+  runs: Run[];
+  marks: Mark[];
+  forced?: boolean;
+}) {
   const pixels = async (shot: string) => {
     const bytes = Uint8Array.from(atob(shot), (c) => c.charCodeAt(0));
     const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
@@ -398,7 +428,8 @@ async function measure(given: { bare: string; lit?: string; runs: Run[]; marks: 
   const out: string[] = [];
   for (const run of given.runs) {
     const seen: number[] = [];
-    let drawn = !lit || run.rgba[3] === 0;
+    // Under forced colours a field's text cannot be taken out of the picture, so it is not asked.
+    let drawn = !lit || run.rgba[3] === 0 || (!!given.forced && !!run.field);
     for (const box of run.boxes) {
       const [right, bottom] = [Math.min(bare.w, box.x + box.w), Math.min(bare.h, box.y + box.h)];
       for (let y = Math.max(0, box.y); !drawn && y < bottom; y += 1)
@@ -457,14 +488,45 @@ async function measure(given: { bare: string; lit?: string; runs: Run[]; marks: 
   return { out, shapes };
 }
 
+/**
+ * Forced colours override a transparent text colour, so there each run of text is wrapped in an
+ * invisible box for the picture and unwrapped after it.
+ */
+async function wrapText(page: Page, on: boolean): Promise<void> {
+  await page.evaluate((wrap) => {
+    if (!wrap) {
+      for (const e of document.querySelectorAll('[data-audit-hidden]'))
+        e.replaceWith(...e.childNodes);
+      return;
+    }
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const texts: Node[] = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement!;
+      if (n.textContent!.trim() && !(el instanceof SVGElement) && !el.closest('option, textarea'))
+        texts.push(n);
+    }
+    for (const n of texts) {
+      const box = document.createElement('span');
+      box.dataset['auditHidden'] = '';
+      box.style.cssText = 'all: unset !important; visibility: hidden !important';
+      n.parentNode!.insertBefore(box, n);
+      box.append(n);
+    }
+  }, on);
+}
+
 /** The page with its text taken out, as the pixels behind it and round its shapes. */
 async function picture(page: Page, hidden: boolean): Promise<string> {
   const hide = hidden ? await page.addStyleTag({ content: HIDE_TEXT }) : undefined;
+  const wrap = hidden && (await page.evaluate(() => matchMedia('(forced-colors: active)').matches));
+  if (wrap) await wrapText(page, true);
   // The protocol's own capture, packed for speed: a full-page PNG per audit is most of its time.
   const cdp = await page.context().newCDPSession(page);
   const { data } = await cdp.send('Page.captureScreenshot', { optimizeForSpeed: true });
   await cdp.detach();
   await hide?.evaluate((e) => (e as Element).remove());
+  if (wrap) await wrapText(page, false);
   return data;
 }
 
@@ -478,6 +540,7 @@ export async function auditLook(page: Page): Promise<string[]> {
   try {
     await settle(page);
     const design = await page.evaluate(() => document.documentElement.getAttribute('data-design'));
+    const forced = await page.evaluate(() => matchMedia('(forced-colors: active)').matches);
     let plain: Awaited<ReturnType<typeof read>> | undefined;
     let faint: Awaited<ReturnType<typeof measure>>['shapes'] = [];
     if (design) {
@@ -517,9 +580,20 @@ export async function auditLook(page: Page): Promise<string[]> {
     }
     const lit = await picture(page, false);
     const bare = await picture(page, true);
-    const found = await page.evaluate(measure, { bare, lit, runs: seen.runs, marks: seen.marks });
+    const found = await page.evaluate(measure, {
+      bare,
+      lit,
+      runs: seen.runs,
+      marks: seen.marks,
+      forced,
+    });
     out.push(...found.out);
     for (const shape of found.shapes) {
+      if (forced) {
+        if (/^(input|select|textarea|current )/.test(shape.name) && shape.ratio < 3)
+          out.push(`graphic ${shape.name} ${shape.ratio.toFixed(2)}`);
+        continue;
+      }
       const at = faint.findIndex((p) => p.name === shape.name);
       const was = at < 0 ? undefined : faint.splice(at, 1)[0]!;
       // Neither look paints it an edge or a fill: a text button, told apart by its words.
@@ -527,7 +601,7 @@ export async function auditLook(page: Page): Promise<string[]> {
       if (shape.ratio < 3 && !(was && was.ratio <= shape.ratio + 0.1))
         out.push(`graphic ${shape.name} ${shape.ratio.toFixed(2)}`);
     }
-    return [...new Set(out)];
+    return [...new Set(out)].filter((f) => !forced || !f.startsWith('contrast'));
   } finally {
     await page.setViewportSize(size);
   }
