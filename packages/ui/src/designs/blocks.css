@@ -225,6 +225,10 @@
     .desk-month-view
     .desk-month-view-stats
     .desk-tile-value.desk-tile-value {
-    font-size: clamp(var(--text-xs), 10.5cqi, var(--text-figure));
+    font-size: clamp(var(--text-xs), 9cqi, var(--text-figure));
+    letter-spacing: -0.02em;
+  }
+  :root[data-design='blocks'] .desk-month-view .desk-month-view-stats > .desk-tile-block.surface {
+    padding-inline: var(--space-2);
   }
 }

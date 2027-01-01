@@ -304,7 +304,7 @@
 }
 @media (min-width: 1024px) {
   :root[data-design='receipt'] main.desk-month-view:has(.desk-month-view-side) {
-    margin-inline: var(--space-4);
+    margin-inline: var(--space-8);
     padding-inline: var(--panel-pad, var(--space-4));
   }
   :root[data-design='receipt']

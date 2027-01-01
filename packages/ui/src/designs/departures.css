@@ -351,7 +351,7 @@
     .desk-tile-value:not(.desk-tile-value--words) {
     --departures-track: 0.04em;
     font-size: clamp(1rem, 8.4cqi, 2.875rem);
-    white-space: normal; /* a seven-figure sum drops its trailing code; the number never breaks */
+    white-space: normal; /* a long sum drops its trailing code; the number never breaks */
   }
 }
 
