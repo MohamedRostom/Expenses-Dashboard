@@ -126,8 +126,33 @@
 }
 @media (hover: hover) {
   .surface-lift:where(:hover) {
-    translate: 0 -1px;
     --shadow-raised: var(--shadow-lift);
     --color-glass-line: var(--color-glass-edge);
+  }
+}
+/* The tokens' zero durations only stop the glide; under reduced motion the panel must not move. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .surface-lift:where(:hover) {
+    translate: 0 -1px;
+  }
+}
+/* The opaque fallbacks switch the edge off, so the border line does not brighten either. After the
+   hover rule, to win the tie. */
+:root[data-panels='solid'] .surface-lift:where(:hover) {
+  --color-glass-line: inherit;
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .surface-lift:where(:hover) {
+    --color-glass-line: inherit;
+  }
+}
+@media (forced-colors: active) {
+  .surface-lift:where(:hover) {
+    --color-glass-line: inherit;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .surface-lift:where(:hover) {
+    --color-glass-line: inherit;
   }
 }

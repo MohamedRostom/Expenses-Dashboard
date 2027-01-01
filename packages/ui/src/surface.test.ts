@@ -117,3 +117,27 @@ describe('hover lift (glass motion): tiles and widget frames', () => {
     );
   });
 });
+
+describe('hover under reduced motion and the opaque fallbacks', () => {
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+
+  it('moves a hovered panel only when motion is welcome', () => {
+    expect(flat).toContain(
+      '@media (hover: hover) and (prefers-reduced-motion: no-preference) { .surface-lift:where(:hover) { translate: 0 -1px; } }',
+    );
+    expect(flat.match(/translate: 0 -1px/g)).toHaveLength(1);
+  });
+
+  const keep = '.surface-lift:where(:hover) { --color-glass-line: inherit; }';
+  it.each([
+    ['solid panels', `:root[data-panels='solid'] ${keep}`],
+    ['no backdrop-filter', `@supports not (backdrop-filter: blur(1px)) { ${keep} }`],
+    ['forced colours', `@media (forced-colors: active) { ${keep} }`],
+    ['reduced transparency', `@media (prefers-reduced-transparency: reduce) { ${keep} }`],
+  ])('leaves the border line alone under %s, after the hover rule', (_name, rule) => {
+    expect(flat).toContain(rule);
+    expect(flat.indexOf(rule)).toBeGreaterThan(
+      flat.indexOf('--color-glass-line: var(--color-glass-edge);'),
+    );
+  });
+});
