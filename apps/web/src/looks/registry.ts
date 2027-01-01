@@ -10,6 +10,8 @@ import newspaper from '@desk/ui/designs/newspaper.css?url&no-inline';
 import poster from '@desk/ui/designs/poster.css?url&no-inline';
 import mosaic from '@desk/ui/designs/mosaic.css?url&no-inline';
 import blocks from '@desk/ui/designs/blocks.css?url&no-inline';
+import receipt from '@desk/ui/designs/receipt.css?url&no-inline';
+import ticket from '@desk/ui/designs/ticket.css?url&no-inline';
 
 export interface Design {
   label: string;
@@ -95,7 +97,11 @@ export const DESIGNS: Record<DesignId, Design> = {
     // terminal.css's sheet.
     surfaces: { light: ['#08100b'], dark: ['#08100b'] },
   }),
-  receipt: design('Receipt', 'A till roll: entries first, totals underneath.'),
+  receipt: design('Receipt', 'A till roll: entries first, totals underneath.', {
+    load: () => stylesheet(receipt),
+    // receipt.css's paper.
+    surfaces: { light: ['#ffffff'], dark: ['#17181a'] },
+  }),
   poster: design('Poster', 'Very large figures on flat colour.', {
     load: () => stylesheet(poster),
     surfaces: { light: ['#ffffff'], dark: ['#141518'] },
@@ -114,7 +120,11 @@ export const DESIGNS: Record<DesignId, Design> = {
   calendar: design('Calendar', 'The month as a grid of days, deeper where more was spent.'),
   transit: design('Transit map', 'Entries as stops on a line, budgets ending at a terminus.'),
   blueprint: design('Blueprint', 'White hairlines on a blue drawing grid.', { dark: true }),
-  ticket: design('Ticket', 'Boarding-pass cards with perforated edges.'),
+  ticket: design('Ticket', 'Boarding-pass cards with perforated edges.', {
+    load: () => stylesheet(ticket),
+    // ticket.css's paper.
+    surfaces: { light: ['#ffffff'], dark: ['#17181a'] },
+  }),
   chalkboard: design('Chalkboard', 'Chalk strokes on green slate.', { dark: true }),
 };
 

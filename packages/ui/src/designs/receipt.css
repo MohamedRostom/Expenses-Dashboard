@@ -1,0 +1,363 @@
+/* Receipt (spec 2027-01-01): a till roll in a fixed-width face. Month is one torn-off roll: the
+   entries, then the totals line by line with dotted leaders, the departure figure as the total, and a
+   barcode. From 1024 px the category side runs beside it past a tear line, so the roll is not a thin
+   strip in an empty page. Every other screen takes the same paper, dashes and torn slips. Solid panels
+   (the registry's `glass: false`); the paper is repeated in the registry's `surfaces`. Masks sit on
+   pseudo-elements only. `:root` twice where a token must beat tokens.css's theme blocks. */
+:root[data-design='receipt']:root {
+  --color-surface-raised: light-dark(#ffffff, #17181a);
+  --rcpt-dash: color-mix(in srgb, var(--color-fg) 38%, transparent);
+  --color-glass-line: transparent;
+  --shadow-raised: 0 0 #0000;
+  --shadow-lift: 0 0 #0000;
+}
+/* Holds AA on the bare ground too; Daylight and City lights bring their own stronger one. */
+:root[data-design='receipt']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: light-dark(#3a4149, #b4bac0);
+}
+:root[data-design='receipt']:not([data-corners]) {
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-pill: 0px;
+  --radius-field: 0px;
+}
+:root[data-design='receipt']:not([data-font]) {
+  --font-sans: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', 'Roboto Mono', Menlo, monospace;
+}
+
+/* Slips: paper, torn off above and below. Round corners were asked for: then no teeth. */
+:root[data-design='receipt'] .surface.surface {
+  border: 0;
+}
+:root[data-design='receipt'] .desk-panel-frame-flap {
+  position: relative;
+  overflow: visible; /* the teeth sit outside, and a row lamp sits in the gutter */
+}
+:root[data-design='receipt']:not([data-corners='round'])
+  :is(.desk-tile-block, .desk-panel-frame-flap, .desk-widget-frame)::before,
+:root[data-design='receipt']:not([data-corners='round'])
+  :is(.desk-tile-block, .desk-panel-frame-flap, .desk-widget-frame)::after,
+:root[data-design='receipt']:not([data-corners='round']) main.desk-month-view::before,
+:root[data-design='receipt']:not([data-corners='round']) main.desk-month-view::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  block-size: 5px;
+  background: var(--color-surface-raised);
+  pointer-events: none;
+}
+:root[data-design='receipt']:not([data-corners='round'])
+  :is(.desk-tile-block, .desk-panel-frame-flap, .desk-widget-frame)::before,
+:root[data-design='receipt']:not([data-corners='round']) main.desk-month-view::before {
+  inset-block-end: 100%;
+  -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 10px
+    100%;
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 10px 100%;
+}
+:root[data-design='receipt']:not([data-corners='round'])
+  :is(.desk-tile-block, .desk-panel-frame-flap, .desk-widget-frame)::after,
+:root[data-design='receipt']:not([data-corners='round']) main.desk-month-view::after {
+  inset-block-start: 100%;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% /
+    10px 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 10px 100%;
+}
+:root[data-design='receipt'] .surface.desk-tile-block.desk-tile-block {
+  background: var(--color-surface-raised);
+  box-shadow: none;
+  color: var(--color-fg);
+}
+:root[data-design='receipt'] .surface.desk-tile-block.desk-tile-block--critical {
+  box-shadow: inset 0 -3px 0 var(--color-critical);
+}
+:root[data-design='receipt'] .desk-tile-block--primary.desk-tile-block .desk-tile-label {
+  color: var(--color-fg);
+}
+:root[data-design='receipt']
+  :is(
+    .desk-sidebar,
+    .desk-topbar,
+    .desk-bottom-bar,
+    .desk-stock-row,
+    .desk-settings-tools
+  ).surface {
+  border: 1px dashed var(--rcpt-dash);
+}
+
+/* Headings are the roll's printed lines. */
+:root[data-design='receipt'] .desk-panel-frame-heading.desk-panel-frame-heading,
+:root[data-design='receipt'] .desk-settings-group-title.desk-settings-group-title {
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-fg);
+}
+:root[data-design='receipt'] .top-title.top-title {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+:root[data-design='receipt'] .desk-dialog-titlebar {
+  border-block-end: 2px dashed var(--rcpt-dash);
+}
+:root[data-design='receipt'] .desk-dialog-header.desk-dialog-header {
+  text-transform: uppercase;
+}
+:root[data-design='receipt'] .desk-tab.selected {
+  background: none;
+  border-block-end: 3px dashed var(--color-accent);
+  padding-block-end: calc(var(--space-2) - 3px);
+}
+:root[data-design='receipt']:not([data-corners]) .desk-tab.selected {
+  border-radius: 0;
+}
+:root[data-design='receipt'] input::placeholder {
+  color: var(--color-fg-muted);
+  opacity: 1;
+}
+:root[data-design='receipt'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+:root[data-design='receipt']:not([data-corners]) .desk-category-bars-svg.desk-category-bars-svg {
+  border-radius: 0;
+}
+
+/* A till wraps a long line; the wider face must not cut a name. */
+:root[data-design='receipt'] .desk-entries-table :is(.desk-item-name, .desk-col--md),
+:root[data-design='receipt'] .desk-entries-table .desk-item--meta > .desk-item-cat.desk-item-cat,
+:root[data-design='receipt'] .desk-category-bars-name.desk-category-bars-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root[data-design='receipt'] .desk-settings-current {
+  white-space: normal;
+}
+
+:root[data-design='receipt'] .desk-category-bars-amounts.desk-category-bars-amounts {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  white-space: normal;
+  text-align: end;
+}
+
+/* The roll. Nothing that masks, filters or clips here: menus and dialogs live inside. */
+:root[data-design='receipt'] main.desk-month-view {
+  position: relative;
+  box-sizing: border-box;
+  margin: var(--space-4) var(--space-4) var(--space-12);
+  padding: var(--space-5) var(--panel-pad, var(--space-6)) var(--space-6);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-xl);
+}
+:root[data-design='receipt'] .desk-month-view .surface:not(.desk-widget-frame) {
+  background: none;
+}
+:root[data-design='receipt'] .desk-month-view :is(.desk-panel-frame-flap, .desk-tile-block)::before,
+:root[data-design='receipt']
+  .desk-month-view
+  :is(.desk-panel-frame-flap, .desk-tile-block, .desk-widget-frame)::after,
+:root[data-design='receipt'] .desk-month-view .desk-widget-frame::before {
+  content: none;
+}
+:root[data-design='receipt'] .desk-month-view .desk-widget-frame.surface {
+  border: 1px dashed var(--rcpt-dash);
+}
+:root[data-design='receipt'] .desk-month-view .desk-month-view-hello {
+  justify-content: center;
+  text-align: center;
+  border-block-end: 2px dashed var(--rcpt-dash);
+}
+:root[data-design='receipt'] .desk-month-view .desk-month-view-hello-title {
+  text-transform: uppercase;
+}
+
+/* Entries first, totals underneath. Only totals move past them, and they hold nothing to focus but
+   "Set a budget". */
+:root[data-design='receipt'] .desk-month-view .desk-month-view-columns {
+  display: contents;
+}
+:root[data-design='receipt'] .desk-month-view .desk-panel-entries,
+:root[data-design='receipt'] .desk-month-view .desk-month-view-figures > .desk-empty-state {
+  order: 1;
+}
+:root[data-design='receipt'] .desk-month-view .desk-month-view-bento {
+  order: 2;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  border-block-start: 2px dashed var(--rcpt-dash);
+  padding-block-start: var(--space-2);
+}
+:root[data-design='receipt'] .desk-month-view .desk-month-view-stats {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+:root[data-design='receipt'] .desk-month-view .desk-tile--primary {
+  order: 1;
+}
+:root[data-design='receipt'] .desk-month-view .desk-month-view-pending {
+  order: 3;
+}
+:root[data-design='receipt'] .desk-month-view .desk-month-view-side {
+  order: 4;
+}
+:root[data-design='receipt'] .desk-month-view .desk-month-view-figures::after {
+  content: '';
+  order: 5;
+  align-self: center;
+  inline-size: min(100%, 16rem);
+  block-size: var(--space-10);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-fg) 0 2px,
+    transparent 2px 4px,
+    var(--color-fg) 4px 5px,
+    transparent 5px 8px,
+    var(--color-fg) 8px 12px,
+    transparent 12px 13px
+  );
+  pointer-events: none;
+}
+
+/* A total: its name, a dotted leader, its figure. */
+:root[data-design='receipt'] .desk-month-view .surface.desk-tile-block {
+  flex-flow: row wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  row-gap: 0;
+  padding: var(--row-pad, var(--space-1)) 0;
+  border-radius: 0;
+}
+:root[data-design='receipt'] .desk-month-view .desk-tile-block .desk-tile-label {
+  flex: 1 1 auto;
+  border-block-end: 2px dotted var(--rcpt-dash);
+  color: var(--color-fg);
+}
+:root[data-design='receipt'] .desk-month-view .desk-tile-block .desk-tile-value.desk-tile-value {
+  margin-block-start: 0;
+  margin-inline-start: auto;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: 700;
+}
+:root[data-design='receipt'] .desk-month-view .desk-tile-block > p,
+:root[data-design='receipt'] .desk-month-view .desk-tile-block > .desk-tile-action,
+:root[data-design='receipt'] .desk-month-view .desk-tile-block > .desk-panel-error {
+  flex-basis: 100%;
+}
+:root[data-design='receipt'] .desk-month-view .surface.desk-tile-block.desk-tile-block--primary {
+  border-block: 2px dashed var(--color-fg);
+  padding-block: var(--space-3);
+}
+:root[data-design='receipt'] .desk-month-view .desk-tile-block--primary .desk-tile-label {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: 700;
+}
+:root[data-design='receipt']
+  .desk-month-view
+  .desk-tile-block.desk-tile-block--primary
+  .desk-tile-value.desk-tile-value:not(.desk-tile-value--words) {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+}
+
+/* Sections of the roll, each under a dashed tear. */
+:root[data-design='receipt'] .desk-month-view .desk-panel-frame-flap {
+  padding-block-end: var(--space-2);
+  border-block-start: 2px dashed var(--rcpt-dash);
+  border-radius: 0;
+}
+:root[data-design='receipt'] .desk-month-view .desk-panel-frame-heading {
+  padding-inline: 0;
+  text-align: center;
+}
+:root[data-design='receipt'] .desk-month-view .desk-entries-tools,
+:root[data-design='receipt'] .desk-month-view .desk-month-view-more,
+:root[data-design='receipt'] .desk-month-view .desk-month-view-pad,
+:root[data-design='receipt'] .desk-month-view .desk-month-view-bars {
+  padding-inline: 0;
+}
+:root[data-design='receipt'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
+  margin-inline: 0;
+}
+
+/* A phone cannot pay for the roll's edges out of the entries' names. */
+@media (max-width: 767px) {
+  :root[data-design='receipt'] main.desk-month-view {
+    margin-inline: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+  :root[data-design='receipt'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
+    margin-inline: calc(-1 * var(--space-2));
+  }
+}
+
+/* A month with nothing beside the entries stays one roll, no wider than reads well. */
+@media (min-width: 768px) {
+  :root[data-design='receipt'] main.desk-month-view:not(:has(.desk-month-view-side)) {
+    align-self: center;
+    inline-size: min(48rem, 100% - 2 * var(--space-4));
+    margin-inline: auto;
+  }
+}
+@media (min-width: 1024px) {
+  :root[data-design='receipt'] main.desk-month-view:has(.desk-month-view-side) {
+    margin-inline: var(--space-8);
+    padding-inline: var(--panel-pad, var(--space-8));
+  }
+  :root[data-design='receipt']
+    .desk-month-view
+    .desk-month-view-figures:has(.desk-month-view-side) {
+    display: grid;
+    grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: var(--space-8);
+    align-content: start;
+  }
+  :root[data-design='receipt']
+    .desk-month-view
+    .desk-month-view-figures:has(.desk-month-view-side)
+    > :not(.desk-month-view-side, .desk-month-view-columns) {
+    grid-column: 1;
+  }
+  :root[data-design='receipt']
+    .desk-month-view
+    .desk-month-view-figures
+    .desk-panel-entries[data-panel='entries'] {
+    grid-column: 1;
+  }
+  :root[data-design='receipt']
+    .desk-month-view
+    .desk-month-view-figures:has(.desk-month-view-side)::after {
+    grid-column: 1;
+    justify-self: center;
+    align-self: start;
+  }
+  :root[data-design='receipt']
+    .desk-month-view
+    .desk-month-view-figures:has(.desk-month-view-side)
+    .desk-month-view-side {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-content: start;
+    padding-inline-start: var(--space-8);
+    border-inline-start: 2px dashed var(--rcpt-dash);
+  }
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='receipt'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9.5rem;
+    white-space: normal;
+  }
+}
+/* A narrow category leaves the name its words. */
+@media (min-width: 1024px) {
+  :root[data-design='receipt'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
+    width: 7rem;
+  }
+}
