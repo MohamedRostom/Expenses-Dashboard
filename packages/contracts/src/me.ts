@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ACCENT_IDS } from './accent.js';
 import { FONT_IDS } from './font.js';
+import { CORNER_IDS, DESIGN_IDS, SPACING_IDS } from './look.js';
 import { UserResponse as BaseUser } from './auth.js';
 import { Capability, ProviderId } from './connections.js';
 import { MOTION_PRESET_IDS } from './motion.js';
@@ -39,6 +40,9 @@ export const PatchMeRequest = z.object({
     .nullable()
     .optional(),
   font: z.enum(FONT_IDS).optional(),
+  design: z.enum(DESIGN_IDS).optional(),
+  corners: z.enum(CORNER_IDS).optional(),
+  spacing: z.enum(SPACING_IDS).optional(),
   panelsTranslucent: z.boolean().optional(),
   motionPaused: z.boolean().optional(),
   panelOpacity: z.number().int().min(0).max(100).optional(),

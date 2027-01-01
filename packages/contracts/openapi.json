@@ -2154,7 +2154,20 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
+                "enum": [
+                  "none",
+                  "aurora",
+                  "grid",
+                  "particles",
+                  "grain",
+                  "event-horizon",
+                  "daylight",
+                  "dunes",
+                  "tide",
+                  "city-lights",
+                  "contours",
+                  "drizzle"
+                ]
               },
               "motionColour": {
                 "type": "string",
@@ -2207,6 +2220,35 @@
               "font": {
                 "type": "string",
                 "enum": ["system", "serif", "rounded", "humanist"]
+              },
+              "design": {
+                "type": "string",
+                "enum": [
+                  "glassy",
+                  "departures",
+                  "ledger",
+                  "focus",
+                  "mosaic",
+                  "newspaper",
+                  "terminal",
+                  "receipt",
+                  "poster",
+                  "instruments",
+                  "blocks",
+                  "calendar",
+                  "transit",
+                  "blueprint",
+                  "ticket",
+                  "chalkboard"
+                ]
+              },
+              "corners": {
+                "type": "string",
+                "enum": ["own", "square", "round"]
+              },
+              "spacing": {
+                "type": "string",
+                "enum": ["comfortable", "compact"]
               },
               "newsTopics": {
                 "type": "array",
@@ -2261,6 +2303,9 @@
               "groundTint",
               "navColour",
               "font",
+              "design",
+              "corners",
+              "spacing",
               "newsTopics",
               "newsPerTopic",
               "timeZone",
@@ -3114,7 +3159,20 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
+                "enum": [
+                  "none",
+                  "aurora",
+                  "grid",
+                  "particles",
+                  "grain",
+                  "event-horizon",
+                  "daylight",
+                  "dunes",
+                  "tide",
+                  "city-lights",
+                  "contours",
+                  "drizzle"
+                ]
               },
               "motionColour": {
                 "type": "string",
@@ -3167,6 +3225,35 @@
               "font": {
                 "type": "string",
                 "enum": ["system", "serif", "rounded", "humanist"]
+              },
+              "design": {
+                "type": "string",
+                "enum": [
+                  "glassy",
+                  "departures",
+                  "ledger",
+                  "focus",
+                  "mosaic",
+                  "newspaper",
+                  "terminal",
+                  "receipt",
+                  "poster",
+                  "instruments",
+                  "blocks",
+                  "calendar",
+                  "transit",
+                  "blueprint",
+                  "ticket",
+                  "chalkboard"
+                ]
+              },
+              "corners": {
+                "type": "string",
+                "enum": ["own", "square", "round"]
+              },
+              "spacing": {
+                "type": "string",
+                "enum": ["comfortable", "compact"]
               },
               "newsTopics": {
                 "type": "array",
@@ -3221,6 +3308,9 @@
               "groundTint",
               "navColour",
               "font",
+              "design",
+              "corners",
+              "spacing",
               "newsTopics",
               "newsPerTopic",
               "timeZone",
@@ -4390,7 +4480,20 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
+                "enum": [
+                  "none",
+                  "aurora",
+                  "grid",
+                  "particles",
+                  "grain",
+                  "event-horizon",
+                  "daylight",
+                  "dunes",
+                  "tide",
+                  "city-lights",
+                  "contours",
+                  "drizzle"
+                ]
               },
               "motionColour": {
                 "type": "string",
@@ -4443,6 +4546,35 @@
               "font": {
                 "type": "string",
                 "enum": ["system", "serif", "rounded", "humanist"]
+              },
+              "design": {
+                "type": "string",
+                "enum": [
+                  "glassy",
+                  "departures",
+                  "ledger",
+                  "focus",
+                  "mosaic",
+                  "newspaper",
+                  "terminal",
+                  "receipt",
+                  "poster",
+                  "instruments",
+                  "blocks",
+                  "calendar",
+                  "transit",
+                  "blueprint",
+                  "ticket",
+                  "chalkboard"
+                ]
+              },
+              "corners": {
+                "type": "string",
+                "enum": ["own", "square", "round"]
+              },
+              "spacing": {
+                "type": "string",
+                "enum": ["comfortable", "compact"]
               },
               "newsTopics": {
                 "type": "array",
@@ -4493,6 +4625,9 @@
               "groundTint",
               "navColour",
               "font",
+              "design",
+              "corners",
+              "spacing",
               "newsTopics",
               "newsPerTopic",
               "timeZone",
@@ -4538,7 +4673,20 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
+                "enum": [
+                  "none",
+                  "aurora",
+                  "grid",
+                  "particles",
+                  "grain",
+                  "event-horizon",
+                  "daylight",
+                  "dunes",
+                  "tide",
+                  "city-lights",
+                  "contours",
+                  "drizzle"
+                ]
               },
               "motionColour": {
                 "type": "string",
@@ -4591,6 +4739,35 @@
               "font": {
                 "type": "string",
                 "enum": ["system", "serif", "rounded", "humanist"]
+              },
+              "design": {
+                "type": "string",
+                "enum": [
+                  "glassy",
+                  "departures",
+                  "ledger",
+                  "focus",
+                  "mosaic",
+                  "newspaper",
+                  "terminal",
+                  "receipt",
+                  "poster",
+                  "instruments",
+                  "blocks",
+                  "calendar",
+                  "transit",
+                  "blueprint",
+                  "ticket",
+                  "chalkboard"
+                ]
+              },
+              "corners": {
+                "type": "string",
+                "enum": ["own", "square", "round"]
+              },
+              "spacing": {
+                "type": "string",
+                "enum": ["comfortable", "compact"]
               },
               "newsTopics": {
                 "type": "array",
@@ -4645,6 +4822,9 @@
               "groundTint",
               "navColour",
               "font",
+              "design",
+              "corners",
+              "spacing",
               "newsTopics",
               "newsPerTopic",
               "timeZone",
@@ -5068,7 +5248,20 @@
           },
           "motionPreset": {
             "type": "string",
-            "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
+            "enum": [
+              "none",
+              "aurora",
+              "grid",
+              "particles",
+              "grain",
+              "event-horizon",
+              "daylight",
+              "dunes",
+              "tide",
+              "city-lights",
+              "contours",
+              "drizzle"
+            ]
           },
           "motionColour": {
             "type": "string",
@@ -5110,6 +5303,35 @@
           "font": {
             "type": "string",
             "enum": ["system", "serif", "rounded", "humanist"]
+          },
+          "design": {
+            "type": "string",
+            "enum": [
+              "glassy",
+              "departures",
+              "ledger",
+              "focus",
+              "mosaic",
+              "newspaper",
+              "terminal",
+              "receipt",
+              "poster",
+              "instruments",
+              "blocks",
+              "calendar",
+              "transit",
+              "blueprint",
+              "ticket",
+              "chalkboard"
+            ]
+          },
+          "corners": {
+            "type": "string",
+            "enum": ["own", "square", "round"]
+          },
+          "spacing": {
+            "type": "string",
+            "enum": ["comfortable", "compact"]
           },
           "panelsTranslucent": {
             "type": "boolean"
@@ -5194,7 +5416,20 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
+                "enum": [
+                  "none",
+                  "aurora",
+                  "grid",
+                  "particles",
+                  "grain",
+                  "event-horizon",
+                  "daylight",
+                  "dunes",
+                  "tide",
+                  "city-lights",
+                  "contours",
+                  "drizzle"
+                ]
               },
               "motionColour": {
                 "type": "string",
@@ -5247,6 +5482,35 @@
               "font": {
                 "type": "string",
                 "enum": ["system", "serif", "rounded", "humanist"]
+              },
+              "design": {
+                "type": "string",
+                "enum": [
+                  "glassy",
+                  "departures",
+                  "ledger",
+                  "focus",
+                  "mosaic",
+                  "newspaper",
+                  "terminal",
+                  "receipt",
+                  "poster",
+                  "instruments",
+                  "blocks",
+                  "calendar",
+                  "transit",
+                  "blueprint",
+                  "ticket",
+                  "chalkboard"
+                ]
+              },
+              "corners": {
+                "type": "string",
+                "enum": ["own", "square", "round"]
+              },
+              "spacing": {
+                "type": "string",
+                "enum": ["comfortable", "compact"]
               },
               "newsTopics": {
                 "type": "array",
@@ -5301,6 +5565,9 @@
               "groundTint",
               "navColour",
               "font",
+              "design",
+              "corners",
+              "spacing",
               "newsTopics",
               "newsPerTopic",
               "timeZone",
@@ -7079,7 +7346,20 @@
           },
           "motionPreset": {
             "type": "string",
-            "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
+            "enum": [
+              "none",
+              "aurora",
+              "grid",
+              "particles",
+              "grain",
+              "event-horizon",
+              "daylight",
+              "dunes",
+              "tide",
+              "city-lights",
+              "contours",
+              "drizzle"
+            ]
           },
           "motionColour": {
             "type": "string",
@@ -7133,6 +7413,35 @@
             "type": "string",
             "enum": ["system", "serif", "rounded", "humanist"]
           },
+          "design": {
+            "type": "string",
+            "enum": [
+              "glassy",
+              "departures",
+              "ledger",
+              "focus",
+              "mosaic",
+              "newspaper",
+              "terminal",
+              "receipt",
+              "poster",
+              "instruments",
+              "blocks",
+              "calendar",
+              "transit",
+              "blueprint",
+              "ticket",
+              "chalkboard"
+            ]
+          },
+          "corners": {
+            "type": "string",
+            "enum": ["own", "square", "round"]
+          },
+          "spacing": {
+            "type": "string",
+            "enum": ["comfortable", "compact"]
+          },
           "newsTopics": {
             "type": "array",
             "items": {
@@ -7182,6 +7491,9 @@
           "groundTint",
           "navColour",
           "font",
+          "design",
+          "corners",
+          "spacing",
           "newsTopics",
           "newsPerTopic",
           "timeZone",
@@ -7238,7 +7550,20 @@
               },
               "motionPreset": {
                 "type": "string",
-                "enum": ["none", "aurora", "grid", "particles", "grain", "event-horizon"]
+                "enum": [
+                  "none",
+                  "aurora",
+                  "grid",
+                  "particles",
+                  "grain",
+                  "event-horizon",
+                  "daylight",
+                  "dunes",
+                  "tide",
+                  "city-lights",
+                  "contours",
+                  "drizzle"
+                ]
               },
               "motionColour": {
                 "type": "string",
@@ -7292,6 +7617,35 @@
                 "type": "string",
                 "enum": ["system", "serif", "rounded", "humanist"]
               },
+              "design": {
+                "type": "string",
+                "enum": [
+                  "glassy",
+                  "departures",
+                  "ledger",
+                  "focus",
+                  "mosaic",
+                  "newspaper",
+                  "terminal",
+                  "receipt",
+                  "poster",
+                  "instruments",
+                  "blocks",
+                  "calendar",
+                  "transit",
+                  "blueprint",
+                  "ticket",
+                  "chalkboard"
+                ]
+              },
+              "corners": {
+                "type": "string",
+                "enum": ["own", "square", "round"]
+              },
+              "spacing": {
+                "type": "string",
+                "enum": ["comfortable", "compact"]
+              },
               "newsTopics": {
                 "type": "array",
                 "items": {
@@ -7341,6 +7695,9 @@
               "groundTint",
               "navColour",
               "font",
+              "design",
+              "corners",
+              "spacing",
               "newsTopics",
               "newsPerTopic",
               "timeZone",

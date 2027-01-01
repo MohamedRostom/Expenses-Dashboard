@@ -30,6 +30,9 @@ import {
   type FontId,
   type NewsTopicId,
   type MotionPresetId,
+  type DesignId,
+  type CornerId,
+  type SpacingId,
 } from '@desk/contracts';
 import type { AppVariables, JobsDep } from '../app.js';
 import type { SessionUser } from '../middleware/session.js';
@@ -76,6 +79,9 @@ function toUserResponse(u: SessionUser): MeResponseT['user'] {
     groundTint: u.groundTint,
     navColour: u.navColour,
     font: u.font as FontId,
+    design: u.design as DesignId,
+    corners: u.corners as CornerId,
+    spacing: u.spacing as SpacingId,
     newsTopics: u.newsTopics as NewsTopicId[],
     newsPerTopic: u.newsPerTopic,
     timeZone: u.timeZone,
@@ -114,6 +120,9 @@ export function createMeRoutes(deps: MeRoutesDeps) {
     if (patchBody.accent !== undefined) patch.accent = patchBody.accent;
     if (patchBody.motionPreset !== undefined) patch.motionPreset = patchBody.motionPreset;
     if (patchBody.font !== undefined) patch.font = patchBody.font;
+    if (patchBody.design !== undefined) patch.design = patchBody.design;
+    if (patchBody.corners !== undefined) patch.corners = patchBody.corners;
+    if (patchBody.spacing !== undefined) patch.spacing = patchBody.spacing;
     if (patchBody.motionColour !== undefined)
       patch.motionColour = patchBody.motionColour.toLowerCase();
     for (const k of ['accentCustom', 'groundTint', 'navColour'] as const) {

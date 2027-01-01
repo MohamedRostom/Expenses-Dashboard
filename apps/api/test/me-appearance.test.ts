@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { FONT_IDS, MOTION_PRESET_IDS } from '@desk/contracts';
+import { CORNER_IDS, DESIGN_IDS, FONT_IDS, MOTION_PRESET_IDS, SPACING_IDS } from '@desk/contracts';
 import { startHarness, type Harness } from './harness.js';
 
 // T013: spec 006 appearance fields on GET/PATCH /me and /me/export.
@@ -224,4 +224,48 @@ describe('me panel opacity (Settings slider)', () => {
     }
     expect((await j(await user.get('/me'))).user.panelOpacity).toBe(100);
   });
+});
+
+describe('me dashboard look (design, corners, spacing)', () => {
+  let h: Harness;
+  const defaults = { design: 'glassy', corners: 'own', spacing: 'comfortable' };
+
+  beforeAll(async () => {
+    h = await startHarness();
+  }, 120_000);
+
+  afterAll(async () => {
+    await h.close();
+  });
+
+  it('a new account has the defaults', async () => {
+    const user = await h.asUser('look-default@example.com');
+    expect((await j(await user.get('/me'))).user).toMatchObject(defaults);
+  });
+
+  it.each([
+    ['design', DESIGN_IDS],
+    ['corners', CORNER_IDS],
+    ['spacing', SPACING_IDS],
+  ])('PATCH /me saves every %s and returns it from /me and the export', async (key, ids) => {
+    const user = await h.asUser(`look-${key}@example.com`);
+    for (const id of ids) {
+      const res = await user.patch('/me', { [key]: id });
+      expect(res.status, id).toBe(200);
+      expect((await j(res)).user[key]).toBe(id);
+    }
+    expect((await j(await user.get('/me'))).user[key]).toBe(ids.at(-1));
+    expect((await j(await user.get('/me/export'))).user[key]).toBe(ids.at(-1));
+  });
+
+  it.each(['design', 'corners', 'spacing'])(
+    'PATCH /me rejects an unknown %s with 400 and changes nothing',
+    async (key) => {
+      const user = await h.asUser(`look-bad-${key}@example.com`);
+      const res = await user.patch('/me', { [key]: 'sparkle' });
+      expect(res.status).toBe(400);
+      expect((await j(res)).error.code).toBe('validation_failed');
+      expect((await j(await user.get('/me'))).user).toMatchObject(defaults);
+    },
+  );
 });

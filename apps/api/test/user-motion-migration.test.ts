@@ -1,6 +1,6 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { readFileSync } from 'node:fs';
-import { MOTION_PRESET_IDS } from '@desk/contracts';
+import { CORNER_IDS, DESIGN_IDS, MOTION_PRESET_IDS, SPACING_IDS } from '@desk/contracts';
 import { eq, sql } from 'drizzle-orm';
 import { runMigrations } from '@desk/db/migrate';
 import { createDb, flags, users } from '@desk/db';
@@ -47,13 +47,43 @@ describe('users motion columns migration', () => {
   });
 
   // Lives here, not in contracts, because contracts has no node types.
-  it('CHECK lists every MOTION_PRESET_IDS entry', () => {
+  it.each([
+    ['motion_preset', MOTION_PRESET_IDS],
+    ['design', DESIGN_IDS],
+    ['corners', CORNER_IDS],
+    ['spacing', SPACING_IDS],
+  ])('0031 CHECK for %s lists exactly the contract ids', (column, ids) => {
     const text = readFileSync(
-      new URL('../../../packages/db/migrations/0018_event_horizon.sql', import.meta.url),
+      new URL('../../../packages/db/migrations/0031_looks.sql', import.meta.url),
       'utf8',
     );
-    for (const id of MOTION_PRESET_IDS) expect(text).toContain(`'${id}'`);
-    expect(text).toContain("'event-horizon'");
+    const list = new RegExp(`"users_${column}_check" CHECK \\("${column}" IN \\(([^)]*)\\)`).exec(
+      text,
+    )?.[1];
+    expect(list?.split(',').map((v) => v.trim().slice(1, -1))).toEqual([...ids]);
+  });
+
+  it('0031 defaults a new row, rejects unknown looks and adds the flag off', async () => {
+    const { db, close } = createDb(container.getConnectionUri());
+    try {
+      const [u] = await db
+        .insert(users)
+        .values({ email: 'looks@desk.test', defaultCurrency: 'GBP' })
+        .returning();
+      expect([u!.design, u!.corners, u!.spacing]).toEqual(['glassy', 'own', 'comfortable']);
+      for (const col of ['design', 'corners', 'spacing'] as const) {
+        await expect(
+          db
+            .update(users)
+            .set({ [col]: 'sparkle' })
+            .where(eq(users.id, u!.id)),
+        ).rejects.toThrow();
+      }
+      const [f] = await db.select().from(flags).where(eq(flags.key, 'appearance.looks'));
+      expect(f?.defaultOn).toBe(false);
+    } finally {
+      await close();
+    }
   });
 
   it('0018 accepts event-horizon, rejects unknown ids, and adds the flag off', async () => {

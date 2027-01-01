@@ -132,6 +132,7 @@ describe('db seed', () => {
         expect(rows.map((r) => [r.key, r.defaultOn]).sort()).toEqual([
           ['appearance.accent', true],
           ['appearance.event_horizon', false],
+          ['appearance.looks', false],
           ['appearance.motion', true],
         ]);
       } finally {

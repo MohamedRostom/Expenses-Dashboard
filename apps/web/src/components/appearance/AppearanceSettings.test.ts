@@ -119,6 +119,22 @@ describe('AppearanceSettings controls', () => {
     expect(checked[0]!.value).toBe('none');
   });
 
+  // The six later backgrounds have ids but no drawing yet; the picker task offers them.
+  const later = ['daylight', 'dunes', 'tide', 'city-lights', 'contours', 'drizzle'];
+
+  it.each([false, true])('does not offer the later backgrounds (eventHorizon %s)', async (on) => {
+    const { el } = await setup('light', {}, { eventHorizon: on });
+    const values = radios(el, 'Background motion').map((i) => i.value);
+    expect(values.filter((v) => later.includes(v))).toEqual([]);
+    expect(values).toHaveLength(on ? 6 : 5);
+  });
+
+  it('with a later background saved, None is the checked radio', async () => {
+    const { el } = await setup('light', { motionPreset: 'dunes' });
+    const checked = radios(el, 'Background motion').filter((i) => i.checked);
+    expect(checked.map((i) => i.value)).toEqual(['none']);
+  });
+
   it('shows the Motion colour group with six named round 44px buttons and a Custom input in light (T045)', async () => {
     const { el } = await setup('light');
     const g = el.querySelector('[role="radiogroup"][aria-label="Motion colour"]')!;

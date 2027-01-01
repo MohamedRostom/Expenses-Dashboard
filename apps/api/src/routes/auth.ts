@@ -12,6 +12,9 @@ import {
   type FontId,
   type NewsTopicId,
   type MotionPresetId,
+  type DesignId,
+  type CornerId,
+  type SpacingId,
 } from '@desk/contracts';
 import type { AppDeps, AppVariables } from '../app.js';
 import { ApiError } from '../lib/api-error.js';
@@ -43,6 +46,9 @@ function toUserResponse(user: UserRow): UserResponseT {
     groundTint: user.groundTint,
     navColour: user.navColour,
     font: user.font as FontId,
+    design: user.design as DesignId,
+    corners: user.corners as CornerId,
+    spacing: user.spacing as SpacingId,
     newsTopics: user.newsTopics as NewsTopicId[],
     newsPerTopic: user.newsPerTopic,
     timeZone: user.timeZone,

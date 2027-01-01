@@ -35,7 +35,15 @@ const PRESETS: Record<MotionPresetId, { label: string; blurb: string }> = {
     label: 'Event horizon',
     blurb: 'A black hole bending the light of its own disc',
   },
+  daylight: { label: 'Daylight', blurb: 'A sky that follows the time of day.' },
+  dunes: { label: 'Dunes', blurb: 'Soft hills of sand, shifting slowly.' },
+  tide: { label: 'Tide', blurb: 'Gentle waves rising and falling.' },
+  'city-lights': { label: 'City lights', blurb: 'Distant windows glowing over a skyline.' },
+  contours: { label: 'Contours', blurb: 'Map lines drifting across the ground.' },
+  drizzle: { label: 'Drizzle', blurb: 'A light rain falling.' },
 };
+// Saved but not drawn yet: not offered until the background picker shows them.
+const LATER: MotionPresetId[] = ['daylight', 'dunes', 'tide', 'city-lights', 'contours', 'drizzle'];
 const SWATCH_NAMES: Record<string, string> = {
   'signal-mint': 'Signal mint',
   'platform-blue': 'Platform blue',
@@ -76,14 +84,17 @@ const FONT_NAMES: Record<FontId, { label: string; blurb: string }> = {
 };
 const font = computed(() => session.user?.font ?? 'system');
 
-// A saved event-horizon reads as None while its flag is off (App.vue's applyMotion does the same).
-const preset = computed(() => {
-  const p = session.user?.motionPreset ?? 'particles';
-  return p === 'event-horizon' && !props.eventHorizon ? 'none' : p;
-});
+// A preset that isn't offered reads as None, such as a saved event-horizon while its flag is off
+// (App.vue's applyMotion does the same for that one).
 const presetIds = computed(() =>
-  MOTION_PRESET_IDS.filter((id) => props.eventHorizon || id !== 'event-horizon'),
+  MOTION_PRESET_IDS.filter(
+    (id) => !LATER.includes(id) && (props.eventHorizon || id !== 'event-horizon'),
+  ),
 );
+const preset = computed(() => {
+  const p = (session.user?.motionPreset ?? 'particles') as MotionPresetId;
+  return presetIds.value.includes(p) ? p : 'none';
+});
 const colour = computed(() => (session.user?.motionColour ?? '#7fd1a8').toLowerCase());
 const translucent = computed(() => session.user?.panelsTranslucent !== false);
 const opacity = computed(() => session.user?.panelOpacity ?? 100);

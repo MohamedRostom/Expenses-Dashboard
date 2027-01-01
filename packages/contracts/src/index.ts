@@ -1,6 +1,14 @@
 export { ACCENT_IDS, type AccentId } from './accent.js';
 export { FONT_IDS, type FontId } from './font.js';
 export {
+  DESIGN_IDS,
+  CORNER_IDS,
+  SPACING_IDS,
+  type DesignId,
+  type CornerId,
+  type SpacingId,
+} from './look.js';
+export {
   MOTION_PRESET_IDS,
   MOTION_SWATCHES,
   MOTION_DARK_TINT,
