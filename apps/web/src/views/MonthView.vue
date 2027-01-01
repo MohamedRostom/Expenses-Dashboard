@@ -230,92 +230,6 @@ watch(
   },
 );
 
-// Lists (DESIGN.md Motion): an added entry drops in and the rows below a change glide. Only new data
-// moves rows (an id appearing or going); a month change, sort, filter and View all stay instant.
-const root = ref<HTMLElement>();
-const entryRows = () => [...(root.value?.querySelectorAll<HTMLElement>('[data-entry]') ?? [])];
-// sorted: the saved answer may list the same entries in another order
-const entryIds = () =>
-  store.expenses
-    .map((e) => e.id)
-    .sort()
-    .join();
-// An entry is placed by its first row, so its rate row always moves with it. offsetTop ignores
-// a glide still running and anything above the table changing height.
-function entryTops() {
-  const at = new Map<string, number>();
-  for (const row of entryRows())
-    if (!at.has(row.dataset.entry!)) at.set(row.dataset.entry!, row.offsetTop);
-  return at;
-}
-/** Plays the rows from where they stood (`was`) to where they are now. */
-function moveEntries(was: Map<string, number>, wait: { delay?: number; fill?: FillMode } = {}) {
-  const now = entryTops();
-  for (const row of entryRows()) {
-    const from = was.get(row.dataset.entry!);
-    const shift = (from ?? 0) - now.get(row.dataset.entry!)!;
-    if (from === undefined)
-      play(
-        row,
-        [
-          { transform: 'translateY(-8px)', opacity: 0 },
-          { transform: 'none', opacity: 1 },
-        ],
-        '--motion-base',
-        wait,
-      );
-    // `add`: a second change mid-glide carries on from where the row is drawn.
-    else if (shift)
-      play(
-        row,
-        [
-          { transform: `translateY(${shift}px)`, composite: 'add' },
-          { transform: 'none', composite: 'add' },
-        ],
-        '--motion-base',
-        wait,
-      );
-  }
-}
-/** The entries as they stood before the first change behind the add or edit sheet, which hides
- * any motion until it closes (the saved answer closes it, however late). */
-let kept: { ids: string; at: Map<string, number> } | undefined;
-watch([entryIds, () => store.summary?.month], async ([, month], [ids, before]) => {
-  if (month !== before || stale.value) {
-    kept = undefined;
-    return;
-  }
-  const at = entryTops();
-  if (showDialog.value) {
-    kept ??= { ids, at };
-    return;
-  }
-  await nextTick();
-  moveEntries(at);
-});
-// As the sheet leaves. Ids back as they were (a save that failed) play nothing.
-watch(
-  showDialog,
-  (open) => {
-    const from = kept;
-    kept = undefined;
-    if (open || !from || stale.value || from.ids === entryIds()) return;
-    moveEntries(from.at, { delay: motionMs(root.value!, '--motion-slow'), fill: 'backwards' });
-  },
-  { flush: 'post' },
-);
-
-/** A rate row that arrives while its entry is still moving (the saved answer to an add) joins it
- * part-way. It starts no motion of its own. */
-function joinEntry({ el }: VNode) {
-  const row = el as HTMLElement;
-  for (const running of row.previousElementSibling?.getAnimations?.() ?? []) {
-    const effect = running.effect as KeyframeEffect;
-    const joined = row.animate(effect.getKeyframes(), effect.getTiming());
-    joined.currentTime = running.currentTime;
-  }
-}
-
 function shiftMonth(delta: number) {
   const [y, m] = store.currentMonth.split('-').map(Number);
   const d = new Date(Date.UTC(y!, m! - 1 + delta, 1));
@@ -570,6 +484,118 @@ const filteredExpenses = computed(() => {
 const shownExpenses = computed(() =>
   showAll.value ? filteredExpenses.value : filteredExpenses.value.slice(0, SHOWN),
 );
+// Lists (DESIGN.md Motion): an added entry drops in and the rows below a change glide. Only new data
+// moves rows (an id appearing or going); a month change, sort, filter and View all stay instant.
+const root = ref<HTMLElement>();
+const entryRows = () => [...(root.value?.querySelectorAll<HTMLElement>('[data-entry]') ?? [])];
+// sorted: the saved answer may list the same entries in another order
+const entryIds = () =>
+  store.expenses
+    .map((e) => e.id)
+    .sort()
+    .join();
+// An entry is placed by its first row, so its rate row always moves with it. offsetTop ignores
+// a glide still running and anything above the table changing height.
+function entryTops() {
+  const at = new Map<string, number>();
+  for (const row of entryRows())
+    if (!at.has(row.dataset.entry!)) at.set(row.dataset.entry!, row.offsetTop);
+  return at;
+}
+/** Plays the rows from where they stood (`was`) to where they are now. */
+function moveEntries(was: Map<string, number>, wait: { delay?: number; fill?: FillMode } = {}) {
+  const now = entryTops();
+  const moving: (Animation | undefined)[] = [];
+  for (const row of entryRows()) {
+    const from = was.get(row.dataset.entry!);
+    const shift = (from ?? 0) - now.get(row.dataset.entry!)!;
+    if (from === undefined)
+      moving.push(
+        play(
+          row,
+          [
+            { transform: 'translateY(-8px)', opacity: 0 },
+            { transform: 'none', opacity: 1 },
+          ],
+          '--motion-base',
+          wait,
+        ),
+      );
+    // `add`: a second change mid-glide carries on from where the row is drawn.
+    else if (shift)
+      moving.push(
+        play(
+          row,
+          [
+            { transform: `translateY(${shift}px)`, composite: 'add' },
+            { transform: 'none', composite: 'add' },
+          ],
+          '--motion-base',
+          wait,
+        ),
+      );
+  }
+  return moving.filter((m) => m !== undefined);
+}
+/** Behind the add or edit sheet: the entries as they stood before the first change, and the paused
+ * animations that hold the rows there until it closes (the saved answer closes it, however late). */
+let kept: { ids: string; at: Map<string, number>; moving: Animation[] } | undefined;
+function dropKept() {
+  kept?.moving.forEach((m) => m.cancel());
+  kept = undefined;
+}
+/** Holds the rows afresh, from the layout as it now is. */
+function holdEntries() {
+  if (!kept) return;
+  if (stale.value) return dropKept();
+  kept.moving.forEach((m) => m.cancel());
+  // Ids back as they were (a save that failed) have nothing to move.
+  kept.moving =
+    kept.ids === entryIds()
+      ? []
+      : moveEntries(kept.at, { delay: motionMs(root.value!, '--motion-slow'), fill: 'backwards' });
+  for (const m of kept.moving) {
+    m.pause();
+    m.currentTime = 0;
+  }
+}
+watch([entryIds, () => store.summary?.month], async ([, month], [ids, before]) => {
+  if (month !== before || stale.value) return dropKept();
+  const at = entryTops();
+  if (showDialog.value) {
+    kept ??= { ids, at, moving: [] };
+    return;
+  }
+  await nextTick();
+  moveEntries(at);
+});
+// Any change to the rows, also one that keeps the ids (the saved answer adds a rate row).
+watch(shownExpenses, holdEntries, { flush: 'post' });
+// As the sheet leaves.
+watch(
+  showDialog,
+  (open) => {
+    if (open) return;
+    holdEntries();
+    kept?.moving.forEach((m) => m.play());
+    kept = undefined;
+  },
+  { flush: 'post' },
+);
+
+/** A rate row that arrives while its entry is still moving (the saved answer to an add) joins it
+ * part-way. It starts no motion of its own. */
+function joinEntry({ el }: VNode) {
+  const row = el as HTMLElement;
+  for (const running of row.previousElementSibling?.getAnimations?.() ?? []) {
+    // A held (paused) one is rebuilt for both rows by holdEntries.
+    if (running.playState === 'paused') continue;
+    const effect = running.effect as KeyframeEffect;
+    const joined = row.animate(effect.getKeyframes(), effect.getTiming());
+    joined.currentTime = running.currentTime;
+  }
+}
+
 const catTab = ref('bars');
 const catTabs = [
   { id: 'bars', label: 'Bars' },
@@ -1070,7 +1096,7 @@ const entryColumns: BoardColumn[] = [
   color: var(--color-fg);
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--grid-gap, var(--space-6));
 }
 .desk-month-view-hello {
   display: flex;
@@ -1168,7 +1194,7 @@ const entryColumns: BoardColumn[] = [
 .desk-month-view-figures {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--grid-gap, var(--space-6));
 }
 .desk-month-view-figures[data-stale] :deep(.surface),
 .desk-month-view-figures[data-stale] :deep(.desk-empty-state),
@@ -1210,7 +1236,7 @@ tr.desk-entries-has-rate > td {
 }
 tr.desk-entries-rate-row > td {
   height: auto;
-  padding-block: 0 var(--space-2);
+  padding-block: 0 var(--row-pad, var(--space-2));
   padding-inline: var(--space-3);
 }
 .desk-item-rate {
@@ -1234,7 +1260,7 @@ tr.desk-entries-rate-row > td {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
 }
 .desk-entries-tools > * {
   flex: 1 1 10rem;
@@ -1350,7 +1376,7 @@ tr.desk-entries-rate-row > td {
 .desk-month-view-bento,
 .desk-month-view-columns {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--grid-gap, var(--space-4));
   grid-template-columns: minmax(0, 1fr);
 }
 /* The hero stretches over both stat rows: label on top, figure and note at the bottom. */
@@ -1359,12 +1385,12 @@ tr.desk-entries-rate-row > td {
 }
 .desk-month-view-stats {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--grid-gap, var(--space-4));
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .desk-month-view-side {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--grid-gap, var(--space-4));
   min-width: 0;
 }
 .desk-month-view-columns > :deep(.desk-panel-entries) {
@@ -1385,20 +1411,20 @@ tr.desk-entries-rate-row > td {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
 }
 .desk-month-view-more-note {
   color: var(--color-fg-muted);
   font-size: var(--text-sm);
 }
 .desk-month-view-pad {
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
 }
 .desk-month-view-bars {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
 }
 @media (min-width: 768px) {
   .desk-month-view {

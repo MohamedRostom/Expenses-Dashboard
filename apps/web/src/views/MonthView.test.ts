@@ -1559,31 +1559,58 @@ describe('MonthView keeps its figures while it reloads', () => {
     });
 
     describe('behind the add sheet', () => {
-      let timings: (number | string | undefined)[][] = [];
+      type Fake = Animation & {
+        el: Element;
+        frames: Keyframe[];
+        options: KeyframeAnimationOptions;
+      };
+      let made: Fake[] = [];
       let answer: (ok: boolean) => void;
+      afterEach(() => {
+        delete (Element.prototype as Partial<Element>).getAnimations;
+      });
+      /** The animations on entry rows that were not cancelled, as [state, time, first transform]. */
+      const held = () =>
+        made
+          .filter((a) => a.playState !== 'idle')
+          .map((a) => [a.playState, a.currentTime, a.frames[0]!.transform]);
 
       /** Mounts with one entry, opens the sheet, submits it and holds the POST. */
-      const submit = async () => {
+      const submit = async (answered: Record<string, unknown> = bus) => {
         // not the token's real value, and in seconds, as a minifier may write it
         document.documentElement.style.setProperty('--motion-slow', '.3s');
         money.rows = [shop];
         const el = await mount();
-        timings = [];
-        const animate = Element.prototype.animate;
+        made = [];
         Element.prototype.animate = vi.fn(function (
           this: Element,
           frames: Keyframe[],
           options: KeyframeAnimationOptions,
         ) {
-          if (this.matches('[data-entry]')) timings.push([options.delay, options.fill]);
-          return animate.call(this, frames, options);
+          const animation = {
+            el: this,
+            frames,
+            options,
+            playState: 'running',
+            currentTime: null as number | null,
+            finished: Promise.resolve(),
+            effect: { getKeyframes: () => frames, getTiming: () => options },
+            pause: () => (animation.playState = 'paused'),
+            play: () => (animation.playState = 'running'),
+            cancel: () => (animation.playState = 'idle'),
+          };
+          if (this.matches('[data-entry]')) made.push(animation as unknown as Fake);
+          return animation as unknown as Animation;
         }) as never;
+        Element.prototype.getAnimations = function (this: Element) {
+          return made.filter((a) => a.el === this && a.playState !== 'idle');
+        };
         const { apiFetch } = await import('../api/client.js');
         const mocked = vi.mocked(apiFetch);
         const impl = mocked.getMockImplementation()!;
         mocked.mockImplementation((path: string, init?: RequestInit) => {
           if (path !== '/expenses' || init?.method !== 'POST') return impl(path, init);
-          const saved = { ...bus, id: JSON.parse(String(init.body)).id };
+          const saved = { ...answered, id: JSON.parse(String(init.body)).id };
           return new Promise((resolve, reject) => {
             answer = (ok) => {
               if (!ok) return reject(new Error('down'));
@@ -1615,37 +1642,52 @@ describe('MonthView keeps its figures while it reloads', () => {
         await flush();
       };
 
-      it('plays nothing until a late answer closes it, then from where the rows stood', async () => {
+      it('holds the rows where they were until the late answer closes the sheet', async () => {
         await submit();
-        expect(played).toHaveLength(0);
+        // the new row unseen and the old one where it stood, not running
+        expect(held()).toEqual([
+          ['paused', 0, 'translateY(-8px)'],
+          ['paused', 0, 'translateY(-40px)'],
+        ]);
         answer(true);
         await flush();
-        expect(played.map((p) => p.frames[0]!.transform).sort()).toEqual([
-          'translateY(-40px)',
-          'translateY(-8px)',
+        expect(held()).toEqual([
+          ['running', 0, 'translateY(-8px)'],
+          ['running', 0, 'translateY(-40px)'],
         ]);
-        expect(timings).toEqual([
-          [300, 'backwards'],
-          [300, 'backwards'],
+        expect(made.map((a) => [a.options.delay, a.options.fill])).toEqual(
+          made.map(() => [300, 'backwards']),
+        );
+      });
+
+      it('holds from where the rows stood when the answer adds a rate row', async () => {
+        await submit({ ...cafe, date: '2026-10-19' });
+        answer(true);
+        await flush();
+        expect(held()).toEqual([
+          ['running', 0, 'translateY(-8px)'],
+          ['running', 0, 'translateY(-8px)'],
+          ['running', 0, 'translateY(-80px)'],
         ]);
       });
 
-      it('plays nothing when the save fails and rolls back', async () => {
+      it('cancels them when the save fails and rolls back', async () => {
         const el = await submit();
         answer(false);
         await flush();
         expect(el.querySelectorAll('[data-entry]')).toHaveLength(1);
+        expect(held()).toEqual([]);
         await cancel();
-        expect(played).toHaveLength(0);
+        expect(held()).toEqual([]);
       });
 
-      it('throws the kept rows away on a month change', async () => {
+      it('cancels them on a month change', async () => {
         await submit();
         money.rows = [cafe];
         await useExpensesStore().loadMonth('2026-09');
         await flush();
         await cancel();
-        expect(played).toHaveLength(0);
+        expect(held()).toEqual([]);
       });
     });
 

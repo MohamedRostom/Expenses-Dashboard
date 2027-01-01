@@ -327,6 +327,23 @@ test('with a slow save the entry still drops in after the sheet closes', async (
     await route.continue();
   });
 
+  // Where the row already there is drawn, frame by frame, until the sheet starts to close.
+  await page.evaluate(() => {
+    const tops: number[] = [];
+    (window as unknown as { tops: number[] }).tops = tops;
+    const row = [...document.querySelectorAll('tr[data-entry]')].find((r) =>
+      r.textContent?.includes('Already here'),
+    )!;
+    const frame = () => {
+      if (document.querySelector('.desk-dialog-leave-active')) return;
+      tops.push(row.getBoundingClientRect().top);
+      requestAnimationFrame(frame);
+    };
+    frame();
+  });
+  const row = page.locator('tr[data-entry]', { hasText: 'Already here' });
+  const before = (await row.boundingBox())!.y;
+
   await submitExpense(page, 'Held back', '12');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(() => running(page)).toBe(0);
@@ -335,8 +352,15 @@ test('with a slow save the entry still drops in after the sheet closes', async (
   const entrance = seen.filter(
     (s) => s.target.startsWith('TR[data-entry]') && s.transforms.startsWith('translateY(-8px)'),
   );
-  expect(entrance).toHaveLength(1);
-  expect(entrance[0]!.afterSheet).toBe(true);
+  // The held one is rebuilt when the answer lands; only the last ever runs.
+  expect(entrance.filter((s) => s.afterSheet)).toHaveLength(1);
+
+  const tops = await page.evaluate(() => (window as unknown as { tops: number[] }).tops);
+  // The save is held a second, so the sheet stood open for many frames.
+  expect(tops.length).toBeGreaterThan(30);
+  expect(tops.filter((top) => Math.abs(top - tops[0]!) > 0.5)).toEqual([]);
+  // It did move in the end: the new entry is above it.
+  expect((await row.boundingBox())!.y).toBeGreaterThan(before + 20);
 });
 
 test('axe passes on Month at rest, light and dark', async ({ page }) => {

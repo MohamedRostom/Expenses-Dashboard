@@ -208,6 +208,15 @@ test('a widget with no figures holds a fixed-height frame and nothing below move
   await expect(table).toBeVisible();
   const rect = (l: typeof frame) => l.evaluate((el) => el.getBoundingClientRect().toJSON()); // boundingBox() is null while the frame re-renders
   await expect.poll(async () => (await rect(frame)).height).toBeGreaterThan(0); // first paint can be unsized
+  // The panels settle in by a translate, which measures a hair off while it runs (217.99998 for 218).
+  const moving = () =>
+    page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).length,
+    );
+  await expect.poll(moving).toBe(0);
   const before = { frame: await rect(frame), table: await rect(table) };
 
   // The store reloads when the tab becomes visible again.
