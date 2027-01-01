@@ -40,20 +40,28 @@ export function backdropStops(tint: string, dark: boolean) {
   const cap = dark ? GROUND_CAP.dark : GROUND_CAP.light;
   return STOP_FACTORS.map((f) => mix(base, tint, cap * f));
 }
-/** What a glass panel looks like over a backdrop colour. */
-export const glassOver = (stop: string, dark: boolean, strong = false) => {
+/** White sheen over normal glass, at its brightest (`--color-glass-sheen`). Strong glass has none. Dark
+ * is 0: at 0.0025 Cancel Red over the white-tinted Aurora already drops below 4.5:1. */
+export const SHEEN = { light: 0.7, dark: 0 } as const;
+/** Normal or strong glass over a backdrop colour, without the sheen. */
+const glassAlone = (stop: string, dark: boolean, strong = false) => {
   const g = dark ? GLASS.dark : GLASS.light;
   return mix(stop, g.rgb, strong ? g.strong : g.alpha);
 };
+/** What a glass panel looks like over a backdrop colour, sheen at its brightest included. */
+export const glassOver = (stop: string, dark: boolean, strong = false) =>
+  strong
+    ? glassAlone(stop, dark, true)
+    : mix(glassAlone(stop, dark), '#ffffff', dark ? SHEEN.dark : SHEEN.light);
 /** The opaque panel fallback (`--color-surface-raised`), per theme. */
 export const SOLID = { light: '#ffffff', dark: '#1f242a' } as const;
 
 /** The accent as drawn: moved toward black (light) or white (dark) until a bar in it shows at 3:1 on
- * every panel there can be over the ground: each ground stop under normal glass, and the solid
- * fallback. `tint` defaults to the worst case (black in light, white in dark). */
+ * every panel there can be over the ground: each ground stop under normal glass, with and without
+ * the sheen, and the solid fallback. `tint` defaults to the worst case (black in light, white in dark). */
 export function safeAccent(hex: string, dark: boolean, tint = dark ? '#ffffff' : '#000000') {
   const panels = [
-    ...backdropStops(tint, dark).map((s) => glassOver(s, dark)),
+    ...backdropStops(tint, dark).flatMap((s) => [glassAlone(s, dark), glassOver(s, dark)]),
     SOLID[dark ? 'dark' : 'light'],
   ];
   const toward = dark ? '#ffffff' : '#000000';

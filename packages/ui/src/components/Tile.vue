@@ -76,14 +76,15 @@ defineProps<{
   border-color: var(--color-accent);
   box-shadow:
     var(--shadow-raised),
-    inset 0 0 0 1px var(--color-accent);
+    inset 0 0 0 1px var(--color-accent),
+    var(--glass-edge);
 }
 /* The departure tile is the one filled tile (ADR-0008): the accent itself. The doubled class beats the
    `.surface` opaque fallbacks, which would otherwise turn it raised-white under accent-coloured text. */
 .surface.desk-tile-block--filled {
   background: var(--color-accent);
   border-color: transparent;
-  box-shadow: var(--shadow-raised);
+  box-shadow: var(--shadow-raised), var(--glass-edge);
   color: var(--color-accent-fg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -98,7 +99,8 @@ defineProps<{
   border-color: var(--color-critical);
   box-shadow:
     var(--shadow-raised),
-    inset 0 0 0 1px var(--color-critical);
+    inset 0 0 0 1px var(--color-critical),
+    var(--glass-edge);
 }
 .desk-tile-action {
   font-size: var(--text-sm);

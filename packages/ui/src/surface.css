@@ -1,10 +1,14 @@
 /* The shared glass panel surface (DESIGN.md Colors > Glass, Elevation, Shapes; ADR-0008).
    Header, dialogs, menus, sheets and toasts do not use it: they stay opaque raised. */
 .surface {
-  background: var(--color-surface-glass);
+  /* The glass edge, for any rule that overrides box-shadow. */
+  --glass-edge: inset 1px 1px 0 var(--color-glass-edge);
+  /* The sheen is a background layer, so the opaque fallbacks and .surface-strong drop it. */
+  background:
+    linear-gradient(135deg, var(--color-glass-sheen), transparent 45%), var(--color-surface-glass);
   border: 1px solid var(--color-glass-line);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-raised);
+  box-shadow: var(--shadow-raised), var(--glass-edge);
   -webkit-backdrop-filter: blur(var(--blur-surface)) saturate(150%);
   backdrop-filter: blur(var(--blur-surface)) saturate(150%);
 }
@@ -16,11 +20,21 @@
    as designed; unset = 1). Before the opaque fallbacks below, so they still win. */
 @supports (background: color-mix(in srgb, red 50%, transparent)) {
   .surface {
-    background: color-mix(
-      in srgb,
-      var(--color-surface-glass) calc(var(--panel-opacity, 1) * 100%),
-      transparent
-    );
+    background:
+      linear-gradient(
+        135deg,
+        color-mix(
+          in srgb,
+          var(--color-glass-sheen) calc(var(--panel-opacity, 1) * 100%),
+          transparent
+        ),
+        transparent 45%
+      ),
+      color-mix(
+        in srgb,
+        var(--color-surface-glass) calc(var(--panel-opacity, 1) * 100%),
+        transparent
+      );
     -webkit-backdrop-filter: blur(calc(var(--blur-surface) * var(--panel-opacity, 1)))
       saturate(calc(1 + 0.5 * var(--panel-opacity, 1)));
     backdrop-filter: blur(calc(var(--blur-surface) * var(--panel-opacity, 1)))
@@ -37,6 +51,7 @@
 @supports not (backdrop-filter: blur(1px)) {
   .surface,
   .surface-strong {
+    --glass-edge: 0 0 #0000;
     background: var(--color-surface-raised);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -44,6 +59,7 @@
 }
 :root[data-panels='solid'] .surface,
 :root[data-panels='solid'] .surface-strong {
+  --glass-edge: 0 0 #0000;
   background: var(--color-surface-raised);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -51,6 +67,7 @@
 @media (forced-colors: active) {
   .surface,
   .surface-strong {
+    --glass-edge: 0 0 #0000;
     background: var(--color-surface-raised);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -59,6 +76,7 @@
 @media (prefers-reduced-transparency: reduce) {
   .surface,
   .surface-strong {
+    --glass-edge: 0 0 #0000;
     background: var(--color-surface-raised);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

@@ -89,6 +89,8 @@ describe('Tile accent ring (T044)', () => {
     expect(src).toContain('inset 0 0 0 1px var(--color-critical)');
     // The ring adds to the raised shadow; a scoped box-shadow alone would drop the elevation.
     expect(src.match(/var\(--shadow-raised\),\s*inset 0 0 0 1px/g)).toHaveLength(2);
+    // All three variants keep the glass edge, which a scoped box-shadow would otherwise drop.
+    expect(src.match(/box-shadow:[^;]*var\(--glass-edge\);/g)).toHaveLength(3);
   });
 });
 

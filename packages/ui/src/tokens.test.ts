@@ -3,7 +3,7 @@ import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from './contrast.js';
-import { GLASS, GROUND_CAP, GROUND_TINT } from './glassyColours.js';
+import { GLASS, GROUND_CAP, GROUND_TINT, SHEEN } from './glassyColours.js';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -568,6 +568,32 @@ describe('Event horizon ground', () => {
     expect(rules.at(-1)!.selector).toBe(":root[data-motion='event-horizon']");
     expect(eh[0]!.tokens.get('--ground-base')).toBe('#000000');
     expect(eh[0]!.tokens.get('--ground-cap')).toBe('0');
+  });
+});
+
+describe('still light tokens (glass motion)', () => {
+  const sweepFilled = 'rgb(255 255 255 / 0.3)';
+  const lightLight = {
+    '--color-glass-sheen': 'rgb(255 255 255 / 0.7)',
+    '--color-glass-edge': '#ffffff',
+    '--color-sweep': 'rgb(255 255 255 / 0.95)',
+    '--color-sweep-rim': 'color-mix(in srgb, var(--ground-tint) 16%, transparent)',
+    '--color-sweep-filled': sweepFilled,
+  };
+  const darkLight = {
+    '--color-glass-sheen': `rgb(255 255 255 / ${SHEEN.dark})`,
+    '--color-glass-edge': 'rgb(255 255 255 / 0.38)',
+    '--color-sweep': 'rgb(255 255 255 / 0.2)',
+    '--color-sweep-rim': 'rgb(255 255 255 / 0.03)',
+    '--color-sweep-filled': sweepFilled,
+  };
+  it.each([
+    ['light', light, lightLight],
+    ['system dark', systemDark, darkLight],
+    ['explicit dark', explicitDark, darkLight],
+  ] as const)('%s defines all five', (_theme, tokens, expected) => {
+    for (const [name, value] of Object.entries(expected))
+      expect(tokens.get(name), name).toBe(value);
   });
 });
 

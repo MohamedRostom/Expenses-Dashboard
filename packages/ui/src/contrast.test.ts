@@ -6,9 +6,12 @@ import {
   GLASS,
   GROUND_CAP,
   GROUND_TINT,
+  SHEEN,
   SOLID,
   backdropStops,
   glassOver,
+  mix,
+  onColour,
   safeAccent,
 } from './glassyColours.js';
 
@@ -84,6 +87,14 @@ const SWATCHES = [
 const DOT_COVERAGE =
   (Math.PI * (1.8 ** 2 + 1.5 ** 2)) / 190 ** 2 + (0.6 * Math.PI * 1.6 ** 2) / 120 ** 2;
 const TEXT = ['--color-fg', '--color-fg-muted', '--color-warn', '--color-critical'];
+/** A surface with the sheen at its brightest on it; the sheen stops at 45%, so both ends count. */
+const sheened = (surface: string, theme: keyof typeof SHEEN) =>
+  compositeOver('#ffffff', SHEEN[theme], surface);
+/** Normal glass past the sheen. */
+const bareGlass = (stop: string, dark: boolean) => {
+  const g = dark ? GLASS.dark : GLASS.light;
+  return mix(stop, g.rgb, g.alpha);
+};
 
 describe('compositeOver', () => {
   it('blends and clamps', () => {
@@ -141,9 +152,14 @@ describe('SC-004 background layer contrast matrix', () => {
     ] as const) {
       for (const tint of SWATCHES) {
         for (const [preset, backdrop] of Object.entries(backdrops(tint, ground))) {
-          for (const panel of ['glass', 'opaque'] as const) {
+          for (const panel of ['glass', 'glass-sheen', 'opaque'] as const) {
+            const glass = compositeOver(t.glass[0], t.glass[1], backdrop);
             const surface =
-              panel === 'opaque' ? raised : compositeOver(t.glass[0], t.glass[1], backdrop);
+              panel === 'opaque'
+                ? raised
+                : panel === 'glass'
+                  ? glass
+                  : sheened(glass, theme as keyof typeof SHEEN);
             it.each(TEXT)(
               `${theme} ${groundName} ${preset} ${tint} ${panel}: %s >= 4.5:1`,
               (name) => {
@@ -165,9 +181,12 @@ describe('Event horizon contrast: dark palette over black', () => {
   for (const [where, backdrop] of Object.entries(backdrops))
     for (const glass of ['-', '-strong-']) {
       const [rgb, a] = horizonGlass(DARK, `--color-surface-glass${glass}event-horizon`);
+      // Strong glass (sidebar and bars) has no sheen.
+      const surfaces = [compositeOver(rgb, a, backdrop)];
+      if (glass === '-') surfaces.push(sheened(surfaces[0]!, 'dark'));
       it.each(TEXT)(`${where} glass${glass.slice(0, -1)}: %s >= 4.5:1`, (name) => {
-        const surface = compositeOver(rgb, a, backdrop);
-        expect(contrastRatio(token(DARK, name), surface)).toBeGreaterThanOrEqual(4.5);
+        for (const surface of surfaces)
+          expect(contrastRatio(token(DARK, name), surface)).toBeGreaterThanOrEqual(4.5);
       });
     }
 });
@@ -183,7 +202,8 @@ describe('ADR-0008 warm ground contrast matrix', () => {
       const stops = backdropStops(tint, dark);
       for (const [i, stop] of stops.entries()) {
         const panels: [string, string][] = [
-          ['glass', glassOver(stop, dark)],
+          ['glass', bareGlass(stop, dark)],
+          ['glass-sheen', glassOver(stop, dark)],
           ['glass-strong', glassOver(stop, dark, true)],
           ['solid', raised],
         ];
@@ -255,11 +275,39 @@ describe('converted row tint contrast', () => {
     for (const tint of ['#000000', '#ffffff', GROUND_TINT]) {
       for (const [i, stop] of backdropStops(tint, dark).entries()) {
         it(`${theme} ground ${tint} stop ${i}: fg and muted >= 4.5:1 on the tint`, () => {
-          const surface = compositeOver(HUE, pct(t.block), glassOver(stop, dark));
-          for (const name of ['--color-fg', '--color-fg-muted'])
-            expect(contrastRatio(token(t.block, name), surface)).toBeGreaterThanOrEqual(4.5);
+          for (const glass of [bareGlass(stop, dark), glassOver(stop, dark)]) {
+            const surface = compositeOver(HUE, pct(t.block), glass);
+            for (const name of ['--color-fg', '--color-fg-muted'])
+              expect(contrastRatio(token(t.block, name), surface)).toBeGreaterThanOrEqual(4.5);
+          }
         });
       }
     }
   }
+});
+
+// Glass motion: the sheen's alpha is the token's, and the filled tile (edge only, no sheen) keeps its
+// text on the plain accent: the edge is a 1px strip outside the padding.
+describe('still light contrast', () => {
+  it('SHEEN equals the alpha of --color-glass-sheen in both themes', () => {
+    for (const [block, theme] of [
+      [LIGHT, 'light'],
+      [DARK, 'dark'],
+    ] as const) {
+      const open = css.indexOf('{', css.indexOf(block));
+      const m = css
+        .slice(open, css.indexOf('}', open))
+        .match(/--color-glass-sheen:\s*rgb\(255 255 255 \/ ([0-9.]+)\)/);
+      expect(Number(m?.[1])).toBe(SHEEN[theme]);
+    }
+  });
+  it.each(['#ffffff', '#000000', '#ffff00', '#ff0000', '#808080'])(
+    'filled tile at rest in a picked accent %s: its text >= 4.5:1',
+    (picked) => {
+      for (const dark of [false, true]) {
+        const accent = safeAccent(picked, dark);
+        expect(contrastRatio(onColour(accent), accent)).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
 });

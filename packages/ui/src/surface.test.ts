@@ -36,6 +36,28 @@ describe('.surface (T012, DESIGN.md Glass, ADR-0008)', () => {
     expect(rule).toContain('var(--color-surface-raised)');
     expect(rule).toContain('backdrop-filter: none');
     expect(rule).toContain('-webkit-backdrop-filter: none');
+    expect(rule).toContain('--glass-edge: 0 0 #0000');
+    expect(rule).not.toContain('--color-glass-sheen');
+  });
+});
+
+describe('still light (glass motion): sheen behind the content, edge on the top left', () => {
+  const flat = css.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+  const base = blockOf('.surface {');
+  it('layers the sheen over the fill and appends the edge to the shadow', () => {
+    expect(base).toContain(
+      'linear-gradient(135deg, var(--color-glass-sheen), transparent 45%), var(--color-surface-glass)',
+    );
+    expect(base).toContain('--glass-edge: inset 1px 1px 0 var(--color-glass-edge)');
+    expect(base).toContain('box-shadow: var(--shadow-raised), var(--glass-edge)');
+  });
+  it('scales the sheen with the panel opacity', () => {
+    expect(flat).toContain(
+      'color-mix(in srgb, var(--color-glass-sheen) calc(var(--panel-opacity, 1) * 100%), transparent)',
+    );
+  });
+  it('uses no pseudo-element and no position', () => {
+    expect(css).not.toMatch(/::(before|after)|\bposition:/);
   });
 });
 
