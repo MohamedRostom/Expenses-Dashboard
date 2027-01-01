@@ -39,7 +39,7 @@ These were Claude's, marked *(call)* in the design, and built as written.
 
 Two more were made during the build.
 
-5. Panels are never made more opaque for a background. Under Daylight and City lights the accent is nudged until bars reach 3:1, and muted text is mixed towards the text colour.
+5. Panels are never made more opaque for any of the six new backgrounds. Under Daylight and City lights the accent is nudged until bars reach 3:1, and muted text is mixed towards the text colour.
 6. The hairlines of Contours and Drizzle may carry up to 43 % of the ground tint in dark, above the usual cap, with text held at 4.5:1 on the line itself.
 
 ## Consequences
