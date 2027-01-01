@@ -902,6 +902,7 @@ const entryColumns: BoardColumn[] = [
                   <CategoryBars
                     v-if="budgetedBars.length > 0"
                     :categories="budgetedBars"
+                    :scope="shownMonth"
                     :currency="store.summary.currency"
                     :format-money="fmt"
                   />
@@ -916,6 +917,7 @@ const entryColumns: BoardColumn[] = [
                     </summary>
                     <CategoryBars
                       :categories="unbudgetedBars"
+                      :scope="shownMonth"
                       :currency="store.summary.currency"
                       :format-money="fmt"
                     />
