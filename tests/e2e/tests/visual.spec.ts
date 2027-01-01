@@ -1168,6 +1168,8 @@ export const SCREENS: Screen[] = [
       await page.locator('summary[aria-label="Weather menu"]').click();
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
+      // Clicking scrolls the page by an amount that depends on timing; pin what shows behind.
+      await page.evaluate(() => window.scrollTo(0, 0));
     },
   },
   {
@@ -1203,6 +1205,7 @@ export const SCREENS: Screen[] = [
       await page.locator('summary[aria-label="Countdown menu"]').click();
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
     },
   },
   {
