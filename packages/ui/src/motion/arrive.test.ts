@@ -69,8 +69,8 @@ describe('vArrive', () => {
     expect(sweeps()).toHaveLength(1);
     expect(flips()[0]!.text).toBe('£3');
     expect(flips()[0]!.frames).toEqual([
-      { transform: 'rotateX(90deg)' },
-      { transform: 'rotateX(0)' },
+      { transform: 'perspective(600px) rotateX(90deg)' },
+      { transform: 'perspective(600px) rotateX(0deg)' },
     ]);
   });
   it('changed value and changed scope: nothing', async () => {

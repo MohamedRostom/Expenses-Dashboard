@@ -32,7 +32,8 @@ export const vArrive: Directive<HTMLElement, Figure> = {
     if (now.value === before.value || now.scope !== before.scope) return;
     // Inert figures are stale (another month is loading): what changes in them is not news.
     if (el.closest('[inert]')) return;
-    play(el, [{ transform: 'rotateX(90deg)' }, { transform: 'rotateX(0)' }], '--motion-base');
+    const turn = ['90deg', '0deg'].map((a) => ({ transform: `perspective(600px) rotateX(${a})` }));
+    play(el, turn, '--motion-base');
     const host = el.closest('[data-sweep]');
     if (host) sweep(host);
   },

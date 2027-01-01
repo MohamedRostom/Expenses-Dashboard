@@ -1430,6 +1430,45 @@ describe('MonthView keeps its figures while it reloads', () => {
       expect(animated).toHaveLength(0);
     });
 
+    it('editing only the description of a foreign entry flips nothing', async () => {
+      const cafe = {
+        id: 'e2',
+        description: 'Cafe',
+        date: '2026-10-02',
+        categoryId: 'c1',
+        amountOriginal: 500,
+        currencyOriginal: 'EUR',
+        amountDefault: 430,
+      };
+      money.rows = [cafe];
+      const el = await mount();
+      const { apiFetch } = await import('../api/client.js');
+      const mocked = vi.mocked(apiFetch);
+      const impl = mocked.getMockImplementation()!;
+      let answer = () => {};
+      mocked.mockImplementation((path: string, init?: RequestInit) =>
+        init?.method === 'PATCH'
+          ? new Promise((resolve) => {
+              answer = () => resolve({ expense: { ...cafe, description: 'Coffee' } } as never);
+            })
+          : impl(path, init),
+      );
+      // What the edit form sends: every field, the unchanged ones included.
+      const saving = useExpensesStore().update('e2', {
+        description: 'Coffee',
+        amount: { minor: 500, currency: 'EUR' },
+        date: '2026-10-02',
+        rateOverride: undefined,
+      });
+      await flush();
+      expect(el.textContent).not.toContain('rate pending');
+      answer();
+      await saving;
+      await flush();
+      expect(el.textContent).toContain('Coffee');
+      expect(animated).toHaveLength(0);
+    });
+
     it('an entry amount flips when its rate arrives, not when a home-currency row is saved', async () => {
       const shop = { id: 'e1', description: 'Shop', date: '2026-10-02', categoryId: 'c1' };
       const home = { ...shop, amountOriginal: 1234, currencyOriginal: 'GBP', amountDefault: 1234 };

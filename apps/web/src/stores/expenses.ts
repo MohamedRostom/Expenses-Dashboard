@@ -117,7 +117,16 @@ export const useExpensesStore = defineStore('expenses', {
             ([k, v]) => v !== undefined && k !== 'amount' && k !== 'rateOverride',
           ),
         ) as Partial<ExpenseResponseT>;
-        const reconvert = amount !== undefined || 'date' in patch || 'rateOverride' in patch;
+        // The edit form sends the amount and date every time: only a real change reconverts.
+        const { date, rateOverride } = patch;
+        const reconvert =
+          (amount !== undefined &&
+            (amount.minor !== before.amountOriginal ||
+              amount.currency !== before.currencyOriginal)) ||
+          (date !== undefined && date !== before.date) ||
+          (rateOverride === null && before.rateOverridden) ||
+          (!!rateOverride &&
+            (!before.rateOverridden || Number(rateOverride.rate) !== Number(before.rateToDefault)));
         this.expenses[i] = {
           ...before,
           ...fields,

@@ -148,6 +148,37 @@ describe('expenses store: edits show before the server answers', () => {
     expect(store.expenses[0]).toMatchObject({ notes: 'with Sam', amountDefault: 350 });
   });
 
+  // The edit form always sends the amount and the date, changed or not.
+  const euro = { currencyOriginal: 'EUR', amountDefault: 300, rateToDefault: '0.8571428' };
+  const sent = { amount: { minor: 350, currency: 'EUR' }, date: '2026-09-18' };
+
+  it('update() keeps the conversion when the amount, date and rate sent are the row’s own', () => {
+    setActivePinia(createPinia());
+    const store = useExpensesStore();
+    store.expenses = [row(euro)];
+    heldFetch();
+    void store.update('e1', { ...sent, description: 'Dinner', rateOverride: undefined });
+    expect(store.expenses[0]).toMatchObject({
+      description: 'Dinner',
+      amountDefault: 300,
+      rateToDefault: '0.8571428',
+    });
+  });
+
+  it.each([
+    ['minor amount', { amount: { minor: 351, currency: 'EUR' } }],
+    ['currency', { amount: { minor: 350, currency: 'USD' } }],
+    ['date', { date: '2026-09-17' }],
+    ['rate override', { rateOverride: { rate: '0.9' } }],
+  ])('update() leaves the conversion pending when the %s really changes', (_, change) => {
+    setActivePinia(createPinia());
+    const store = useExpensesStore();
+    store.expenses = [row(euro)];
+    heldFetch();
+    void store.update('e1', { ...sent, ...change });
+    expect(store.expenses[0]?.amountDefault).toBeNull();
+  });
+
   it('update() puts the old row back and rethrows when the save fails', async () => {
     setActivePinia(createPinia());
     const store = useExpensesStore();
