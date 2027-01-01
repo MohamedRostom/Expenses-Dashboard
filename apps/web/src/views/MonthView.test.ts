@@ -1084,8 +1084,11 @@ describe('MonthView category rows (T032)', () => {
             bulk(el)!.click();
           } else el.querySelector<HTMLButtonElement>('button[aria-label="Delete"]')!.click();
           await flush();
+          // Held from before the close: the button still works while the dialog fades out.
+          const confirm = button(dialog()!, /^Delete$/)!;
           await press(']');
-          if (dialog()) await confirmDelete();
+          confirm.click();
+          await flush();
           expect(await calls('DELETE')).toEqual([]);
         },
       );

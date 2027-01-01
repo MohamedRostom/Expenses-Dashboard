@@ -321,8 +321,9 @@ function offerUndo(key: string, text: string, ids: string[]) {
   setTimeout(() => recentlyDeleted.value.delete(key), UNDO_WINDOW_MS);
 }
 async function onDelete() {
+  // Already closed: its button still takes a click while it fades out.
+  if (!deleteOpen.value || !deleting.value) return;
   deleteOpen.value = false;
-  if (!deleting.value) return;
   const { description } = deleting.value;
   const ids = deleting.value.ids.filter(inMonth);
   if (ids.length === 0) return;
