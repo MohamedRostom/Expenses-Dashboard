@@ -66,10 +66,11 @@
 :root[data-design='departures']:not([data-font])
   .desk-tile-block.desk-tile-block--primary
   .desk-tile-value:not(.desk-tile-value--words) {
-  padding: 2px 0 2px 0.12em;
-  font-size: clamp(1.25rem, 8cqi, 2.875rem);
+  --departures-track: 0.16em; /* tighter on a phone, so a six-figure deficit stays large */
+  padding: 2px 0 2px calc(var(--departures-track) / 2);
+  font-size: clamp(1rem, 7.8cqi, 2.875rem);
   line-height: 1.4;
-  letter-spacing: 0.24em;
+  letter-spacing: var(--departures-track);
   white-space: nowrap;
   background:
     linear-gradient(
@@ -79,10 +80,10 @@
     ),
     repeating-linear-gradient(
         90deg,
-        var(--departures-cell) 0 calc(1ch + 0.24em - 3px),
-        transparent 0 calc(1ch + 0.24em)
+        var(--departures-cell) 0 calc(1ch + var(--departures-track) - 2px),
+        transparent 0 calc(1ch + var(--departures-track))
       )
-      0 0 / calc(100% - 0.12em) 100% no-repeat;
+      0 0 / calc(100% - var(--departures-track) / 2) 100% no-repeat;
 }
 :root[data-design='departures'] .surface.desk-tile-block--filled.desk-tile-block {
   background: var(--color-surface-raised);
@@ -166,6 +167,10 @@
   :root[data-design='departures'] .desk-data-table-wrap .desk-entries-table tr > * {
     padding-inline: var(--space-2);
   }
+  /* The two row icons keep the column's own width. */
+  :root[data-design='departures'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--action {
+    padding-inline: 0;
+  }
 }
 @media (min-width: 1024px) {
   /* Two lines for a long name, as on a phone. */
@@ -208,6 +213,7 @@
   border: 0;
   border-radius: 0;
   background: none;
+  box-shadow: none;
 }
 :root[data-design='departures'] .desk-month-view .surface.desk-tile-block.desk-tile-block--primary {
   padding-block: var(--panel-pad, var(--space-4));
@@ -242,6 +248,12 @@
 }
 
 @media (min-width: 768px) {
+  :root[data-design='departures']:not([data-font])
+    .desk-tile-block.desk-tile-block--primary
+    .desk-tile-value:not(.desk-tile-value--words) {
+    --departures-track: 0.24em;
+    font-size: clamp(1rem, 6.5cqi, 2.875rem);
+  }
   :root[data-design='departures'] .desk-month-view .desk-month-view-stats {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -292,7 +304,7 @@
 }
 @media (forced-colors: active) {
   :root[data-design='departures']
-    .desk-tile-block.desk-tile-block
+    .desk-tile-block.desk-tile-block.desk-tile-block
     .desk-tile-value.desk-tile-value {
     background: none;
   }

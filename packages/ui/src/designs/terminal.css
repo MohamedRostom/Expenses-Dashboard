@@ -81,6 +81,13 @@
   color: var(--color-fg);
 }
 
+/* A total and its currency stay on one line of its box. */
+:root[data-design='terminal']
+  .desk-tile-block.desk-tile-block--primary
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(var(--text-xl), 10cqi, 2.5rem);
+}
+
 /* Block bars. The gaps are thinned, not cut, so the 1px budget tick can never fall into one. */
 :root[data-design='terminal'] .desk-category-bars-svg.desk-category-bars-svg {
   height: 12px;
@@ -128,6 +135,10 @@
 @media (min-width: 768px) {
   :root[data-design='terminal'] .desk-data-table-wrap .desk-entries-table tr > * {
     padding-inline: var(--space-2);
+  }
+  /* The two row icons keep the column's own width. */
+  :root[data-design='terminal'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--action {
+    padding-inline: 0;
   }
 }
 @media (min-width: 1024px) {
