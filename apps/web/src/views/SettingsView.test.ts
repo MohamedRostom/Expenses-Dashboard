@@ -3,6 +3,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { createApp, nextTick } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WidgetT } from '@desk/contracts';
+import { showDesign } from '../looks/registry.js';
 
 vi.mock('../api/widgets.js', () => ({ getWidgets: vi.fn() }));
 vi.mock('../api/client.js', () => ({
@@ -606,5 +607,24 @@ describe('SettingsView widget places (Today list)', () => {
     expect(
       [...el.querySelectorAll('[data-testid="widget-place"]')].map((n) => n.textContent?.trim()),
     ).toEqual(['York']);
+  });
+});
+
+describe('SettingsView dashboard looks', () => {
+  afterEach(() => showDesign('glassy'));
+
+  it('shows Appearance with the picker when only appearance.looks is on', async () => {
+    const el = await mountSettings({ 'appearance.looks': true });
+    // Two steps: earlier mounts leave the same ids in the document, which trips jsdom's `#id x`.
+    const section = el.querySelector('#st-appearance')!;
+    expect(section.querySelector('[role="radiogroup"][aria-label="Design"]')).not.toBeNull();
+  }, 20_000);
+
+  it('says by the theme control that an always-dark design is always dark', async () => {
+    const before = await mountSettings({});
+    expect(before.querySelector('#st-theme')!.textContent).not.toContain('always dark');
+    showDesign('departures');
+    const el = await mountSettings({});
+    expect(el.querySelector('#st-theme')!.textContent).toContain('This design is always dark.');
   });
 });

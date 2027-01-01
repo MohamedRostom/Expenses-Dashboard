@@ -31,6 +31,7 @@ import WidgetsSettings from '../components/widgets/WidgetsSettings.vue';
 import PrayerTimesTab from '../components/widgets/PrayerTimesTab.vue';
 import AppearanceSettings from '../components/appearance/AppearanceSettings.vue';
 import { applyTheme } from './theme.js';
+import { DESIGNS, effectiveDesign } from '../looks/registry.js';
 
 const session = useSessionStore();
 const { openFeedback } = useFeedback();
@@ -100,9 +101,10 @@ const ALL_GROUPS = [
     ],
   },
 ];
-// Appearance exists only while a flag is on (motion: spec 006; accent and colours: ADR-0008).
-const showAppearance = computed(
-  () => flags.isOn('appearance.motion') || flags.isOn('appearance.accent'),
+// Appearance exists only while a flag is on (motion: spec 006; accent and colours: ADR-0008;
+// designs: spec 2027-01-01).
+const showAppearance = computed(() =>
+  ['appearance.motion', 'appearance.accent', 'appearance.looks'].some((k) => flags.isOn(k)),
 );
 const sessionColumns: BoardColumn[] = [
   { key: 'device', label: 'Device' },
@@ -763,6 +765,9 @@ async function confirmDelete() {
           >
             <div class="desk-settings-body desk-settings-body--start">
               <ThemeToggle v-model="theme" label="Theme" @update:model-value="changeTheme" />
+              <p v-if="DESIGNS[effectiveDesign].dark" class="desk-settings-help">
+                This design is always dark.
+              </p>
             </div>
           </PanelFrame>
 
@@ -778,6 +783,7 @@ async function confirmDelete() {
                 :motion="flags.isOn('appearance.motion')"
                 :event-horizon="flags.isOn('appearance.event_horizon')"
                 :colours="flags.isOn('appearance.accent')"
+                :looks="flags.isOn('appearance.looks')"
               />
             </div>
           </PanelFrame>
@@ -871,7 +877,7 @@ async function confirmDelete() {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4);
+  padding: var(--panel-pad, var(--space-4));
   border-radius: var(--radius-xl);
 }
 .desk-settings-tools-list {
@@ -1008,7 +1014,7 @@ async function confirmDelete() {
   flex: 1;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4) var(--space-3);
+  padding: var(--space-2) var(--panel-pad, var(--space-4)) var(--space-3);
 }
 .desk-settings-body--split {
   display: grid;
@@ -1092,7 +1098,7 @@ async function confirmDelete() {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
 }
 .desk-settings-current {
   white-space: nowrap;
