@@ -287,6 +287,17 @@ function onSaved() {
 const deleting = ref<{ ids: string[]; description: string } | null>(null);
 const deleteOpen = ref(false);
 const selected = ref<string[]>([]);
+const inMonth = (id: string) => store.expenses.some((e) => e.id === id);
+// A tick can outlive its row (deleted on its own, or gone after a reload).
+const ticked = computed(() => selected.value.filter(inMonth));
+// `[` and `]` work with the confirm dialog open, so it closes too: nothing off screen is deleted.
+watch(
+  () => store.currentMonth,
+  () => {
+    selected.value = [];
+    deleteOpen.value = false;
+  },
+);
 const deleteTitle = computed(() =>
   (deleting.value?.ids.length ?? 0) > 1
     ? `Delete ${deleting.value?.description}?`
@@ -297,10 +308,10 @@ function askDelete(id: string, description: string) {
   deleteOpen.value = true;
 }
 function askDeleteSelected() {
-  deleting.value = {
-    ids: [...selected.value],
-    description: `${selected.value.length} entries`,
-  };
+  const ids = ticked.value;
+  const only = ids.length === 1 && store.expenses.find((e) => e.id === ids[0]);
+  if (only) return askDelete(only.id, only.description);
+  deleting.value = { ids, description: `${ids.length} entries` };
   deleteOpen.value = true;
 }
 function offerUndo(key: string, text: string, ids: string[]) {
@@ -312,8 +323,10 @@ function offerUndo(key: string, text: string, ids: string[]) {
 async function onDelete() {
   deleteOpen.value = false;
   if (!deleting.value) return;
-  const { ids, description } = deleting.value;
-  if (ids.length === 1) {
+  const { description } = deleting.value;
+  const ids = deleting.value.ids.filter(inMonth);
+  if (ids.length === 0) return;
+  if (deleting.value.ids.length === 1) {
     try {
       await store.remove(ids[0]!);
       void store.loadMonth();
@@ -333,7 +346,8 @@ async function onDelete() {
       // counted below
     }
   }
-  selected.value = [];
+  // Only these: ticks made in another month while the deletes ran stay.
+  selected.value = selected.value.filter((id) => !ids.includes(id));
   if (done.length > 0) {
     void store.loadMonth();
     offerUndo(`bulk-${done[0]}`, `Deleted ${done.length} entries.`, done);
@@ -837,11 +851,11 @@ const entryColumns: BoardColumn[] = [
               class="desk-entries-sort"
             />
             <Button
-              v-if="selected.length > 0"
+              v-if="ticked.length > 0"
               variant="danger"
               class="desk-entries-bulk"
               @click="askDeleteSelected"
-              >Delete selected ({{ selected.length }})</Button
+              >Delete selected ({{ ticked.length }})</Button
             >
           </div>
           <DataTable

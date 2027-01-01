@@ -1046,6 +1046,66 @@ describe('MonthView category rows (T032)', () => {
       expect(await calls('POST')).toEqual(['/expenses/e1/restore', '/expenses/e2/restore']);
     });
 
+    describe('ticked entries belong to the month on screen', () => {
+      const button = (el: HTMLElement, name: RegExp) =>
+        [...el.querySelectorAll('button')].find((b) => name.test(b.textContent?.trim() ?? ''));
+      const bulk = (el: HTMLElement) => button(el, /^Delete selected/);
+      const tick = async (el: HTMLElement, ...names: string[]) => {
+        for (const name of names)
+          el.querySelector<HTMLInputElement>(`input[aria-label="Select ${name}"]`)!.click();
+        await flush();
+      };
+      const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+      const press = async (key: string) => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+        await flush();
+      };
+      beforeEach(async () => {
+        vi.mocked((await import('../api/client.js')).apiFetch).mockClear();
+        money.many = true;
+      });
+      afterEach(() => (document.body.innerHTML = ''));
+
+      it('a month change unticks them', async () => {
+        const el = await mount();
+        await tick(el, 'Item 2', 'Item 3');
+        expect(bulk(el)).toBeDefined();
+        await press(']');
+        expect(bulk(el)).toBeUndefined();
+        expect(el.querySelectorAll('.desk-entries-check:checked')).toHaveLength(0);
+      });
+
+      it.each(['bulk', 'single'])(
+        'a month change behind the %s confirm dialog deletes nothing',
+        async (which) => {
+          const el = await mount();
+          if (which === 'bulk') {
+            await tick(el, 'Item 2', 'Item 3');
+            bulk(el)!.click();
+          } else el.querySelector<HTMLButtonElement>('button[aria-label="Delete"]')!.click();
+          await flush();
+          await press(']');
+          if (dialog()) await confirmDelete();
+          expect(await calls('DELETE')).toEqual([]);
+        },
+      );
+
+      it('never sends the id of a ticked row that has gone', async () => {
+        const el = await mount();
+        await tick(el, 'Item 2', 'Item 3');
+        const store = useExpensesStore();
+        money.rows = store.expenses.filter((e) => e.id !== 'e2') as never;
+        await store.loadMonth();
+        await flush();
+        expect(bulk(el)!.textContent!.trim()).toBe('Delete selected (1)');
+        bulk(el)!.click();
+        await flush();
+        expect(dialog()!.textContent).toContain('Delete "Item 3"?');
+        if (dialog()) await confirmDelete();
+        expect(await calls('DELETE')).toEqual(['/expenses/e3']);
+      });
+    });
+
     it('C6 ? opens the shortcuts dialog; the buttons carry key hints; the kbd is not in the name', async () => {
       await mount();
       window.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
