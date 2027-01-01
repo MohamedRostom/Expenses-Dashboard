@@ -1,0 +1,209 @@
+/* Terminal (spec 2027-01-01): a text console, always dark and solid. One fixed-width face,
+   outlined boxes with their titles in the border on Month, block bars, a shell prompt before
+   titles. The sheet colour is repeated in the registry's `surfaces`.
+   `:root` twice where a token must beat tokens.css's theme blocks. */
+:root[data-design='terminal']:root {
+  --color-bg: #040806;
+  --color-surface: #08100b;
+  --color-surface-raised: #08100b;
+  --color-border: #3f7a50;
+  --color-fg: #c8f7d0;
+  --color-fg-muted: #95c4a1;
+  --color-glass-line: #2f5a3b;
+  --color-glass-edge: #5fd37a;
+  --shadow-raised: 0 0 #0000;
+  --shadow-lift: 0 0 #0000;
+  --tracking-wide: 0;
+  --tracking-tight: 0;
+}
+:root[data-design='terminal']:not([data-accent]):root {
+  --color-accent: #5fd37a;
+  --color-accent-fg: #06110b;
+  --color-selection: #173020;
+}
+:root[data-design='terminal']:not([data-font]) {
+  --font-sans: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', 'Roboto Mono', Menlo, monospace;
+}
+:root[data-design='terminal']:not([data-corners]) {
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-pill: 0px;
+  --radius-field: 0px;
+}
+
+/* Words are typed as they are: no capitals for labels. */
+:root[data-design='terminal']
+  :is(.desk-panel-frame-heading, .desk-tile-label, .desk-data-table caption, .desk-data-table th) {
+  text-transform: none;
+}
+:root[data-design='terminal'] .desk-panel-frame-heading.desk-panel-frame-heading {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--color-fg);
+}
+/* The prompt is decoration, so screen readers skip it. */
+:root[data-design='terminal'] .top-title::before,
+:root[data-design='terminal'] .desk-month-view-hello-title::before {
+  content: '$\a0' / '';
+  color: var(--color-accent);
+}
+
+/* Outlined commands: filled only under the pointer. */
+:root[data-design='terminal'] .desk-btn.primary:not(:disabled),
+:root[data-design='terminal'] .desk-bottom-bar .bottom-add {
+  background: var(--color-surface-raised);
+  color: var(--color-fg);
+  border: 1px solid var(--color-accent);
+}
+@media (hover: hover) {
+  :root[data-design='terminal'] .desk-btn.primary:hover:not(:disabled),
+  :root[data-design='terminal'] .desk-bottom-bar .bottom-add:hover {
+    background: var(--color-accent);
+    color: var(--color-accent-fg);
+  }
+}
+:root[data-design='terminal'] .desk-tab.selected {
+  background: var(--color-accent);
+  color: var(--color-accent-fg);
+}
+:root[data-design='terminal'] .nav-items .nav-item[aria-current='page'] {
+  background: var(--nav-colour, var(--color-accent));
+  color: var(--nav-colour-fg, var(--color-accent-fg));
+}
+:root[data-design='terminal'] .desk-dialog {
+  border: 1px solid var(--color-accent);
+}
+:root[data-design='terminal'] .surface.desk-tile-block--filled.desk-tile-block {
+  background: var(--color-surface-raised);
+  border-color: var(--color-accent);
+  color: var(--color-fg);
+}
+
+/* Block bars. The gaps are thinned, not cut, so the 1px budget tick can never fall into one. */
+:root[data-design='terminal'] .desk-category-bars-svg.desk-category-bars-svg {
+  height: 12px;
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 6px, rgb(0 0 0 / 0.4) 6px 8px);
+  mask-image: repeating-linear-gradient(90deg, #000 0 6px, rgb(0 0 0 / 0.4) 6px 8px);
+}
+:root[data-design='terminal']:not([data-corners]) .desk-category-bars-svg.desk-category-bars-svg {
+  border-radius: 0;
+}
+
+/* A fixed width is long: names and categories wrap rather than end in dots. */
+:root[data-design='terminal'] .desk-data-table-wrap .desk-data-table .desk-item-name,
+:root[data-design='terminal'] .desk-data-table-wrap .desk-data-table td.desk-col--md,
+:root[data-design='terminal']
+  .desk-data-table-wrap
+  .desk-data-table.desk-data-table--board
+  .desk-item--meta
+  > .desk-item-cat {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Chrome's own placeholder grey is under AA on this sheet. */
+:root[data-design='terminal'] .desk-input::placeholder {
+  color: var(--color-fg-muted);
+}
+/* Wider letters than the default look: "This session" may take two lines of its narrow column. */
+:root[data-design='terminal'] .desk-data-table .desk-settings-current {
+  white-space: normal;
+}
+:root[data-design='terminal'] .desk-period-pill span {
+  justify-content: center;
+  min-inline-size: var(--target-min);
+}
+:root[data-design='terminal'] .desk-category-bars .desk-category-bars-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Their faint default edge is under 3:1 against the dark sheet. */
+:root[data-design='terminal'] .desk-sidebar .side-btn {
+  border-color: var(--color-border);
+}
+
+/* The item column pays for the fixed width: give it what the other columns can spare. */
+@media (min-width: 768px) {
+  :root[data-design='terminal'] .desk-data-table-wrap .desk-entries-table tr > * {
+    padding-inline: var(--space-2);
+  }
+}
+@media (min-width: 1024px) {
+  /* Two lines for a long name, as on a phone. */
+  :root[data-design='terminal'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+  }
+}
+@media (max-width: 479px) {
+  :root[data-design='terminal'] .desk-data-table-wrap .desk-entries-table tbody {
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+  }
+  :root[data-design='terminal'] .desk-data-table-wrap .desk-entries-table td.desk-col--amount {
+    width: 6rem;
+  }
+}
+
+/* Month: one console window holding the boxes. */
+:root[data-design='terminal'] main.desk-month-view {
+  margin: var(--space-4) var(--space-4) var(--space-12);
+  padding: var(--panel-pad, var(--space-4)) var(--panel-pad, var(--space-4)) var(--space-5);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-glass-line);
+  border-radius: var(--radius-xl);
+}
+/* Titles cut into the top border of their box. */
+:root[data-design='terminal'] .desk-month-view .desk-panel-frame-flap {
+  position: relative;
+  overflow: visible;
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-3);
+}
+:root[data-design='terminal'] .desk-month-view .desk-panel-frame-heading.desk-panel-frame-heading {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--leading-sm) / 2);
+  inset-inline-start: var(--space-2);
+  padding: 0 var(--space-2);
+  background: var(--color-surface-raised);
+}
+:root[data-design='terminal'] .desk-month-view .surface.desk-tile-block--primary {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-4);
+}
+:root[data-design='terminal'] .desk-month-view .desk-tile-block--primary .desk-tile-label {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--leading-sm) / 2);
+  inset-inline-start: var(--space-2);
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--color-fg);
+  background: var(--color-surface-raised);
+}
+
+/* The one big figure sits in the middle of its box. */
+:root[data-design='terminal'] .desk-month-view .desk-tile-block--primary .desk-tile-value {
+  margin-block-start: auto;
+}
+:root[data-design='terminal'] .desk-month-view .desk-tile-block--primary > :last-of-type {
+  margin-block-end: auto;
+}
+@media (max-width: 767px) {
+  :root[data-design='terminal'] main.desk-month-view {
+    margin-inline: var(--space-1);
+    padding-inline: var(--space-2);
+  }
+}
+@media (min-width: 1024px) {
+  :root[data-design='terminal'] main.desk-month-view {
+    margin-inline: var(--space-8);
+  }
+}
+@media (forced-colors: active) {
+  :root[data-design='terminal'] .desk-category-bars-svg.desk-category-bars-svg {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}

@@ -4,6 +4,8 @@ import { DESIGN_IDS, type DesignId } from '@desk/contracts';
 import { readonly, ref } from 'vue';
 // `no-inline`: a small stylesheet would otherwise become a data: URL, which the CSP refuses.
 import ledger from '@desk/ui/designs/ledger.css?url&no-inline';
+import departures from '@desk/ui/designs/departures.css?url&no-inline';
+import terminal from '@desk/ui/designs/terminal.css?url&no-inline';
 import newspaper from '@desk/ui/designs/newspaper.css?url&no-inline';
 import poster from '@desk/ui/designs/poster.css?url&no-inline';
 
@@ -60,6 +62,9 @@ export const DESIGNS: Record<DesignId, Design> = {
   glassy: design('Glassy', 'Frosted panels over a warm ground.', { glass: true }),
   departures: design('Departures', 'A departure board: dark cells and split figures.', {
     dark: true,
+    load: () => stylesheet(departures),
+    // departures.css's sheet and row cell.
+    surfaces: { light: ['#0c0f12', '#171c21'], dark: ['#0c0f12', '#171c21'] },
   }),
   ledger: design('Ledger', 'One ruled sheet with the most rows on a screen.', {
     load: () => stylesheet(ledger),
@@ -75,7 +80,12 @@ export const DESIGNS: Record<DesignId, Design> = {
     load: () => stylesheet(newspaper),
     surfaces: { light: ['#f2f2ef'], dark: ['#17181a'] },
   }),
-  terminal: design('Terminal', 'Green figures on black, in a fixed-width face.', { dark: true }),
+  terminal: design('Terminal', 'Green figures on black, in a fixed-width face.', {
+    dark: true,
+    load: () => stylesheet(terminal),
+    // terminal.css's sheet.
+    surfaces: { light: ['#08100b'], dark: ['#08100b'] },
+  }),
   receipt: design('Receipt', 'A till roll: entries first, totals underneath.'),
   poster: design('Poster', 'Very large figures on flat colour.', {
     load: () => stylesheet(poster),
