@@ -52,6 +52,10 @@
   /* City lights background: two fixed companions of the tint */
   --motion-bokeh-blue: #b9cdf5;
   --motion-bokeh-amber: #f7d39b;
+  /* Muted text can sit on these two scenes' fixed paints: the smallest mix of --color-fg-muted towards
+     --color-fg that reads at 4.5:1 on them (contrast.test.ts). Light City lights passes as it is. */
+  --color-fg-muted-daylight: #272c31;
+  --color-fg-muted-city-lights: #4b535b;
   /* Signed-out backdrop palette, after the Desk sign (ADR-0007 amendment 2026-10-18) */
   --auth-backdrop-base: #e6eaf1;
   --auth-backdrop-1: #7f9bff; /* cobalt */
@@ -177,6 +181,8 @@
     --motion-aurora-amber: rgb(140 96 30);
     --motion-bokeh-blue: #22386e;
     --motion-bokeh-amber: #6b4a18;
+    --color-fg-muted-daylight: #dadcdb;
+    --color-fg-muted-city-lights: #bfc3c6;
     --auth-backdrop-base: #07080b;
     --auth-backdrop-1: #2f5bff;
     --auth-backdrop-2: #5aa8ff;
@@ -240,6 +246,8 @@
   --motion-aurora-amber: rgb(140 96 30);
   --motion-bokeh-blue: #22386e;
   --motion-bokeh-amber: #6b4a18;
+  --color-fg-muted-daylight: #dadcdb;
+  --color-fg-muted-city-lights: #bfc3c6;
   --auth-backdrop-base: #07080b;
   --auth-backdrop-1: #2f5bff;
   --auth-backdrop-2: #5aa8ff;
@@ -401,6 +409,14 @@
     Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif;
   --font-mono:
     Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif;
+}
+
+/* After the theme blocks, to win over them (same specificity). */
+:root[data-motion='daylight'] {
+  --color-fg-muted: var(--color-fg-muted-daylight);
+}
+:root[data-motion='city-lights'] {
+  --color-fg-muted: var(--color-fg-muted-city-lights);
 }
 
 /* Spec 007: the motion is never dimmed, so the panels firm up instead, over a pure black ground (the

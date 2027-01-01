@@ -14,7 +14,7 @@ export { default as ErrorState } from './components/ErrorState.vue';
 export { default as PanelFrame } from './components/PanelFrame.vue';
 export { default as BackgroundMotion } from './components/BackgroundMotion.vue';
 export { default as BackgroundScene } from './components/BackgroundScene.vue';
-export { SCENE_IDS, skyAt } from './motion/scenes.js';
+export { SCENE_IDS, scenePaints, skyAt } from './motion/scenes.js';
 export type { SceneId } from './motion/scenes.js';
 export { default as Tile } from './components/Tile.vue';
 export { default as DataTable } from './components/DataTable.vue';

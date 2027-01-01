@@ -1,7 +1,7 @@
 /** Drawings and skies for the six scene backgrounds (dashboard looks, spec 2027-01-01 "Backgrounds"),
  * ported from the approved example. Pure: the drawings are seeded, so a scene looks the same on each
  * visit, and `skyAt` answers the Daylight colours for any hour. */
-import { mix } from '../glassyColours.js';
+import { GLASS, SHEEN, SOLID, backdropStops, mix } from '../glassyColours.js';
 
 export const SCENE_IDS = [
   'daylight',
@@ -153,4 +153,27 @@ export function skyAt(hours: number) {
     x: 8 + 84 * u,
     y: 74 - 62 * Math.sin(Math.PI * u),
   };
+}
+
+/** City lights' two fixed companions of the tint, equal to --motion-bokeh-blue/-amber in tokens.css. */
+const BOKEH = { light: ['#b9cdf5', '#f7d39b'], dark: ['#22386e', '#6b4a18'] } as const;
+
+/** The surfaces an accent bar can sit on under a scene with fixed colours, for `safeAccent`'s `surfaces`:
+ * each paint under normal glass, with and without the sheen, and the opaque panel. Undefined for the
+ * tinted scenes, whose ground stops safeAccent already knows. City lights also paints stops, so those
+ * are included for the worst tints (black in light, white in dark). */
+export function scenePaints(id: SceneId, dark: boolean): string[] | undefined {
+  if (id !== 'daylight' && id !== 'city-lights') return undefined;
+  const theme = dark ? 'dark' : 'light';
+  const stops = backdropStops(dark ? '#ffffff' : '#000000', dark);
+  const paints =
+    id === 'daylight'
+      ? // The keyframes are the extremes of every colour between them.
+        SKIES.flatMap((k) => (dark ? k.slice(5) : k.slice(1, 5)) as string[])
+      : [...BOKEH[theme], ...SCENE_STOPS[id].map((n) => stops[n - 1]!)];
+  const surfaces = [...new Set(paints)].flatMap((p) => {
+    const glass = mix(p, GLASS[theme].rgb, GLASS[theme].alpha);
+    return [glass, mix(glass, '#ffffff', SHEEN[theme])];
+  });
+  return [...surfaces, SOLID[theme]];
 }

@@ -13,7 +13,7 @@ import {
   mix,
   safeAccent,
 } from './glassyColours.js';
-import { SCENE_IDS, SCENE_STOPS, skyAt } from './motion/scenes.js';
+import { SCENE_IDS, SCENE_STOPS, scenePaints, skyAt } from './motion/scenes.js';
 
 const css = readFileSync(fileURLToPath(new URL('./tokens.css', import.meta.url)), 'utf-8');
 
@@ -385,5 +385,123 @@ describe('hairline scene contrast', () => {
   }
   it('draws the dark lines stronger than the ground goes', () => {
     expect(num(DARK, '--scene-line-cap')).toBeGreaterThan(GROUND_CAP.dark * 100);
+  });
+});
+
+// Daylight and City lights paint fixed colours that safeAccent's ground stops don't cover, so the app
+// passes it scenePaints() instead. Checked against the paints themselves, not only against that list.
+describe('accent bars over the fixed-colour scenes', () => {
+  const presets = (theme: 'light' | 'dark') =>
+    ['signal-green', 'concourse-blue', 'platform-teal', 'violet', 'slate', 'plum'].map((id) => {
+      const m = css.match(
+        new RegExp(
+          String.raw`\[data-accent='${id}'\]\[data-theme='${theme}'\] \{\s*--color-accent: (#[0-9a-f]{6})`,
+        ),
+      );
+      if (!m) throw new Error(`accent ${id} not found for ${theme}`);
+      return m[1]!;
+    });
+  for (const theme of ['light', 'dark'] as const) {
+    const dark = theme === 'dark';
+    const t = THEMES[theme];
+    const accents = [
+      token(t.block, '--color-accent'),
+      ...presets(theme),
+      ...['#ffff00', '#0e3d2a', '#ffffff', '#000000'],
+    ];
+    for (const id of ['daylight', 'city-lights'] as const) {
+      const paints =
+        id === 'daylight'
+          ? Array.from({ length: 1440 }, (_, i) => Object.values(skyAt(i / 60)[theme])).flat()
+          : [
+              token(t.block, '--motion-bokeh-blue'),
+              token(t.block, '--motion-bokeh-amber'),
+              ...['#000000', '#ffffff', GROUND_TINT].flatMap((tint) => {
+                const stops = backdropStops(tint, dark);
+                return SCENE_STOPS[id].map((n) => stops[n - 1]!);
+              }),
+            ];
+      it(`${theme} ${id}: safeAccent with scenePaints reaches 3:1`, () => {
+        const surfaces = [...new Set(paints)].flatMap((p) => [
+          bareGlass(p, dark),
+          glassOver(p, dark),
+        ]);
+        surfaces.push(token(t.block, '--color-surface-raised'));
+        for (const picked of accents) {
+          const drawn = safeAccent(picked, dark, GROUND_TINT, scenePaints(id, dark));
+          for (const surface of surfaces)
+            expect(contrastRatio(drawn, surface), `${picked} on ${surface}`).toBeGreaterThanOrEqual(
+              3,
+            );
+        }
+      });
+    }
+    it(`${theme}: the tinted scenes need no surfaces of their own`, () => {
+      for (const id of ['dunes', 'tide', 'contours', 'drizzle'] as const)
+        expect(scenePaints(id, dark)).toBeUndefined();
+    });
+  }
+});
+
+// Muted text can sit straight on the background (tab rail, notes, empty states). Daylight's skies and City
+// lights' companions need a stronger muted; the tinted scenes paint within the warm ground's stops.
+describe('muted text on the bare scene', () => {
+  const override = {
+    daylight: '--color-fg-muted-daylight',
+    'city-lights': '--color-fg-muted-city-lights',
+  };
+  for (const [theme, t] of Object.entries(THEMES)) {
+    const dark = theme === 'dark';
+    const muted = token(t.block, '--color-fg-muted');
+    const fg = token(t.block, '--color-fg');
+    const sky = [
+      ...new Set(
+        Array.from({ length: 1440 }, (_, i) =>
+          Object.values(skyAt(i / 60)[dark ? 'dark' : 'light']),
+        ).flat(),
+      ),
+    ];
+    const fixed = {
+      daylight: sky,
+      'city-lights': [
+        token(t.block, '--motion-bokeh-blue'),
+        token(t.block, '--motion-bokeh-amber'),
+      ],
+    };
+    for (const id of ['daylight', 'city-lights'] as const) {
+      const value = token(t.block, override[id]);
+      it(`${theme} ${id}: muted >= 4.5:1 on every fixed paint and on glass over it`, () => {
+        for (const paint of fixed[id])
+          for (const surface of [paint, bareGlass(paint, dark), glassOver(paint, dark)])
+            expect(contrastRatio(value, surface), `on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      });
+      it(`${theme} ${id}: the override is the smallest mix towards fg that passes`, () => {
+        const passes = (c: string) => fixed[id].every((p) => contrastRatio(c, p) >= 4.5);
+        let i = 0;
+        while (!passes(mix(muted, fg, i / 100))) i++;
+        expect(value).toBe(mix(muted, fg, i / 100));
+      });
+    }
+    it.each(SCENE_IDS.filter((id) => id !== 'daylight'))(
+      `${theme} %s: muted on the tinted stops is no worse than on today's warm ground`,
+      (id) => {
+        for (const tint of ['#000000', '#ffffff', GROUND_TINT]) {
+          const stops = backdropStops(tint, dark);
+          const floor = Math.min(...stops.map((s) => contrastRatio(muted, s)));
+          const drawn = id === 'city-lights' ? token(t.block, override[id]) : muted;
+          for (const n of SCENE_STOPS[id])
+            expect(contrastRatio(drawn, stops[n - 1]!)).toBeGreaterThanOrEqual(floor);
+        }
+      },
+    );
+  }
+  it('overrides muted only under those scenes, after the theme blocks so it wins', () => {
+    for (const id of ['daylight', 'city-lights'] as const) {
+      const rule = `:root[data-motion='${id}'] {\n  --color-fg-muted: var(${override[id]});\n}`;
+      expect(css.replace(/\r/g, '')).toContain(rule);
+      expect(css.indexOf(`:root[data-motion='${id}']`)).toBeGreaterThan(
+        css.lastIndexOf('--color-fg-muted: #'),
+      );
+    }
   });
 });
