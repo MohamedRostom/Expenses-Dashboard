@@ -291,7 +291,7 @@ jobs:
 
   # R6: @visual snapshots render inside the pinned Playwright image; the compose stack stays on the runner.
   visual:
-    timeout-minutes: 30
+    timeout-minutes: 45
     needs: [worker-build, detect-changes]
     if: needs.detect-changes.outputs.code == 'true'
     runs-on: ubuntu-latest
