@@ -1330,15 +1330,18 @@ describe('MonthView keeps its figures while it reloads', () => {
   it('a same-month reload refreshes the forecast, and it follows the month shown', async () => {
     const el = await mount();
     const forecast = () => el.querySelector<HTMLElement>('[data-testid="forecast-stub"]')!;
+    const first = forecast();
     await reloadSameMonth();
     expect(forecastLoad).toHaveBeenCalledTimes(1);
+    expect(forecast()).toBe(first);
     holding = true;
     await click('Previous month');
     expect(forecast().dataset.month).toBe('2026-10');
     held[0]!.answer();
     await flush();
     expect(forecast().dataset.month).toBe('2026-09');
-    // the month prop reloads it on a month change, so no second call
+    // a fresh tile per month, so a late answer for the old month has nowhere to land
+    expect(forecast()).not.toBe(first);
     expect(forecastLoad).toHaveBeenCalledTimes(1);
   });
 

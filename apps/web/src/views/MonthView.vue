@@ -208,8 +208,8 @@ const stale = computed(
   () => store.loading && !!store.summary && store.summary.month !== store.currentMonth,
 );
 
-// The forecast reloads itself on a month change; a new summary for the same month (add, edit, undo,
-// delete, back online) has to ask it.
+// The forecast tile is keyed by month (a late answer for the old month then has nowhere to land); a
+// new summary for the same month (add, edit, undo, delete, back online) has to ask it to reload.
 const forecastTile = ref<InstanceType<typeof ForecastTile>>();
 watch(
   () => store.summary,
@@ -863,7 +863,12 @@ const entryColumns: BoardColumn[] = [
               </Tabs>
             </div>
           </PanelFrame>
-          <ForecastTile v-if="store.summary" ref="forecastTile" :month="shownMonth" />
+          <ForecastTile
+            v-if="store.summary"
+            ref="forecastTile"
+            :key="shownMonth"
+            :month="shownMonth"
+          />
           <PanelFrame
             v-if="store.summary"
             heading="Category budgets"
