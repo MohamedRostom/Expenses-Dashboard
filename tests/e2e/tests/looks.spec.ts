@@ -331,6 +331,15 @@ test.describe('the audit catches what it says it does', () => {
     expect(found).toContain('hidden Paperbacks from the market');
   });
 
+  test('a word a design breaks in the middle', async ({ page }) => {
+    const narrow = 'p{width:50px;overflow-wrap:anywhere}';
+    const html = (css: string) => design(page360('<p>Paperbacks</p><p>Take-away</p>', css));
+    const found = await run(page, html(`[data-design] ${narrow}`));
+    expect(found).toEqual(['broken p "Paperbacks"']);
+    // The default look breaks it there too: not the design's doing.
+    expect(await run(page, html(narrow))).toEqual([]);
+  });
+
   test('a figure or a control a design hides', async ({ page }) => {
     const found = await run(
       page,

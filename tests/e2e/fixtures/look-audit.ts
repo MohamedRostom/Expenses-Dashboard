@@ -19,6 +19,7 @@
  *             default look does not draw just as faint
  *   ground    there are no ground stops to hold bare text to
  *   split     a number broken across two lines
+ *   broken    a word broken across two lines, under a design, where the default look keeps it whole
  *
  * Under forced colours the palette is the system's, so contrast and bar fills are not read; field
  * edges and the selected nav item must show instead, whatever the default look does.
@@ -96,6 +97,7 @@ function read(compare: boolean) {
   const root: Element = openDialog.at(-1) ?? openMenu.at(-1) ?? document.body;
 
   const texts: string[] = [];
+  const words: string[] = [];
   const runs: Run[] = [];
   const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!;
   const rgba = (colour: string) => {
@@ -162,15 +164,19 @@ function read(compare: boolean) {
     }
     texts.push(short ? `${text} (cut short)` : text);
     const what = `${show(el)} "${text.slice(0, 24)}"`;
-    // A figure may wrap at a space, never inside its digits.
-    for (const number of node.textContent!.matchAll(/\d+(?:[.,]\d+)+/g)) {
+    const wraps = (match: RegExpExecArray) => {
       const part = document.createRange();
-      part.setStart(node, number.index);
-      part.setEnd(node, number.index + number[0].length);
+      part.setStart(node, match.index);
+      part.setEnd(node, match.index + match[0].length);
       const lines = [...part.getClientRects()].filter((r) => r.width > 0);
-      if (lines.some((r) => r.top > lines[0]!.top + lines[0]!.height / 2))
-        out.push(`split ${what} breaks inside ${number[0]}`);
-    }
+      return lines.some((r) => r.top > lines[0]!.top + lines[0]!.height / 2);
+    };
+    // A figure may wrap at a space, never inside its digits.
+    for (const number of node.textContent!.matchAll(/\d+(?:[.,]\d+)+/g))
+      if (wraps(number)) out.push(`split ${what} breaks inside ${number[0]}`);
+    // A word may move to the next line whole; whether it may break is the default look's to say.
+    for (const word of node.textContent!.matchAll(/\p{L}{2,}/gu))
+      if (wraps(word)) words.push(`${show(el)} "${word[0]}"`);
     const panel = el.closest('.surface, [data-panel], dialog, [role="menu"]');
     const frame = panel?.getBoundingClientRect();
     const boxes: { x: number; y: number; w: number; h: number }[] = [];
@@ -383,7 +389,7 @@ function read(compare: boolean) {
     if (document.documentElement.scrollWidth > W)
       out.push(`scroll the page is ${document.documentElement.scrollWidth}px wide in ${W}px`);
   }
-  return { out, texts, controls, graphics, scrollers, small, runs, marks };
+  return { out, texts, words, controls, graphics, scrollers, small, runs, marks };
 }
 
 /**
@@ -559,6 +565,12 @@ export async function auditLook(page: Page): Promise<string[]> {
       const at = before.findIndex((p) => p.name === t.name && p.w <= t.w + 1 && p.h <= t.h + 1);
       if (at < 0) out.push(t.line);
       else before.splice(at, 1);
+    }
+    const whole = [...(plain?.words ?? [])];
+    for (const word of plain ? seen.words : []) {
+      const at = whole.indexOf(word);
+      if (at < 0) out.push(`broken ${word}`);
+      else whole.splice(at, 1);
     }
     const had = [...(plain?.scrollers ?? [])];
     for (const box of plain ? seen.scrollers : []) {
