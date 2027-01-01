@@ -322,7 +322,7 @@ Three planes, back to front: the ground with its background layer, glass panels 
 ### Named Rules
 **The Two Heights Rule.** Exactly two elevations, Raised and Overlay. Board rows themselves are flat; only the frame around the board is raised.
 
-## Reflections
+### Reflections
 
 Light on the glass says "this just changed" (spec 2027-01-01-glass-motion). At rest it does not move.
 
