@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  watch,
+  type VNode,
+} from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { ExpenseResponseT, YearSummaryT } from '@desk/contracts';
 import { spendPace } from '@desk/core';
@@ -272,6 +281,17 @@ watch(
     }
   },
 );
+
+/** A rate row that arrives while its entry is still moving (the saved answer to an add) joins it
+ * part-way. It starts no motion of its own. */
+function joinEntry({ el }: VNode) {
+  const row = el as HTMLElement;
+  for (const running of row.previousElementSibling?.getAnimations?.() ?? []) {
+    const effect = running.effect as KeyframeEffect;
+    const joined = row.animate(effect.getKeyframes(), effect.getTiming());
+    joined.currentTime = running.currentTime;
+  }
+}
 
 function shiftMonth(delta: number) {
   const [y, m] = store.currentMonth.split('-').map(Number);
@@ -896,6 +916,7 @@ const entryColumns: BoardColumn[] = [
                 v-if="isConverted(e)"
                 :data-entry="e.id"
                 class="desk-entries-converted desk-entries-rate-row"
+                @vue:mounted="joinEntry"
               >
                 <td :colspan="visibleCols">
                   <span :id="`rate-${e.id}`" class="desk-item-rate">{{ conversionLine(e) }}</span>

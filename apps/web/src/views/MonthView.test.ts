@@ -1558,6 +1558,14 @@ describe('MonthView keeps its figures while it reloads', () => {
       expect(shifts('e2')).toEqual(['translateY(-40px)', 'translateY(-40px)']);
     });
 
+    it('a converted entry arriving whole drops both its rows once', async () => {
+      money.rows = [shop];
+      await mount();
+      money.rows = [cafe, shop];
+      await reloadSameMonth();
+      expect(on('e2').map((p) => p.frames)).toEqual([drop, drop]);
+    });
+
     it('a removed entry goes at once and the rows below glide up', async () => {
       money.rows = [bus, shop, cafe];
       const el = await mount();
@@ -1615,6 +1623,47 @@ describe('MonthView keeps its figures while it reloads', () => {
       await flush();
       expect(played.filter((p) => 'opacity' in p.frames[0]!)).toHaveLength(1);
       expect(shifts('e1')).toEqual(['translateY(-40px)']);
+    });
+
+    // A foreign add: one pending row first, its rate row only with the saved answer (same ids).
+    const pending = { ...cafe, amountDefault: null };
+    const timing = { duration: 200, easing: 'ease' };
+    const running = {
+      currentTime: 80,
+      effect: { getKeyframes: () => drop, getTiming: () => timing },
+    };
+    const arrive = async (animations: unknown[]) => {
+      money.rows = [pending, shop];
+      await mount();
+      const joined: { currentTime?: number }[] = [];
+      Element.prototype.getAnimations = function (this: Element) {
+        return (this.matches('[data-entry="e2"]') ? animations : []) as Animation[];
+      };
+      Element.prototype.animate = vi.fn(function (this: Element, frames: Keyframe[]) {
+        const animation: { currentTime?: number } = {};
+        if (this.matches('[data-entry]')) {
+          played.push({ el: this, frames });
+          joined.push(animation);
+        }
+        return Object.assign(animation, { finished: Promise.resolve() }) as unknown as Animation;
+      }) as never;
+      money.rows = [cafe, shop];
+      await reloadSameMonth();
+      delete (Element.prototype as Partial<Element>).getAnimations;
+      return joined;
+    };
+
+    it('a rate row that arrives while its entry is still moving joins it part-way', async () => {
+      const joined = await arrive([running]);
+      expect(on('e2').map((p) => p.frames)).toEqual([drop]);
+      expect(on('e2')[0]!.el.classList).toContain('desk-entries-rate-row');
+      expect(joined.map((a) => a.currentTime)).toEqual([80]);
+    });
+
+    it('a rate row that arrives once its entry is still plays nothing', async () => {
+      await arrive([]);
+      expect(document.querySelectorAll('.desk-entries-rate-row')).toHaveLength(1);
+      expect(played).toHaveLength(0);
     });
   });
 });
