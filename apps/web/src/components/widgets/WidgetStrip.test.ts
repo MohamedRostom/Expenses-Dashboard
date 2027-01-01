@@ -457,7 +457,12 @@ describe('WidgetStrip', () => {
     it('dragging over a widget that is still gliding does not swap the two back', async () => {
       const { el, app } = await mount(three());
       const [a, b, c] = [...el.querySelectorAll<HTMLElement>('[data-testid="widget-frame"]')];
-      [a, b, c].forEach((f, i) => stubOffsets(f!, i * 100));
+      const rect = (top: number) => () =>
+        ({ top, bottom: top + 100, left: 0, right: 100 }) as DOMRect;
+      [a, b, c].forEach((f, i) => {
+        stubOffsets(f!, i * 100);
+        f!.getBoundingClientRect = rect(i * 100);
+      });
       const grip = a!.querySelector<HTMLElement>('[data-testid="widget-grip"]')!;
       grip.setPointerCapture = vi.fn();
       const ev = (type: string, y: number) => {
@@ -471,7 +476,8 @@ describe('WidgetStrip', () => {
       // The layout is b, a, c; b is still drawn where it came from, under the pointer.
       stubOffsets(b!, 0);
       stubOffsets(a!, 100);
-      b!.getBoundingClientRect = () => ({ top: 100, bottom: 200, left: 0, right: 100 }) as DOMRect;
+      a!.getBoundingClientRect = rect(0);
+      b!.getBoundingClientRect = rect(100);
       ev('pointermove', 151);
       await nextTick();
       expect(ids(el)).toEqual(['b', 'a', 'c']);
@@ -488,11 +494,11 @@ describe('WidgetStrip', () => {
       const { el, app } = await mount(three());
       for (const label of ['Move down', 'Move up']) {
         const frame = el.querySelector('[data-widget-id="a"]')!;
-        [...frame.querySelectorAll('button')]
-          .find((b) => b.textContent?.trim() === label)!
-          .click();
+        const grip = frame.querySelector<HTMLElement>('[data-testid="widget-grip"]')!;
+        grip.focus(); // where the menu leaves it after a choice
+        [...frame.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!.click();
         await flush();
-        expect(document.activeElement).toBe(frame.querySelector('[data-testid="widget-grip"]'));
+        expect(document.activeElement).toBe(grip);
       }
       app.unmount();
     });

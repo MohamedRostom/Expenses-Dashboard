@@ -229,7 +229,11 @@ const indexOf = (id: string) => store.widgets.findIndex((w) => w.id === id);
 async function focusAt(index: number) {
   await nextTick();
   if (unmounted) return null;
-  const grips = root.value?.querySelectorAll<HTMLElement>('[data-testid="widget-grip"]') ?? [];
+  // A removed widget is still in the grid while it leaves (inert): it never takes focus.
+  const grips =
+    root.value?.querySelectorAll<HTMLElement>(
+      '.desk-widget-frame:not([inert]) [data-testid="widget-grip"]',
+    ) ?? [];
   const target =
     grips[index] ??
     grips[index - 1] ??
@@ -346,7 +350,17 @@ async function onMove(id: string, dir: -1 | 1) {
   if (from < 0 || to < 0 || to >= ids.length) return;
   ids.splice(to, 0, ids.splice(from, 1)[0]!);
   const w = store.widgets[from]!;
-  if (await save(ids))
+  // Reordering can take the focused frame out of the page for a moment, which drops focus.
+  const held = document.activeElement as HTMLElement | null;
+  const keepFocus = async () => {
+    await nextTick();
+    if (!unmounted && document.activeElement === document.body) held?.focus();
+  };
+  const saving = save(ids);
+  await keepFocus();
+  const saved = await saving;
+  await keepFocus();
+  if (saved)
     announcement.value = `${kindLabel(w.kind)} moved to position ${to + 1} of ${ids.length}`;
 }
 
@@ -358,9 +372,20 @@ async function onDuplicate(id: string) {
   }
 }
 
-// Pointer drag, no library: the grip captures the pointer; frames are hit-tested by rect.
+/** A removed widget holds its place and size while it fades, and the others glide into it. */
+function beforeLeave(node: Element) {
+  const el = node as HTMLElement;
+  el.setAttribute('inert', '');
+  el.style.width = `${el.offsetWidth}px`;
+  el.style.height = `${el.offsetHeight}px`;
+  el.style.left = `${el.offsetLeft}px`;
+  el.style.top = `${el.offsetTop}px`;
+}
+
+// Pointer drag, no library: the grip captures the pointer; frames are hit-tested by their offsets,
+// which ignore the glide's transform (a frame still on its way does not swap straight back).
 const dragging = ref<string | null>(null);
-const grid = ref<HTMLElement | null>(null);
+const grid = ref<{ $el: HTMLElement } | null>(null);
 
 function onDragStart(id: string) {
   dragging.value = id;
@@ -370,13 +395,19 @@ function onDragStart(id: string) {
 function onDragMove(e: PointerEvent) {
   const order = dragOrder.value;
   if (!dragging.value || !order) return;
-  const frames = [...(grid.value?.querySelectorAll<HTMLElement>('[data-widget-id]') ?? [])];
-  const over = frames.find((f) => {
-    const r = f.getBoundingClientRect();
-    return (
-      e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
-    );
-  })?.dataset.widgetId;
+  const el = grid.value?.$el;
+  if (!el) return;
+  const origin = el.getBoundingClientRect();
+  const x = e.clientX - origin.left;
+  const y = e.clientY - origin.top;
+  const frames = [...el.querySelectorAll<HTMLElement>('[data-widget-id]:not([inert])')];
+  const over = frames.find(
+    (f) =>
+      x >= f.offsetLeft &&
+      x <= f.offsetLeft + f.offsetWidth &&
+      y >= f.offsetTop &&
+      y <= f.offsetTop + f.offsetHeight,
+  )?.dataset.widgetId;
   if (!over || over === dragging.value) return;
   const next = order.filter((id) => id !== dragging.value);
   next.splice(order.indexOf(over), 0, dragging.value);
@@ -432,10 +463,13 @@ async function onDragEnd() {
       :code="offline ? 'offline' : store.error"
     />
 
-    <div
+    <TransitionGroup
       v-else-if="store.widgets.length > 0"
       ref="grid"
+      tag="div"
+      name="desk-list"
       class="desk-widget-grid"
+      @before-leave="beforeLeave"
       @click.capture="noteActivation"
     >
       <WidgetFrame
@@ -502,7 +536,7 @@ async function onDragEnd() {
           :now="now"
         />
       </WidgetFrame>
-    </div>
+    </TransitionGroup>
     <!-- Without panels the strip is the whole Today page: it must not start blank. -->
     <PanelFrame v-else-if="page === 'today' && !loaded" kind="loading" />
 
@@ -572,6 +606,31 @@ async function onDragEnd() {
   /* auto-fit: the widgets share the whole row, resizing as one is added or removed. */
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: var(--space-3);
+  /* Frames are placed and hit-tested by their offsets from the grid. */
+  position: relative;
+}
+/* Lists (DESIGN.md Motion): a widget drops in, a removed one fades where it stood, the rest glide. */
+.desk-list-enter-active {
+  transition:
+    opacity var(--motion-base) var(--ease-standard),
+    transform var(--motion-base) var(--ease-standard);
+}
+.desk-list-enter-from {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+/* The child selector outranks [data-sweep], which is position: relative. */
+.desk-widget-grid > .desk-list-leave-active {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  transition: opacity var(--motion-fast) var(--ease-exit);
+}
+.desk-list-leave-to {
+  opacity: 0;
+}
+.desk-list-move {
+  transition: transform var(--motion-base) var(--ease-standard);
 }
 .desk-sr-only {
   position: absolute;
