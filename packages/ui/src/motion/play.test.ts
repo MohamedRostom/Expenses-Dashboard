@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { play } from './play.js';
+import { motionMs, play } from './play.js';
 
 const frames = [{ opacity: 0 }, { opacity: 1 }];
 const animate = vi.fn(() => ({}) as Animation);
@@ -15,6 +15,18 @@ afterEach(() => {
   delete (Element.prototype as Partial<Element>).animate;
   document.documentElement.removeAttribute('style');
   document.body.innerHTML = '';
+});
+
+describe('motionMs', () => {
+  it('reads a token as milliseconds, and 0 when unset or off', () => {
+    for (const [motion, ms] of [
+      ['280ms', 280],
+      ['.28s', 280],
+      ['0ms', 0],
+      ['', 0],
+    ] as const)
+      expect(motionMs(target(motion), '--motion-base')).toBe(ms);
+  });
 });
 
 describe('play', () => {

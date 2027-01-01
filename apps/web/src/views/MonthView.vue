@@ -21,6 +21,7 @@ import {
   ErrorState,
   Input,
   PanelFrame,
+  motionMs,
   play,
   Select,
   Skeleton,
@@ -232,63 +233,76 @@ watch(
 // Lists (DESIGN.md Motion): an added entry drops in and the rows below a change glide. Only new data
 // moves rows (an id appearing or going); a month change, sort, filter and View all stay instant.
 const root = ref<HTMLElement>();
-/** A motion token in milliseconds (a minifier may rewrite 280ms as .28s); 0 under reduced motion. */
-function ms(token: string) {
-  const value = getComputedStyle(root.value!).getPropertyValue(token).trim();
-  return (parseFloat(value) || 0) * (value.endsWith('ms') ? 1 : 1000);
-}
 const entryRows = () => [...(root.value?.querySelectorAll<HTMLElement>('[data-entry]') ?? [])];
+// sorted: the saved answer may list the same entries in another order
+const entryIds = () =>
+  store.expenses
+    .map((e) => e.id)
+    .sort()
+    .join();
+// An entry is placed by its first row, so its rate row always moves with it. offsetTop ignores
+// a glide still running and anything above the table changing height.
+function entryTops() {
+  const at = new Map<string, number>();
+  for (const row of entryRows())
+    if (!at.has(row.dataset.entry!)) at.set(row.dataset.entry!, row.offsetTop);
+  return at;
+}
+/** Plays the rows from where they stood (`was`) to where they are now. */
+function moveEntries(was: Map<string, number>, wait: { delay?: number; fill?: FillMode } = {}) {
+  const now = entryTops();
+  for (const row of entryRows()) {
+    const from = was.get(row.dataset.entry!);
+    const shift = (from ?? 0) - now.get(row.dataset.entry!)!;
+    if (from === undefined)
+      play(
+        row,
+        [
+          { transform: 'translateY(-8px)', opacity: 0 },
+          { transform: 'none', opacity: 1 },
+        ],
+        '--motion-base',
+        wait,
+      );
+    // `add`: a second change mid-glide carries on from where the row is drawn.
+    else if (shift)
+      play(
+        row,
+        [
+          { transform: `translateY(${shift}px)`, composite: 'add' },
+          { transform: 'none', composite: 'add' },
+        ],
+        '--motion-base',
+        wait,
+      );
+  }
+}
+/** The entries as they stood before the first change behind the add or edit sheet, which hides
+ * any motion until it closes (the saved answer closes it, however late). */
+let kept: { ids: string; at: Map<string, number> } | undefined;
+watch([entryIds, () => store.summary?.month], async ([, month], [ids, before]) => {
+  if (month !== before || stale.value) {
+    kept = undefined;
+    return;
+  }
+  const at = entryTops();
+  if (showDialog.value) {
+    kept ??= { ids, at };
+    return;
+  }
+  await nextTick();
+  moveEntries(at);
+});
+// As the sheet leaves. Ids back as they were (a save that failed) play nothing.
 watch(
-  [
-    // sorted: the saved answer may list the same entries in another order
-    () =>
-      store.expenses
-        .map((e) => e.id)
-        .sort()
-        .join(),
-    () => store.summary?.month,
-  ],
-  async ([, month], [, before]) => {
-    if (month !== before || stale.value) return;
-    // An entry is placed by its first row, so its rate row always moves with it. offsetTop ignores
-    // a glide still running and anything above the table changing height.
-    const tops = () => {
-      const at = new Map<string, number>();
-      for (const row of entryRows())
-        if (!at.has(row.dataset.entry!)) at.set(row.dataset.entry!, row.offsetTop);
-      return at;
-    };
-    const was = tops();
-    // Behind the add or edit sheet the motion waits, so it runs as the sheet leaves.
-    const wait = showDialog.value ? { delay: ms('--motion-slow'), fill: 'backwards' as const } : {};
-    await nextTick();
-    const now = tops();
-    for (const row of entryRows()) {
-      const from = was.get(row.dataset.entry!);
-      const shift = (from ?? 0) - now.get(row.dataset.entry!)!;
-      if (from === undefined)
-        play(
-          row,
-          [
-            { transform: 'translateY(-8px)', opacity: 0 },
-            { transform: 'none', opacity: 1 },
-          ],
-          '--motion-base',
-          wait,
-        );
-      // `add`: a second change mid-glide carries on from where the row is drawn.
-      else if (shift)
-        play(
-          row,
-          [
-            { transform: `translateY(${shift}px)`, composite: 'add' },
-            { transform: 'none', composite: 'add' },
-          ],
-          '--motion-base',
-          wait,
-        );
-    }
+  showDialog,
+  (open) => {
+    const from = kept;
+    kept = undefined;
+    if (open || !from || stale.value || from.ids === entryIds()) return;
+    moveEntries(from.at, { delay: motionMs(root.value!, '--motion-slow'), fill: 'backwards' });
   },
+  { flush: 'post' },
 );
 
 /** A rate row that arrives while its entry is still moving (the saved answer to an add) joins it

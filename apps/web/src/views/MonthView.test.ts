@@ -1558,35 +1558,95 @@ describe('MonthView keeps its figures while it reloads', () => {
       expect(shifts('e2')).toEqual(['translateY(-40px)', 'translateY(-40px)']);
     });
 
-    it('behind the add sheet the drop and glide wait --motion-slow; otherwise nothing waits', async () => {
-      // not the token's real value, and in seconds, as a minifier may write it
-      document.documentElement.style.setProperty('--motion-slow', '.3s');
-      money.rows = [shop];
-      await mount();
-      const timings: KeyframeAnimationOptions[] = [];
-      Element.prototype.animate = vi.fn(function (
-        this: Element,
-        _frames: Keyframe[],
-        options: KeyframeAnimationOptions,
-      ) {
-        if (this.matches('[data-entry]')) timings.push(options);
-        return { finished: Promise.resolve() } as unknown as Animation;
-      }) as never;
-      const waits = () => timings.splice(0).map((o) => [o.delay, o.fill]);
-      money.rows = [bus, shop];
-      await reloadSameMonth();
-      expect(waits()).toEqual([
-        [undefined, undefined],
-        [undefined, undefined],
-      ]);
-      document.querySelector<HTMLButtonElement>('.desk-topbar-add')!.click();
-      await flush();
-      money.rows = [{ ...cafe, date: '2026-10-25' }, bus, shop];
-      await reloadSameMonth();
-      const after = waits();
-      // the two rows of the new converted entry drop, the two below it glide
-      expect(after).toHaveLength(4);
-      expect(after).toEqual(after.map(() => [300, 'backwards']));
+    describe('behind the add sheet', () => {
+      let timings: (number | string | undefined)[][] = [];
+      let answer: (ok: boolean) => void;
+
+      /** Mounts with one entry, opens the sheet, submits it and holds the POST. */
+      const submit = async () => {
+        // not the token's real value, and in seconds, as a minifier may write it
+        document.documentElement.style.setProperty('--motion-slow', '.3s');
+        money.rows = [shop];
+        const el = await mount();
+        timings = [];
+        const animate = Element.prototype.animate;
+        Element.prototype.animate = vi.fn(function (
+          this: Element,
+          frames: Keyframe[],
+          options: KeyframeAnimationOptions,
+        ) {
+          if (this.matches('[data-entry]')) timings.push([options.delay, options.fill]);
+          return animate.call(this, frames, options);
+        }) as never;
+        const { apiFetch } = await import('../api/client.js');
+        const mocked = vi.mocked(apiFetch);
+        const impl = mocked.getMockImplementation()!;
+        mocked.mockImplementation((path: string, init?: RequestInit) => {
+          if (path !== '/expenses' || init?.method !== 'POST') return impl(path, init);
+          const saved = { ...bus, id: JSON.parse(String(init.body)).id };
+          return new Promise((resolve, reject) => {
+            answer = (ok) => {
+              if (!ok) return reject(new Error('down'));
+              money.rows = [saved, shop];
+              resolve({ expense: saved } as never);
+            };
+          });
+        });
+        document.querySelector<HTMLButtonElement>('.desk-topbar-add')!.click();
+        await flush();
+        const type = (label: string, value: string) => {
+          const input = [...document.querySelectorAll('.desk-expense-form label')]
+            .find((l) => l.textContent?.trim() === label)!
+            .querySelector('input')!;
+          input.value = value;
+          input.dispatchEvent(new Event('input'));
+        };
+        type('Amount', '5');
+        type('Description', 'Bus');
+        document.querySelector<HTMLFormElement>('.desk-expense-form')!.requestSubmit();
+        await flush();
+        expect(el.querySelectorAll('[data-entry]')).toHaveLength(2); // the optimistic row is in
+        return el;
+      };
+      const cancel = async () => {
+        [...document.querySelectorAll<HTMLButtonElement>('.desk-expense-form button')]
+          .find((b) => b.textContent?.trim() === 'Cancel')!
+          .click();
+        await flush();
+      };
+
+      it('plays nothing until a late answer closes it, then from where the rows stood', async () => {
+        await submit();
+        expect(played).toHaveLength(0);
+        answer(true);
+        await flush();
+        expect(played.map((p) => p.frames[0]!.transform).sort()).toEqual([
+          'translateY(-40px)',
+          'translateY(-8px)',
+        ]);
+        expect(timings).toEqual([
+          [300, 'backwards'],
+          [300, 'backwards'],
+        ]);
+      });
+
+      it('plays nothing when the save fails and rolls back', async () => {
+        const el = await submit();
+        answer(false);
+        await flush();
+        expect(el.querySelectorAll('[data-entry]')).toHaveLength(1);
+        await cancel();
+        expect(played).toHaveLength(0);
+      });
+
+      it('throws the kept rows away on a month change', async () => {
+        await submit();
+        money.rows = [cafe];
+        await useExpensesStore().loadMonth('2026-09');
+        await flush();
+        await cancel();
+        expect(played).toHaveLength(0);
+      });
     });
 
     it('a converted entry arriving whole drops both its rows once', async () => {

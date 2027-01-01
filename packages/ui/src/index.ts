@@ -30,7 +30,7 @@ export { default as YearLines } from './charts/YearLines.vue';
 export type { YearLineCategory } from './charts/YearLines.vue';
 export { PALETTE_COLOURS } from './palette.js';
 export { contrastRatio } from './contrast.js';
-export { play } from './motion/play.js';
+export { motionMs, play } from './motion/play.js';
 export { vArrive } from './motion/arrive.js';
 export { defineStory, collectStories } from './stories.js';
 export type { Story, StoryCase } from './stories.js';
