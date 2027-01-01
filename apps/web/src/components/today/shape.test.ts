@@ -10,6 +10,6 @@ describe('ADR-0008 shapes (today)', () => {
     expect(rule(src('./InboxPanel.vue'), '.refresh-button')).toContain('--radius-pill');
   });
   it('the colour dot is a round inner detail', () => {
-    expect(rule(src('./AccountChip.vue'), '.chip-color')).toContain('--radius-pill');
+    expect(rule(src('./AccountChip.vue'), '.chip-color')).toContain('border-radius: 50%');
   });
 });
