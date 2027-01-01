@@ -1,6 +1,6 @@
 /** Dashboard looks (spec 2027-01-01): what each design is, which one is on screen, and how its
  * stylesheet is fetched. */
-import { DESIGN_IDS, type DesignId } from '@desk/contracts';
+import type { DesignId } from '@desk/contracts';
 import { readonly, ref } from 'vue';
 // `no-inline`: a small stylesheet would otherwise become a data: URL, which the CSP refuses.
 import ledger from '@desk/ui/designs/ledger.css?url&no-inline';
@@ -30,7 +30,7 @@ export interface Design {
   ring: boolean;
   /** What the accent must show against, when the design paints its own panels. */
   surfaces?: { light: string[]; dark: string[] };
-  /** Fetches the stylesheet. Absent on Glassy (it has none) and on designs not built yet. */
+  /** Fetches the stylesheet. Absent on Glassy, which has none. */
   load?: (() => Promise<unknown>) | undefined;
 }
 
@@ -158,10 +158,6 @@ export const DESIGNS: Record<DesignId, Design> = {
     surfaces: { light: ['#0f1f18'], dark: ['#0f1f18'] },
   }),
 };
-
-/** The designs a person can pick: Glassy and those with a stylesheet. */
-export const availableDesigns = (): DesignId[] =>
-  DESIGN_IDS.filter((id) => id === 'glassy' || DESIGNS[id].load);
 
 const current = ref<DesignId>('glassy');
 /** The design on screen, set together with `data-design` (boot.ts). */

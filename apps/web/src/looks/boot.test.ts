@@ -77,12 +77,10 @@ describe('applyLook', () => {
     expect([attr('corners'), attr('spacing')]).toEqual(['round', null]);
   });
 
-  it('shows Glassy for an unknown or unbuilt design', async () => {
+  it('shows Glassy for a design this build does not know', async () => {
     await applyLook({ design: 'ledger' }, true);
-    const { load } = DESIGNS.chalkboard;
-    DESIGNS.chalkboard.load = undefined; // as if not built
-    await applyLook({ design: 'chalkboard', corners: 'wavy' }, true);
-    DESIGNS.chalkboard.load = load;
+    // An older app against a newer server.
+    expect(await applyLook({ design: 'hologram', corners: 'wavy' }, true)).toBe(true);
     expect([attr('design'), attr('corners'), effectiveDesign.value]).toEqual([
       null,
       null,

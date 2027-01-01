@@ -44,6 +44,12 @@ const onSignedOutPage = computed(() => SIGNED_OUT_PAGES.has(String(route.name)))
 // server, or the kept ones once the request has failed): the signed-out set still in the store at
 // sign-in would switch their look off for a moment. A signed-out page shows the default one.
 const ownFlags = () => flags.fromServer || flags.loadedFor === null;
+// A design that can't load is tried again on every change, but said once per design picked.
+let lookFailureSaid = false;
+watch(
+  () => session.user?.design,
+  () => (lookFailureSaid = false),
+);
 watch(
   () =>
     [
@@ -63,7 +69,9 @@ watch(
     const looks = flags.flags['appearance.looks'];
     if (prefs && (!ownFlags() || looks === undefined)) return;
     void applyLook(prefs, !prefs || looks === true).then((loaded) => {
-      if (!loaded) toast.push(LOOK_FAILED, 'critical');
+      if (loaded || lookFailureSaid) return;
+      lookFailureSaid = true;
+      toast.push(LOOK_FAILED, 'critical');
     });
   },
   { immediate: true },

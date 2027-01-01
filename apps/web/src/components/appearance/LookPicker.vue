@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useToast } from '@desk/ui';
-import { CORNER_IDS, SPACING_IDS } from '@desk/contracts';
+import { CORNER_IDS, DESIGN_IDS, SPACING_IDS } from '@desk/contracts';
 import type { CornerId, DesignId, SpacingId } from '@desk/contracts';
 import { useSessionStore } from '../../stores/session.js';
 import { applyLook, LOOK_FAILED } from '../../looks/boot.js';
-import { availableDesigns, DESIGNS, effectiveDesign } from '../../looks/registry.js';
+import { DESIGNS, effectiveDesign } from '../../looks/registry.js';
 import { THUMBS } from '../../looks/thumbs.js';
 
 /** Settings › Appearance › design, corners and spacing (dashboard looks, spec 2027-01-01). The
@@ -17,11 +17,10 @@ const emit = defineEmits<{
 const session = useSessionStore();
 const toast = useToast();
 
-const designs = availableDesigns();
-// A saved design that isn't offered reads as Glassy, which is what the screen shows for it.
+// A saved design this build doesn't know reads as Glassy, which is what the screen shows for it.
 const design = computed<DesignId>(() => {
   const saved = session.user?.design;
-  return saved && designs.includes(saved) ? saved : 'glassy';
+  return saved && DESIGN_IDS.includes(saved) ? saved : 'glassy';
 });
 const corners = computed(() => session.user?.corners ?? 'own');
 const spacing = computed(() => session.user?.spacing ?? 'comfortable');
@@ -49,7 +48,7 @@ async function retry(id: DesignId) {
     <div class="desk-appearance-group" role="radiogroup" aria-label="Design">
       <span class="desk-appearance-title" aria-hidden="true">Design</span>
       <label
-        v-for="id in designs"
+        v-for="id in DESIGN_IDS"
         :key="id"
         class="desk-appearance-preset"
         :data-checked="design === id"

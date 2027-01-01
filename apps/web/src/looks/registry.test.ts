@@ -1,6 +1,6 @@
 import { DESIGN_IDS } from '@desk/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
-import { availableDesigns, DESIGNS, stylesheet } from './registry.js';
+import { DESIGNS, stylesheet } from './registry.js';
 
 const links = () => [...document.head.querySelectorAll('link[rel="stylesheet"]')];
 const ids = (flag: 'dark' | 'glass' | 'ring') => DESIGN_IDS.filter((id) => DESIGNS[id][flag]);
@@ -20,15 +20,8 @@ describe('design registry', () => {
     expect(DESIGNS.glassy.load).toBeUndefined();
   });
 
-  it('offers every design, each now built', () => {
-    expect(availableDesigns()).toEqual([...DESIGN_IDS]);
-  });
-
-  it('offers only Glassy and the designs that are built', () => {
-    const { load } = DESIGNS.chalkboard;
-    DESIGNS.chalkboard.load = undefined;
-    expect(availableDesigns()).toEqual(DESIGN_IDS.filter((id) => id !== 'chalkboard'));
-    DESIGNS.chalkboard.load = load;
+  it('can load every design but Glassy, which has no stylesheet', () => {
+    expect(DESIGN_IDS.filter((id) => !DESIGNS[id].load)).toEqual(['glassy']);
   });
 
   it('resolves once the stylesheet has loaded, and adds it once', async () => {

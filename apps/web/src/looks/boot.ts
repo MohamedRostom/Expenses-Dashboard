@@ -45,8 +45,7 @@ export async function applyLook(prefs: LookPrefs | null, enabled: boolean): Prom
   const look = enabled ? prefs : null;
   if (!enabled) store(null);
   const picked: DesignId = chosen(DESIGN_IDS, look?.design) ?? 'glassy';
-  const design = DESIGNS[picked].load ? picked : 'glassy';
-  const load = DESIGNS[design].load;
+  const load = DESIGNS[picked].load;
   if (load) {
     try {
       await load();
@@ -55,7 +54,7 @@ export async function applyLook(prefs: LookPrefs | null, enabled: boolean): Prom
     }
     if (call !== latest) return true;
   }
-  showDesign(design);
+  showDesign(picked);
   attribute('data-corners', chosen(CORNER_IDS, look?.corners));
   attribute('data-spacing', chosen(SPACING_IDS, look?.spacing));
   if (look) {

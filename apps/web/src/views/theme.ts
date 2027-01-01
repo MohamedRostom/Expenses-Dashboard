@@ -1,5 +1,5 @@
 import { ACCENT_IDS, FONT_IDS, MOTION_DARK_TINT, MOTION_PRESET_IDS } from '@desk/contracts';
-import { GROUND_TINT, onColour, safeAccent, scenePaints } from '@desk/ui';
+import { GROUND_TINT, onColour, safeAccent, SCENE_IDS, scenePaints } from '@desk/ui';
 import { ref } from 'vue';
 import { DESIGNS, effectiveDesign } from '../looks/registry.js';
 
@@ -118,7 +118,7 @@ function isDark(): boolean {
 }
 
 /** Backgrounds that came with the dashboard looks (spec 2027-01-01), behind `appearance.looks`. */
-const LOOK_PRESETS = ['daylight', 'dunes', 'tide', 'city-lights', 'contours', 'drizzle'];
+const LOOK_PRESETS: readonly string[] = SCENE_IDS;
 
 /** Writes the effective background-motion state on <html> (spec 006, data-model Resolution rules).
  * `prefs` null means signed out (defaults). Flag off means still ground and translucent panels

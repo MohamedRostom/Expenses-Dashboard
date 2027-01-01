@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Forecasted month-end total, with the basis text explaining what it accounts for
  * (spend so far, remaining fixed budgets, variable run-rate — or which of those is missing). */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import type { ForecastSummaryT } from '@desk/contracts';
 import { PanelFrame, Tile } from '@desk/ui';
 import { apiFetch } from '../api/client.js';
@@ -49,13 +49,6 @@ const note = computed(() => {
 });
 
 onMounted(load);
-watch(
-  () => props.month,
-  () => {
-    forecast.value = null; // another month's figure is not this one's
-    void load();
-  },
-);
 
 defineExpose({ load });
 </script>

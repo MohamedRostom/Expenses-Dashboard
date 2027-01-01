@@ -618,6 +618,31 @@ describe('App dashboard looks (spec 2027-01-01)', () => {
     app.unmount();
   });
 
+  it('says it once for each design picked, not on every later change', async () => {
+    const offline = () => Promise.reject(new Error('offline'));
+    const ledger = DESIGNS.ledger.load;
+    DESIGNS.departures.load = DESIGNS.ledger.load = offline;
+    const { app } = await mount('/', true, withFlags({ 'appearance.looks': true }));
+    const session = useSessionStore();
+    const { toasts, dismiss } = useToast();
+    const change = async (patch: Record<string, string>) => {
+      session.user = { ...session.user, ...patch } as never;
+      await flush();
+    };
+    await change({ design: 'departures' });
+    await change({ theme: 'dark' });
+    await change({ corners: 'square' });
+    await change({ spacing: 'compact' });
+    expect(toasts).toHaveLength(1);
+    await change({ design: 'ledger' });
+    expect(toasts).toHaveLength(2);
+    await change({ design: 'departures' });
+    expect(toasts).toHaveLength(3);
+    [...toasts].forEach((t) => dismiss(t.id));
+    DESIGNS.ledger.load = ledger;
+    app.unmount();
+  });
+
   it('forgets the look on sign-out', async () => {
     await booted();
     const { app } = await mount('/', true, withFlags({ 'appearance.looks': true }));

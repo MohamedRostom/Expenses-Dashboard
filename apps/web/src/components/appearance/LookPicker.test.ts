@@ -4,7 +4,7 @@ import { DESIGN_IDS } from '@desk/contracts';
 import { useToast } from '@desk/ui';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyLook } from '../../looks/boot.js';
-import { availableDesigns, DESIGNS, showDesign } from '../../looks/registry.js';
+import { DESIGNS, showDesign } from '../../looks/registry.js';
 import { THUMBS } from '../../looks/thumbs.js';
 import { accentNudged } from '../../views/theme.js';
 
@@ -59,9 +59,9 @@ afterEach(() => {
 });
 
 describe('LookPicker (dashboard looks)', () => {
-  it('offers only the built designs, plus corners and spacing, at their defaults', async () => {
+  it('offers every design, plus corners and spacing, at their defaults', async () => {
     const { el } = await setup();
-    expect(values(el, 'Design')).toEqual(availableDesigns());
+    expect(values(el, 'Design')).toEqual([...DESIGN_IDS]);
     expect(values(el, 'Corners')).toEqual(['own', 'square', 'round']);
     expect(values(el, 'Spacing')).toEqual(['comfortable', 'compact']);
     expect(checked(el, 'Design')).toBe('glassy');
@@ -69,11 +69,8 @@ describe('LookPicker (dashboard looks)', () => {
     expect(checked(el, 'Spacing')).toBe('comfortable');
   });
 
-  it('reads a saved design that is not available as Glassy', async () => {
-    const { load } = DESIGNS.chalkboard;
-    DESIGNS.chalkboard.load = undefined; // as if not built
-    const { el } = await setup({ design: 'chalkboard' });
-    DESIGNS.chalkboard.load = load;
+  it('reads a saved design this build does not know as Glassy', async () => {
+    const { el } = await setup({ design: 'hologram' });
     expect(checked(el, 'Design')).toBe('glassy');
   });
 
