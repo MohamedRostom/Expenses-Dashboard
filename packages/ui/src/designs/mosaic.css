@@ -230,3 +230,11 @@
     grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
   }
 }
+
+/* Seven figures and two currency codes on one phone line, in any mono face. */
+:root[data-design='mosaic']
+  .desk-month-view
+  .desk-tile-block--primary[data-long]
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(1.25rem, 9cqi, 4rem);
+}

@@ -239,3 +239,10 @@
     width: 7rem;
   }
 }
+
+/* A phone's narrow row gives the category a second line before an ellipsis. */
+@media (max-width: 767px) {
+  :root[data-design='ledger'] .desk-data-table-wrap .desk-entries-table .desk-item-cat {
+    white-space: normal;
+  }
+}

@@ -249,3 +249,10 @@
 :root[data-design='terminal'] .desk-widget-frame:not(.desk-widget-frame--compact) {
   gap: 0;
 }
+
+/* On touch widths a short tab is as wide as the default look's, whatever the font. */
+@media (max-width: 1023px) {
+  :root[data-design='terminal'] .desk-tab {
+    min-inline-size: 5rem;
+  }
+}

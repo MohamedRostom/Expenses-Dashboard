@@ -232,3 +232,11 @@
     padding-inline: var(--space-2);
   }
 }
+
+/* Seven figures and two currency codes on one phone line, in any mono face. */
+:root[data-design='blocks']
+  .desk-month-view
+  .desk-tile-block--primary[data-long]
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(1.25rem, 9cqi, 4rem);
+}

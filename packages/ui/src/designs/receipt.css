@@ -107,7 +107,7 @@
 }
 :root[data-design='receipt'] .desk-tab.selected {
   background: none;
-  border-block-end: 3px dashed var(--color-accent);
+  border-block-end: 3px solid var(--color-accent);
   padding-block-end: calc(var(--space-2) - 3px);
 }
 :root[data-design='receipt']:not([data-corners]) .desk-tab.selected {
@@ -376,4 +376,11 @@
 /* The frame's height is fixed: without the gap under the head, its fifth row shows whole. */
 :root[data-design='receipt'] .desk-widget-frame:not(.desk-widget-frame--compact) {
   gap: 0;
+}
+
+/* On touch widths a short tab is as wide as the default look's, whatever the font. */
+@media (max-width: 1023px) {
+  :root[data-design='receipt'] .desk-tab {
+    min-inline-size: 5rem;
+  }
 }

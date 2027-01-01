@@ -122,7 +122,7 @@
   .desk-month-view
   .desk-tile-block--primary[data-long]
   .desk-tile-value:not(.desk-tile-value--words) {
-  font-size: clamp(1.5rem, 11cqi, 4rem);
+  font-size: clamp(1.25rem, 9cqi, 4rem);
 }
 :root[data-design='calendar'] .desk-month-view .desk-tile-block--primary .desk-forecast-basis {
   text-align: center;
