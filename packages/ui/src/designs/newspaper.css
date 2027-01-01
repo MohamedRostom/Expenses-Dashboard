@@ -56,6 +56,7 @@
 :root[data-design='newspaper'] .desk-tab.selected {
   background: none;
   border-block-end: 3px solid var(--color-accent);
+  padding-block-end: calc(var(--space-2) - 3px);
 }
 :root[data-design='newspaper']:not([data-corners]) .desk-tab.selected {
   border-radius: 0;
@@ -81,7 +82,7 @@
 :root[data-design='newspaper'] .surface.desk-tile-block.desk-tile-block--critical {
   border-block-start-color: var(--color-critical);
 }
-:root[data-design='newspaper'] .desk-tile-block--filled.desk-tile-block .desk-tile-label {
+:root[data-design='newspaper'] .desk-tile-block--primary.desk-tile-block .desk-tile-label {
   color: var(--color-fg);
 }
 
@@ -91,6 +92,7 @@
   padding: var(--space-4) var(--panel-pad, var(--space-5)) var(--space-6);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-raised);
+  border-radius: var(--radius-xl); /* the chosen corners; square by default */
 }
 :root[data-design='newspaper'] .desk-month-view .surface:not(.desk-widget-frame) {
   background: none;
@@ -180,6 +182,13 @@
 }
 
 /* A phone keeps the two-up totals where they are and pays little for the sheet's edges. */
+/* The rules on the sheet run straight whatever corners were chosen. */
+:root[data-design='newspaper']
+  .desk-month-view
+  :is(.desk-panel-frame-flap.surface, .surface.desk-tile-block.desk-tile-block) {
+  border-radius: 0px;
+}
+
 @media (max-width: 767px) {
   :root[data-design='newspaper'] main.desk-month-view {
     margin-inline: var(--space-2);

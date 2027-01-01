@@ -39,7 +39,7 @@
 :root[data-design='poster'] .surface.desk-tile-block.desk-tile-block--critical {
   border-block-start-color: var(--color-critical);
 }
-:root[data-design='poster'] .desk-tile-block--filled.desk-tile-block .desk-tile-label {
+:root[data-design='poster'] .desk-tile-block--primary.desk-tile-block .desk-tile-label {
   color: var(--color-fg);
 }
 :root[data-design='poster'] .desk-tile-block .desk-tile-value {
@@ -74,6 +74,7 @@
 :root[data-design='poster'] .desk-tab.selected {
   background: none;
   border-block-end: 3px solid var(--color-accent);
+  padding-block-end: calc(var(--space-2) - 3px);
 }
 :root[data-design='poster']:not([data-corners]) .desk-tab.selected {
   border-radius: 0;
@@ -93,6 +94,7 @@
   margin: var(--space-4) var(--space-4) var(--space-12);
   padding: var(--space-5) var(--panel-pad, var(--space-6)) var(--space-6);
   background: var(--color-surface-raised);
+  border-radius: var(--radius-xl); /* the chosen corners; square by default */
 }
 :root[data-design='poster'] .desk-month-view .desk-month-view-hello {
   border-block-start: 3px solid var(--color-fg);
@@ -123,7 +125,7 @@
   .desk-month-view
   .desk-tile-block--primary
   .desk-tile-value:not(.desk-tile-value--words) {
-  font-size: clamp(2.5rem, 15.5cqi, 11.875rem);
+  font-size: clamp(2.5rem, 13cqi, 10rem);
   line-height: 1.15;
   font-weight: 800;
   letter-spacing: -0.055em;
@@ -155,6 +157,17 @@
 }
 :root[data-design='poster'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
   margin-inline: 0;
+}
+
+/* The rules on the sheet run straight whatever corners were chosen. */
+:root[data-design='poster']
+  .desk-month-view
+  :is(
+    .desk-panel-frame-flap.surface,
+    .surface.desk-tile-block.desk-tile-block,
+    .desk-widget-frame.surface
+  ) {
+  border-radius: 0px;
 }
 
 @media (max-width: 767px) {
