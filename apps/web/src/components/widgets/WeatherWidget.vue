@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { vArrive } from '@desk/ui';
 import type { TemperatureUnitT, WidgetT } from '@desk/contracts';
 import RangeBar from './RangeBar.vue';
 import WeatherIcon from './WeatherIcon.vue';
@@ -51,7 +52,11 @@ const rows = computed(() => {
         :label="figures.condition"
         :size="36"
       />
-      <strong class="desk-weather-temp">{{ show(figures.temperatureC) }}°{{ unit }}</strong>
+      <strong
+        v-arrive="{ value: String(show(figures.temperatureC)), scope: `${unit} ${figures.place}` }"
+        class="desk-weather-temp"
+        >{{ show(figures.temperatureC) }}°{{ unit }}</strong
+      >
       <p class="desk-weather-condition">{{ figures.condition }}</p>
     </div>
     <ul class="desk-weather-outlook" data-layout="row">

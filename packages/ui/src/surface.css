@@ -82,3 +82,31 @@
     backdrop-filter: none;
   }
 }
+/* The sweep (Tile, WidgetFrame): a band of light across the panel when a figure on it changes
+   (motion/arrive.ts). Its own layer clips it, so the panel never does: a widget's menu is taller than
+   its frame. */
+[data-sweep] {
+  position: relative;
+}
+.surface-sweep {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.surface-sweep > i {
+  position: absolute;
+  inset-block: -20%;
+  left: 0;
+  width: 55%;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-sweep-rim) 25%,
+    var(--color-sweep) 50%,
+    var(--color-sweep-rim) 75%,
+    transparent
+  );
+}

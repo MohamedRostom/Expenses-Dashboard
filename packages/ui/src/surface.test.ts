@@ -56,8 +56,10 @@ describe('still light (glass motion): sheen behind the content, edge on the top 
       'color-mix(in srgb, var(--color-glass-sheen) calc(var(--panel-opacity, 1) * 100%), transparent)',
     );
   });
-  it('uses no pseudo-element and no position', () => {
-    expect(css).not.toMatch(/::(before|after)|\bposition:/);
+  it('uses no pseudo-element and never positions a surface (the bars are fixed)', () => {
+    expect(css).not.toMatch(/::(before|after)/);
+    for (const rule of css.match(/[^{}]+\{[^{}]*\bposition:[^{}]*\}/g) ?? [])
+      expect(rule.split('{')[0]).not.toMatch(/\.surface(?![-\w])|\.surface-strong/);
   });
 });
 

@@ -18,6 +18,7 @@ import {
   Tile,
   TrendSparkline,
   useToast,
+  vArrive,
   type BoardColumn,
   type CategoryBarData,
   type TrendPoint,
@@ -594,6 +595,7 @@ const entryColumns: BoardColumn[] = [
       <template v-if="store.summary">
         <div class="desk-month-view-bento">
           <Tile
+            :scope="shownMonth"
             class="desk-tile desk-tile--primary"
             primary
             :words="!budgeted"
@@ -613,6 +615,7 @@ const entryColumns: BoardColumn[] = [
           </Tile>
           <div class="desk-month-view-stats">
             <Tile
+              :scope="shownMonth"
               class="desk-tile"
               label="Spent this month"
               :value="fmt(store.summary.spent)"
@@ -620,18 +623,21 @@ const entryColumns: BoardColumn[] = [
               :status="spentStatus"
             />
             <Tile
+              :scope="shownMonth"
               class="desk-tile"
               label="Daily average"
               :value="fmt(dailyAverage)"
               note="Per day this month"
             />
             <Tile
+              :scope="shownMonth"
               class="desk-tile"
               label="Entries"
               :value="String(store.expenses.length)"
               note="Expenses logged"
             />
             <Tile
+              :scope="shownMonth"
               class="desk-tile"
               label="Over budget"
               :value="`${overCategories} ${categoriesWord(overCategories)}`"
@@ -795,7 +801,13 @@ const entryColumns: BoardColumn[] = [
                   {{ categoryOf(e) }}
                 </td>
                 <td class="desk-col--amount" data-testid="entry-amount">
-                  <span class="desk-amount-fig">{{ entryMoney(e).figure }}</span
+                  <span
+                    v-arrive="{
+                      value: isRatePending(e) ? 'pending' : 'known',
+                      scope: shownMonth,
+                    }"
+                    class="desk-amount-fig"
+                    >{{ entryMoney(e).figure }}</span
                   >{{ ' ' }}<span class="desk-amount-code">{{ entryMoney(e).code }}</span>
                 </td>
                 <td class="desk-col--action">
@@ -1289,6 +1301,12 @@ tr.desk-entries-rate-row > td {
   }
   .desk-month-view-bento {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr);
+  }
+}
+/* The table sets the amount inline from 768, where a transform (v-arrive) would not apply. */
+@media (min-width: 768px) {
+  .desk-entries-table td.desk-col--amount .desk-amount-fig {
+    display: inline-block;
   }
 }
 @media (min-width: 1024px) {

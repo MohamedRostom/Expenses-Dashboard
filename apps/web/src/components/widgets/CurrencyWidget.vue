@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
+import { vArrive } from '@desk/ui';
 import type { CurrencyRowT } from '@desk/contracts';
 import { formatTradingDay } from '../../utils/format.js';
 
@@ -46,7 +47,10 @@ type Change = { pct: number; direction: keyof typeof GLYPH; since?: string };
           <!-- An amount takes over these two lines, so nothing below them moves. -->
           <p class="desk-currency-lead">
             <span class="desk-currency-from">{{ amount ?? 1 }} {{ r.code }} =</span>{{ ' ' }}
-            <span class="desk-currency-rate"
+            <!-- The rate is the news, not the amount typed beside it. -->
+            <span
+              v-arrive="{ value: String(r.rate), scope: defaultCode ?? '' }"
+              class="desk-currency-rate"
               >{{ amount === null ? r.rate : converted(r.rate) }} {{ defaultCode }}</span
             >
           </p>

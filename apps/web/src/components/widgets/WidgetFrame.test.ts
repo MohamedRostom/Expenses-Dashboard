@@ -581,3 +581,14 @@ describe('WidgetFrame: Top headlines', () => {
     expect(el.querySelector('.figs')).not.toBeNull();
   });
 });
+
+describe('WidgetFrame sweep layer (glass motion)', () => {
+  it('is a sweep host with the hidden layer last, and never clips its menu', async () => {
+    const { el } = await mount({});
+    const frame = el.querySelector('[data-testid="widget-frame"]')!;
+    expect(frame.hasAttribute('data-sweep')).toBe(true);
+    expect(frame.lastElementChild!.className).toBe('surface-sweep');
+    expect(frame.lastElementChild!.getAttribute('aria-hidden')).toBe('true');
+    expect(source).not.toMatch(/\.desk-widget-frame[^{]*\{[^}]*overflow: *(hidden|clip)/);
+  });
+});

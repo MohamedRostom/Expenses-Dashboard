@@ -141,3 +141,22 @@ describe('Tile filled departure tile (ADR-0008)', () => {
     expect((await mount({ label: 'L', value: '1' })).querySelector(filled)).toBeNull();
   });
 });
+
+describe('Tile sweep layer (glass motion)', () => {
+  it('has the sweep layer, hidden from assistive tech and the pointer, and the tile itself does not clip', async () => {
+    const tile = (await mount({ label: 'L', value: '1' })).querySelector('[data-tile]')!;
+    expect(tile.hasAttribute('data-sweep')).toBe(true);
+    expect(tile.lastElementChild!.className).toBe('surface-sweep');
+    expect(tile.lastElementChild!.getAttribute('aria-hidden')).toBe('true');
+    expect([...tile.lastElementChild!.children].map((c) => c.tagName)).toEqual(['I']);
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('src/surface.css', 'utf8');
+    const rule = css.match(/\n\.surface-sweep \{[^}]*\}/)![0];
+    expect(rule).toContain('pointer-events: none');
+    expect(rule).toContain('overflow: hidden');
+    expect(rule).toContain('border-radius: inherit');
+    const src = readFileSync('src/components/Tile.vue', 'utf8');
+    expect(src).not.toMatch(/overflow: *(hidden|clip)/);
+    expect(src).toContain('var(--color-sweep-filled)');
+  });
+});

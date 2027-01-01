@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { vArrive } from '@desk/ui';
 import type { WidgetT } from '@desk/contracts';
 import { UV_STOPS, uvAdvice, uvPosition } from '@desk/core';
 import ScaleDial from './ScaleDial.vue';
@@ -28,7 +29,11 @@ const weekday = (iso: string) =>
     <div class="desk-rain-top">
       <ScaleDial :segments="segments" :at="uv?.at ?? null">
         <template v-if="uv">
-          <span class="desk-rain-num desk-rain-index">{{ uv.index }}</span
+          <!-- A new day at midnight is not new data: it is part of the scope. -->
+          <span
+            v-arrive="{ value: String(uv.index), scope: `${figures.place} ${today.date}` }"
+            class="desk-rain-num desk-rain-index"
+            >{{ uv.index }}</span
           >{{ ' ' }}<strong>{{ uv.band }} UV</strong>
         </template>
         <strong v-else class="desk-rain-missing">UV not available</strong>

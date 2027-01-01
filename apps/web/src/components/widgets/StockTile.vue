@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { vArrive } from '@desk/ui';
 import type { StocksListingFiguresT } from '@desk/contracts';
 import { change, formatPercent, formatPrice } from '@desk/core';
 import { formatTradingDay } from '../../utils/format.js';
@@ -26,7 +27,7 @@ const amount = computed(() =>
     <p class="desk-tile-ticker">{{ listing.ticker }}</p>
     <p class="desk-tile-name" :title="listing.name">{{ listing.name }}</p>
     <template v-if="latest">
-      <p class="desk-tile-close">{{ price(latest[1]) }}</p>
+      <p v-arrive="price(latest[1])" class="desk-tile-close">{{ price(latest[1]) }}</p>
       <p class="desk-tile-date">{{ formatTradingDay(latest[0]) }}</p>
       <p v-if="day" class="desk-tile-change" :data-direction="day.direction">
         <span class="desk-tile-nw">

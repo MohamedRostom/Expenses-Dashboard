@@ -1,21 +1,27 @@
 <script setup lang="ts">
 /** One primary figure with a label and an optional note. Presentational: callers own the data. */
 import Skeleton from './Skeleton.vue';
+import { vArrive } from '../motion/arrive.js';
 
-defineProps<{
-  label: string;
-  /** Pre-formatted figure; when absent the default slot (e.g. an error) is shown. */
-  value?: string | undefined;
-  note?: string | undefined;
-  loading?: boolean;
-  variant?: 'default' | 'critical';
-  /** The one Display-role figure on a screen (FR-011); `data-tile-primary` marks it. */
-  primary?: boolean;
-  /** `value` is words (e.g. "No budget set"), not a figure: sans face, secondary size, one line. */
-  words?: boolean;
-  /** Status words after the note, in the tone's colour (amber pending, red over). Always words. */
-  status?: { text: string; tone: 'warn' | 'critical' }[];
-}>();
+withDefaults(
+  defineProps<{
+    label: string;
+    /** Pre-formatted figure; when absent the default slot (e.g. an error) is shown. */
+    value?: string | undefined;
+    note?: string | undefined;
+    loading?: boolean;
+    variant?: 'default' | 'critical' | undefined;
+    /** The one Display-role figure on a screen (FR-011); `data-tile-primary` marks it. */
+    primary?: boolean;
+    /** `value` is words (e.g. "No budget set"), not a figure: sans face, secondary size, one line. */
+    words?: boolean;
+    /** Status words after the note, in the tone's colour (amber pending, red over). Always words. */
+    status?: { text: string; tone: 'warn' | 'critical' }[] | undefined;
+    /** What the figure is about (e.g. the month): a value that changes with it does not turn over. */
+    scope?: string;
+  }>(),
+  { value: undefined, note: undefined, variant: 'default', status: undefined, scope: '' },
+);
 </script>
 
 <template>
@@ -30,11 +36,13 @@ defineProps<{
       },
     ]"
     data-tile
+    data-sweep
   >
     <Skeleton v-if="loading" height="4rem" />
     <template v-else-if="value !== undefined">
       <!-- The figure comes first in the text flow; the label is placed above it by order. -->
       <span
+        v-arrive="{ value, scope }"
         :class="[
           'desk-tile-value',
           { 'desk-tile-value--critical': variant === 'critical', 'desk-tile-value--words': words },
@@ -55,6 +63,7 @@ defineProps<{
       <div v-if="$slots.action" class="desk-tile-action"><slot name="action" /></div>
     </template>
     <slot v-else />
+    <span class="surface-sweep" aria-hidden="true"><i /></span>
   </div>
 </template>
 
@@ -94,6 +103,9 @@ defineProps<{
 .desk-tile-block--filled .desk-tile-status,
 .desk-tile-block--filled .desk-tile-action :deep(a) {
   color: inherit;
+}
+.desk-tile-block--filled .surface-sweep > i {
+  background: linear-gradient(90deg, transparent, var(--color-sweep-filled), transparent);
 }
 .desk-tile-block--critical {
   border-color: var(--color-critical);

@@ -3,6 +3,7 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MonthView from './MonthView.vue';
+import { useExpensesStore } from '../stores/expenses.js';
 
 vi.mock('../components/widgets/WidgetStrip.vue', () => ({
   __esModule: true,
@@ -1350,6 +1351,107 @@ describe('MonthView keeps its figures while it reloads', () => {
     const el = await mount();
     expect(el.querySelector('.desk-skeleton')).not.toBeNull();
     expect(el.querySelector('.desk-month-view-figures')).toBeNull();
+  });
+
+  describe('changed figures turn over (glass motion)', () => {
+    /** Everything animated in the figures: flipped elements and sweep bands. */
+    let animated: Element[] = [];
+    beforeEach(() => {
+      animated = [];
+      for (const t of ['--motion-base', '--motion-slow'])
+        document.documentElement.style.setProperty(t, '200ms');
+      Element.prototype.animate = vi.fn(function (this: Element) {
+        animated.push(this);
+        return { finished: Promise.resolve() } as unknown as Animation;
+      }) as never;
+    });
+    afterEach(() => {
+      delete (Element.prototype as Partial<Element>).animate;
+      document.documentElement.removeAttribute('style');
+    });
+    const flipped = () => animated.filter((e) => e.matches('.desk-tile-value, .desk-amount-fig'));
+    const flippedTiles = () =>
+      flipped().map(
+        (e) => e.closest('[data-tile]')!.querySelector('.desk-tile-label')!.textContent,
+      );
+    const newTotals = () => Object.assign(money, { spent: 2000, remaining: 3000 });
+
+    it('a same-month reload with a new total flips Left and Spent but not an unchanged tile', async () => {
+      await mount();
+      expect(animated).toHaveLength(0);
+      newTotals();
+      await reloadSameMonth();
+      expect(flippedTiles()).toContain('Left this month');
+      expect(flippedTiles()).toContain('Spent this month');
+      expect(flippedTiles()).not.toContain('Entries');
+      expect(flippedTiles()).not.toContain('Over budget');
+    });
+
+    it('a month change flips nothing', async () => {
+      const el = await mount();
+      newTotals();
+      await click('Previous month');
+      expect(el.textContent).toContain('20.00');
+      expect(animated).toHaveLength(0);
+    });
+
+    it('an expense added while another month is loading flips nothing', async () => {
+      const el = await mount();
+      const { apiFetch } = await import('../api/client.js');
+      const held_ = vi.mocked(apiFetch).getMockImplementation()!;
+      vi.mocked(apiFetch).mockImplementation((path: string, init?: RequestInit) =>
+        path === '/expenses' && init?.method === 'POST'
+          ? Promise.resolve({
+              expense: {
+                ...JSON.parse(String(init.body)),
+                amountOriginal: 100,
+                currencyOriginal: 'GBP',
+              } as never,
+            })
+          : held_(path, init),
+      );
+      holding = true;
+      await click('Previous month');
+      newTotals();
+      await useExpensesStore().create({
+        description: 'Bus',
+        date: '2026-10-19',
+        categoryId: null,
+        paidWith: 'card',
+        kind: 'variable',
+        amount: { minor: 100, currency: 'GBP' },
+      } as never);
+      await flush();
+      const entries = el.querySelectorAll('.desk-month-view-stats [data-tile]')[2]!;
+      expect(entries.textContent).toContain('2');
+      expect(animated).toHaveLength(0);
+      held.at(-1)!.answer();
+      await flush();
+      expect(animated).toHaveLength(0);
+    });
+
+    it('an entry amount flips when its rate arrives, not when a home-currency row is saved', async () => {
+      const shop = { id: 'e1', description: 'Shop', date: '2026-10-02', categoryId: 'c1' };
+      const home = { ...shop, amountOriginal: 1234, currencyOriginal: 'GBP', amountDefault: 1234 };
+      const abroad = {
+        ...shop,
+        id: 'e2',
+        description: 'Cafe',
+        amountOriginal: 500,
+        currencyOriginal: 'EUR',
+        amountDefault: null as number | null,
+      };
+      money.rows = [home, abroad];
+      await mount();
+      money.rows = [{ ...home, amountOriginal: 999, amountDefault: 999 }, abroad];
+      await reloadSameMonth();
+      expect(flipped().filter((e) => e.matches('.desk-amount-fig'))).toHaveLength(0);
+      money.rows = [money.rows[0]!, { ...abroad, amountDefault: 430 }];
+      await reloadSameMonth();
+      const amounts = flipped().filter((e) => e.matches('.desk-amount-fig'));
+      expect(amounts).toHaveLength(1);
+      expect(amounts[0]!.closest('tr')!.textContent).toContain('Cafe');
+    });
   });
 });
 

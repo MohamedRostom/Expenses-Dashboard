@@ -1,10 +1,19 @@
-import { createApp, nextTick, type Component } from 'vue';
-import { describe, expect, it, vi } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { createApp, h, nextTick, reactive, type Component } from 'vue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WidgetT } from '@desk/contracts';
 import { summary, kindLabel, countdownRows, cityRows } from './widget-summary.js';
 import RainUvWidget from './RainUvWidget.vue';
 import CountdownWidget from './CountdownWidget.vue';
 import WorldClockWidget from './WorldClockWidget.vue';
+import SunriseWidget from './SunriseWidget.vue';
+import PrayerTimesWidget from './PrayerTimesWidget.vue';
+import CurrencyWidget from './CurrencyWidget.vue';
+import WeatherWidget from './WeatherWidget.vue';
+import SpendPaceWidget from './SpendPaceWidget.vue';
+import FixedCostsWidget from './FixedCostsWidget.vue';
+import StockTile from './StockTile.vue';
+import AirQualityWidget from './AirQualityWidget.vue';
 import { formatDate } from '../../utils/format.js';
 
 type Figures<K extends WidgetT['kind']> = NonNullable<Extract<WidgetT, { kind: K }>['figures']>;
@@ -246,5 +255,158 @@ describe('phone lines and names', () => {
     expect(kindLabel('tide_times')).toBe('Tide times');
     expect(kindLabel('rain_uv')).toBe('Rain and UV');
     expect(kindLabel('spend_pace')).toBe('Spend pace');
+  });
+});
+
+describe('which widget figures turn over (glass motion)', () => {
+  let animated: Element[] = [];
+  beforeEach(() => {
+    setActivePinia(createPinia()); // money formats in the signed-in currency
+    animated = [];
+    for (const t of ['--motion-base', '--motion-slow'])
+      document.documentElement.style.setProperty(t, '200ms');
+    Element.prototype.animate = vi.fn(function (this: Element) {
+      animated.push(this);
+      return { finished: Promise.resolve() } as unknown as Animation;
+    }) as never;
+  });
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).animate;
+    document.documentElement.removeAttribute('style');
+    document.body.innerHTML = '';
+  });
+
+  /** Mounted in the document (the tokens are inherited from it), with props a test can change. */
+  async function live<P extends object>(component: Component, initial: P) {
+    const props = reactive(initial) as P;
+    const el = document.body.appendChild(document.createElement('div'));
+    createApp({ render: () => h(component, props as Record<string, unknown>) }).mount(el);
+    await nextTick();
+    return { el, props };
+  }
+  const flipped = () => animated.map((e) => e.textContent!.replace(/\s+/g, ' ').trim());
+
+  it('a minute tick plays nothing for clocks, countdowns, sunrise and prayer times', async () => {
+    const sun = {
+      place: 'Leeds',
+      sunrise: '2026-12-31T08:20',
+      sunset: '2026-12-31T15:50',
+      daylightSeconds: 27000,
+      placeTimeZone: 'Europe/London',
+      showZone: false,
+      attribution: '',
+    };
+    const prayer = {
+      place: 'Leeds',
+      lat: 53.8,
+      lon: -1.55,
+      placeTimeZone: 'Europe/London',
+      showZone: false,
+      method: 'muslim_world_league',
+      asr: 'standard',
+      shortNights: 'twilight_angle',
+      offsets: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
+    };
+    const ticking = [
+      await live(WorldClockWidget, { figures: CITIES, now: NOW }),
+      await live(CountdownWidget, { figures: DATES, now: NOW }),
+      await live(PrayerTimesWidget, { figures: prayer, now: NOW }),
+    ];
+    const sunrise = await live(SunriseWidget, { figures: sun, now: '2026-12-31T12:00' });
+    const all = [...ticking, sunrise];
+    const before = all.map((w) => w.el.textContent);
+    // Two hours on, past midnight for the countdown: every one of them shows something new.
+    for (const w of ticking) (w.props as { now: Date }).now = new Date('2026-12-31T00:25:00Z');
+    sunrise.props.now = '2026-12-31T12:01';
+    await nextTick();
+    all.forEach((w, i) => expect(w.el.textContent).not.toBe(before[i]));
+    expect(animated).toHaveLength(0);
+  });
+
+  it('a new euro rate turns over; typing an amount or a new default currency does not', async () => {
+    const eur = {
+      code: 'EUR',
+      rate: 0.864,
+      rateDate: '2026-12-30',
+      prevChange: null,
+      monthChange: null,
+    };
+    const { el, props } = await live(CurrencyWidget, { rows: [eur], defaultCode: 'GBP' });
+    const input = el.querySelector('input')!;
+    input.value = '10';
+    input.dispatchEvent(new Event('input'));
+    await nextTick();
+    expect(el.textContent).toContain('8.64');
+    props.defaultCode = 'USD';
+    props.rows = [{ ...eur, rate: 1.1 }];
+    await nextTick();
+    expect(animated).toHaveLength(0);
+    props.rows = [{ ...eur, rate: 1.2 }];
+    await nextTick();
+    expect(flipped()).toEqual(['12 USD']);
+  });
+
+  it('a new temperature turns over; a unit or a place change does not', async () => {
+    const figures = {
+      place: 'Leeds',
+      temperatureC: 6,
+      condition: 'Rain',
+      icon: 'rain',
+      todayMinC: 2,
+      todayMaxC: 8,
+      outlook: [],
+    };
+    const { props } = await live(WeatherWidget, { figures, unit: 'C' });
+    props.unit = 'F';
+    await nextTick();
+    props.figures = { ...figures, place: 'York', temperatureC: 9 };
+    await nextTick();
+    expect(animated).toHaveLength(0);
+    props.figures = { ...figures, place: 'York', temperatureC: 12 };
+    await nextTick();
+    expect(flipped()).toEqual(['54°F']);
+  });
+
+  it('spend pace, fixed costs, a close, the UV and the air index turn over when they change', async () => {
+    const pace = {
+      spentMinor: 100,
+      budgetMinor: 1000,
+      pct: 10,
+      overBudget: false,
+      daysLeft: 3,
+      daysInMonth: 31,
+      dailyToBudgetMinor: 300,
+    };
+    const costs = { allRecorded: false, totalExpectedMinor: 500, remaining: [] };
+    const listing = {
+      id: 'x',
+      ticker: 'VOD',
+      name: 'Vodafone',
+      unit: 'GBP',
+      status: 'ok',
+      closes: [['2026-12-30', 10000]],
+    };
+    const air = { place: 'Leeds', index: 20, pm25: 1, pm10: 2, no2: 3, o3: 4 };
+    const a = await live(SpendPaceWidget, { figures: pace });
+    const b = await live(FixedCostsWidget, { figures: costs });
+    const c = await live(StockTile, { listing });
+    const d = await live(RainUvWidget, { figures: RAIN });
+    const e = await live(AirQualityWidget, { figures: air });
+    expect(animated).toHaveLength(0);
+    a.props.figures = { ...pace, spentMinor: 200, pct: 20 };
+    b.props.figures = { ...costs, totalExpectedMinor: 900 };
+    c.props.listing = { ...listing, closes: [['2026-12-31', 11000]] };
+    d.props.figures = { ...RAIN, days: [{ ...RAIN.days[0]!, uvIndex: 7 }] };
+    e.props.figures = { ...air, index: 55 };
+    await nextTick();
+    const figures = [
+      '.desk-spend-pace-num > span',
+      '.desk-fixed-costs-total',
+      '.desk-tile-close',
+      '.desk-rain-index',
+      '.desk-air-index',
+    ];
+    expect(animated).toHaveLength(6);
+    for (const selector of figures) expect(animated.some((el) => el.matches(selector))).toBe(true);
   });
 });

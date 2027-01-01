@@ -191,6 +191,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
     :data-widget-id="w.id"
     :data-dragging="dragging || undefined"
     :aria-label="frameTitle"
+    data-sweep
   >
     <header class="desk-widget-head">
       <h3 class="desk-widget-title">
@@ -304,6 +305,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
       <PanelFrame v-else-if="body === 'loading'" kind="loading" />
       <PanelFrame v-else kind="error" :code="w.cause ?? 'server_error'" />
     </div>
+    <span class="surface-sweep" aria-hidden="true"><i /></span>
   </article>
 </template>
 
