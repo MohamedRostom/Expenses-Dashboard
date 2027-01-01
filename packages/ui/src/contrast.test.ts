@@ -320,7 +320,7 @@ describe('scene background contrast matrix', () => {
         );
         if (id === 'city-lights')
           for (const c of ['blue', 'amber']) paints.add(token(t.block, `--motion-bokeh-${c}`));
-        it(`${theme} ${id} ${tint}: text on glass >= 4.5:1, bars >= 3:1`, () => {
+        it(`${theme} ${id} ${tint}: text on glass >= 4.5:1, bars in the nudged accent >= 3:1`, () => {
           for (const paint of paints) {
             const surfaces = [
               bareGlass(paint, dark),
@@ -461,16 +461,19 @@ describe('muted text on the bare scene', () => {
         ).flat(),
       ),
     ];
+    // What each scene draws with the default tint. City lights draws ground stops beside its two bokeh
+    // colours; muted text has to read on those too.
     const fixed = {
       daylight: sky,
       'city-lights': [
         token(t.block, '--motion-bokeh-blue'),
         token(t.block, '--motion-bokeh-amber'),
+        ...SCENE_STOPS['city-lights'].map((n) => backdropStops(GROUND_TINT, dark)[n - 1]!),
       ],
     };
     for (const id of ['daylight', 'city-lights'] as const) {
       const value = token(t.block, override[id]);
-      it(`${theme} ${id}: muted >= 4.5:1 on every fixed paint and on glass over it`, () => {
+      it(`${theme} ${id}: muted >= 4.5:1 on all it draws with the default tint, and on glass over it`, () => {
         for (const paint of fixed[id])
           for (const surface of [paint, bareGlass(paint, dark), glassOver(paint, dark)])
             expect(contrastRatio(value, surface), `on ${surface}`).toBeGreaterThanOrEqual(4.5);
@@ -482,6 +485,8 @@ describe('muted text on the bare scene', () => {
         expect(value).toBe(mix(muted, fg, i / 100));
       });
     }
+    // A tint the user picks can be as extreme as black or white, where muted text already falls short on
+    // today's warm ground: there the assertion is only that a scene is no worse than today.
     it.each(SCENE_IDS.filter((id) => id !== 'daylight'))(
       `${theme} %s: muted on the tinted stops is no worse than on today's warm ground`,
       (id) => {

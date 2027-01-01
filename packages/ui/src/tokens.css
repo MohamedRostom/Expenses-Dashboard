@@ -53,9 +53,10 @@
   --motion-bokeh-blue: #b9cdf5;
   --motion-bokeh-amber: #f7d39b;
   /* Muted text can sit on these two scenes' fixed paints: the smallest mix of --color-fg-muted towards
-     --color-fg that reads at 4.5:1 on them (contrast.test.ts). Light City lights passes as it is. */
+     --color-fg that reads at 4.5:1 on them, and on City lights' stops at the default tint
+     (contrast.test.ts). */
   --color-fg-muted-daylight: #272c31;
-  --color-fg-muted-city-lights: #4b535b;
+  --color-fg-muted-city-lights: #484f57;
   /* Signed-out backdrop palette, after the Desk sign (ADR-0007 amendment 2026-10-18) */
   --auth-backdrop-base: #e6eaf1;
   --auth-backdrop-1: #7f9bff; /* cobalt */

@@ -149,6 +149,12 @@ onBeforeUnmount(() => {
   background: linear-gradient(var(--ground-s3), var(--ground-s4));
 }
 
+/* Event horizon zeroes the ground cap on :root (tokens.css, its one dark rule); a thumbnail still has to
+   show its own scene. */
+:root[data-motion='event-horizon'] .desk-scene--thumb {
+  --ground-cap: 30;
+}
+
 /* Daylight: its own sky, so the background colour does not apply. */
 .desk-scene--daylight {
   background: linear-gradient(var(--sky-top), var(--sky-mid) 62%, var(--sky-low));

@@ -95,6 +95,21 @@ describe('BackgroundScene', () => {
     expect(css).toMatch(/\.desk-scene__rain\s*\{[^}]*stroke:\s*var\(--scene-line\)/);
   });
 
+  // Event horizon zeroes the ground cap on :root, which would leave every tinted thumbnail solid black.
+  it('gives a thumbnail its ground colours back while Event horizon is selected', () => {
+    const tokens = readFileSync(join(process.cwd(), 'src/tokens.css'), 'utf-8');
+    const dark = tokens.slice(tokens.indexOf(":root[data-theme='dark'],"));
+    const block = dark.slice(0, dark.indexOf('}'));
+    const cap = block.match(/--ground-cap: (\d+);/)![1];
+    expect(css).toMatch(
+      new RegExp(
+        String.raw`:root\[data-motion='event-horizon'\] \.desk-scene--thumb\s*\{\s*--ground-cap: ${cap};\s*\}`,
+      ),
+    );
+    // The base and the line cap are already the dark palette's: Event horizon shares that block.
+    expect(block).toMatch(/--ground-base: #000000;[\s\S]*--scene-line-cap:/);
+  });
+
   it('animates transform and opacity only', () => {
     const frames = [...css.matchAll(/@keyframes[^{]+\{([\s\S]*?\n\})/g)].map((m) => m[1]!);
     expect(frames).toHaveLength(5);

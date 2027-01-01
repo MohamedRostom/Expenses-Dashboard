@@ -42,7 +42,7 @@ Every design covers every signed-in screen: Month, Year, Today, News, Stocks, Se
 
 ## Backgrounds
 
-CSS and inline SVG only, drawn in the ground's tint at no more than the existing cap, so a stop is never stronger than today's warm ground. `transform` and `opacity` animate; nothing else. All the existing stop rules apply: reduced motion, reduced data, pause, hidden tab. Only the chosen background's elements are in the page. Daylight uses fixed skies by local time, refreshed each minute, and its dark skies stay under mid grey. Drawings are seeded, so a background looks the same on each visit.
+CSS and inline SVG only, drawn in the ground's tint at no more than the existing cap, so a stop is never stronger than today's warm ground. `transform` and `opacity` animate; nothing else. All the existing stop rules apply: reduced motion, reduced data, pause, hidden tab. Only the chosen background's elements are in the page. Daylight uses fixed skies by local time, refreshed each minute, and its dark skies stay under mid grey. Drawings are seeded, so a background looks the same on each visit. The hairlines of Contours and Drizzle may carry up to 43 % of the tint in dark, because lines this thin average away under the panels, with `--color-fg` held at 4.5:1 on the line itself. Under Daylight and City lights, muted text is mixed towards the text colour.
 
 ## Accessibility
 
