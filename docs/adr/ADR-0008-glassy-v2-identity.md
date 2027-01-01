@@ -94,10 +94,10 @@ The owner approved coloured bands on the UV and air quality dials: six fixed sca
 
 ## As built, 2027-01-01: light that answers
 
-Design: `docs/superpowers/specs/2027-01-01-glass-motion-design.md`; values in root `DESIGN.md` (Reflections, Motion). No new dependency or flag. The panels gained a still edge and sheen, a single sweep of light when a figure changes, a hover lift, and the motion `DESIGN.md` had specified since T027a. Rostom approved these differences from the first design:
+Design: `docs/superpowers/specs/2027-01-01-glass-motion-design.md`; values in root `DESIGN.md` (Reflections, Motion). No new dependency or flag. The panels gained a still edge and sheen, a single sweep of light when a figure changes, a hover lift, and the motion `DESIGN.md` had specified since T027a. These differ from the first design. Rostom approved them, except that for item 2 he approved a fainter dark sheen (5 %), not none:
 
 1. The sweep passes under AA for an instant (filled tile 5.0:1 to 2.7:1, muted text on dark glass 3.9:1). Resting states pass.
-2. Dark panels have the bright edge and no sheen. The design allowed up to 6 %, but even 1 % takes red text under 4.5:1 over the palest Aurora.
+2. Dark panels have the bright edge and no sheen. Rostom approved 5 %; the contrast test then showed that even 1 % takes red text under 4.5:1 over the palest Aurora, so it was set to 0 during the build. He has still to be told.
 3. Deleting an expense reloads the month, so the totals are right and can turn over.
 4. A deleted entry disappears at once and the others close the gap.
 5. The spend-pace track does not glide on a month change; it always shows the current month.
