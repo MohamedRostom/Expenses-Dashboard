@@ -263,7 +263,9 @@ function read(compare: boolean) {
   for (const e of root.querySelectorAll(graphic)) {
     if (e.closest('button') && e.closest('svg[aria-hidden="true"]')) continue;
     const r = e.getBoundingClientRect();
-    if ((r.width <= 0.5 && r.height <= 0.5) || !shown(e)) continue;
+    // A line (a tick) has no width of its own; anything else that has lost a side is gone.
+    const flat = e.tagName === 'line' ? Math.max(r.width, r.height) : Math.min(r.width, r.height);
+    if (flat <= 0.5 || !shown(e)) continue;
     const label = e.getAttribute('aria-label') ?? e.getAttribute('alt');
     const kind = e.tagName.toLowerCase();
     graphics.push(
@@ -310,7 +312,7 @@ function read(compare: boolean) {
     if (![...e.classList].some((c) => /[^-]-fill(-critical)?$/.test(c))) continue;
     const b = box(e);
     const host = (e as SVGElement).ownerSVGElement ?? e.parentElement!;
-    if (b.w >= 4 && b.h >= 3 && shown(e))
+    if (b.w >= 4 && b.h >= 1 && shown(e))
       marks.push({ name: show(e), box: b, own: true, track: box(host) });
   }
 

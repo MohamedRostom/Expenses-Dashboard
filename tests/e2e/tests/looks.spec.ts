@@ -150,6 +150,12 @@ test.describe('the audit catches what it says it does', () => {
       '.x-bar{height:12px;background:#eee}.x-bar-fill{height:12px;width:50%;background:#ddd}',
     ],
     [
+      'a pale hairline fill',
+      /^graphic div\.x-bar-fill/,
+      '<div class="surface"><div class="x-bar"><div class="x-bar-fill"></div></div></div>',
+      '.x-bar{height:2px;background:#eee}.x-bar-fill{height:2px;width:50%;background:#ddd}',
+    ],
+    [
       'a red over-budget fill lost on a red ground',
       /^graphic rect\.x-fill-critical/,
       '<div class="surface"><svg viewBox="0 0 10 1" preserveAspectRatio="none"><rect class="x-fill-critical" width="10" height="1"/></svg></div>',
@@ -205,6 +211,19 @@ test.describe('the audit catches what it says it does', () => {
     expect(found).toContain('hidden graphic line.x-tick');
     expect(found).toContain('hidden graphic div "Pace"');
     expect(found).toContain('hidden graphic div.x-scale-dial');
+  });
+
+  test('a bar a design collapses to nothing', async ({ page }) => {
+    const found = await run(
+      page,
+      design(
+        page360(
+          '<div class="surface"><div class="x-bar"></div></div>',
+          `.x-bar{height:8px;background:#000}[data-design] .x-bar{height:0}`,
+        ),
+      ),
+    );
+    expect(found).toContain('hidden graphic div.x-bar');
   });
 
   test('a typed value or a placeholder a design cuts short', async ({ page }) => {

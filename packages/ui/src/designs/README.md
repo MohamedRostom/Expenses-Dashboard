@@ -49,7 +49,7 @@ preset accents at 3:1; the audit holds the rest.
 ## The audit
 
 `tests/e2e/tests/looks.spec.ts` runs `fixtures/look-audit.ts` over every screen, a dialog and a
-menu, both themes, 360 and 1280, then corners, spacing and axe. One design takes about 70 s.
+menu, both themes, 360 and 1280, then corners, spacing and axe. One design takes 70 to 90 s.
 
 The compose `web` service has the code baked in, so serve the web app from the working tree
 instead: the rest from compose, and the dev server on 5173 beside the compose API.
