@@ -412,9 +412,12 @@ const colClass = (c: BoardColumn) => [
   fill: none;
   stroke: currentColor;
 }
-/* Glassy (no data-design): the narrow summary tables hold a signed or lettered sum whole. */
-:root:not([data-design]) .desk-data-table--dense :deep(.desk-col--amount) {
-  width: 10rem;
+/* Glassy (no data-design): the dense tables hold a signed or lettered sum whole. Not on a phone,
+   where it would take the width the name and the row's button need. */
+@media (min-width: 768px) {
+  :root:not([data-design]) .desk-data-table--dense :deep(.desk-col--amount) {
+    width: 10rem;
+  }
 }
 .desk-data-table-sort {
   all: unset;

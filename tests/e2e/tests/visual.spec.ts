@@ -1075,8 +1075,16 @@ export const SCREENS: Screen[] = [
     signedIn: true,
     // The step-one chooser has no data call of its own, so its error state is the boot failure: every GET
     // fails, /me with it, and the app shows BootError instead of the shell. The one baseline of that state.
+    // Signing in caches the person, and a start with someone cached opens the shell, so forget them.
     states: ['loading', 'error'],
-    force: { error: { setup: (page) => failFetches(page) } },
+    force: {
+      error: {
+        setup: async (page) => {
+          await page.addInitScript(() => localStorage.removeItem('desk_cached_user'));
+          await failFetches(page);
+        },
+      },
+    },
   },
   {
     // T040: the bin with one deleted expense.

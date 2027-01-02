@@ -84,3 +84,12 @@ defineExpose({ load });
     </PanelFrame>
   </div>
 </template>
+
+<style scoped>
+/* Two columns only, so a signed sum in a lettered currency gets its width on a phone too. */
+@media (max-width: 767.98px) {
+  :root:not([data-design]) [data-testid='month-compare'] :deep(.desk-data-table .desk-col--amount) {
+    width: 10rem;
+  }
+}
+</style>
