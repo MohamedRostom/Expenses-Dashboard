@@ -16,10 +16,15 @@ export function currentMonth(): string {
 }
 
 let loadMonthSeq = 0;
+/** Deleted ids, each with the last load that may still hold the row: every one while the DELETE is
+ * out (Infinity), afterwards only those started before the server confirmed. */
+const deleted = new Map<string, number>();
 
 export const useExpensesStore = defineStore('expenses', {
   state: () => ({
     expenses: [] as ExpenseResponseT[],
+    /** Set when the month has more entries than the first page, which is all `expenses` holds. */
+    nextCursor: null as string | null,
     summary: null as MonthSummaryT | null,
     currentMonth: currentMonth(),
     loading: false,
@@ -36,15 +41,24 @@ export const useExpensesStore = defineStore('expenses', {
       this.loading = true;
       this.error = null;
       try {
-        const res = await apiFetch<{ expenses: ExpenseResponseT[]; summary: MonthSummaryT }>(
-          `/expenses?month=${encodeURIComponent(this.currentMonth)}`,
-        );
+        const res = await apiFetch<{
+          expenses: ExpenseResponseT[];
+          summary: MonthSummaryT;
+          nextCursor?: string | null;
+        }>(`/expenses?month=${encodeURIComponent(this.currentMonth)}`);
         if (seq !== loadMonthSeq) return;
-        this.expenses = res.expenses;
+        this.expenses = res.expenses.filter((e) => seq > (deleted.get(e.id) ?? 0));
         this.summary = res.summary;
+        this.nextCursor = res.nextCursor ?? null;
       } catch (err) {
         if (seq !== loadMonthSeq) return;
         this.error = err instanceof ApiError ? err.code : String(err);
+        // Another month's figures must not sit under the month now asked for.
+        if (this.summary?.month !== this.currentMonth) {
+          this.summary = null;
+          this.expenses = [];
+          this.nextCursor = null;
+        }
       } finally {
         if (seq === loadMonthSeq) this.loading = false;
       }
@@ -112,7 +126,16 @@ export const useExpensesStore = defineStore('expenses', {
             ([k, v]) => v !== undefined && k !== 'amount' && k !== 'rateOverride',
           ),
         ) as Partial<ExpenseResponseT>;
-        const reconvert = amount !== undefined || 'date' in patch || 'rateOverride' in patch;
+        // The edit form sends the amount and date every time: only a real change reconverts.
+        const { date, rateOverride } = patch;
+        const reconvert =
+          (amount !== undefined &&
+            (amount.minor !== before.amountOriginal ||
+              amount.currency !== before.currencyOriginal)) ||
+          (date !== undefined && date !== before.date) ||
+          (rateOverride === null && before.rateOverridden) ||
+          (!!rateOverride &&
+            (!before.rateOverridden || Number(rateOverride.rate) !== Number(before.rateToDefault)));
         this.expenses[i] = {
           ...before,
           ...fields,
@@ -141,15 +164,22 @@ export const useExpensesStore = defineStore('expenses', {
     },
 
     /** Soft delete — used both by "delete" in MonthView and by the create-undo toast. Optimistic:
-     * the row goes at once and returns to its place if the server refuses. */
+     * the row goes at once and returns to its place if the server refuses, unless the list is
+     * another month's by then or a load has already brought it back. */
     async remove(id: string) {
       const i = this.expenses.findIndex((e) => e.id === id);
       const gone = this.expenses[i];
+      const month = this.summary?.month;
+      deleted.set(id, Infinity);
       this.expenses = this.expenses.filter((e) => e.id !== id);
       try {
         await apiFetch<void>(`/expenses/${id}`, { method: 'DELETE' });
+        deleted.set(id, loadMonthSeq);
       } catch (err) {
-        if (gone) this.expenses.splice(Math.min(i, this.expenses.length), 0, gone);
+        deleted.delete(id);
+        if (gone && this.summary?.month === month && !this.expenses.some((e) => e.id === id)) {
+          this.expenses.splice(Math.min(i, this.expenses.length), 0, gone);
+        }
         throw err;
       }
     },

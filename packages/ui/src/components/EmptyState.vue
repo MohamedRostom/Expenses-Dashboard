@@ -31,6 +31,9 @@ defineProps<{ title: string; description?: string }>();
   max-width: 40ch;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+  color: var(--color-fg-muted-ground);
+}
+:where(.surface) .desk-empty-desc {
   color: var(--color-fg-muted);
 }
 </style>

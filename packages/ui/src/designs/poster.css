@@ -1,0 +1,227 @@
+/* Poster (spec 2027-01-01): a Swiss poster. Flat colour, no boxes: every block hangs from a heavy
+   rule, and the month's departure figure is as large as the sheet allows, with the four totals in a
+   row under it; every other screen takes the same rules, corners and face. Solid panels (the
+   registry's `glass: false`). The flat colour is repeated in the registry's `surfaces`. `:root` twice
+   where a token must beat tokens.css's theme blocks. Installed fonts only. */
+:root[data-design='poster']:root {
+  --color-surface-raised: light-dark(#ffffff, #141518);
+  --color-glass-line: transparent;
+  --shadow-raised: 0 0 #0000;
+  --shadow-lift: 0 0 #0000;
+}
+/* Holds AA on the bare ground too; Daylight and City lights bring their own stronger one. */
+:root[data-design='poster']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: light-dark(#3a4149, #b4bac0);
+}
+:root[data-design='poster']:not([data-corners]) {
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-pill: 0px;
+  --radius-field: 0px;
+}
+:root[data-design='poster']:not([data-font]) {
+  --font-sans: 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif;
+  --font-mono: 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif;
+}
+
+/* Every panel hangs from one heavy rule. A menu or a dialog keeps its own edge. */
+:root[data-design='poster'] .surface.surface {
+  border: 0;
+  border-block-start: 3px solid var(--color-fg);
+}
+:root[data-design='poster'] .surface.desk-tile-block.desk-tile-block {
+  background: var(--color-surface-raised);
+  box-shadow: none;
+  color: var(--color-fg);
+}
+:root[data-design='poster'] .surface.desk-tile-block.desk-tile-block--critical {
+  border-block-start-color: var(--color-critical);
+}
+:root[data-design='poster'] .desk-tile-block--primary.desk-tile-block .desk-tile-label {
+  color: var(--color-fg);
+}
+:root[data-design='poster'] .desk-tile-block .desk-tile-value {
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+}
+
+/* Headings */
+:root[data-design='poster'] .desk-panel-frame-heading.desk-panel-frame-heading,
+:root[data-design='poster'] .desk-settings-group-title.desk-settings-group-title {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: 800;
+  letter-spacing: var(--tracking-tight);
+  text-transform: none;
+  color: var(--color-fg);
+}
+:root[data-design='poster'] .top-title.top-title {
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: 800;
+  letter-spacing: var(--tracking-tight);
+}
+:root[data-design='poster'] .desk-dialog-header.desk-dialog-header,
+:root[data-design='poster'] .desk-news-headline.desk-news-headline,
+:root[data-design='poster'] .desk-stock-name.desk-stock-name {
+  font-weight: 800;
+  letter-spacing: var(--tracking-tight);
+}
+
+/* A selected tab hangs on a thick rule, not a fill. */
+:root[data-design='poster'] .desk-tab.selected {
+  background: none;
+  border-block-end: 3px solid var(--color-accent);
+  padding-block-end: calc(var(--space-2) - 3px);
+}
+:root[data-design='poster']:not([data-corners]) .desk-tab.selected {
+  border-radius: 0;
+}
+:root[data-design='poster'] input::placeholder {
+  color: var(--color-fg-muted);
+}
+:root[data-design='poster'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+:root[data-design='poster']:not([data-corners]) .desk-category-bars-svg.desk-category-bars-svg {
+  border-radius: 0;
+}
+
+/* The poster */
+:root[data-design='poster'] main.desk-month-view {
+  margin: var(--space-4) var(--space-4) var(--space-12);
+  padding: var(--space-5) var(--panel-pad, var(--space-6)) var(--space-6);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-xl); /* the chosen corners; square by default */
+}
+:root[data-design='poster'] .desk-month-view .desk-month-view-hello {
+  border-block-start: 3px solid var(--color-fg);
+  padding-block-start: var(--space-3);
+}
+:root[data-design='poster'] .desk-month-view .desk-month-view-hello-title {
+  font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+:root[data-design='poster'] .desk-month-view .surface.desk-tile-block {
+  padding-inline: 0;
+}
+
+/* The figure */
+:root[data-design='poster'] .desk-month-view .desk-month-view-bento {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--grid-gap, var(--space-8));
+}
+:root[data-design='poster'] .desk-month-view .desk-tile-block--primary .desk-tile-label {
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root[data-design='poster']
+  .desk-month-view
+  .desk-tile-block--primary
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(1.75rem, 10cqi, 10rem);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+}
+:root[data-design='poster'] .desk-month-view .desk-tile-block--primary .desk-tile-value--words {
+  font-size: clamp(1.75rem, 9cqi, 5rem);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+:root[data-design='poster'] .desk-month-view .desk-tile-block--primary .desk-forecast-basis {
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
+/* Panels, flush with their rules. */
+:root[data-design='poster'] .desk-month-view .desk-panel-frame-flap {
+  overflow: visible; /* a row lamp sits in the gutter */
+  background: none;
+}
+:root[data-design='poster'] .desk-month-view .desk-panel-frame-heading {
+  padding-inline: 0;
+}
+:root[data-design='poster'] .desk-month-view .desk-entries-tools,
+:root[data-design='poster'] .desk-month-view .desk-month-view-more,
+:root[data-design='poster'] .desk-month-view .desk-month-view-pad,
+:root[data-design='poster'] .desk-month-view .desk-month-view-bars {
+  padding-inline: 0;
+}
+:root[data-design='poster'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
+  margin-inline: 0;
+}
+
+/* The rules on the sheet run straight whatever corners were chosen. */
+:root[data-design='poster']
+  .desk-month-view
+  :is(
+    .desk-panel-frame-flap.surface,
+    .surface.desk-tile-block.desk-tile-block,
+    .desk-widget-frame.surface
+  ) {
+  border-radius: 0px;
+}
+
+@media (max-width: 767px) {
+  :root[data-design='poster'] main.desk-month-view {
+    margin-inline: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+  :root[data-design='poster'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
+    margin-inline: calc(-1 * var(--space-2));
+  }
+}
+@media (min-width: 768px) {
+  :root[data-design='poster'] .desk-month-view .desk-month-view-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  :root[data-design='poster'] main.desk-month-view {
+    margin-inline: var(--space-8);
+    padding-inline: var(--panel-pad, var(--space-8));
+  }
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than against the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='poster'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9rem;
+    white-space: normal;
+  }
+}
+/* What the wider amounts take from the item column, a long name gets back as a second line. */
+@media (min-width: 1024px) {
+  :root[data-design='poster'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    white-space: normal;
+  }
+}
+
+/* A narrow category leaves the name its words. */
+@media (min-width: 1024px) {
+  :root[data-design='poster'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
+    width: 7rem;
+  }
+}
+
+/* The frame's height is fixed: without the gap under the head, its fifth row shows whole. */
+:root[data-design='poster'] .desk-widget-frame:not(.desk-widget-frame--compact) {
+  gap: 0;
+}
+
+/* On touch widths a short tab is as wide as the default look's, whatever the font. */
+@media (max-width: 1023px) {
+  :root[data-design='poster'] .desk-tab {
+    min-inline-size: 5rem;
+  }
+}

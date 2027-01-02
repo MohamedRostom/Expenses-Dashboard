@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { createApp, h, nextTick } from 'vue';
 import { describe, expect, it } from 'vitest';
 import DataTable from './DataTable.vue';
@@ -137,5 +138,15 @@ describe('DataTable column-mode sorting (BUG-010)', () => {
       { key: 'amount', dir: 'desc' },
       { key: 'date', dir: 'asc' },
     ]);
+  });
+});
+
+describe('DataTable borders', () => {
+  // Collapsed borders are painted by the table, so they stay put while a row glides over them.
+  it('belong to the cells, so a moving row takes its divider with it', () => {
+    const source = readFileSync('src/components/DataTable.vue', 'utf8');
+    expect(source).toMatch(
+      /\.desk-data-table \{[^}]*border-collapse: separate;\s*border-spacing: 0;/,
+    );
   });
 });

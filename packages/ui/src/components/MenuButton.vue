@@ -45,6 +45,8 @@ function onItemKey(e: KeyboardEvent, i: number) {
   e.preventDefault();
 }
 function pick(id: string) {
+  // Before the emit: a dialog the item opens remembers what has focus, and this item is going.
+  trigger.value?.focus();
   emit('select', id);
   close(true);
 }

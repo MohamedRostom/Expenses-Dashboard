@@ -1,0 +1,46 @@
+/* Corners and spacing (spec 2027-01-01): the person's own choice, over whatever a design sets, so
+   `:root` is doubled. Loaded with the app; does nothing until <html> carries the attribute.
+   0px, not 0: some radii are sums (calc(var(--radius-field) + …)). Dots and dials are 50%, not a
+   token, so they stay round. */
+:root:root[data-corners='square'] {
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-pill: 0px;
+  --radius-field: 0px;
+}
+:root:root[data-corners='round'] {
+  --radius-xl: 28px;
+  --radius-field: 14px;
+}
+/* Unset means comfortable: each use falls back to its own padding or gap. */
+:root:root[data-spacing='compact'] {
+  --panel-pad: var(--space-3);
+  --grid-gap: var(--space-3);
+  --row-pad: var(--space-1);
+}
+
+/* The 15 designs keep their own muted text on their own grounds. */
+:root:root[data-design] {
+  --color-fg-muted-ground: var(--color-fg-muted);
+}
+
+/* What every design owes on a machine with wider letters than its own. Glassy has no data-design. */
+/* A name's column keeps room for a word. */
+:root:root[data-design] .desk-data-table .desk-item-name {
+  min-inline-size: 11ch;
+}
+:root:root[data-design] .desk-categories-table .desk-categories-edit {
+  min-inline-size: calc(14ch + var(--space-8));
+}
+/* A short link or period is still a target. */
+:root:root[data-design] .desk-period-pill,
+:root:root[data-design] .desk-settings-tool {
+  min-inline-size: var(--target-min);
+}
+/* A category's two sums wrap at the slash before they are cut off. */
+:root:root[data-design] .desk-category-bars .desk-category-bars-amounts {
+  flex: 0 1 auto;
+  text-align: end;
+}

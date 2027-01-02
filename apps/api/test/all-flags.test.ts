@@ -42,6 +42,10 @@ describe('ALL_FLAGS', () => {
     expect(ALL_FLAGS).toContain('appearance.event_horizon');
   });
 
+  it('includes appearance.looks', () => {
+    expect(ALL_FLAGS).toContain('appearance.looks');
+  });
+
   it('matches the flags the migrations and seed create', () => {
     const seed = readFileSync(join(root, 'packages/db/src/seed.ts'), 'utf8');
     const seeded = [

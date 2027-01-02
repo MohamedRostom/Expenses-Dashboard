@@ -1,0 +1,251 @@
+/* Instruments (spec 2027-01-01): a control panel. Every screen is a brushed metal plate, panels are
+   recessed screens in it, and on Month the figures are round dials with a metal rim. Solid panels
+   (the registry's `glass: false`); the screen and dial colours are repeated in its `surfaces`.
+   `:root` twice where a token must beat tokens.css's theme blocks. */
+:root[data-design='instruments']:root {
+  --color-surface: light-dark(#f0f2f3, #0d0f11);
+  --color-surface-raised: light-dark(#fafbfb, #101316);
+  --color-focus: light-dark(#2f62bd, #a6caff);
+  --color-glass-line: light-dark(#a3abb2, #4b525a);
+  --shadow-raised: inset 0 2px 8px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5));
+  --shadow-lift: inset 0 2px 8px light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.65));
+  --instruments-rim: light-dark(#8f979e, #4b525a);
+  --instruments-plate: linear-gradient(
+    160deg,
+    light-dark(#eef0f1, #2b2f34),
+    light-dark(#dfe3e6, #16191c)
+  );
+  --instruments-face: radial-gradient(
+    circle at 50% 30%,
+    light-dark(#ffffff, #15191d),
+    light-dark(#f0f2f3, #0d0f11)
+  );
+}
+:root[data-design='instruments']:not([data-motion='daylight']):not(
+    [data-motion='city-lights']
+  ):root {
+  --color-fg-muted: light-dark(#353b42, #b8bec4);
+}
+:root[data-design='instruments']:not([data-corners]) {
+  --radius-xl: 12px;
+  --radius-pill: 8px;
+  --radius-field: 8px;
+}
+:root[data-design='instruments'] .desk-input::placeholder {
+  color: var(--color-fg-muted);
+  opacity: 1;
+}
+:root[data-design='instruments'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+
+/* The plate. */
+:root[data-design='instruments']
+  main:is(
+    .desk-month-view,
+    .desk-year-view,
+    .today-view,
+    .desk-news,
+    .desk-stocks-view,
+    .desk-settings-view,
+    .desk-categories-view,
+    .desk-category-view,
+    .desk-bin-view,
+    .desk-import-view,
+    .capture-view,
+    .connections-view,
+    .desk-connectors,
+    .desk-add-view
+  ) {
+  margin: var(--space-2) var(--space-1) var(--space-12);
+  padding-block-end: var(--space-5);
+  background: var(--instruments-plate);
+  border: 1px solid var(--instruments-rim);
+  border-radius: var(--radius-xl);
+  box-shadow: inset 0 1px 0 light-dark(#ffffff, #565d65);
+}
+@media (min-width: 1024px) {
+  :root[data-design='instruments']
+    main:is(
+      .desk-month-view,
+      .desk-year-view,
+      .today-view,
+      .desk-news,
+      .desk-stocks-view,
+      .desk-settings-view,
+      .desk-categories-view,
+      .desk-category-view,
+      .desk-bin-view,
+      .desk-import-view,
+      .capture-view,
+      .connections-view,
+      .desk-connectors,
+      .desk-add-view
+    ) {
+    margin-inline: var(--space-5);
+  }
+}
+
+/* Filled buttons and the open tab need a bezel on the dark plate. */
+:root[data-design='instruments'] .desk-btn.primary:not(:disabled) {
+  border: 1px solid light-dark(transparent, #8f979e);
+}
+:root[data-design='instruments'] .desk-settings-tab[aria-selected='true'] {
+  border-bottom-color: light-dark(var(--color-accent), var(--color-fg));
+}
+:root[data-design='instruments'] .desk-stocks-view summary {
+  min-block-size: var(--target-min);
+}
+
+/* A phone cannot pay for the plate out of the entries' names. */
+@media (max-width: 479px) {
+  :root[data-design='instruments'] main.desk-month-view {
+    padding-inline: var(--space-2);
+  }
+  :root[data-design='instruments'] .desk-data-table-wrap .desk-entries-table td.desk-col--amount {
+    width: 6rem;
+  }
+}
+
+/* Tiles and widgets wear the rim everywhere. */
+:root[data-design='instruments'] :is(.desk-tile-block, .desk-widget-frame).surface {
+  border: 3px solid var(--instruments-rim);
+}
+/* The frame's height is fixed: the rim's extra 2px come out of the padding, so the figures keep the
+   room the default look gives them. */
+:root[data-design='instruments'] .desk-widget-frame.surface {
+  padding: calc(var(--panel-pad, var(--space-4)) - var(--space-1) - 2px);
+}
+/* Its columns are narrower too, so a wide font wraps sooner: the gap under the head makes room. */
+:root[data-design='instruments'] .desk-widget-frame:not(.desk-widget-frame--compact) {
+  gap: 0;
+}
+:root[data-design='instruments'] .surface.desk-tile-block--critical {
+  border-color: var(--color-critical);
+}
+:root[data-design='instruments'] .surface.desk-tile-block--filled.desk-tile-block {
+  background: var(--instruments-face);
+  border-color: var(--instruments-rim);
+  color: var(--color-fg);
+}
+:root[data-design='instruments'] .desk-category-bars-svg.desk-category-bars-svg {
+  height: 12px;
+}
+
+/* Month: dials. Round whatever corners were chosen. */
+:root[data-design='instruments'] .desk-month-view .desk-month-view-bento {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--grid-gap, var(--space-6));
+}
+:root[data-design='instruments'] .desk-month-view .desk-month-view-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--grid-gap, var(--space-3));
+  inline-size: min(100%, 22rem);
+}
+:root[data-design='instruments'] .desk-month-view .desk-month-view-bento > .desk-tile--primary,
+:root[data-design='instruments'] .desk-month-view .desk-month-view-stats > .desk-tile {
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  text-align: center;
+  background: var(--instruments-face);
+  translate: none;
+}
+:root[data-design='instruments'] .desk-month-view .desk-month-view-stats > .desk-tile {
+  padding: var(--space-2);
+}
+:root[data-design='instruments']
+  .desk-month-view
+  .desk-month-view-stats
+  .desk-tile-value.desk-tile-value {
+  font-size: clamp(0.75rem, 10.5cqi, 1.25rem);
+  line-height: 1.25;
+}
+:root[data-design='instruments'] .desk-month-view .desk-month-view-bento > .desk-tile--primary {
+  inline-size: min(100%, 19rem);
+  padding: calc(var(--panel-pad, var(--space-4)) * 1.5);
+  border-width: 7px;
+}
+:root[data-design='instruments']
+  .desk-month-view
+  .desk-tile--primary
+  .desk-tile-value.desk-tile-value:not(.desk-tile-value--words) {
+  margin-block-start: 0; /* centred in the dial, not pushed to its foot */
+  font-size: min(2.25rem, 11.5cqi);
+  line-height: 1.15;
+}
+:root[data-design='instruments']
+  .desk-month-view
+  .desk-tile--primary[data-long]
+  .desk-tile-value.desk-tile-value:not(.desk-tile-value--words) {
+  font-size: min(1.75rem, 9.5cqi);
+}
+/* Only the four dials move, and nothing in them takes focus. */
+@media (min-width: 768px) {
+  :root[data-design='instruments'] .desk-month-view .desk-month-view-stats {
+    order: -1;
+  }
+}
+
+/* The plate costs width: the item column takes what the others can spare. */
+@media (min-width: 768px) {
+  :root[data-design='instruments'] .desk-data-table-wrap .desk-entries-table tr > * {
+    padding-inline: var(--space-2);
+  }
+}
+@media (min-width: 1024px) {
+  :root[data-design='instruments'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box; /* two lines for a long name, as on a phone */
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Dials above, then the entries across the whole plate and the other screens side by side. */
+:root[data-design='instruments'] .desk-month-view .desk-month-view-columns {
+  grid-template-columns: minmax(0, 1fr);
+}
+:root[data-design='instruments'] .desk-month-view .desk-month-view-side {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+}
+
+/* The plate is narrower than the page: names and sums wrap rather than end in dots. */
+:root[data-design='instruments'] .desk-category-bars .desk-category-bars-name,
+:root[data-design='instruments'] .desk-category-bars .desk-category-bars-amounts {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root[data-design='instruments'] .desk-category-bars .desk-category-bars-amounts {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  text-align: end;
+}
+/* A currency written in letters needs a wider amount column, or it runs under the row's buttons. */
+@media (min-width: 768px) {
+  :root[data-design='instruments']
+    .desk-data-table-wrap
+    .desk-entries-table
+    :is(th, td).desk-col--amount {
+    width: 10rem;
+  }
+}
+
+/* Gradients survive forced colours, so the words would lose their ground. */
+@media (forced-colors: active) {
+  :root[data-design='instruments']:root {
+    --instruments-plate: none;
+    --instruments-face: none;
+  }
+}
+
+/* The selected tab's faint fill is under 3:1 in dark: a ring carries it. */
+:root[data-design='instruments'] .desk-tab.selected {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}

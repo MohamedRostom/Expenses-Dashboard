@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /** Titled panel: the loading/empty/error body (the old PanelState), optionally under a heading.
  * The widget frame lives in apps/web (components/widgets/WidgetFrame.vue). */
-import { computed, useId } from 'vue';
+import { computed, onMounted, ref, useId } from 'vue';
 import Skeleton from './Skeleton.vue';
 import EmptyState from './EmptyState.vue';
+import { settle } from '../motion/settle.js';
 
 type PanelErrorKind =
   | 'offline'
@@ -26,6 +27,10 @@ const props = defineProps<{
   heading?: string;
 }>();
 const headingId = useId();
+// Only a headed panel settles in; a bare state sits inside some other panel. The flap, not the
+// section: fading an ancestor would cut off the flap's backdrop blur.
+const flap = ref<HTMLElement>();
+onMounted(() => flap.value && settle(flap.value));
 
 // CLAUDE.md: "error copy branches on error code, never one generic banner."
 const COPY: Record<PanelErrorKind, { title: string; description: string }> = {
@@ -82,7 +87,7 @@ const errorCopy = computed(() => (props.code ? COPY[props.code] : COPY.server_er
 <template>
   <section v-if="heading" class="desk-panel-frame" :aria-labelledby="headingId" role="region">
     <!-- The heading is the panel's label, inside the glass. A state (kind) always wins over the slot. -->
-    <div class="desk-panel-frame-flap surface">
+    <div ref="flap" class="desk-panel-frame-flap surface">
       <h3 :id="headingId" class="desk-panel-frame-heading">{{ heading }}</h3>
       <slot v-if="!kind" />
       <PanelFrame v-else :kind="kind" :code="code" :title="title" :description="description">
@@ -134,7 +139,8 @@ const errorCopy = computed(() => (props.code ? COPY[props.code] : COPY.server_er
 /* The label role (DESIGN.md Typography): small spaced capitals, muted, top-left inside the panel. */
 .desk-panel-frame-heading {
   margin: 0;
-  padding: var(--space-3) var(--space-4) var(--space-1);
+  padding: calc(var(--panel-pad, var(--space-4)) - var(--space-1)) var(--panel-pad, var(--space-4))
+    var(--space-1);
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   font-weight: 600;
@@ -146,7 +152,7 @@ const errorCopy = computed(() => (props.code ? COPY[props.code] : COPY.server_er
    flush, so label, row rule and first-cell text share one inset (the board). Nested tables keep theirs. */
 @media (min-width: 768px) {
   .desk-panel-frame-flap > :deep(.desk-data-table-wrap) {
-    margin-inline: var(--space-4);
+    margin-inline: var(--panel-pad, var(--space-4));
   }
   .desk-panel-frame-flap > :deep(.desk-data-table-wrap) tr > :first-child {
     padding-inline-start: 0;

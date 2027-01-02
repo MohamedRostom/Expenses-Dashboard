@@ -52,3 +52,58 @@ describe('ForecastTile note', () => {
     expect(await noteFor(['something new'])).toContain('Based on something new.');
   });
 });
+
+describe('ForecastTile reload', () => {
+  type Held = { answer: (forecast: number) => void; fail: () => void };
+  let app: ReturnType<typeof createApp> | undefined;
+  afterEach(() => {
+    app?.unmount();
+    document.body.innerHTML = '';
+  });
+  const flush = async () => {
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    await nextTick();
+  };
+  async function mountHeld() {
+    const held: Held[] = [];
+    const { apiFetch } = await import('../api/client.js');
+    const mocked = vi.mocked(apiFetch);
+    const answer = () =>
+      new Promise<never>((resolve, reject) =>
+        held.push({
+          answer: (forecast) => resolve({ forecast, currency: 'GBP', basis: [] } as never),
+          fail: () => reject(new Error('down')),
+        }),
+      );
+    for (let i = 0; i < 2; i++) mocked.mockImplementationOnce(answer); // both tests load twice
+    app = createApp(ForecastTile, { month: '2026-11' });
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const vm = app.mount(el) as unknown as { load: () => Promise<void> };
+    const figure = () => el.querySelector('[data-testid="tile-amount"]')?.textContent;
+    return { el, vm, held, figure };
+  }
+
+  it('keeps the old figure, not a skeleton, while the same month reloads', async () => {
+    const { el, vm, held, figure } = await mountHeld();
+    held[0]!.answer(90000);
+    await flush();
+    void vm.load();
+    await flush();
+    expect(el.querySelector('.desk-skeleton')).toBeNull();
+    expect(figure()).toContain('900');
+    held[1]!.answer(80000);
+    await flush();
+    expect(figure()).toContain('800');
+  });
+
+  it('never lets an older answer overwrite a newer one', async () => {
+    const { vm, held, figure } = await mountHeld();
+    void vm.load();
+    held[1]!.answer(80000);
+    await flush();
+    held[0]!.answer(90000);
+    await flush();
+    expect(figure()).toContain('800');
+  });
+});

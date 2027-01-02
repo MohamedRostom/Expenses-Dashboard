@@ -29,6 +29,9 @@ const fakeUser = {
   groundTint: null,
   navColour: null,
   font: 'system',
+  design: 'glassy',
+  corners: 'own',
+  spacing: 'comfortable',
   onboardingCompletedAt: null,
   createdAt: new Date(),
   // Recent, so the middleware skips the last_active_at write (FakeDb has no update()).

@@ -1,0 +1,242 @@
+/* Blocks (spec 2027-01-01): solid blocks with heavy outlines and hard shadows. Month's greeting,
+   departure tile and totals are each a block of their own colour; every other screen takes the same
+   outline, shadow, corners and weight. Solid panels (the registry's `glass: false`). Every block
+   colour holds text, muted text, red and amber at 4.5:1 and the accents at 3:1, and is repeated in
+   the registry's `surfaces`. None is amber or red, which are status colours. `:root` twice where a
+   token must beat tokens.css's theme blocks. */
+:root[data-design='blocks']:root {
+  --color-surface-raised: light-dark(#ffffff, #141416);
+  --blocks-line: light-dark(#111111, #e9e9e4);
+  --blocks-lime: light-dark(#e4f57a, #171c04);
+  --blocks-mint: light-dark(#bdf0ce, #071c11);
+  --blocks-sky: light-dark(#d3e6ff, #09182f);
+  --blocks-pink: light-dark(#ffdbee, #290a26);
+  --blocks-lilac: light-dark(#e8e2fd, #190f39);
+  --color-glass-line: var(--blocks-line);
+  --color-glass-edge: var(--blocks-line);
+  --weather-cloud: light-dark(#8e9aa5, #8b949c);
+  --shadow-raised: 5px 5px 0 var(--blocks-line);
+  --shadow-lift: 7px 7px 0 var(--blocks-line);
+}
+/* Holds AA on every block and the bare ground; Daylight and City lights bring their own. */
+:root[data-design='blocks']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: light-dark(#33383f, #c3c8cc);
+}
+:root[data-design='blocks']:not([data-corners]) {
+  --radius-md: 5px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-pill: 8px;
+  --radius-field: 8px;
+}
+
+/* Outlines: panels, fields and buttons that have a face. */
+:root[data-design='blocks'] .surface.surface,
+:root[data-design='blocks'] .surface-strong.surface-strong {
+  border: 3px solid var(--blocks-line);
+}
+:root[data-design='blocks'] .desk-input.desk-input,
+:root[data-design='blocks'] .desk-select.desk-select {
+  border: 2px solid var(--blocks-line);
+}
+:root[data-design='blocks'] :is(.primary, .secondary).desk-btn {
+  border: 2px solid var(--blocks-line);
+  box-shadow: 3px 3px 0 var(--blocks-line);
+  font-weight: 700;
+}
+:root[data-design='blocks'] :is(.primary, .secondary).desk-btn:active {
+  box-shadow: 0 0 #0000;
+  translate: 3px 3px;
+}
+:root[data-design='blocks'] .desk-tab.selected {
+  box-shadow: inset 0 0 0 2px var(--blocks-line);
+}
+:root[data-design='blocks'] .desk-input::placeholder {
+  color: var(--color-fg-muted);
+}
+:root[data-design='blocks'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+
+/* Heavy words. */
+:root[data-design='blocks'] .desk-panel-frame-heading.desk-panel-frame-heading,
+:root[data-design='blocks'] .desk-settings-group-title.desk-settings-group-title {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: 900;
+  letter-spacing: var(--tracking-tight);
+  text-transform: none;
+  color: var(--color-fg);
+}
+:root[data-design='blocks'] .top-title.top-title {
+  font-size: var(--text-xl);
+  font-weight: 900;
+  letter-spacing: var(--tracking-tight);
+}
+:root[data-design='blocks'] .desk-tile-block .desk-tile-label {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-fg);
+}
+:root[data-design='blocks'] .desk-tile-block .desk-tile-value {
+  font-weight: 800;
+}
+
+/* The thicker outline comes out of the padding, so a stock panel's rows keep their width. */
+:root[data-design='blocks'] .desk-stock-row.desk-stock-row--panel {
+  padding: calc(var(--space-4) - 2px);
+}
+
+/* Month */
+:root[data-design='blocks']
+  .desk-month-view
+  :is(
+    .desk-month-view-bento,
+    .desk-month-view-stats,
+    .desk-month-view-columns,
+    .desk-month-view-side
+  ) {
+  gap: var(--grid-gap, var(--space-5));
+}
+:root[data-design='blocks'] .desk-month-view .desk-month-view-hello {
+  padding: var(--space-3) var(--panel-pad, var(--space-4));
+  background: var(--blocks-lime);
+  border: 3px solid var(--blocks-line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-raised);
+}
+:root[data-design='blocks'] .desk-month-view .desk-month-view-hello-title {
+  font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem);
+  line-height: 1.15;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+/* The departure block is the design's own, not the accent; over budget it stays plain and red. */
+:root[data-design='blocks'] .surface.desk-tile-block--filled.desk-tile-block {
+  background: var(--blocks-mint);
+  border-color: var(--blocks-line);
+  color: var(--color-fg);
+}
+:root[data-design='blocks'] .surface.desk-tile-block--critical.desk-tile-block {
+  border-color: var(--color-critical);
+  box-shadow: 5px 5px 0 var(--color-critical);
+}
+:root[data-design='blocks'] .desk-month-view .desk-tile-block--primary {
+  justify-content: center;
+}
+:root[data-design='blocks'] .desk-month-view .desk-tile-block--primary .desk-tile-value {
+  margin-block-start: 0;
+}
+:root[data-design='blocks']
+  .desk-month-view
+  .desk-tile-block--primary
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(1.5rem, 11cqi, 4rem);
+  line-height: 1.15;
+}
+:root[data-design='blocks'] .desk-month-view .desk-tile-block--primary .desk-tile-label {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+}
+:root[data-design='blocks'] .desk-month-view .desk-month-view-stats > :nth-child(2).surface {
+  background: var(--blocks-sky);
+}
+:root[data-design='blocks'] .desk-month-view .desk-month-view-stats > :nth-child(3).surface {
+  background: var(--blocks-pink);
+}
+:root[data-design='blocks'] .desk-month-view .desk-month-view-stats > :nth-child(4).surface {
+  background: var(--blocks-lilac);
+}
+
+:root[data-design='blocks']
+  .desk-month-view
+  .desk-month-view-stats
+  .desk-tile-value.desk-tile-value {
+  font-size: clamp(var(--text-sm), 11cqi, var(--text-figure));
+}
+
+/* Widgets, stock panels and news topics, by their place in the row: every other one stays plain. */
+:root[data-design='blocks']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 1).surface,
+:root[data-design='blocks']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 1)
+  > .surface {
+  background: var(--blocks-sky);
+}
+:root[data-design='blocks']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 3).surface,
+:root[data-design='blocks']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 3)
+  > .surface {
+  background: var(--blocks-pink);
+}
+:root[data-design='blocks']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 5).surface,
+:root[data-design='blocks']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 5)
+  > .surface {
+  background: var(--blocks-mint);
+}
+
+@media (forced-colors: active) {
+  :root[data-design='blocks'] :is(.primary, .secondary).desk-btn {
+    box-shadow: none;
+  }
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='blocks'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9.5rem;
+    white-space: normal;
+  }
+}
+/* What the wider amounts take from the item column, a long name gets back as a second line. */
+@media (min-width: 1024px) {
+  :root[data-design='blocks'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    white-space: normal;
+  }
+}
+
+/* A narrow category leaves the name its words. */
+@media (min-width: 1024px) {
+  :root[data-design='blocks'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
+    width: 7rem;
+  }
+  :root[data-design='blocks'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 8.5rem;
+  }
+}
+
+/* The currency stays on its figure's line in a phone's half-width tile. */
+@media (max-width: 479px) {
+  :root[data-design='blocks']
+    .desk-month-view
+    .desk-month-view-stats
+    .desk-tile-value.desk-tile-value {
+    font-size: clamp(var(--text-xs), 9cqi, var(--text-figure));
+    letter-spacing: -0.02em;
+  }
+  :root[data-design='blocks'] .desk-month-view .desk-month-view-stats > .desk-tile-block.surface {
+    padding-inline: var(--space-2);
+  }
+}
+
+/* Seven figures and two currency codes on one phone line, in any mono face. */
+:root[data-design='blocks']
+  .desk-month-view
+  .desk-tile-block--primary[data-long]
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(1.25rem, 9cqi, 4rem);
+}

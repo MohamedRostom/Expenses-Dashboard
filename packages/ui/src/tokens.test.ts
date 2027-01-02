@@ -3,7 +3,7 @@ import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from './contrast.js';
-import { GLASS, GROUND_CAP, GROUND_TINT } from './glassyColours.js';
+import { GLASS, GROUND_CAP, GROUND_TINT, SHEEN } from './glassyColours.js';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -571,6 +571,35 @@ describe('Event horizon ground', () => {
   });
 });
 
+describe('still light tokens (glass motion)', () => {
+  const sweepFilled = 'rgb(255 255 255 / 0.3)';
+  const edgeFilled = 'rgb(255 255 255 / 0.38)';
+  const lightLight = {
+    '--color-glass-sheen': 'rgb(255 255 255 / 0.7)',
+    '--color-glass-edge': '#ffffff',
+    '--color-sweep': 'rgb(255 255 255 / 0.95)',
+    '--color-sweep-rim': 'color-mix(in srgb, var(--ground-tint) 16%, transparent)',
+    '--color-sweep-filled': sweepFilled,
+    '--color-glass-edge-filled': edgeFilled,
+  };
+  const darkLight = {
+    '--color-glass-sheen': `rgb(255 255 255 / ${SHEEN.dark})`,
+    '--color-glass-edge': 'rgb(255 255 255 / 0.38)',
+    '--color-sweep': 'rgb(255 255 255 / 0.2)',
+    '--color-sweep-rim': 'rgb(255 255 255 / 0.03)',
+    '--color-sweep-filled': sweepFilled,
+    '--color-glass-edge-filled': edgeFilled,
+  };
+  it.each([
+    ['light', light, lightLight],
+    ['system dark', systemDark, darkLight],
+    ['explicit dark', explicitDark, darkLight],
+  ] as const)('%s defines all six', (_theme, tokens, expected) => {
+    for (const [name, value] of Object.entries(expected))
+      expect(tokens.get(name), name).toBe(value);
+  });
+});
+
 describe('widget drawing tokens', () => {
   const fixed = {
     '--scale-1': '#3aa6a0',
@@ -606,5 +635,20 @@ describe('widget drawing tokens', () => {
       expect(names).toHaveLength(9);
       for (const name of names) expect(status, name).not.toContain(resolve(theme, name));
     }
+  });
+});
+
+describe('--shadow-lift (glass motion): one step deeper than --shadow-raised', () => {
+  it.each([
+    ['light', light],
+    ['system dark', systemDark],
+    ['explicit dark', explicitDark],
+  ] as const)('%s matches it layer for layer, so the shadow eases', (_theme, tokens) => {
+    // Layers that differ in number or in `inset` snap instead of transitioning.
+    const shape = (name: string) =>
+      (tokens.get(name) ?? '').split(/,(?![^(]*\))/).map((l) => l.trim().startsWith('inset'));
+    expect(tokens.get('--shadow-lift')).toBeDefined();
+    expect(tokens.get('--shadow-lift')).not.toBe(tokens.get('--shadow-raised'));
+    expect(shape('--shadow-lift')).toEqual(shape('--shadow-raised'));
   });
 });

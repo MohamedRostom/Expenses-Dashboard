@@ -199,7 +199,9 @@ const colClass = (c: BoardColumn) => [
 }
 .desk-data-table {
   width: 100%;
-  border-collapse: collapse;
+  /* separate: collapsed borders are painted by the table and would stay put under a gliding row. */
+  border-collapse: separate;
+  border-spacing: 0;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
@@ -230,7 +232,7 @@ const colClass = (c: BoardColumn) => [
 .desk-data-table :deep(td) {
   text-align: left;
   vertical-align: middle;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--row-pad, var(--space-2)) var(--space-3);
   height: var(--target-min);
   border-bottom: 1px solid color-mix(in srgb, var(--color-border) 25%, transparent);
 }
@@ -409,6 +411,13 @@ const colClass = (c: BoardColumn) => [
   height: var(--space-4);
   fill: none;
   stroke: currentColor;
+}
+/* Glassy (no data-design): the dense tables hold a signed or lettered sum whole. Not on a phone,
+   where it would take the width the name and the row's button need. */
+@media (min-width: 768px) {
+  :root:not([data-design]) .desk-data-table--dense :deep(.desk-col--amount) {
+    width: 10rem;
+  }
 }
 .desk-data-table-sort {
   all: unset;

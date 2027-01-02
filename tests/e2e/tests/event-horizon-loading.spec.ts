@@ -48,3 +48,16 @@ test('the production service worker precaches other assets but not the renderer 
   expect(sw).toContain('index.html');
   expect(sw).not.toContain('eventHorizon');
 });
+
+test('the production service worker precaches no design and not the calendar (spec 2027-01-01)', async ({
+  request,
+}) => {
+  const sw = await (await request.get('http://localhost:4173/sw.js')).text();
+  const precached = [...sw.matchAll(/url:\s*"(assets\/[^"]+)"/g)].map((m) => m[1]!);
+  const month = precached.find((url) => /^assets\/MonthView-.*\.js$/.test(url));
+  expect(month).toBeDefined();
+  // The month's own chunk names the calendar's, so a renamed one can't slip past the check below.
+  const chunk = await (await request.get(`http://localhost:4173/${month}`)).text();
+  expect(chunk).toMatch(/MonthCalendar-[\w-]+\.js/);
+  expect(precached.filter((url) => /^assets\/(designs\/|MonthCalendar-)/.test(url))).toEqual([]);
+});

@@ -1,5 +1,5 @@
-/** Background motion presets (spec 006, 007). The CHECK in packages/db/migrations/0018_event_horizon.sql
- * must list exactly these ids; the default is 'particles'. */
+/** Background motion presets (spec 006, 007, 2027-01-01). The CHECK in
+ * packages/db/migrations/0031_looks.sql must list exactly these ids; the default is 'particles'. */
 export const MOTION_PRESET_IDS = [
   'none',
   'aurora',
@@ -7,6 +7,12 @@ export const MOTION_PRESET_IDS = [
   'particles',
   'grain',
   'event-horizon',
+  'daylight',
+  'dunes',
+  'tide',
+  'city-lights',
+  'contours',
+  'drizzle',
 ] as const;
 export type MotionPresetId = (typeof MOTION_PRESET_IDS)[number];
 

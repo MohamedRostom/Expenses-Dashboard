@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, nextTick } from 'vue';
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,6 +42,16 @@ const type = (kind: WidgetTypeT['kind'], name: string, enabled = true): WidgetTy
   needsPlace: false,
   settingsSchema: {},
 });
+
+/** jsdom has no layout: a 100px square at `top` within the grid. */
+function stubOffsets(el: HTMLElement, top: number) {
+  Object.defineProperties(el, {
+    offsetLeft: { configurable: true, value: 0 },
+    offsetTop: { configurable: true, value: top },
+    offsetWidth: { configurable: true, value: 100 },
+    offsetHeight: { configurable: true, value: 100 },
+  });
+}
 
 interface Opts {
   page?: 'month' | 'today';
@@ -370,7 +382,7 @@ describe('WidgetStrip', () => {
       widget('c', { kind: 'currency', figures: { rows: [] } } as Partial<WidgetT>),
     ];
     const ids = (el: HTMLElement) =>
-      [...el.querySelectorAll('[data-testid="widget-frame"]')].map((n) =>
+      [...el.querySelectorAll('[data-testid="widget-frame"]:not([inert])')].map((n) =>
         n.getAttribute('data-widget-id'),
       );
     const flush = async () => {
@@ -424,10 +436,7 @@ describe('WidgetStrip', () => {
       const { el, app } = await mount(three());
       const frames = [...el.querySelectorAll<HTMLElement>('[data-testid="widget-frame"]')];
       // jsdom has no layout: three stacked 100px-high frames.
-      frames.forEach((f, i) => {
-        f.getBoundingClientRect = () =>
-          ({ top: i * 100, bottom: i * 100 + 100, left: 0, right: 100 }) as DOMRect;
-      });
+      frames.forEach((f, i) => stubOffsets(f, i * 100));
       const grip = frames[0]!.querySelector<HTMLElement>('[data-testid="widget-grip"]')!;
       grip.setPointerCapture = vi.fn();
       const ev = (type: string, y: number) => {
@@ -444,6 +453,55 @@ describe('WidgetStrip', () => {
       await flush();
       expect(api.putWidgetsOrder).toHaveBeenCalledOnce();
       expect(api.putWidgetsOrder).toHaveBeenCalledWith(['b', 'a', 'c'], 'month');
+      app.unmount();
+    });
+
+    it('dragging over a widget that is still gliding does not swap the two back', async () => {
+      const { el, app } = await mount(three());
+      const [a, b, c] = [...el.querySelectorAll<HTMLElement>('[data-testid="widget-frame"]')];
+      const rect = (top: number) => () =>
+        ({ top, bottom: top + 100, left: 0, right: 100 }) as DOMRect;
+      [a, b, c].forEach((f, i) => {
+        stubOffsets(f!, i * 100);
+        f!.getBoundingClientRect = rect(i * 100);
+      });
+      const grip = a!.querySelector<HTMLElement>('[data-testid="widget-grip"]')!;
+      grip.setPointerCapture = vi.fn();
+      const ev = (type: string, y: number) => {
+        const e = new Event(type, { bubbles: true });
+        Object.assign(e, { pointerId: 1, clientX: 50, clientY: y });
+        grip.dispatchEvent(e);
+      };
+      ev('pointerdown', 10);
+      ev('pointermove', 150);
+      await nextTick();
+      // The layout is b, a, c; b is still drawn where it came from, under the pointer.
+      stubOffsets(b!, 0);
+      stubOffsets(a!, 100);
+      a!.getBoundingClientRect = rect(0);
+      b!.getBoundingClientRect = rect(100);
+      ev('pointermove', 151);
+      await nextTick();
+      expect(ids(el)).toEqual(['b', 'a', 'c']);
+      app.unmount();
+    });
+
+    it('a keyboard move keeps focus on the menu of the widget that moved', async () => {
+      const api = await import('../../api/widgets.js');
+      vi.mocked(api.putWidgetsOrder).mockImplementation(async (order) => ({
+        widgets: order.map((id) => widget(id)),
+        limit: 8,
+        temperatureUnit: 'C',
+      }));
+      const { el, app } = await mount(three());
+      for (const label of ['Move down', 'Move up']) {
+        const frame = el.querySelector('[data-widget-id="a"]')!;
+        const grip = frame.querySelector<HTMLElement>('[data-testid="widget-grip"]')!;
+        grip.focus(); // where the menu leaves it after a choice
+        [...frame.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!.click();
+        await flush();
+        expect(document.activeElement).toBe(grip);
+      }
       app.unmount();
     });
 
@@ -631,15 +689,17 @@ describe('WidgetStrip: Month and Today', () => {
   const addButton = (el: HTMLElement) =>
     el.querySelector<HTMLButtonElement>('[data-testid="add-widget"]')!;
   const grips = (el: HTMLElement) => [
-    ...el.querySelectorAll<HTMLElement>('[data-testid="widget-grip"]'),
+    ...el.querySelectorAll<HTMLElement>(
+      '[data-testid="widget-frame"]:not([inert]) [data-testid="widget-grip"]',
+    ),
   ];
   const ids = (el: HTMLElement) =>
-    [...el.querySelectorAll('[data-testid="widget-frame"]')].map((n) =>
+    [...el.querySelectorAll('[data-testid="widget-frame"]:not([inert])')].map((n) =>
       n.getAttribute('data-widget-id'),
     );
   /** detail 0 is what a keyboard activation sends; 1 is a mouse click. */
   async function remove(el: HTMLElement, index: number, detail = 0) {
-    [...el.querySelectorAll('[data-testid="widget-frame"]')]
+    [...el.querySelectorAll('[data-testid="widget-frame"]:not([inert])')]
       [index]!.querySelectorAll<HTMLButtonElement>('.desk-widget-menu-items button')
       .forEach((b) => {
         if (b.textContent?.trim() === 'Remove') {
@@ -984,6 +1044,65 @@ describe('WidgetStrip: Month and Today', () => {
     expect(focusedId()).toBe('a');
   });
 
+  describe('lists that move', () => {
+    // No animation frames: a transition that started never ends, so a leaving widget stays.
+    beforeEach(() => vi.stubGlobal('requestAnimationFrame', () => 0));
+    afterEach(() => vi.unstubAllGlobals());
+    const three = () => [...two(), widget('c', { starred: true })];
+    const frame = (el: HTMLElement, id: string) =>
+      el.querySelector<HTMLElement>(`[data-widget-id="${id}"]`)!;
+
+    it('the first list appears without an enter transition', async () => {
+      const api = await import('../../api/widgets.js');
+      const { el } = await strip(two());
+      expect(el.querySelector('.desk-list-enter-active')).toBeNull();
+      const added = widget('d', { starred: true });
+      vi.mocked(api.createWidget).mockResolvedValue({ widget: added });
+      vi.mocked(api.getWidgets).mockResolvedValue({
+        widgets: [...two(), added],
+        limit: 8,
+        temperatureUnit: 'C',
+      });
+      [...frame(el, 'a').querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'Duplicate')!
+        .click();
+      await flush();
+      expect(frame(el, 'd').classList).toContain('desk-list-enter-active');
+    });
+
+    it('a leaving widget is inert and keeps its size', async () => {
+      const { el } = await strip(three());
+      const b = frame(el, 'b');
+      stubOffsets(b, 120);
+      await remove(el, 1, 1);
+      expect(b.isConnected).toBe(true);
+      expect(b.hasAttribute('inert')).toBe(true);
+      expect(b.classList).toContain('desk-list-leave-active');
+      expect([b.style.width, b.style.height, b.style.left, b.style.top]).toEqual([
+        '100px',
+        '100px',
+        '0px',
+        '120px',
+      ]);
+    });
+
+    it('focus after a removal goes to the next widget that stays, never the leaving one', async () => {
+      const { el } = await strip(three());
+      await remove(el, 0, 1);
+      expect(frame(el, 'a')).not.toBeNull();
+      expect(focusedId()).toBe('b');
+    });
+
+    it('removing a second widget while the first is leaving focuses one that stays', async () => {
+      const { el } = await strip(three());
+      await remove(el, 0, 1);
+      await remove(el, 0, 1);
+      expect(frame(el, 'a')).not.toBeNull();
+      expect(frame(el, 'b')).not.toBeNull();
+      expect(focusedId()).toBe('c');
+    });
+  });
+
   it('today: a second click on a star is ignored while the first is saving', async () => {
     const api = await import('../../api/widgets.js');
     const save = deferred();
@@ -1204,11 +1323,18 @@ describe('WidgetStrip: rain and UV, countdown, world clock', () => {
       widget('w1', { asOf }),
     ] as WidgetT[];
     const { el, app } = await start(broken);
-    expect(el.querySelectorAll('[data-testid="widget-frame"]')).toHaveLength(4);
+    expect(el.querySelectorAll('[data-testid="widget-frame"]:not([inert])')).toHaveLength(4);
     expect(text(el)).toContain('Atlantis');
     expect(text(el)).toContain('not available');
     expect(text(el)).toContain('Tide times');
     expect(text(el)).toContain('This widget is unavailable right now.');
     app.unmount();
+  });
+});
+
+describe('WidgetStrip attribution colour', () => {
+  it('uses the ground text token', () => {
+    const src = readFileSync(resolve(__dirname, 'WidgetStrip.vue'), 'utf-8');
+    expect(src).toMatch(/\.desk-widget-attribution \{[^}]*color: var\(--color-fg-muted-ground\);/);
   });
 });

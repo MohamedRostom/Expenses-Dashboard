@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  watch,
+  type VNode,
+} from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { ExpenseResponseT, YearSummaryT } from '@desk/contracts';
 import { spendPace } from '@desk/core';
@@ -11,13 +20,17 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  MenuButton,
   PanelFrame,
+  motionMs,
+  play,
   Select,
   Skeleton,
   Tabs,
   Tile,
   TrendSparkline,
   useToast,
+  vArrive,
   type BoardColumn,
   type CategoryBarData,
   type TrendPoint,
@@ -34,6 +47,9 @@ import {
   sortExpenses,
   type ExpenseOrder,
 } from '../utils/sort-expenses.js';
+import { budgetShare } from '../utils/budget-ring.js';
+import { lazyMonthCalendar } from '../utils/lazy-month-calendar.js';
+import { DESIGNS, effectiveDesign } from '../looks/registry.js';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import ExpenseForm from '../components/ExpenseForm.vue';
 import ForecastTile from '../components/ForecastTile.vue';
@@ -54,6 +70,7 @@ const importStrip = () => import('../components/widgets/WidgetStrip.vue');
 let stripChunk: ReturnType<typeof importStrip> | undefined;
 const loadStrip = () => (stripChunk ??= importStrip());
 const WidgetStrip = defineAsyncComponent(loadStrip);
+const MonthCalendar = lazyMonthCalendar();
 
 const route = useRoute();
 const router = useRouter();
@@ -152,14 +169,26 @@ async function loadTrend() {
 
 // The board hides the date column below 480 and the category column below 768 (DataTable), and a
 // colspan wider than what shows would add phantom columns, so the rate row counts what is visible.
-const visibleCols = ref(5); // all five columns until the queries are read
+const colsByWidth = ref(5); // all five columns until the queries are read
+// From 1024 to 1279 the panel is too narrow for the category column and a name: Glassy drops the
+// column and shows the category under the name (the designs size their own columns).
+const COMPACT = '(min-width: 1024px) and (max-width: 1279.98px)';
+const compact = ref(false);
+let compactQuery: MediaQueryList | undefined;
+const visibleCols = computed(
+  () => colsByWidth.value - (compact.value && effectiveDesign.value === 'glassy' ? 1 : 0),
+);
 const colQueries: MediaQueryList[] = [];
 // Must match the date column's breakpoint in packages/ui DataTable.vue's CSS.
 const DATE_MIN_WIDTH = 480;
 // Below 480 the date head is hidden (and with it its sort button), so a native select takes over.
 const narrow = ref(false);
+// Below 768 a row's Edit and Delete are one menu: two icon buttons are not 44px wide each.
+const phone = ref(false);
 function syncCols() {
-  visibleCols.value = 3 + colQueries.filter((q) => q.matches).length;
+  phone.value = !(colQueries[1]?.matches ?? true);
+  colsByWidth.value = 3 + colQueries.filter((q) => q.matches).length;
+  compact.value = compactQuery?.matches ?? false;
   narrow.value = !(colQueries[0]?.matches ?? true);
 }
 
@@ -170,6 +199,10 @@ onMounted(() => {
       q.addEventListener('change', syncCols);
       colQueries.push(q);
     }
+  if (typeof matchMedia === 'function') {
+    compactQuery = matchMedia(COMPACT);
+    compactQuery.addEventListener('change', syncCols);
+  }
   syncCols();
   const month = typeof route.query.month === 'string' ? route.query.month : undefined;
   store.loadMonth(month);
@@ -188,6 +221,7 @@ onMounted(() => {
 onUnmounted(() => {
   clearTimeout(stripTimer);
   for (const q of colQueries) q.removeEventListener('change', syncCols);
+  compactQuery?.removeEventListener('change', syncCols);
   window.removeEventListener('online', onBackOnline);
 });
 
@@ -201,6 +235,22 @@ function onBackOnline() {
 }
 
 const monthLabel = computed(() => formatMonth(store.currentMonth));
+// The figures on screen stay while a load runs, so they may still be the month before the one in the
+// switcher: then they are stale (muted, inert) and everything said about them follows their month.
+const shownMonth = computed(() => store.summary?.month ?? store.currentMonth);
+const stale = computed(
+  () => store.loading && !!store.summary && store.summary.month !== store.currentMonth,
+);
+
+// The forecast tile is keyed by month (a late answer for the old month then has nowhere to land); a
+// new summary for the same month (add, edit, undo, delete, back online) has to ask it to reload.
+const forecastTile = ref<InstanceType<typeof ForecastTile>>();
+watch(
+  () => store.summary,
+  (now, before) => {
+    if (now && before && now.month === before.month) void forecastTile.value?.load();
+  },
+);
 
 function shiftMonth(delta: number) {
   const [y, m] = store.currentMonth.split('-').map(Number);
@@ -246,6 +296,14 @@ function openEdit(expense: ExpenseResponseT) {
   editing.value = expense;
   showDialog.value = true;
 }
+const rowActions = [
+  { id: 'edit', label: 'Edit' },
+  { id: 'delete', label: 'Delete' },
+];
+function onRowAction(id: string, e: ExpenseResponseT) {
+  if (id === 'edit') openEdit(e);
+  else askDelete(e.id, e.description);
+}
 function onSaved() {
   showDialog.value = false;
   store.loadMonth();
@@ -255,6 +313,17 @@ function onSaved() {
 const deleting = ref<{ ids: string[]; description: string } | null>(null);
 const deleteOpen = ref(false);
 const selected = ref<string[]>([]);
+const inMonth = (id: string) => store.expenses.some((e) => e.id === id);
+// A tick can outlive its row (deleted on its own, or gone after a reload).
+const ticked = computed(() => selected.value.filter(inMonth));
+// `[` and `]` work with the confirm dialog open, so it closes too: nothing off screen is deleted.
+watch(
+  () => store.currentMonth,
+  () => {
+    selected.value = [];
+    deleteOpen.value = false;
+  },
+);
 const deleteTitle = computed(() =>
   (deleting.value?.ids.length ?? 0) > 1
     ? `Delete ${deleting.value?.description}?`
@@ -265,10 +334,10 @@ function askDelete(id: string, description: string) {
   deleteOpen.value = true;
 }
 function askDeleteSelected() {
-  deleting.value = {
-    ids: [...selected.value],
-    description: `${selected.value.length} entries`,
-  };
+  const ids = ticked.value;
+  const only = ids.length === 1 && store.expenses.find((e) => e.id === ids[0]);
+  if (only) return askDelete(only.id, only.description);
+  deleting.value = { ids, description: `${ids.length} entries` };
   deleteOpen.value = true;
 }
 function offerUndo(key: string, text: string, ids: string[]) {
@@ -278,12 +347,16 @@ function offerUndo(key: string, text: string, ids: string[]) {
   setTimeout(() => recentlyDeleted.value.delete(key), UNDO_WINDOW_MS);
 }
 async function onDelete() {
+  // Already closed: its button still takes a click while it fades out.
+  if (!deleteOpen.value || !deleting.value) return;
   deleteOpen.value = false;
-  if (!deleting.value) return;
-  const { ids, description } = deleting.value;
-  if (ids.length === 1) {
+  const { description } = deleting.value;
+  const ids = deleting.value.ids.filter(inMonth);
+  if (ids.length === 0) return;
+  if (deleting.value.ids.length === 1) {
     try {
       await store.remove(ids[0]!);
+      void store.loadMonth();
       offerUndo(ids[0]!, `Deleted "${description}".`, ids);
     } catch (err) {
       toast.push(err instanceof ApiError ? err.message : 'Failed to delete expense.', 'critical');
@@ -300,8 +373,12 @@ async function onDelete() {
       // counted below
     }
   }
-  selected.value = [];
-  if (done.length > 0) offerUndo(`bulk-${done[0]}`, `Deleted ${done.length} entries.`, done);
+  // Only these: ticks made in another month while the deletes ran stay.
+  selected.value = selected.value.filter((id) => !ids.includes(id));
+  if (done.length > 0) {
+    void store.loadMonth();
+    offerUndo(`bulk-${done[0]}`, `Deleted ${done.length} entries.`, done);
+  }
   const failed = ids.length - done.length;
   if (failed > 0) toast.push(`${failed} could not be deleted`, 'critical');
 }
@@ -317,14 +394,15 @@ async function onUndoDelete(key: string) {
   }
 }
 
-/** formatMoney prints "£4.25 GBP"; the board shows the figure with its code beneath (phone width). */
-function splitMoney(text: string) {
-  const i = text.lastIndexOf(' ');
-  return { figure: text.slice(0, i), code: text.slice(i + 1) };
+/** formatMoney prints "£4.25 GBP" or "EGP 4.25"; the board shows the figure with its code beneath
+ * (phone width), whichever side Intl put it. */
+function splitMoney(minor: number, currency: string) {
+  const text = formatMoney(minor, currency);
+  return { figure: text.replace(new RegExp(`\\s*${currency}\\s*`), ''), code: currency };
 }
 const fmt = (minor: number) => formatMoney(minor, store.summary?.currency ?? 'GBP');
 const entryMoney = (e: { amountOriginal: number; currencyOriginal: string }) =>
-  splitMoney(formatMoney(e.amountOriginal, e.currencyOriginal));
+  splitMoney(e.amountOriginal, e.currencyOriginal);
 const dayFmt = new Intl.DateTimeFormat(undefined, { day: '2-digit', month: 'short' });
 function shortDay(date: string) {
   const [y, m, d] = date.split('-').map(Number);
@@ -355,19 +433,28 @@ const isRatePending = (e: ExpenseResponseT) =>
 // budget, the tile goes red with the word.
 const budgeted = computed(() => (store.summary?.budgeted ?? 0) > 0);
 const over = computed(() => budgeted.value && (store.summary?.remaining ?? 0) < 0);
+// Designs that show one draw the same figures as a ring (spec 2027-01-01); the words stay.
+const ringShare = computed(() =>
+  DESIGNS[effectiveDesign.value].ring && store.summary
+    ? budgetShare(store.summary.spent, store.summary.budgeted)
+    : null,
+);
 const userZone = computed(
   () => session.user?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
 );
-/** The viewed month is the current one in the user's zone (days left only make sense then). */
-const isThisMonth = computed(() => {
+/** Today's date (YYYY-MM-DD) in the user's zone. */
+function todayInZone() {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: userZone.value,
     year: 'numeric',
     month: '2-digit',
+    day: '2-digit',
   }).formatToParts(new Date());
   const get = (t: string) => parts.find((p) => p.type === t)!.value;
-  return store.currentMonth === `${get('year')}-${get('month')}`;
-});
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+/** The viewed month is the current one in the user's zone (days left only make sense then). */
+const isThisMonth = computed(() => todayInZone().startsWith(shownMonth.value));
 // No "spent" in the hero's own words: e2e finds the Spent stat tile by that text.
 const leftNote = computed(() => {
   if (!store.summary || !budgeted.value || !isThisMonth.value) return undefined;
@@ -381,7 +468,7 @@ const leftNote = computed(() => {
   return `${fmt(pace.dailyToBudgetMinor)} a day for ${pace.daysLeft} ${pace.daysLeft === 1 ? 'day' : 'days'}`;
 });
 const greetingMonth = computed(() => {
-  const [y, m] = store.currentMonth.split('-').map(Number);
+  const [y, m] = shownMonth.value.split('-').map(Number);
   return new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(
     new Date(y!, m! - 1, 1),
   );
@@ -389,7 +476,7 @@ const greetingMonth = computed(() => {
 // Days the average runs over: the elapsed days of the current month, the whole month otherwise.
 const dailyAverage = computed(() => {
   if (!store.summary) return 0;
-  const [y, m] = store.currentMonth.split('-').map(Number);
+  const [y, m] = shownMonth.value.split('-').map(Number);
   const now = new Date();
   const isNow = now.getFullYear() === y && now.getMonth() === m! - 1;
   const days = isNow ? now.getDate() : new Date(y!, m!, 0).getDate();
@@ -452,6 +539,118 @@ const filteredExpenses = computed(() => {
 const shownExpenses = computed(() =>
   showAll.value ? filteredExpenses.value : filteredExpenses.value.slice(0, SHOWN),
 );
+// Lists (DESIGN.md Motion): an added entry drops in and the rows below a change glide. Only new data
+// moves rows (an id appearing or going); a month change, sort, filter and View all stay instant.
+const root = ref<HTMLElement>();
+const entryRows = () => [...(root.value?.querySelectorAll<HTMLElement>('[data-entry]') ?? [])];
+// sorted: the saved answer may list the same entries in another order
+const entryIds = () =>
+  store.expenses
+    .map((e) => e.id)
+    .sort()
+    .join();
+// An entry is placed by its first row, so its rate row always moves with it. offsetTop ignores
+// a glide still running and anything above the table changing height.
+function entryTops() {
+  const at = new Map<string, number>();
+  for (const row of entryRows())
+    if (!at.has(row.dataset.entry!)) at.set(row.dataset.entry!, row.offsetTop);
+  return at;
+}
+/** Plays the rows from where they stood (`was`) to where they are now. */
+function moveEntries(was: Map<string, number>, wait: { delay?: number; fill?: FillMode } = {}) {
+  const now = entryTops();
+  const moving: (Animation | undefined)[] = [];
+  for (const row of entryRows()) {
+    const from = was.get(row.dataset.entry!);
+    const shift = (from ?? 0) - now.get(row.dataset.entry!)!;
+    if (from === undefined)
+      moving.push(
+        play(
+          row,
+          [
+            { transform: 'translateY(-8px)', opacity: 0 },
+            { transform: 'none', opacity: 1 },
+          ],
+          '--motion-base',
+          wait,
+        ),
+      );
+    // `add`: a second change mid-glide carries on from where the row is drawn.
+    else if (shift)
+      moving.push(
+        play(
+          row,
+          [
+            { transform: `translateY(${shift}px)`, composite: 'add' },
+            { transform: 'none', composite: 'add' },
+          ],
+          '--motion-base',
+          wait,
+        ),
+      );
+  }
+  return moving.filter((m) => m !== undefined);
+}
+/** Behind the add or edit sheet: the entries as they stood before the first change, and the paused
+ * animations that hold the rows there until it closes (the saved answer closes it, however late). */
+let kept: { ids: string; at: Map<string, number>; moving: Animation[] } | undefined;
+function dropKept() {
+  kept?.moving.forEach((m) => m.cancel());
+  kept = undefined;
+}
+/** Holds the rows afresh, from the layout as it now is. */
+function holdEntries() {
+  if (!kept) return;
+  if (stale.value) return dropKept();
+  kept.moving.forEach((m) => m.cancel());
+  // Ids back as they were (a save that failed) have nothing to move.
+  kept.moving =
+    kept.ids === entryIds()
+      ? []
+      : moveEntries(kept.at, { delay: motionMs(root.value!, '--motion-slow'), fill: 'backwards' });
+  for (const m of kept.moving) {
+    m.pause();
+    m.currentTime = 0;
+  }
+}
+watch([entryIds, () => store.summary?.month], async ([, month], [ids, before]) => {
+  if (month !== before || stale.value) return dropKept();
+  const at = entryTops();
+  if (showDialog.value) {
+    kept ??= { ids, at, moving: [] };
+    return;
+  }
+  await nextTick();
+  moveEntries(at);
+});
+// Any change to the rows, also one that keeps the ids (the saved answer adds a rate row).
+watch(shownExpenses, holdEntries, { flush: 'post' });
+// As the sheet leaves.
+watch(
+  showDialog,
+  (open) => {
+    if (open) return;
+    holdEntries();
+    kept?.moving.forEach((m) => m.play());
+    kept = undefined;
+  },
+  { flush: 'post' },
+);
+
+/** A rate row that arrives while its entry is still moving (the saved answer to an add) joins it
+ * part-way. It starts no motion of its own. */
+function joinEntry({ el }: VNode) {
+  const row = el as HTMLElement;
+  for (const running of row.previousElementSibling?.getAnimations?.() ?? []) {
+    // A held (paused) one is rebuilt for both rows by holdEntries.
+    if (running.playState === 'paused') continue;
+    const effect = running.effect as KeyframeEffect;
+    const joined = row.animate(effect.getKeyframes(), effect.getTiming());
+    joined.currentTime = running.currentTime;
+  }
+}
+
 const catTab = ref('bars');
 const catTabs = [
   { id: 'bars', label: 'Bars' },
@@ -491,7 +690,7 @@ const entryColumns: BoardColumn[] = [
 </script>
 
 <template>
-  <main class="desk-month-view">
+  <main ref="root" class="desk-month-view">
     <div v-for="[key, entry] in recentlyDeleted" :key="key" class="desk-undo-banner" role="status">
       <span>{{ entry.text }}</span>
       <Button variant="ghost" size="sm" @click="onUndoDelete(key)">Undo</Button>
@@ -551,7 +750,7 @@ const entryColumns: BoardColumn[] = [
          cached widget figures show (spec edge case "app is offline"). -->
     <WidgetStrip v-if="settled" page="month" />
 
-    <Skeleton v-if="store.loading || !settled" height="12rem" />
+    <Skeleton v-if="(store.loading && !store.summary) || !settled" height="12rem" />
     <!-- A pending/rejected queue is IndexedDB-backed, independent of the failed network summary
          fetch (store.error) — e.g. offline.spec.ts adds an expense while offline, where
          store.loadMonth() necessarily fails. Falling through to the full-page ErrorState would
@@ -564,11 +763,19 @@ const entryColumns: BoardColumn[] = [
         </template>
       </ErrorState>
     </template>
-    <template v-else-if="store.summary || pendingQueued.length > 0 || rejectedQueued.length > 0">
+    <div
+      v-else-if="store.summary || pendingQueued.length > 0 || rejectedQueued.length > 0"
+      class="desk-month-view-figures"
+      :inert="stale || undefined"
+      :aria-busy="store.loading"
+      :data-stale="stale || undefined"
+    >
       <template v-if="store.summary">
         <div class="desk-month-view-bento">
           <Tile
+            :scope="shownMonth"
             class="desk-tile desk-tile--primary"
+            :data-long="(budgeted && fmt(store.summary.remaining).length > 13) || undefined"
             primary
             :words="!budgeted"
             :label="over ? 'Over budget this month' : 'Left this month'"
@@ -583,10 +790,36 @@ const entryColumns: BoardColumn[] = [
           >
             <template #action>
               <RouterLink v-if="!budgeted" to="/settings/categories">Set a budget</RouterLink>
+              <svg
+                v-if="ringShare !== null"
+                :class="['desk-budget-ring', { 'desk-budget-ring--over': over }]"
+                viewBox="0 0 100 100"
+                aria-hidden="true"
+              >
+                <circle cx="50" cy="50" r="47" />
+                <circle
+                  class="desk-budget-ring-spent"
+                  cx="50"
+                  cy="50"
+                  r="47"
+                  pathLength="100"
+                  :stroke-dasharray="`${+(ringShare * 100).toFixed(2)} 100`"
+                />
+              </svg>
             </template>
           </Tile>
+          <!-- The wrapper holds the room while the chunk arrives. -->
+          <div v-if="effectiveDesign === 'calendar'" class="desk-month-calendar">
+            <MonthCalendar
+              :month="shownMonth"
+              :currency="store.summary.currency"
+              :today="todayInZone()"
+              :queued="pendingQueued.map((q) => q.input.date)"
+            />
+          </div>
           <div class="desk-month-view-stats">
             <Tile
+              :scope="shownMonth"
               class="desk-tile"
               label="Spent this month"
               :value="fmt(store.summary.spent)"
@@ -594,18 +827,21 @@ const entryColumns: BoardColumn[] = [
               :status="spentStatus"
             />
             <Tile
+              :scope="shownMonth"
               class="desk-tile"
               label="Daily average"
               :value="fmt(dailyAverage)"
               note="Per day this month"
             />
             <Tile
+              :scope="shownMonth"
               class="desk-tile"
               label="Entries"
               :value="String(store.expenses.length)"
               note="Expenses logged"
             />
             <Tile
+              :scope="shownMonth"
               class="desk-tile"
               label="Over budget"
               :value="`${overCategories} ${categoriesWord(overCategories)}`"
@@ -643,11 +879,11 @@ const entryColumns: BoardColumn[] = [
               class="desk-entries-sort"
             />
             <Button
-              v-if="selected.length > 0"
+              v-if="ticked.length > 0"
               variant="danger"
               class="desk-entries-bulk"
               @click="askDeleteSelected"
-              >Delete selected ({{ selected.length }})</Button
+              >Delete selected ({{ ticked.length }})</Button
             >
           </div>
           <DataTable
@@ -680,7 +916,7 @@ const entryColumns: BoardColumn[] = [
               </td>
               <td class="desk-col--amount">
                 <span class="desk-amount-fig">{{
-                  splitMoney(formatMoney(q.input.amount.minor, q.input.amount.currency)).figure
+                  splitMoney(q.input.amount.minor, q.input.amount.currency).figure
                 }}</span
                 >{{ ' ' }}<span class="desk-amount-code">{{ q.input.amount.currency }}</span>
               </td>
@@ -717,17 +953,18 @@ const entryColumns: BoardColumn[] = [
               </td>
               <td class="desk-col--amount">
                 <span class="desk-amount-fig">{{
-                  splitMoney(formatMoney(q.input.amount.minor, q.input.amount.currency)).figure
+                  splitMoney(q.input.amount.minor, q.input.amount.currency).figure
                 }}</span
                 >{{ ' ' }}<span class="desk-amount-code">{{ q.input.amount.currency }}</span>
               </td>
               <td class="desk-col--action"></td>
             </tr>
             <tr v-if="filteredExpenses.length === 0" class="desk-entries-none">
-              <td colspan="5">No entries match</td>
+              <td :colspan="visibleCols">No entries match</td>
             </tr>
             <template v-for="e in shownExpenses" :key="e.id">
               <tr
+                :data-entry="e.id"
                 :class="{
                   'desk-entries-converted': isConverted(e),
                   'desk-entries-has-rate': isConverted(e),
@@ -769,37 +1006,63 @@ const entryColumns: BoardColumn[] = [
                   {{ categoryOf(e) }}
                 </td>
                 <td class="desk-col--amount" data-testid="entry-amount">
-                  <span class="desk-amount-fig">{{ entryMoney(e).figure }}</span
+                  <span
+                    v-arrive="{
+                      value: isRatePending(e) ? 'pending' : 'known',
+                      scope: shownMonth,
+                    }"
+                    class="desk-amount-fig"
+                    >{{ entryMoney(e).figure }}</span
                   >{{ ' ' }}<span class="desk-amount-code">{{ entryMoney(e).code }}</span>
                 </td>
                 <td class="desk-col--action">
-                  <Button
-                    variant="ghost"
-                    class="desk-row-action"
-                    aria-label="Edit"
-                    title="Edit"
-                    @click="openEdit(e)"
+                  <MenuButton
+                    v-if="phone"
+                    class="desk-row-menu"
+                    :label="`Actions for ${e.description}`"
+                    :items="rowActions"
+                    @select="(id) => onRowAction(id, e)"
                   >
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M2 14h3l8-8-3-3-8 8z" stroke-width="1.5" />
-                    </svg>
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    class="desk-row-action"
-                    aria-label="Delete"
-                    title="Delete"
-                    @click="askDelete(e.id, e.description)"
-                  >
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M3 4h10M6 4V2h4v2M4.5 4l.5 10h6l.5-10" stroke-width="1.5" />
-                    </svg>
-                  </Button>
+                    <template #trigger>
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3 8h.01M8 8h.01M13 8h.01" stroke-width="2.5" />
+                      </svg>
+                    </template>
+                  </MenuButton>
+                  <template v-else>
+                    <Button
+                      variant="ghost"
+                      class="desk-row-action"
+                      aria-label="Edit"
+                      title="Edit"
+                      @click="openEdit(e)"
+                    >
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M2 14h3l8-8-3-3-8 8z" stroke-width="1.5" />
+                      </svg>
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      class="desk-row-action"
+                      aria-label="Delete"
+                      title="Delete"
+                      @click="askDelete(e.id, e.description)"
+                    >
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3 4h10M6 4V2h4v2M4.5 4l.5 10h6l.5-10" stroke-width="1.5" />
+                      </svg>
+                    </Button>
+                  </template>
                 </td>
               </tr>
               <!-- The rate gets the whole row so it reads in full; the entry's checkbox and actions stay
-                 above, and the name's aria-describedby points here. -->
-              <tr v-if="isConverted(e)" class="desk-entries-converted desk-entries-rate-row">
+                   above, and the name's aria-describedby points here. -->
+              <tr
+                v-if="isConverted(e)"
+                :data-entry="e.id"
+                class="desk-entries-converted desk-entries-rate-row"
+                @vue:mounted="joinEntry"
+              >
                 <td :colspan="visibleCols">
                   <span :id="`rate-${e.id}`" class="desk-item-rate">{{ conversionLine(e) }}</span>
                 </td>
@@ -837,7 +1100,12 @@ const entryColumns: BoardColumn[] = [
               </Tabs>
             </div>
           </PanelFrame>
-          <ForecastTile v-if="store.summary" :month="store.currentMonth" />
+          <ForecastTile
+            v-if="store.summary"
+            ref="forecastTile"
+            :key="shownMonth"
+            :month="shownMonth"
+          />
           <PanelFrame
             v-if="store.summary"
             heading="Category budgets"
@@ -859,6 +1127,7 @@ const entryColumns: BoardColumn[] = [
                   <CategoryBars
                     v-if="budgetedBars.length > 0"
                     :categories="budgetedBars"
+                    :scope="shownMonth"
                     :currency="store.summary.currency"
                     :format-money="fmt"
                   />
@@ -873,6 +1142,7 @@ const entryColumns: BoardColumn[] = [
                     </summary>
                     <CategoryBars
                       :categories="unbudgetedBars"
+                      :scope="shownMonth"
                       :currency="store.summary.currency"
                       :format-money="fmt"
                     />
@@ -890,7 +1160,7 @@ const entryColumns: BoardColumn[] = [
           </PanelFrame>
         </div>
       </div>
-    </template>
+    </div>
 
     <Dialog
       :open="showDialog"
@@ -922,7 +1192,7 @@ const entryColumns: BoardColumn[] = [
   color: var(--color-fg);
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--grid-gap, var(--space-6));
 }
 .desk-month-view-hello {
   display: flex;
@@ -1015,6 +1285,43 @@ const entryColumns: BoardColumn[] = [
   font-variant-numeric: tabular-nums;
   font-size: var(--text-md);
 }
+/* The wrapper takes over the page's own row gap. Stale fades each surface, not the wrapper: opacity
+   on a parent would switch off the glass blur inside it. */
+.desk-month-view-figures {
+  display: flex;
+  flex-direction: column;
+  gap: var(--grid-gap, var(--space-6));
+}
+.desk-month-view-figures[data-stale] :deep(.surface),
+.desk-month-view-figures[data-stale] :deep(.desk-empty-state),
+.desk-month-view-figures[data-stale] .desk-month-view-pending {
+  opacity: 0.55;
+}
+.desk-month-view-bento :deep(.desk-tile--primary:has(.desk-budget-ring)) {
+  isolation: isolate; /* keeps the ring above the tile's own fill */
+}
+/* The budget ring sits behind the primary tile's words; a design shapes the tile round it. */
+.desk-budget-ring {
+  position: absolute;
+  inset: var(--ring-inset, var(--space-3));
+  inline-size: calc(100% - 2 * var(--ring-inset, var(--space-3)));
+  block-size: calc(100% - 2 * var(--ring-inset, var(--space-3)));
+  z-index: -1;
+  transform: rotate(-90deg); /* starts at twelve o'clock */
+  pointer-events: none;
+}
+.desk-budget-ring circle {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-fg) 16%, transparent);
+  stroke-width: 4.5;
+  forced-color-adjust: none;
+}
+.desk-budget-ring .desk-budget-ring-spent {
+  stroke: var(--color-accent);
+}
+.desk-budget-ring--over .desk-budget-ring-spent {
+  stroke: var(--color-critical);
+}
 .desk-month-view-pending {
   margin: 0;
   font-size: var(--text-sm);
@@ -1050,7 +1357,7 @@ tr.desk-entries-has-rate > td {
 }
 tr.desk-entries-rate-row > td {
   height: auto;
-  padding-block: 0 var(--space-2);
+  padding-block: 0 var(--row-pad, var(--space-2));
   padding-inline: var(--space-3);
 }
 .desk-item-rate {
@@ -1067,20 +1374,33 @@ tr.desk-entries-rate-row > td {
   border-radius: var(--radius-field);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  opacity: 0.8;
 }
 .desk-entries-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
 }
 .desk-entries-tools > * {
   flex: 1 1 10rem;
 }
 .desk-entries-tools > .desk-entries-bulk {
   flex: 0 0 auto;
+}
+.desk-row-menu svg {
+  display: block;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin-inline: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+/* Upward: the panel clips at its bottom edge, and above any row there are the head and the tools. */
+.desk-row-menu :deep(.desk-menu-list) {
+  inset-block-end: 100%;
+  margin: 0 0 var(--space-1);
 }
 .desk-entries-none td {
   color: var(--color-fg-muted);
@@ -1190,7 +1510,7 @@ tr.desk-entries-rate-row > td {
 .desk-month-view-bento,
 .desk-month-view-columns {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--grid-gap, var(--space-4));
   grid-template-columns: minmax(0, 1fr);
 }
 /* The hero stretches over both stat rows: label on top, figure and note at the bottom. */
@@ -1199,12 +1519,12 @@ tr.desk-entries-rate-row > td {
 }
 .desk-month-view-stats {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--grid-gap, var(--space-4));
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .desk-month-view-side {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--grid-gap, var(--space-4));
   min-width: 0;
 }
 .desk-month-view-columns > :deep(.desk-panel-entries) {
@@ -1225,20 +1545,20 @@ tr.desk-entries-rate-row > td {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
 }
 .desk-month-view-more-note {
   color: var(--color-fg-muted);
   font-size: var(--text-sm);
 }
 .desk-month-view-pad {
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
 }
 .desk-month-view-bars {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
 }
 @media (min-width: 768px) {
   .desk-month-view {
@@ -1248,10 +1568,45 @@ tr.desk-entries-rate-row > td {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr);
   }
 }
+/* The table sets the amount inline from 768, where a transform (v-arrive) would not apply. */
+@media (min-width: 768px) {
+  .desk-entries-table td.desk-col--amount .desk-amount-fig {
+    display: inline-block;
+  }
+}
 @media (min-width: 1024px) {
   .desk-month-view-columns {
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
     align-items: start;
+  }
+  /* Glassy (no data-design): the name keeps room for a word and may take two lines. */
+  :root:not([data-design]) .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    min-inline-size: 11ch;
+    white-space: normal;
+  }
+}
+/* Two icon buttons below the desktop breakpoint are a 44px target each, in a column that holds both. */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  :global(:root:root .desk-entries-table .desk-col--action) {
+    width: 5.5rem;
+  }
+  :global(:root:root .desk-entries-table td .desk-row-action) {
+    min-width: var(--target-min);
+  }
+}
+/* The same range as COMPACT in the script. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  /* :global, not :deep: that would scope :root, and the heads are DataTable's. */
+  :global(:root:not([data-design]) .desk-entries-table .desk-col--md) {
+    display: none;
+  }
+  :root:not([data-design]) .desk-entries-table .desk-item-cat {
+    display: block;
+  }
+  /* Under the name: past the checkbox and the line's gap. */
+  :root:not([data-design]) .desk-entries-table .desk-item :is(.desk-item-cat, .desk-status-word) {
+    padding-inline-start: calc(var(--space-6) + var(--space-2));
   }
 }
 </style>

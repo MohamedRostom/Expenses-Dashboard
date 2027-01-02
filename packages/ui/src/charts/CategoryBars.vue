@@ -4,7 +4,11 @@
  * (DESIGN.md Layout). Single accent hue; a 1px ink tick marks the budget; the part of a bar past
  * its budget is solid critical, and the row also says "over" in words and takes a 4px lamp.
  * Amounts print exactly as `formatMoney` returns them (the caller owns the currency code).
+ * A new `scope` (another month) glides each bar from its old length to its new one.
  */
+import { ref, watch } from 'vue';
+import { play } from '../motion/play.js';
+
 export interface CategoryBarData {
   id: string;
   name: string;
@@ -17,6 +21,8 @@ const props = defineProps<{
   currency: string;
   /** C7: caller supplies currency-aware formatting (@desk/ui has no @desk/core dependency). */
   formatMoney?: (minor: number) => string;
+  /** What the figures belong to (the month shown). Bars move only when it changes. */
+  scope?: string;
 }>();
 
 const groupMax = () =>
@@ -37,8 +43,49 @@ function isOverBudget(c: CategoryBarData): boolean {
   return c.budget != null && c.spent > c.budget;
 }
 
-/** Start and length of the part past the budget. */
-const overPct = (c: CategoryBarData) => pct(c.spent) - pct(c.budget ?? 0);
+/** Bar lengths as `scaleX` factors. The red one is the whole spend; the accent covers its start
+ * up to the budget, so a zero budget leaves the accent empty. */
+const shares = (c: CategoryBarData) => ({
+  fill: (isOverBudget(c) ? pct(c.budget!) : barPct(c)) / 100,
+  'fill-critical': pct(c.spent) / 100,
+});
+const scaleX = (share: number) => ({ transform: `scaleX(${share})` });
+
+/** Drawn whole under the accent, the red would fringe through the rounded left end, so its start is
+ * cut away: at most half the accent, and never more than 5% of the bar. The cut is in the rect's
+ * own (unscaled) percent; the other sides stay open so the clip does not soften the right edge. */
+function overStyle(c: CategoryBarData) {
+  const s = shares(c);
+  const total = s['fill-critical'];
+  const cut = (Math.min(s.fill / 2, 0.05) / total) * 100;
+  return { ...scaleX(total), clipPath: `inset(-50% -50% -50% ${cut}%)` };
+}
+
+const root = ref<HTMLElement>();
+const byId = () => new Map(props.categories.map((c) => [c.id, shares(c)]));
+let last = byId();
+
+// Not a CSS transition: rows are sorted by spend, and a row Vue moves in the DOM would lose it.
+watch(
+  [() => props.scope, () => props.categories],
+  ([scope], [scopeBefore]) => {
+    const before = last;
+    last = byId();
+    if (scope === scopeBefore) return;
+    props.categories.forEach((c, i) => {
+      const from = before.get(c.id);
+      if (!from) return;
+      const to = last.get(c.id)!;
+      for (const bar of ['fill', 'fill-critical'] as const) {
+        const el = root.value!.children[i]!.querySelector(`.desk-category-bars-${bar}`);
+        // No longer over: the red is gone, so the accent takes over from the old total length.
+        const start = bar === 'fill' && !isOverBudget(c) ? from['fill-critical'] : from[bar];
+        if (el && start !== to[bar]) play(el, [scaleX(start), scaleX(to[bar])], '--motion-slow');
+      }
+    });
+  },
+  { flush: 'post' },
+);
 
 function formatMinor(amount: number): string {
   if (props.formatMoney) return props.formatMoney(amount);
@@ -50,7 +97,7 @@ defineExpose({ barPct, tickPct, isOverBudget });
 </script>
 
 <template>
-  <div class="desk-category-bars">
+  <div ref="root" class="desk-category-bars">
     <div v-for="c in categories" :key="c.id" class="desk-category-bars-row">
       <span
         :class="[
@@ -76,14 +123,22 @@ defineExpose({ barPct, tickPct, isOverBudget });
           :aria-label="`${c.name}: ${formatMinor(c.spent)} of ${c.budget != null ? formatMinor(c.budget) : 'no budget'}`"
         >
           <rect x="0" y="0" width="100" height="8" class="desk-category-bars-track" />
-          <rect x="0" y="0" :width="barPct(c)" height="8" class="desk-category-bars-fill" />
           <rect
             v-if="isOverBudget(c)"
-            :x="pct(c.budget!)"
+            x="0"
             y="0"
-            :width="overPct(c)"
+            width="100"
             height="8"
             class="desk-category-bars-fill-critical"
+            :style="overStyle(c)"
+          />
+          <rect
+            x="0"
+            y="0"
+            width="100"
+            height="8"
+            class="desk-category-bars-fill"
+            :style="scaleX(shares(c).fill)"
           />
           <line
             v-if="tickPct(c) != null"
@@ -148,7 +203,9 @@ defineExpose({ barPct, tickPct, isOverBudget });
   white-space: nowrap;
 }
 .desk-category-bars-amounts {
-  flex: none;
+  /* The two sums wrap at the slash before they are cut off. */
+  flex: 0 1 auto;
+  text-align: end;
   margin-left: auto;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -167,9 +224,11 @@ defineExpose({ barPct, tickPct, isOverBudget });
 }
 .desk-category-bars-fill {
   fill: var(--color-accent);
+  transform-origin: 0 0;
 }
 .desk-category-bars-fill-critical {
   fill: var(--color-critical);
+  transform-origin: 0 0;
 }
 .desk-category-bars-tick {
   stroke: var(--color-fg);

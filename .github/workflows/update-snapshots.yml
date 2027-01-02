@@ -6,7 +6,7 @@ on: workflow_dispatch
 
 jobs:
   update-snapshots:
-    timeout-minutes: 30
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -31,6 +31,10 @@ jobs:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       # Spec 007 T038: the Event horizon still frame and its Settings option are in the baselines.
       - run: pnpm flags set "appearance.event_horizon" --global on
+        env:
+          DATABASE_URL: postgres://desk:desk@localhost:5432/desk
+      # Dashboard looks: appearance.looks stays off globally; the looks screenshots switch it on themselves.
+      - run: pnpm flags set "appearance.looks" --global off
         env:
           DATABASE_URL: postgres://desk:desk@localhost:5432/desk
       # Spec 009: the year view's line chart is in the baselines.

@@ -10,6 +10,12 @@ export default defineStory({
     { name: 'particles', props: {} },
     { name: 'grain', props: {} },
     { name: 'event-horizon', props: {} },
+    { name: 'daylight', props: {} },
+    { name: 'dunes', props: {} },
+    { name: 'tide', props: {} },
+    { name: 'city-lights', props: {} },
+    { name: 'contours', props: {} },
+    { name: 'drizzle', props: {} },
   ],
   states: [
     { name: 'animating', props: {} },

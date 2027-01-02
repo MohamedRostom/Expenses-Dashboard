@@ -162,3 +162,75 @@ describe('session store: what is kept for offline use goes with the person', () 
     expectGone();
   });
 });
+
+describe('session store: saved answers are kept for the next offline start', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+  const cached = () => JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null') as User | null;
+
+  it('signIn() sets the user and caches them', () => {
+    const session = useSessionStore();
+    session.signIn(user);
+    expect(session.user).toEqual(user);
+    expect(cached()).toEqual(user);
+  });
+
+  it('a saved look is still there after an offline start', async () => {
+    useSessionStore().signIn(user);
+    useSessionStore().saved({ ...user, design: 'ledger' });
+
+    setActivePinia(createPinia());
+    const { apiFetch } = await import('../api/client.js');
+    vi.mocked(apiFetch).mockRejectedValue(new TypeError('Failed to fetch'));
+    const session = useSessionStore();
+    await session.load();
+    expect(session.user?.design).toBe('ledger');
+  });
+
+  it('caches only what the server confirmed, never an unsaved preview', () => {
+    const session = useSessionStore();
+    session.signIn(user);
+    session.user = { ...user, font: 'serif' };
+    session.saved({ id: 'u1', theme: 'dark' });
+    expect(session.user).toMatchObject({ font: 'serif', theme: 'dark' });
+    expect(cached()).toEqual({ ...user, theme: 'dark' });
+  });
+
+  it('can cache a confirmed value without showing it over a newer pick', () => {
+    const session = useSessionStore();
+    session.signIn(user);
+    session.user = { ...user, theme: 'light' };
+    session.saved({ id: 'u1', theme: 'dark' }, {});
+    expect(session.user.theme).toBe('light');
+    expect(cached()?.theme).toBe('dark');
+  });
+
+  it('does nothing after clear()', () => {
+    const session = useSessionStore();
+    session.signIn(user);
+    session.clear();
+    session.saved({ ...user, theme: 'dark' });
+    expect(session.user).toBeNull();
+    expect(cached()).toBeNull();
+  });
+
+  it("does nothing for another user's answer", () => {
+    const session = useSessionStore();
+    session.signIn(user);
+    session.saved({ id: 'u2', theme: 'dark' });
+    expect(session.user).toEqual(user);
+    expect(cached()).toEqual(user);
+  });
+
+  it("leaves another person's cache alone", () => {
+    const session = useSessionStore();
+    session.user = user;
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ...user, id: 'u2' }));
+    session.saved({ id: 'u1', theme: 'dark' });
+    expect(session.user.theme).toBe('dark');
+    expect(cached()).toEqual({ ...user, id: 'u2' });
+  });
+});

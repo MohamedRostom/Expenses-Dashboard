@@ -51,6 +51,10 @@ export const users = pgTable(
     navColour: text('nav_colour'),
     // Page font preset (FONT_IDS); words and figures both use it.
     font: text('font').notNull().default('system'),
+    // Dashboard look (migration 0031 CHECKs); the defaults are what Desk looked like before it.
+    design: text('design').notNull().default('glassy'),
+    corners: text('corners').notNull().default('own'),
+    spacing: text('spacing').notNull().default('comfortable'),
     timeZone: text('time_zone').notNull().default('UTC'),
     temperatureUnit: text('temperature_unit').notNull().default('C'),
     // Stocks tab period (migration 0022 CHECK): 1W, 1M, 6M or 1Y.

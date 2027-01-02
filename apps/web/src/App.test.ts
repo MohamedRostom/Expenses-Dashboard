@@ -3,7 +3,7 @@ import { createRouter, createMemoryHistory } from 'vue-router';
 import { createApp, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App.vue';
-import { GROUND_TINT, safeAccent } from '@desk/ui';
+import { GROUND_TINT, safeAccent, useToast } from '@desk/ui';
 import appSource from './App.vue?raw';
 import sidebarSource from './components/shell/AppSidebar.vue?raw';
 import bottomBarSource from './components/shell/BottomBar.vue?raw';
@@ -11,6 +11,9 @@ import topBarSource from './components/shell/TopBar.vue?raw';
 import navItemsSource from './components/shell/NavItems.vue?raw';
 import feedbackSource from './components/FeedbackWidget.vue?raw';
 import { useSessionStore } from './stores/session.js';
+import { useFlagsStore } from './stores/flags.js';
+import { applyLook, LOOK_KEY } from './looks/boot.js';
+import { DESIGNS } from './looks/registry.js';
 
 const stub = { template: '<div />' };
 const shellSources = [appSource, sidebarSource, bottomBarSource, topBarSource, navItemsSource];
@@ -508,5 +511,197 @@ describe('App flags retry', () => {
     window.dispatchEvent(new Event('online'));
     expect(asked()).toBe(before + 1);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('App dashboard looks (spec 2027-01-01)', () => {
+  const html = document.documentElement;
+  const design = () => html.getAttribute('data-design');
+  const withFlags = (flags: Record<string, boolean>) =>
+    vi
+      .fn()
+      .mockImplementation(async () => new Response(JSON.stringify({ flags }), { status: 200 }));
+  const flush = async () => {
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+  };
+  const real = DESIGNS.departures.load;
+  /** What main.ts does before mount when a look is cached. */
+  const booted = async () => {
+    DESIGNS.departures.load = () => Promise.resolve();
+    await applyLook({ design: 'departures' }, true);
+  };
+
+  afterEach(async () => {
+    await applyLook(null, false);
+    DESIGNS.departures.load = real;
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+    localStorage.clear();
+    html.removeAttribute('data-theme');
+    html.removeAttribute('data-panels');
+    html.removeAttribute('style');
+  });
+
+  it('keeps the booted look until the flags are known', async () => {
+    await booted();
+    const never = vi.fn().mockReturnValue(new Promise(() => {}));
+    const { app } = await mount('/', true, never);
+    await flush();
+    expect(design()).toBe('departures');
+    expect(localStorage.getItem(LOOK_KEY)).not.toBeNull();
+    app.unmount();
+  });
+
+  it('follows the account once the flag is on, forcing dark and solid panels', async () => {
+    DESIGNS.departures.load = () => Promise.resolve();
+    const { app } = await mount('/', true, withFlags({ 'appearance.looks': true }));
+    const session = useSessionStore();
+    session.user = { ...session.user, theme: 'light', design: 'departures' } as never;
+    await flush();
+    expect(design()).toBe('departures');
+    expect(html.getAttribute('data-theme')).toBe('dark');
+    expect(html.getAttribute('data-panels')).toBe('solid');
+    session.user = { ...(session.user as object), design: 'glassy' } as never;
+    await flush();
+    expect(design()).toBeNull();
+    expect(html.getAttribute('data-theme')).toBe('light');
+    expect(html.getAttribute('data-panels')).toBeNull();
+    app.unmount();
+  });
+
+  it('redraws a custom accent for the surfaces of the design picked', async () => {
+    DESIGNS.departures.load = () => Promise.resolve();
+    const on = { 'appearance.looks': true, 'appearance.accent': true };
+    const { app } = await mount('/', true, withFlags(on));
+    const session = useSessionStore();
+    const accent = () => html.style.getPropertyValue('--color-accent');
+    // Dark before and after, so only the design changes.
+    session.user = { ...session.user, theme: 'dark', accentCustom: '#2a5a8a' } as never;
+    await flush();
+    const onGlass = safeAccent('#2a5a8a', true, GROUND_TINT);
+    const onBoard = safeAccent('#2a5a8a', true, GROUND_TINT, DESIGNS.departures.surfaces!.dark);
+    expect(onBoard).not.toBe(onGlass);
+    expect(accent()).toBe(onGlass);
+    session.user = { ...(session.user as object), design: 'departures' } as never;
+    await flush();
+    expect(accent()).toBe(onBoard);
+    app.unmount();
+  });
+
+  it('drops the look and its cache while the flag is off', async () => {
+    await booted();
+    const { app } = await mount('/', true, withFlags({ 'appearance.looks': false }));
+    await flush();
+    expect(design()).toBeNull();
+    expect(localStorage.getItem(LOOK_KEY)).toBeNull();
+    app.unmount();
+  });
+
+  it('shows no design on a signed-out page, even when one was booted', async () => {
+    await booted();
+    const { app } = await mount('/login', false);
+    await flush();
+    expect(design()).toBeNull();
+    app.unmount();
+  });
+
+  it('does not drop the look while the flags are still the signed-out set', async () => {
+    await booted();
+    const never = vi.fn().mockReturnValue(new Promise(() => {}));
+    const { app } = await mount('/', true, never);
+    await flush();
+    const session = useSessionStore();
+    session.user = { ...session.user, design: 'departures' } as never;
+    const flags = useFlagsStore();
+    flags.$patch({ flags: { 'appearance.looks': false }, loadedFor: 'public' });
+    await flush();
+    expect(design()).toBe('departures');
+    expect(localStorage.getItem(LOOK_KEY)).not.toBeNull();
+    flags.$patch({ flags: { 'appearance.looks': true }, loadedFor: 'auth', fromServer: true });
+    await flush();
+    expect(design()).toBe('departures');
+    app.unmount();
+  });
+
+  it('says so when a design cannot be loaded', async () => {
+    DESIGNS.departures.load = () => Promise.reject(new Error('offline'));
+    const { app } = await mount('/', true, withFlags({ 'appearance.looks': true }));
+    const session = useSessionStore();
+    session.user = { ...session.user, design: 'departures' } as never;
+    await flush();
+    const { toasts, dismiss } = useToast();
+    expect(toasts.map((t) => t.text)).toContain(
+      'Could not load this design. Check your connection and try again.',
+    );
+    [...toasts].forEach((t) => dismiss(t.id));
+    app.unmount();
+  });
+
+  it('says it once for each design picked, not on every later change', async () => {
+    const offline = () => Promise.reject(new Error('offline'));
+    const ledger = DESIGNS.ledger.load;
+    DESIGNS.departures.load = DESIGNS.ledger.load = offline;
+    const { app } = await mount('/', true, withFlags({ 'appearance.looks': true }));
+    const session = useSessionStore();
+    const { toasts, dismiss } = useToast();
+    const change = async (patch: Record<string, string>) => {
+      session.user = { ...session.user, ...patch } as never;
+      await flush();
+    };
+    await change({ design: 'departures' });
+    await change({ theme: 'dark' });
+    await change({ corners: 'square' });
+    await change({ spacing: 'compact' });
+    expect(toasts).toHaveLength(1);
+    await change({ design: 'ledger' });
+    expect(toasts).toHaveLength(2);
+    await change({ design: 'departures' });
+    expect(toasts).toHaveLength(3);
+    [...toasts].forEach((t) => dismiss(t.id));
+    DESIGNS.ledger.load = ledger;
+    app.unmount();
+  });
+
+  it('forgets the look on sign-out', async () => {
+    await booted();
+    const { app } = await mount('/', true, withFlags({ 'appearance.looks': true }));
+    const session = useSessionStore();
+    session.user = { ...session.user, design: 'departures' } as never;
+    await flush();
+    session.clear();
+    expect(design()).toBeNull();
+    expect(localStorage.getItem(LOOK_KEY)).toBeNull();
+    app.unmount();
+  });
+});
+
+describe('App accent over a sky', () => {
+  const html = document.documentElement;
+  const css = document.createElement('style');
+  css.textContent = ':root { --color-accent: #7fd1a8; }';
+
+  afterEach(() => {
+    css.remove();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+    for (const name of ['data-motion', 'data-panels', 'style']) html.removeAttribute(name);
+  });
+
+  it('is given back as soon as translucent panels are switched off', async () => {
+    document.head.append(css);
+    const flags = { 'appearance.motion': true, 'appearance.looks': true };
+    const answer = async () => new Response(JSON.stringify({ flags }), { status: 200 });
+    const { app } = await mount('/', true, vi.fn().mockImplementation(answer));
+    const session = useSessionStore();
+    const flush = async () => {
+      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    };
+    session.user = { ...session.user, theme: 'light', motionPreset: 'daylight' } as never;
+    await flush();
+    expect(html.style.getPropertyValue('--color-accent')).not.toBe('');
+    session.user = { ...(session.user as object), panelsTranslucent: false } as never;
+    await flush();
+    expect(html.style.getPropertyValue('--color-accent')).toBe('');
+    app.unmount();
   });
 });

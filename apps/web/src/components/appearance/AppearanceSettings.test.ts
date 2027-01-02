@@ -119,6 +119,22 @@ describe('AppearanceSettings controls', () => {
     expect(checked[0]!.value).toBe('none');
   });
 
+  // The six later backgrounds have ids but no drawing yet; the picker task offers them.
+  const later = ['daylight', 'dunes', 'tide', 'city-lights', 'contours', 'drizzle'];
+
+  it.each([false, true])('does not offer the later backgrounds (eventHorizon %s)', async (on) => {
+    const { el } = await setup('light', {}, { eventHorizon: on });
+    const values = radios(el, 'Background motion').map((i) => i.value);
+    expect(values.filter((v) => later.includes(v))).toEqual([]);
+    expect(values).toHaveLength(on ? 6 : 5);
+  });
+
+  it('with a later background saved, None is the checked radio', async () => {
+    const { el } = await setup('light', { motionPreset: 'dunes' });
+    const checked = radios(el, 'Background motion').filter((i) => i.checked);
+    expect(checked.map((i) => i.value)).toEqual(['none']);
+  });
+
   it('shows the Motion colour group with six named round 44px buttons and a Custom input in light (T045)', async () => {
     const { el } = await setup('light');
     const g = el.querySelector('[role="radiogroup"][aria-label="Motion colour"]')!;
@@ -291,6 +307,27 @@ describe('AppearanceSettings saving', () => {
     expect(session.user?.motionPreset).toBe('aurora');
     expect(api).toHaveBeenCalledTimes(2);
     expect(bodyOf(api, 1)).toEqual({ motionPreset: 'aurora' });
+  });
+
+  it('caches each confirmed save for the next offline start, shown or not', async () => {
+    localStorage.clear();
+    const { el, session, api } = await setup();
+    const cached = () => JSON.parse(localStorage.getItem('desk_cached_user') ?? 'null');
+    let first!: (v: unknown) => void;
+    let second!: (v: unknown) => void;
+    api.mockImplementationOnce(() => new Promise((r) => (first = r)));
+    api.mockImplementationOnce(() => new Promise((r) => (second = r)));
+    pick(el, 'Grain');
+    await vi.advanceTimersByTimeAsync(401);
+    pick(el, 'Aurora');
+    await vi.advanceTimersByTimeAsync(401);
+    first({ user: { ...baseUser, motionPreset: 'grain' } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.user?.motionPreset).toBe('aurora');
+    expect(cached()?.motionPreset).toBe('grain');
+    second({ user: { ...baseUser, motionPreset: 'aurora' } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cached()?.motionPreset).toBe('aurora');
   });
 
   it('the custom colour previews on input and sends one request on change', async () => {
@@ -527,6 +564,34 @@ describe('AppearanceSettings free colours (ADR-0008)', () => {
       expect(session.user?.accent).toBe('violet');
       expect(document.documentElement.dataset.accent).toBe('violet');
       expect(useToast().toasts.map((t) => t.text)).not.toContain('Nope');
+    });
+
+    it('two failed picks in a row go back to the accent the server has', async () => {
+      const { el, session, api, ApiError } = await setup('light', { accent: 'plum' }, on);
+      let fail!: (e: unknown) => void;
+      api.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+      api.mockRejectedValueOnce(new ApiError('internal', 'Nope', 500));
+      choose(el, 'Slate');
+      choose(el, 'Violet');
+      fail(new ApiError('internal', 'Nope', 500));
+      await vi.advanceTimersByTimeAsync(1);
+      await nextTick();
+      expect(session.user?.accent).toBe('plum');
+      expect(document.documentElement.dataset.accent).toBe('plum');
+    });
+
+    it('a failed second pick goes back to the first one once that is saved', async () => {
+      const { el, session, api, ApiError } = await setup('light', { accent: 'plum' }, on);
+      let save!: (v: unknown) => void;
+      api.mockImplementationOnce(() => new Promise((resolve) => (save = resolve)));
+      api.mockRejectedValueOnce(new ApiError('internal', 'Nope', 500));
+      choose(el, 'Slate');
+      choose(el, 'Violet');
+      save({ user: { ...session.user, accent: 'slate', accentCustom: null } });
+      await vi.advanceTimersByTimeAsync(1);
+      await nextTick();
+      expect(session.user?.accent).toBe('slate');
+      expect(document.documentElement.dataset.accent).toBe('slate');
     });
 
     it('a failed save puts the old accent back and toasts', async () => {

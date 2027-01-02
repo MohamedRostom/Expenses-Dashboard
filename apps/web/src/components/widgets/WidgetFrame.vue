@@ -3,7 +3,7 @@
  * compact widget variant). Moved out of @desk/ui's PanelFrame (T042): the copy and the Categories
  * link are widget-specific. Loading and error bodies are PanelFrame states. */
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { PanelFrame } from '@desk/ui';
+import { PanelFrame, settle } from '@desk/ui';
 import type { WidgetT } from '@desk/contracts';
 import { formatTradingDay } from '../../utils/format.js';
 import { CAUSE_COPY } from './cause-copy.js';
@@ -47,6 +47,8 @@ const emit = defineEmits<{
 
 const w = computed(() => props.widget);
 const expanded = ref(false);
+const root = ref<HTMLElement>();
+onMounted(() => settle(root.value!));
 const bodyId = computed(() => `widget-body-${w.value.id}`);
 
 // A <details> menu stays open by itself: close it after a choice (focus back on the summary, so a
@@ -180,7 +182,8 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
 
 <template>
   <article
-    class="desk-widget-frame surface"
+    ref="root"
+    class="desk-widget-frame surface surface-lift"
     :class="{
       'desk-widget-frame--compact': compact,
       'desk-widget-frame--stocks': w.kind === 'stocks',
@@ -191,6 +194,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
     :data-widget-id="w.id"
     :data-dragging="dragging || undefined"
     :aria-label="frameTitle"
+    data-sweep
   >
     <header class="desk-widget-head">
       <h3 class="desk-widget-title">
@@ -304,6 +308,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
       <PanelFrame v-else-if="body === 'loading'" kind="loading" />
       <PanelFrame v-else kind="error" :code="w.cause ?? 'server_error'" />
     </div>
+    <span class="surface-sweep" aria-hidden="true"><i /></span>
   </article>
 </template>
 
@@ -314,7 +319,7 @@ const body = computed<'figures' | 'loading' | 'error' | 'nothing'>(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3);
+  padding: calc(var(--panel-pad, var(--space-4)) - var(--space-1));
   font-family: var(--font-sans);
   color: var(--color-fg);
 }

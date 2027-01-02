@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ACCENT_IDS } from './accent.js';
 import { FONT_IDS } from './font.js';
+import { CORNER_IDS, DESIGN_IDS, SPACING_IDS } from './look.js';
 import { MOTION_PRESET_IDS } from './motion.js';
 import { MAX_NEWS_PER_TOPIC, NewsTopic } from './news.js';
 
@@ -32,6 +33,10 @@ export const UserResponse = z.object({
     .nullable(),
   /** Page font preset; 'system' is the default. */
   font: z.enum(FONT_IDS),
+  /** Dashboard look: how screens are drawn, their corners and their spacing. */
+  design: z.enum(DESIGN_IDS),
+  corners: z.enum(CORNER_IDS),
+  spacing: z.enum(SPACING_IDS),
   /** Topics on the News tab, in the fixed order; empty means none chosen. */
   newsTopics: z.array(NewsTopic),
   /** Stories shown under each of them. */

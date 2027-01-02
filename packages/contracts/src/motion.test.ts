@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MOTION_DARK_TINT, MOTION_PRESET_IDS, MOTION_SWATCHES } from './motion.js';
 
 describe('motion presets', () => {
-  it('lists the six ids in order, event-horizon last, particles is the default', () => {
+  it('lists the twelve ids in order, particles is the default', () => {
     expect(MOTION_PRESET_IDS).toEqual([
       'none',
       'aurora',
@@ -10,6 +10,12 @@ describe('motion presets', () => {
       'particles',
       'grain',
       'event-horizon',
+      'daylight',
+      'dunes',
+      'tide',
+      'city-lights',
+      'contours',
+      'drizzle',
     ]);
   });
 

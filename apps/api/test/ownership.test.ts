@@ -600,6 +600,9 @@ describe('ownership matrix', () => {
         panelsTranslucent: false,
         motionPaused: true,
         panelOpacity: 20,
+        design: 'ledger',
+        corners: 'square',
+        spacing: 'compact',
       });
       expect(res.status).toBe(200);
       const after = ((await (await userB.get('/me')).json()) as { user: Record<string, unknown> })
@@ -610,6 +613,9 @@ describe('ownership matrix', () => {
         'panelsTranslucent',
         'motionPaused',
         'panelOpacity',
+        'design',
+        'corners',
+        'spacing',
       ]) {
         expect(after[k]).toEqual(before[k]);
       }

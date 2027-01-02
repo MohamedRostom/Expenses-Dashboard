@@ -13,6 +13,10 @@
   --color-border: #6a727a;
   --color-fg: #14171b;
   --color-fg-muted: #4b535b;
+  /* Muted text straight on the ground: with just enough --color-fg to read on its strongest stop
+     at the default tint, a panel's shadow included (GROUND_READS in glassyColours.ts). A picked tint
+     overrides it on <html> (apps/web theme.ts). */
+  --color-fg-muted-ground: color-mix(in srgb, var(--color-fg-muted), var(--color-fg) 15%);
   --color-accent: #0e3d2a;
   --color-accent-fg: #f6f7f7;
   --color-focus: #4d80da;
@@ -22,14 +26,26 @@
   --color-converted-hue: #6f8fb3; /* fixed steel blue: not the accent, ground, amber or red */
   --color-row-converted: color-mix(in srgb, var(--color-converted-hue) 10%, transparent);
   --shadow-raised: 0 1px 2px rgb(20 23 27 / 0.06), 0 16px 40px rgb(20 23 27 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(20 23 27 / 0.08), 0 20px 48px rgb(20 23 27 / 0.12); /* hover */
   --color-surface-glass: rgb(255 255 255 / 0.76);
   --color-surface-glass-strong: rgb(255 255 255 / 0.82); /* sidebar and top bar */
   --color-glass-line: rgb(255 255 255 / 0.6);
+  /* Still light on glass (surface.css): a sheen from the top left and a brighter edge there. The sweep
+     is a band crossing a tile when its figure changes; its rim gives it faint edges on white glass. */
+  --color-glass-sheen: rgb(255 255 255 / 0.7);
+  --color-glass-edge: #ffffff;
+  --color-sweep: rgb(255 255 255 / 0.95);
+  --color-sweep-rim: color-mix(in srgb, var(--ground-tint) 16%, transparent);
+  --color-sweep-filled: rgb(255 255 255 / 0.3);
+  --color-glass-edge-filled: rgb(255 255 255 / 0.38);
   /* Warm ground (ADR-0008): the tint is user-chosen and shared by both themes, mixed into the base at
      no more than --ground-cap percent (glassyColours.ts GROUND_CAP). */
   --ground-tint: #a8501f;
   --ground-base: #ffffff;
   --ground-cap: 40;
+  /* Contours and Drizzle lines: the share of --ground-tint, past the ground cap in dark because they are
+     hairlines; body text straight on one still holds 4.5:1 (contrast.test.ts). */
+  --scene-line-cap: 40;
   --motion-alpha-aurora: 0.49;
   --motion-alpha-aurora-blue: 0.35;
   --motion-alpha-aurora-amber: 0.32;
@@ -37,6 +53,14 @@
   --motion-grid-line: var(--color-fg); /* Board Ink lines in light (DESIGN.md Background layer) */
   --motion-aurora-blue: #8fb3ff; /* Platform blue, fixed Aurora companion */
   --motion-aurora-amber: #f5c27a; /* Lamp amber, fixed Aurora companion */
+  /* City lights background: two fixed companions of the tint */
+  --motion-bokeh-blue: #b9cdf5;
+  --motion-bokeh-amber: #f7d39b;
+  /* Muted text can sit on these two scenes' fixed paints: the smallest mix of --color-fg-muted towards
+     --color-fg that reads at 4.5:1 on them, and on City lights' stops at the default tint
+     (contrast.test.ts). */
+  --color-fg-muted-daylight: #272c31;
+  --color-fg-muted-city-lights: #484f57;
   /* Signed-out backdrop palette, after the Desk sign (ADR-0007 amendment 2026-10-18) */
   --auth-backdrop-base: #e6eaf1;
   --auth-backdrop-1: #7f9bff; /* cobalt */
@@ -131,6 +155,7 @@
     --color-border: #5d656e;
     --color-fg: #f2f2ee;
     --color-fg-muted: #a7adb3;
+    --color-fg-muted-ground: color-mix(in srgb, var(--color-fg-muted), var(--color-fg) 0%);
     --color-accent: #2c7452;
     --color-accent-fg: #f2f2ee;
     --color-focus: #a6caff;
@@ -139,6 +164,7 @@
     --color-selection: #20332b;
     --color-row-converted: color-mix(in srgb, var(--color-converted-hue) 24%, transparent);
     --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 16px 40px rgb(0 0 0 / 0.38);
+    --shadow-lift: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 20px 48px rgb(0 0 0 / 0.48);
     --color-surface-glass: rgb(26 21 18 / 0.7);
     --color-surface-glass-strong: rgb(26 21 18 / 0.84);
     /* Event horizon only (it always draws dark; applied at the end of this file): firmer glass so text
@@ -146,12 +172,23 @@
     --color-surface-glass-event-horizon: rgb(26 21 18 / 0.82);
     --color-surface-glass-strong-event-horizon: rgb(26 21 18 / 0.84);
     --color-glass-line: rgb(255 255 255 / 0.12);
+    --color-glass-sheen: rgb(255 255 255 / 0);
+    --color-glass-edge: rgb(255 255 255 / 0.38);
+    --color-sweep: rgb(255 255 255 / 0.2);
+    --color-sweep-rim: rgb(255 255 255 / 0.03);
+    --color-sweep-filled: rgb(255 255 255 / 0.3);
+    --color-glass-edge-filled: rgb(255 255 255 / 0.38);
     --ground-base: #000000;
     --ground-cap: 30;
+    --scene-line-cap: 43;
     --motion-alpha-aurora: 0.39;
     --motion-alpha-aurora-blue: 0.32;
     --motion-aurora-blue: rgb(52 78 170); /* deep companions in dark (board) */
     --motion-aurora-amber: rgb(140 96 30);
+    --motion-bokeh-blue: #22386e;
+    --motion-bokeh-amber: #6b4a18;
+    --color-fg-muted-daylight: #dadcdb;
+    --color-fg-muted-city-lights: #bfc3c6;
     --auth-backdrop-base: #07080b;
     --auth-backdrop-1: #2f5bff;
     --auth-backdrop-2: #5aa8ff;
@@ -186,6 +223,7 @@
   --color-border: #5d656e;
   --color-fg: #f2f2ee;
   --color-fg-muted: #a7adb3;
+  --color-fg-muted-ground: color-mix(in srgb, var(--color-fg-muted), var(--color-fg) 0%);
   --color-accent: #2c7452;
   --color-accent-fg: #f2f2ee;
   --color-focus: #a6caff;
@@ -194,17 +232,29 @@
   --color-selection: #20332b;
   --color-row-converted: color-mix(in srgb, var(--color-converted-hue) 24%, transparent);
   --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 16px 40px rgb(0 0 0 / 0.38);
+  --shadow-lift: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 20px 48px rgb(0 0 0 / 0.48);
   --color-surface-glass: rgb(26 21 18 / 0.7);
   --color-surface-glass-strong: rgb(26 21 18 / 0.84);
   --color-surface-glass-event-horizon: rgb(26 21 18 / 0.82);
   --color-surface-glass-strong-event-horizon: rgb(26 21 18 / 0.84);
   --color-glass-line: rgb(255 255 255 / 0.12);
+  --color-glass-sheen: rgb(255 255 255 / 0);
+  --color-glass-edge: rgb(255 255 255 / 0.38);
+  --color-sweep: rgb(255 255 255 / 0.2);
+  --color-sweep-rim: rgb(255 255 255 / 0.03);
+  --color-sweep-filled: rgb(255 255 255 / 0.3);
+  --color-glass-edge-filled: rgb(255 255 255 / 0.38);
   --ground-base: #000000;
   --ground-cap: 30;
+  --scene-line-cap: 43;
   --motion-alpha-aurora: 0.39;
   --motion-alpha-aurora-blue: 0.32;
   --motion-aurora-blue: rgb(52 78 170); /* deep companions in dark (board) */
   --motion-aurora-amber: rgb(140 96 30);
+  --motion-bokeh-blue: #22386e;
+  --motion-bokeh-amber: #6b4a18;
+  --color-fg-muted-daylight: #dadcdb;
+  --color-fg-muted-city-lights: #bfc3c6;
   --auth-backdrop-base: #07080b;
   --auth-backdrop-1: #2f5bff;
   --auth-backdrop-2: #5aa8ff;
@@ -366,6 +416,14 @@
     Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif;
   --font-mono:
     Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif;
+}
+
+/* After the theme blocks, to win over them (same specificity). */
+:root[data-motion='daylight'] {
+  --color-fg-muted: var(--color-fg-muted-daylight);
+}
+:root[data-motion='city-lights'] {
+  --color-fg-muted: var(--color-fg-muted-city-lights);
 }
 
 /* Spec 007: the motion is never dimmed, so the panels firm up instead, over a pure black ground (the

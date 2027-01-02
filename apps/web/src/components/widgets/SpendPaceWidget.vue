@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { vArrive } from '@desk/ui';
 import type { WidgetT } from '@desk/contracts';
 import { formatDefaultMoney as money } from '../../utils/format.js';
 import RangeBar from './RangeBar.vue';
@@ -24,9 +25,14 @@ const day = computed(() => {
 <template>
   <div class="desk-spend-pace">
     <p class="desk-spend-pace-num" :class="{ 'desk-over': figures.overBudget }">
-      <span class="desk-spend-pace-money">{{ money(figures.spentMinor) }}</span
+      <span v-arrive="money(figures.spentMinor)" class="desk-spend-pace-money">{{
+        money(figures.spentMinor)
+      }}</span
       >{{ ' ' }}
-      <span v-if="figures.pct !== null" class="desk-spend-pace-money desk-spend-pace-pct"
+      <span
+        v-if="figures.pct !== null"
+        v-arrive="String(figures.pct)"
+        class="desk-spend-pace-money desk-spend-pace-pct"
         >{{ figures.pct }}%</span
       >
     </p>

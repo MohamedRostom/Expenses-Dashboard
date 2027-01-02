@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from './contrast.js';
-import { backdropStops, glassOver, onColour, safeAccent } from './glassyColours.js';
+import {
+  GLASS,
+  SHEEN,
+  backdropStops,
+  glassOver,
+  mix,
+  onColour,
+  safeAccent,
+} from './glassyColours.js';
 
 // Any colour a person can pick, including the awkward ones.
 const ANY = [
@@ -26,6 +34,24 @@ describe('free colours stay readable (ADR-0008 mock-up)', () => {
 
   it('leaves an accent that already shows untouched', () => {
     expect(safeAccent('#0e3d2a', false)).toBe('#0e3d2a');
+  });
+
+  it.each([
+    ['light', false],
+    ['dark', true],
+  ] as const)('%s: normal glass carries the sheen, strong glass does not', (theme, dark) => {
+    const g = GLASS[theme];
+    expect(glassOver('#4d4d4d', dark)).toBe(
+      mix(mix('#4d4d4d', g.rgb, g.alpha), '#ffffff', SHEEN[theme]),
+    );
+    expect(glassOver('#4d4d4d', dark, true)).toBe(mix('#4d4d4d', g.rgb, g.strong));
+  });
+
+  // The sheen stops at 45%, so a bar also sits on bare glass, which is the darker one in light.
+  it('an accent also shows at 3:1 on bare glass, past the sheen', () => {
+    const bare = mix(backdropStops('#000000', false)[0]!, GLASS.light.rgb, GLASS.light.alpha);
+    for (const c of ANY)
+      expect(contrastRatio(safeAccent(c, false), bare)).toBeGreaterThanOrEqual(3);
   });
 
   // The worst backdrop tint is black in light and white in dark: the cap bounds how far it goes.

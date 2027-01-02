@@ -62,9 +62,7 @@ async function save(field: 'newsTopics' | 'newsPerTopic') {
       if (!dirty.has('newsTopics')) ticked.value = [...saved];
       if (!dirty.has('newsPerTopic')) perTopic.value = savedPerTopic;
       // Only the news fields: another setting may have been saved while this was on its way.
-      if (session.user) {
-        session.user = { ...session.user, newsTopics: saved, newsPerTopic: savedPerTopic };
-      }
+      session.saved({ id: user.id, newsTopics: saved, newsPerTopic: savedPerTopic });
       error.value = '';
     } catch {
       if (dirty.size) {

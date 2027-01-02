@@ -183,6 +183,8 @@ State: Approved (ADR-0008, accepted by the owner on 2026-11-24 together with con
 
 Desk is a calm, warm place to read the month's money. The figures sit on soft glass panels with 24px corners over a still, warm blurred ground, under a greeting, with navigation that floats as a sidebar or a pill bar. The board's discipline stays: every row keeps its columns, every figure sits in tabular mono, and status is said once, in a fixed place, in a colour that means one thing: amber is pending, red is over. When a pending rate arrives, the converted amount flips into place, once.
 
+Glassy is the default of a family (ADR-0015, accepted 2027-01-01). A person may pick another design; see Components, Designs. The rest of this file describes Glassy unless it says otherwise.
+
 **Character: premium, calm, legible, warmer and rounder.** Premium because surfaces have depth and finish, not decoration. Calm because the ground is still and any motion is the user's choice and stops whenever the person or the device asks. Legible because the figures are always the loudest thing on the screen and every text pair meets AA over the ground, over every preset and over every colour a person can pick. Warmer and rounder than ADR-0007: pills, 24px panels and a burnt-sienna ground in place of the cool steel.
 
 The ground is felt, not read. It never carries information, never sits above content, never takes input and never competes with a figure. It is always drawn, whether or not any motion is on. A user may add one moving preset above it (None, Aurora drift, Board grid, Particles, Grain), may colour the ground and the accent freely, may turn the panels opaque, and may pause the motion. The owner's guardrails still hold (2026-10-05): not decorative, not dense at 360 px, not sparse.
@@ -259,7 +261,10 @@ A person may pick any colour for three things: the accent, the ground's tint (bo
 - **The accent as drawn** is moved toward black (light) or white (dark) until a bar in it shows at 3:1 on every panel there can be over the ground (`safeAccent`), and the screen says so when it has been moved. The picked value is what is stored.
 - **The ground's tint** is bounded by the cap above, so body, muted, Delay Amber and Cancel Red text stay at 4.5:1 for a black or a white tint.
 - **The selected nav item** is the picked colour with black or white text.
+- **The default and preset accents** are drawn nudged the same way when the person has picked a ground tint, as they are over Daylight and City lights. Not under Event horizon, and not in a design with panels of its own.
 - Status never relies on colour alone (a mark and a word), which is what keeps a red or amber accent safe.
+
+**Muted text on the ground** (tab rail, page notes, empty states outside a panel, widget credits) takes `--color-fg-muted-ground`, not `--color-fg-muted`: a mix of the muted colour with just enough of the full foreground for 4.5:1 on the ground's strongest stop. At the default tint that is 8 % in light and none in dark. For a picked tint the app computes the smallest mix (`groundMutedMix`) and sets it on `<html>`; one strong mix for every tint would make an unselected tab look selected. The other designs keep their muted colour.
 
 ### Named Rules
 **The One Signal Rule.** One accent for actions and spend, Signal Green by default, any colour by choice: the primary action, the departure tile, budget bars. The selected nav item may take a second chosen colour. Nothing decorative takes the accent.
@@ -311,6 +316,8 @@ The ground covers the whole viewport (`position: fixed`), so long pages scroll o
 
 Tap targets are 44px on phones; desktop controls at least 24px; dense board rows and menu items 32px. Widgets keep their fixed 12rem height. Every scrolling screen reserves space for the bottom pill bar and the device's safe area, and the toast sits above it.
 
+Below 1024px a tab is at least 44px both ways and the Stocks "Table of closes" summary 44px tall. One exception: the twelve month columns of the year charts are narrower than 44px on a phone (bars 21px wide at 360; line columns 22 by 160px). Each is a full-height target, and the same figures are in the table view.
+
 ## Elevation & Depth
 
 Three planes, back to front: the ground with its background layer, glass panels floating over it, and opaque overlays above the page. Tiles, panels and widget frames are Glass on the Raised shadow (the sidebar and top bar are Glass strong); menus, dialogs, sheets and toasts are opaque raised Flap on Overlay, so nothing moves behind text a person is acting on. The departure tile is the one filled surface. In dark mode depth reads from the blur and a faint inner top highlight with deeper shadows. Light shadows are tinted toward Board Ink.
@@ -321,6 +328,16 @@ Three planes, back to front: the ground with its background layer, glass panels 
 
 ### Named Rules
 **The Two Heights Rule.** Exactly two elevations, Raised and Overlay. Board rows themselves are flat; only the frame around the board is raised.
+
+### Reflections
+
+Light on the glass says "this just changed" (spec 2027-01-01-glass-motion). At rest it does not move.
+
+- **Still light:** every `.surface` has a bright hairline on its top and left (`--glass-edge`, `--color-glass-edge`: white in light, white at 38 % in dark). Light panels also have a sheen behind their content, white at 70 % fading out by 45 % of the diagonal (`--color-glass-sheen`), scaled by `--panel-opacity`. Dark panels have the edge and **no sheen**: even 1 % takes Cancel Red text under 4.5:1 over the palest Aurora. The sidebar and bars take the edge only. Solid panels, no `backdrop-filter`, forced colours and reduced transparency take neither.
+- **Filled departure tile:** no glass and no sheen; its edge is white at 38 % (`--color-glass-edge-filled`), because a full-white line drew a hard outline inside the dark fill.
+- **Sweep:** one diagonal band crosses a tile or widget once, over `--motion-slow`, when a figure on it changes. It is its own clipped, `aria-hidden` layer with no pointer events, 55 % of the host wide, skewed -18 degrees, moved by `transform`. Light: white at 95 % with 16 % ground-tint edges. Dark: white at 20 % with 3 % edges. Filled tile: white at 30 %. Two figures changing together give one sweep.
+- **The sweep's AA exception:** at that strength its centre takes text on the filled tile from 5.0:1 to 2.7:1, and muted text on dark glass to 3.9:1, for a fraction of its 280 ms. Resting states pass. This is the only exception.
+- **Lift:** under `@media (hover: hover)` a tile or widget rises 1px, its shadow becomes `--shadow-lift` and its edge brightens, over `--motion-fast`.
 
 ## Shapes
 
@@ -355,8 +372,12 @@ Raised flap on Overlay with a 4px leading lamp in its status colour (green for s
 ### Tile and the Departure Tile (signature)
 A tile is a glass panel with a Label-role caption, a Figure and an optional small figure line ("as of 09:07"). The departure tile is the remaining budget at Display size, filled with the accent (`.surface.desk-tile-block--filled`, text in the accent's on-colour); it is the only filled tile on the screen, so the One Signal Rule still holds. Its caption reads "LEFT THIS MONTH" and its line gives the budget and days left, with a meter in the on-colour. Over budget, status is not a fill: the tile stays glass with a Cancel Red ring, its figure turns Cancel Red, a leading minus is shown and the line says "over", so colour is never the only signal. With no budget the tile says "No budget set" in words (Title role, sans, one line) instead of a Display figure. Status words on the filled tile take the on-colour, never amber or red text on the accent.
 
+A figure that does not fit its tile shrinks until its longest unbreakable run does, to no less than 0.75rem; a currency code joined to its number by a no-break space stays with it. Words are not shrunk. Money shows its ISO code once: appended after a symbol, not repeated where the locale already writes the code ("EGP 1,500.00").
+
 ### DataTable (the board)
 A real `<table>` with a caption: Label-role column heads over a Frame Line, rows separated by space, amounts right-aligned in the figure face, fixed column widths (date, category, amount and actions are fixed in rem; the item column takes all the free width and truncates only when the panel is genuinely narrow). A row with a pending rate carries the amber lamp and the word "rate pending" in its amount cell; when the rate arrives, the converted amount flips in. Rows sort by their header buttons with `aria-sort`.
+
+In the default design the entries table hides its category column from 1024px to 1279px and shows the category under the name, as a phone does; from 1024px the name keeps at least 11 characters and may take two lines. Dense tables give amounts 10rem from 768px; the month comparison, with two columns, does on a phone too. Below 768px an entry's Edit and Delete are one 44px menu, named "Actions for" the entry, which opens upward so the panel does not clip it; from 768px they are two icon buttons, 44px wide each below 1024px.
 
 ### Category Bars (chart)
 Hand-written SVG. Name left (truncated, full name in the accessible name), spent and budget right in the figure face, single-hue bar below, a 1px Board Ink tick at the budget, solid Cancel Red past it, and the red row lamp on the category. A table view is always one tab away.
@@ -422,6 +443,43 @@ In Settings › Appearance, behind `appearance.motion`: a "Background motion" ra
 ### MenuButton, ThemeToggle, Skeleton, EmptyState, ErrorState, Kbd
 MenuButton is a ghost pill button opening an Overlay menu; ThemeToggle a pill segmented radiogroup; Skeleton blocks are blank flaps (Board Ink at 6%) that pulse in opacity, static under reduced motion; EmptyState and ErrorState use Title and Body with one action; Kbd is figure-small on a raised flap.
 
+### Designs (ADR-0015)
+Behind `appearance.looks`, Settings › Appearance offers a design, corners (own, square, round) and spacing (comfortable, compact). Glassy is the default, has no stylesheet and does not change. Each other design is one file in `packages/ui/src/designs`, fetched only when picked and then kept for offline use.
+
+| Design | What it is |
+|---|---|
+| Glassy (default) | Frosted panels over a warm ground. |
+| Departures | A departure board: dark cells and split figures. Always dark. |
+| Ledger | One ruled sheet with the most rows on a screen. |
+| Focus | What is left this month, in a ring, before anything else. |
+| Mosaic | Tiles of different sizes, the biggest for what matters. |
+| Newspaper | Columns, rules and headlines. |
+| Terminal | Green figures on black, in a fixed-width face. Always dark. |
+| Receipt | A till roll: entries first, totals underneath. |
+| Poster | Very large figures on flat colour. |
+| Instruments | Dials and gauges for the month and its budgets. |
+| Blocks | Solid blocks with heavy outlines. |
+| Calendar | The month as a grid of days, deeper where more was spent. |
+| Transit map | Entries as stops on a line, budgets ending at a terminus. |
+| Blueprint | White hairlines on a blue drawing grid. Always dark. |
+| Ticket | Boarding-pass cards with perforated edges. |
+| Chalkboard | Chalk strokes on green slate. Always dark. |
+
+Every design must meet these rules. Where the Do's and Don'ts below are about Glassy's look, a design may differ; these it may not.
+
+- No figure, control or word is hidden or changed.
+- Text reaches 4.5:1, and bars and control edges 3:1, in both themes, also on the bare ground.
+- Status is a word as well as a colour.
+- Nothing overlaps or scrolls sideways at 360. Targets stay 44 px on phones, also in compact.
+- Focus is always visible. Forced colours fall back to system colours.
+- Reading and tab order follow the HTML; a block moves visually only past things that take no focus.
+- The person's accent, font, corners and spacing beat the design's. Round dials stay round.
+- No downloaded font, no chart library, and no new loop.
+- A design that is not glass takes the solid panel path.
+
+### Designs and backgrounds in Settings
+Behind `appearance.looks`, the Design, Corners and Spacing radiogroups come first, each choice with a name and one line, and a small drawing for a design. The six scene backgrounds join the Background motion radiogroup. With the flag off, saved choices are kept and Glassy shows.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -451,6 +509,7 @@ MenuButton is a ghost pill button opening an Overlay menu; ThemeToggle a pill se
 - **Don't** use amber or red for anything but delayed, pending, over budget or broken.
 - **Don't** add a chart library, a third shadow, a second figure face, or a second accent beyond the selected nav item's chosen colour.
 - **Don't** animate on scroll, loop anything but the skeleton pulse and the background layer, count figures up, or settle a page in more than once per load.
+- **Don't** sweep light for anything else: the light sweeps only when a figure changes.
 - **Don't** use green for focus; focus is always blue.
 
 ## References
@@ -503,11 +562,12 @@ One row per design-system decision in CLAUDE.md and per decision from the 2026-1
 
 Motion says what changed and where it went. The arrival flip stays the signature; around it, the board settles in once on load, sheets and menus travel from their source, lists make room for what was added or removed, and a tile lifts slightly under a pointer. Raised from intensity 3 to 5 by the owner after reviewing the T027 mock-ups (2026-10-06, T027a).
 
-- **The arrival flip (signature):** when a pending amount receives its rate, or a tile's figure changes because data refreshed, the figure's cell turns over once: `transform: rotateX(90deg)` to `0` over `--motion-base` with `--ease-standard`, `transform-origin` at the cell's seam. One flip per value per update; never per character, never on first render, never in a loop.
+- **The arrival flip (signature):** when a pending amount receives its rate, or a tile's or widget's figure changes because data changed, the figure turns over once: `perspective(600px) rotateX(90deg)` to `0` over `--motion-base` with `--ease-standard`, and the sweep (see Reflections) crosses its host. The text changes at the start of the turn, so nothing ever reads the old value. One flip per value per update; never per character, never on first render, for an equal value, on a month change, or for a minute tick of a clock or countdown; never in a loop.
 - **Other state changes:** toast enters with opacity and an 8px translate (`--motion-base`) and leaves on `--motion-fast` with `--ease-exit`; a sheet slides from its edge (`--motion-slow`); a menu fades and scales from 0.98 (`--motion-fast`); a pressed button moves 1px (`--motion-fast`); tab and link colour over `--motion-fast`.
-- **Settle-in on first load (T027a):** each panel and tile fades from 0 and rises 8px over `--motion-base`, staggered by `--motion-stagger` (40ms) in reading order, at most six steps, so the whole page has settled by 440ms from paint and no single animation passes 280ms. It runs once per page load, never on a re-render, never on scroll.
-- **Lists (T027a):** an added row or widget enters with opacity and an 8px drop over `--motion-base`; a removed one collapses over `--motion-fast` with `--ease-exit`; the others glide to their new places (FLIP) over `--motion-base`. Widget reorder glides the same way, by drag or by the keyboard move buttons. Sorting a table still never animates (fixed columns).
-- **Bars on a month change (T027a):** when the user switches month, category bars and the spend-pace track grow from their old length to the new one over `--motion-slow`. Bars never animate on first render or when data refreshes on its own.
+- **Settle-in on first load (T027a):** each panel and tile fades from 0 and rises 8px over `--motion-base`, staggered by `--motion-stagger` (40ms) in reading order, at most six steps, so the whole page has settled by 440ms from paint and no single animation passes 280ms. It runs once per page load (settling is over one second after the first panel), never on a re-render, on navigation within the app, or on scroll.
+- **Lists (T027a):** an added entry or widget enters with opacity and an 8px drop over `--motion-base`; the others glide to their new places (FLIP) over `--motion-base`. A removed widget fades where it stood over `--motion-fast` with `--ease-exit`, inert; a deleted entry disappears at once, because a table row cannot leave the flow without breaking the columns. The entry motion starts as the add or edit sheet closes (`--motion-slow` after it begins to close), however late the save answers. An entry and its rate row move together, and row divider lines move with their rows (`border-collapse: separate`). Widget reorder glides the same way, by drag or by the keyboard move buttons. Sorting, filtering, "View all" and a month change stay instant.
+- **Reloads:** the skeleton shows only when there is nothing to show yet. The same month's figures stay, `aria-busy`; another month's stay muted and `inert` until the new ones arrive, and a failed load replaces them with the error.
+- **Bars on a month change (T027a):** when the user switches month, category bars go from their old length to the new one over `--motion-slow`, by `transform`. Bars never animate on first render or when data refreshes on its own. The spend-pace track does not glide: it always shows the current month. Its figures still turn over when they change.
 - **Hover lift (T027a):** a tile or widget the pointer rests on rises 1px and its Raised shadow deepens one step over `--motion-fast`, only under `@media (hover: hover)`. Nothing else moves on hover.
 - **Live values (T027a):** a figure that changes while the user watches (a rate arriving, the weather refreshing, the spend-pace marker advancing) uses the arrival flip; a gauge marker slides to its new position over `--motion-base`. No count-up, no ticker, no looping animation in the content, apart from the skeleton pulse.
 - **What never animates:** column width, row height, table layout, text size, sorting, scrolling, and any looping effect except the skeleton pulse and the background layer.
@@ -556,6 +616,21 @@ Coded mock-ups on the dev-only catalogue route (built in T027; preview deploymen
 - Glassy V2 month view (ADR-0008 reference rendering): `/__ui/mockups/glassy-month`
 - Every Concourse Board mock-up is interactive over fixtures (switch month, add or remove an expense or widget, reorder, open sheets, switch theme) and plays simulated live data unless `?live=off`; the visual baselines load with `?live=off`.
 - "Before" screenshots of the shipped screens: `docs/design/before/*.png` (T027)
+
+### Scene backgrounds (ADR-0015)
+
+Six more backgrounds, behind `appearance.looks` and `appearance.motion`. Each is CSS and inline SVG, drawn from a fixed seed so it looks the same on each visit. Only the chosen one is in the page. Only `transform` and `opacity` animate, and every stop rule above applies.
+
+| Preset (`data-motion`) | What it draws |
+|---|---|
+| Daylight (`daylight`) | a sky chosen by the local time, with a sun or a moon, refreshed each minute; its dark skies stay under mid grey |
+| Dunes (`dunes`) | four hill lines that sway |
+| Tide (`tide`) | three bands of water that travel |
+| City lights (`city-lights`) | soft points of light |
+| Contours (`contours`) | map contour hairlines |
+| Drizzle (`drizzle`) | fine falling rain |
+
+The tinted scenes paint the ground's own stops, so a stop is never stronger than the warm ground. The hairlines of Contours and Drizzle may carry up to 43 % of the tint in dark, with text held at 4.5:1 on the line itself. Panels are never made more opaque for a scene: under Daylight and City lights the accent is nudged until bars reach 3:1, and muted text is mixed towards the text colour.
 
 ## Fallback
 

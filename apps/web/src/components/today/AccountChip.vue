@@ -76,7 +76,7 @@ function toggle() {
   flex: none;
   width: var(--space-3);
   height: var(--space-3);
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   background: var(--chip-color);
 }
 @media (min-width: 1024px) {

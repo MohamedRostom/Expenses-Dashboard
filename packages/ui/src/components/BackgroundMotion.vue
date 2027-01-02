@@ -5,8 +5,12 @@
 // WebGL renderer (the only import of it, so it stays a separate chunk); without WebGL it shows a CSS still.
 // The warm ground (ADR-0008) is always drawn, still, from --ground-tint; the presets sit above it.
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import BackgroundScene from './BackgroundScene.vue';
+import { SCENE_IDS, type SceneId } from '../motion/scenes.js';
 
 const active = ref(false);
+// Only the chosen scene is ever in the DOM (dashboard looks).
+const scene = ref<SceneId | null>(null);
 const fellBack = ref(false);
 const canvas = ref<HTMLCanvasElement | null>(null);
 let handle: { release(): void } | null = null;
@@ -20,7 +24,9 @@ function stop() {
 }
 
 async function sync() {
-  const on = document.documentElement.getAttribute('data-motion') === 'event-horizon';
+  const preset = document.documentElement.getAttribute('data-motion');
+  scene.value = SCENE_IDS.find((id) => id === preset) ?? null;
+  const on = preset === 'event-horizon';
   if (on === active.value) return;
   stop();
   fellBack.value = false;
@@ -67,6 +73,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="desk-motion" aria-hidden="true" data-testid="background-motion">
     <div class="desk-motion__ground" />
+    <BackgroundScene v-if="scene" :id="scene" :key="scene" />
     <div class="desk-motion__aurora">
       <i class="desk-motion__blob" />
       <i class="desk-motion__blob" />
@@ -112,10 +119,11 @@ onBeforeUnmount(() => {
   position: absolute;
   display: none;
 }
-/* Warm ground (ADR-0008): always shown, never animated. Every stop is the user's --ground-tint mixed
-   into --ground-base at no more than --ground-cap percent (tokens.css; the factors and caps equal
-   STOP_FACTORS and GROUND_CAP in glassyColours.ts, which the contrast test uses). */
-.desk-motion .desk-motion__ground {
+/* The ground's stops, for the ground and the scene backgrounds (and their thumbnails): the user's
+   --ground-tint mixed into --ground-base at no more than --ground-cap percent (tokens.css; the factors
+   and caps equal STOP_FACTORS and GROUND_CAP in glassyColours.ts, which the contrast test uses). */
+.desk-motion,
+.desk-scene {
   --ground-s1: color-mix(
     in srgb,
     var(--ground-tint) calc(var(--ground-cap) * 1 * 1%),
@@ -141,6 +149,9 @@ onBeforeUnmount(() => {
     var(--ground-tint) calc(var(--ground-cap) * 0.5 * 1%),
     var(--ground-base)
   );
+}
+/* Warm ground (ADR-0008): always shown, never animated. */
+.desk-motion .desk-motion__ground {
   display: block;
   inset: 0;
   background:
@@ -159,6 +170,10 @@ onBeforeUnmount(() => {
 }
 .desk-motion__aurora,
 .desk-motion__particles {
+  inset: 0;
+}
+.desk-motion > .desk-scene {
+  display: block;
   inset: 0;
 }
 

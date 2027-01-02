@@ -71,3 +71,16 @@ describe('MenuButton', () => {
     expect(el.querySelector('[role="menu"]')).toBeNull();
   });
 });
+
+describe('MenuButton focus hand-off', () => {
+  // A dialog opened by the item remembers what has focus, and gives it back on close.
+  it('focus is back on the trigger before select is emitted', async () => {
+    let focused: Element | null = null;
+    const el = mount(() => (focused = document.activeElement));
+    const b = el.querySelector('button')!;
+    b.click();
+    await nextTick();
+    el.querySelector<HTMLElement>('[role="menuitem"]')!.click();
+    expect(focused).toBe(b);
+  });
+});

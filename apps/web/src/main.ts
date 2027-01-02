@@ -1,11 +1,16 @@
 import '@desk/ui/tokens.css';
 import '@desk/ui/surface.css';
 import '@desk/ui/layout.css';
+import '@desk/ui/designs/options.css';
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 import App from './App.vue';
 import { router } from './router.js';
 import { initOfflineQueue } from './offline/queue.js';
+import { bootLook } from './looks/boot.js';
+
+// The kept look goes on before the first paint of a signed-in screen; signed-out pages never have one.
+if (router.resolve(location.pathname).meta.requiresAuth) await bootLook();
 
 createApp(App).use(createPinia()).use(router).mount('#app');
 initOfflineQueue();

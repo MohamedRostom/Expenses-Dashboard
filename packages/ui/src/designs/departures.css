@@ -1,0 +1,361 @@
+/* Departures (spec 2027-01-01): a station board, always dark and solid. Month is one board: the
+   figure left on split cells across the top, four stat cells, then entries as board rows. Every
+   other screen takes the same sheet, cells and rules. The sheet and cell colours are repeated in
+   the registry's `surfaces`. `:root` twice where a token must beat tokens.css's theme blocks. */
+:root[data-design='departures']:root {
+  --color-bg: #07090a;
+  --color-surface: #0c0f12;
+  --color-surface-raised: #0c0f12;
+  --color-border: #6a737c;
+  --color-fg: #f2f3f1;
+  --color-glass-line: #2c333a;
+  --color-glass-edge: #6a737c;
+  --departures-cell: #171c21;
+  --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.4);
+  --shadow-lift: 0 10px 28px rgb(0 0 0 / 0.55);
+}
+/* Daylight and City lights bring their own muted text. */
+:root[data-design='departures']:root:not([data-motion='daylight']):not(
+    [data-motion='city-lights']
+  ) {
+  --color-fg-muted: #b3b9bf;
+}
+:root[data-design='departures']:not([data-accent]):root {
+  --color-accent: #58b98a;
+  --color-accent-fg: #06110b;
+  --color-selection: #1c2b25;
+}
+:root[data-design='departures']:not([data-corners]) {
+  --radius-xl: 8px;
+  --radius-pill: 4px;
+  --radius-field: 4px;
+}
+
+/* Headings and labels are written as on a board: plain white words, not small capitals. */
+:root[data-design='departures'] .desk-panel-frame-heading.desk-panel-frame-heading {
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-fg);
+}
+:root[data-design='departures'] .desk-tile-block .desk-tile-label {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Figures sit on flap cells, split across the middle behind the glyphs. */
+:root[data-design='departures'] .desk-tile-block .desk-tile-value:not(.desk-tile-value--words) {
+  align-self: flex-start;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(
+      transparent calc(50% - 0.5px),
+      var(--color-surface-raised) 0 calc(50% + 0.5px),
+      transparent 0
+    ),
+    var(--departures-cell);
+}
+/* A six-figure sum and its currency stay on one line of cells. */
+:root[data-design='departures'] .desk-tile-block:not(.desk-tile-block--primary) .desk-tile-value {
+  font-size: clamp(var(--text-md), 8.5cqi, var(--text-figure));
+}
+/* The one big figure gets a cell per character, which only a fixed-width face can line up. */
+:root[data-design='departures']:not([data-font])
+  .desk-tile-block.desk-tile-block--primary
+  .desk-tile-value:not(.desk-tile-value--words) {
+  --departures-track: 0.16em; /* tighter on a phone, so a six-figure deficit stays large */
+  padding: 2px 0 2px calc(var(--departures-track) / 2);
+  font-size: clamp(1rem, 5.8cqi, 2.875rem);
+  line-height: 1.4;
+  letter-spacing: var(--departures-track);
+  white-space: nowrap;
+  background:
+    linear-gradient(
+      transparent calc(50% - 0.5px),
+      var(--color-surface-raised) 0 calc(50% + 0.5px),
+      transparent 0
+    ),
+    repeating-linear-gradient(
+        90deg,
+        var(--departures-cell) 0 calc(1ch + var(--departures-track) - 2px),
+        transparent 0 calc(1ch + var(--departures-track))
+      )
+      0 0 / calc(100% - var(--departures-track) / 2) 100% no-repeat;
+}
+:root[data-design='departures'] .surface.desk-tile-block--filled.desk-tile-block {
+  background: var(--color-surface-raised);
+  border-color: var(--color-glass-line);
+  color: var(--color-fg);
+}
+
+/* Table rows are board rows: one cell each, parted by the sheet. */
+:root[data-design='departures'] .desk-data-table tbody {
+  font-family: var(--font-mono);
+}
+/* Capitals for the board of entries only: other tables keep names as they were typed. */
+:root[data-design='departures'] .desk-entries-table tbody {
+  text-transform: uppercase;
+}
+:root[data-design='departures'] .desk-data-table tbody > tr > * {
+  background: var(--departures-cell) padding-box;
+  border-block-end: 4px solid var(--color-surface-raised);
+}
+:root[data-design='departures'] .desk-data-table tbody > tr.desk-entries-has-rate > * {
+  border-block-end: 0;
+}
+:root[data-design='departures']
+  .desk-data-table
+  tbody
+  > tr:is(.desk-entries-converted, .desk-entries-rate-row)
+  > * {
+  background: color-mix(in srgb, var(--color-converted-hue) 22%, var(--departures-cell)) padding-box;
+}
+:root[data-design='departures'] .desk-data-table-wrap .desk-data-table tr > :first-child {
+  padding-inline-start: var(--space-3);
+}
+:root[data-design='departures']
+  .desk-data-table-wrap
+  .desk-data-table
+  tr
+  > :first-child
+  .desk-row-lamp {
+  left: 0;
+}
+/* Capitals in a fixed width are long: names and categories wrap rather than end in dots. */
+:root[data-design='departures'] .desk-data-table-wrap .desk-data-table .desk-item-name,
+:root[data-design='departures'] .desk-data-table-wrap .desk-data-table td.desk-col--md,
+:root[data-design='departures']
+  .desk-data-table-wrap
+  .desk-data-table.desk-data-table--board
+  .desk-item--meta
+  > .desk-item-cat {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:root[data-design='departures']:not([data-corners]) .desk-category-bars-svg.desk-category-bars-svg {
+  border-radius: 0;
+}
+:root[data-design='departures'] .desk-category-bars-svg.desk-category-bars-svg {
+  height: 10px;
+}
+
+/* The lit tab and the page you are on are lit the same way; a chosen nav colour wins. */
+:root[data-design='departures'] .desk-tab.selected {
+  background: var(--color-accent);
+  color: var(--color-accent-fg);
+}
+:root[data-design='departures'] .nav-items .nav-item[aria-current='page'] {
+  background: var(--nav-colour, var(--color-accent));
+  color: var(--nav-colour-fg, var(--color-accent-fg));
+}
+:root[data-design='departures'] .desk-dialog {
+  border: 1px solid var(--color-border);
+}
+
+/* Chrome's own placeholder grey is under AA on this sheet. */
+:root[data-design='departures'] .desk-input::placeholder {
+  color: var(--color-fg-muted);
+}
+/* Wider letters than the default look: "This session" may take two lines of its narrow column. */
+:root[data-design='departures'] .desk-data-table .desk-settings-current {
+  white-space: normal;
+}
+
+/* The item column pays for the fixed width: give it what the other columns can spare. */
+@media (min-width: 768px) {
+  :root[data-design='departures'] .desk-data-table-wrap .desk-entries-table tr > * {
+    padding-inline: var(--space-2);
+  }
+  /* The two row icons keep the column's own width. */
+  :root[data-design='departures'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--action {
+    padding-inline: 0;
+  }
+}
+@media (min-width: 1024px) {
+  /* Two lines for a long name, as on a phone. */
+  :root[data-design='departures'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+  }
+}
+@media (max-width: 479px) {
+  :root[data-design='departures'] .desk-data-table-wrap .desk-entries-table tbody {
+    font-size: var(--text-xs);
+    line-height: var(--leading-xs);
+  }
+  :root[data-design='departures'] .desk-data-table-wrap .desk-entries-table td.desk-col--amount {
+    width: 6rem;
+  }
+}
+
+/* Month: one board. */
+:root[data-design='departures'] main.desk-month-view {
+  margin: var(--space-4) var(--space-4) var(--space-12);
+  padding: var(--panel-pad, var(--space-4)) var(--panel-pad, var(--space-5)) var(--space-5);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-glass-line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-raised);
+}
+:root[data-design='departures'] .desk-month-view .surface {
+  background: none;
+  box-shadow: none;
+}
+:root[data-design='departures'] .desk-month-view .desk-widget-frame.surface {
+  border-color: var(--color-glass-line);
+}
+:root[data-design='departures'] .desk-month-view .desk-month-view-bento {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+:root[data-design='departures'] .desk-month-view .surface.desk-tile-block {
+  padding: var(--row-pad, var(--space-2)) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:root[data-design='departures'] .desk-month-view .surface.desk-tile-block.desk-tile-block--primary {
+  padding-block: var(--panel-pad, var(--space-4));
+  border-block: 1px solid var(--color-glass-line);
+}
+:root[data-design='departures']
+  .desk-month-view
+  .surface.desk-tile-block.desk-tile-block--critical {
+  border-block-color: var(--color-critical);
+}
+:root[data-design='departures'] .desk-month-view .desk-tile-block--primary .desk-tile-label {
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: 600;
+  color: var(--color-fg);
+}
+:root[data-design='departures'] .desk-month-view .desk-panel-frame-flap {
+  overflow: visible;
+  padding-block: 0;
+  border: 0;
+  border-radius: 0;
+}
+:root[data-design='departures'] .desk-month-view .desk-panel-frame-heading,
+:root[data-design='departures'] .desk-month-view .desk-entries-tools,
+:root[data-design='departures'] .desk-month-view .desk-month-view-more,
+:root[data-design='departures'] .desk-month-view .desk-month-view-pad,
+:root[data-design='departures'] .desk-month-view .desk-month-view-bars {
+  padding-inline: 0;
+}
+:root[data-design='departures'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
+  margin-inline: 0;
+}
+
+@media (min-width: 768px) {
+  :root[data-design='departures']:not([data-font])
+    .desk-tile-block.desk-tile-block--primary
+    .desk-tile-value:not(.desk-tile-value--words) {
+    --departures-track: 0.24em;
+    font-size: clamp(1rem, 5.5cqi, 2.875rem);
+  }
+  :root[data-design='departures'] .desk-month-view .desk-month-view-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* The words on the left, the figure at the far end: only where a seven-figure sum and its words
+   both fit. */
+@media (min-width: 1280px) {
+  :root[data-design='departures']:not([data-font])
+    .desk-month-view
+    .desk-tile-block.desk-tile-block--primary
+    .desk-tile-value:not(.desk-tile-value--words) {
+    font-size: clamp(1rem, 4cqi, 2.875rem);
+  }
+  :root[data-design='departures']
+    .desk-month-view
+    .surface.desk-tile-block.desk-tile-block--primary {
+    display: grid;
+    grid-template-columns: minmax(14rem, 1fr) auto;
+    align-content: center;
+    column-gap: var(--space-4);
+  }
+  :root[data-design='departures'] .desk-month-view .desk-tile-block--primary > * {
+    grid-column: 1;
+  }
+  :root[data-design='departures']
+    .desk-month-view
+    .desk-tile-block.desk-tile-block--primary
+    > .desk-tile-value {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: center;
+    margin: 0;
+  }
+}
+@media (max-width: 767px) {
+  :root[data-design='departures'] main.desk-month-view {
+    margin-inline: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+  :root[data-design='departures'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
+    margin-inline: calc(-1 * var(--space-2));
+  }
+}
+@media (min-width: 1024px) {
+  :root[data-design='departures'] main.desk-month-view {
+    margin-inline: var(--space-8);
+  }
+}
+/* Spaced capitals do not fit a phone's item column. */
+@media (max-width: 479px) {
+  :root[data-design='departures'] .desk-data-table .desk-entries-table tbody,
+  :root[data-design='departures'] .desk-data-table.desk-entries-table tbody {
+    text-transform: none;
+  }
+  :root[data-design='departures']:not([data-font]) .desk-data-table tbody {
+    font-family: var(--font-sans);
+  }
+}
+@media (forced-colors: active) {
+  :root[data-design='departures']
+    .desk-tile-block.desk-tile-block.desk-tile-block
+    .desk-tile-value.desk-tile-value {
+    background: none;
+  }
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='departures'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9.5rem;
+    white-space: normal;
+  }
+}
+
+/* A narrow category leaves the name its words. */
+@media (min-width: 1024px) {
+  :root[data-design='departures'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
+    width: 7rem;
+  }
+}
+
+/* On a phone the big figure has room to outgrow its heading. */
+@media (max-width: 479px) {
+  :root[data-design='departures']:not([data-font])
+    .desk-tile-block.desk-tile-block--primary
+    .desk-tile-value:not(.desk-tile-value--words) {
+    --departures-track: 0.04em;
+    font-size: clamp(1rem, 8.4cqi, 2.875rem);
+    white-space: normal; /* a long sum drops its trailing code; the number never breaks */
+  }
+}
+
+/* The frame's height is fixed: without the gap under the head, its fifth row shows whole. */
+:root[data-design='departures'] .desk-widget-frame:not(.desk-widget-frame--compact) {
+  gap: 0;
+}

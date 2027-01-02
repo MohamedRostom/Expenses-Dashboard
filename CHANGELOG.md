@@ -6,6 +6,9 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Added
 
+- Selectable looks (ADR-0015, behind `appearance.looks`, on for everyone, migrations 0031 and 0032): in Settings › Appearance a person picks one of sixteen designs (Glassy stays the default), square or round corners, compact spacing, and one of six new backgrounds (Daylight, Dunes, Tide, City lights, Contours, Drizzle). The choice is saved to the account and applies to every screen. A design is downloaded only when picked, and then works offline.
+- CI runs an audit of every design, with every widget and every Settings tab, in its own job, in four groups, on pull requests, with one summary check (`looks-ok`), and screenshot tests for the designs, the new backgrounds and the picker.
+- Glass that catches the light, and motion: panels have a bright edge (and a soft sheen in the light theme) and settle in once; tiles and widgets lift under a pointer; a changed figure turns over as light sweeps the panel once; entries and widgets drop in and glide; category bars slide on a month change. A month keeps its figures while it reloads, and deleting an expense now updates the totals at once. All of it is off under reduced motion.
 - Prayer times widget, on for everyone (migration 0030): the next prayer on a dial with the time left, and the day's six times beside it, for a place. The times are worked out in the browser (`adhan`), so it works offline and needs no key. Method (Muslim World League or Moonsighting Committee), Asr, the rule for short summer nights and a few minutes per prayer can be set.
 - Two Settings tabs. Widgets lists each widget with what it shows now and a Change button, with the temperature unit and News topics (moved here from Preferences). Prayer times has every option open beside today's times.
 - Two more widgets, on for everyone (migration 0029): Air quality (the European air quality index with its word, and PM2.5, PM10, NO₂ and ozone, for a place, from Open-Meteo with CAMS data) and Top headlines (the five newest Guardian stories from the topics chosen for News, each linking to the article; needs `GUARDIAN_API_KEY`). The News topics settings show for either, and the News tab itself stays behind `news`.
@@ -104,6 +107,11 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ### Fixed
 
+- The default look: a figure in a lettered currency (EGP 124,727.42) shrinks to fit its tile instead of breaking inside the number, and an amount shows its ISO code once, not "EGP 1,500.00 EGP". At 1024 to 1279 the entries table shows the category under the name, which has room again. Muted text on the bare ground, the key hint and placeholders reach 4.5:1, and the default and preset accents stay visible over a picked ground colour.
+- Tap targets of 44 px for tabs, the Bin and Help links, the table of closes and the year line table. On phones an entry's Edit and Delete are one menu.
+- A look picked online no longer goes back to the old one at the next offline start, corners and spacing still apply when a design fails to load, and a failed theme or accent change goes back to the one the account really has.
+- Muted text straight on the background is a little darker in the light theme, so it still reads under a panel's shadow, and Instruments gives its widgets more of the default look's room, so a wide font no longer makes them scroll.
+- In the Terminal and Receipt designs the Air quality widget shows its whole advice and the Sunrise widget a long time zone, and the Stocks widget's "Add companies" link is a 44 px tap target.
 - Weather, Sunrise and Rain and UV no longer show the previous day's figures after midnight in the place.
 - Sunrise and sunset no longer names a place's time zone as different when it is your own under its other spelling (Asia/Calcutta and Asia/Kolkata).
 - Sign-up, resending a confirmation link and Forgot password answer at once and send their mail afterwards, so a slow or failing mail service no longer holds them up; on Workers such after-response work is now kept alive.

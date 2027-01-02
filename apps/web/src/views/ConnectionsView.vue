@@ -474,7 +474,7 @@ h4 {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--panel-pad, var(--space-4));
 }
 p {
   margin: 0;

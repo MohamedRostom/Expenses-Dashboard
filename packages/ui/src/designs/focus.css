@@ -1,0 +1,203 @@
+/* Focus (spec 2027-01-01): one figure, little else. What is left sits in a glass dial with the
+   budget ring, the other figures in one quiet strip, and everything stacks in a single centred
+   column, so the background shows. Glass, so the panels keep surface.css's fallbacks.
+   `:root` twice where a token must beat tokens.css's theme blocks. */
+
+/* Muted text holds AA on the bare ground too. Daylight and City lights bring their own, stronger. */
+:root[data-design='focus']:not([data-motion='daylight']):not([data-motion='city-lights']):root {
+  --color-fg-muted: light-dark(#363c43, #bcc2c8);
+}
+:root[data-design='focus'] .desk-input::placeholder {
+  color: var(--color-fg-muted);
+  opacity: 1;
+}
+:root[data-design='focus'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+
+/* Every screen is one centred column with centred titles. */
+:root[data-design='focus']
+  main:is(
+    .desk-month-view,
+    .desk-year-view,
+    .today-view,
+    .desk-news,
+    .desk-stocks-view,
+    .desk-settings-view,
+    .desk-categories-view,
+    .desk-category-view,
+    .desk-bin-view,
+    .desk-import-view,
+    .capture-view,
+    .connections-view,
+    .desk-connectors,
+    .desk-add-view
+  ) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 60rem;
+  margin-inline: auto;
+}
+:root[data-design='focus'] main h1,
+:root[data-design='focus'] .desk-panel-frame-heading.desk-panel-frame-heading {
+  text-align: center;
+}
+:root[data-design='focus'] .desk-tile-block {
+  align-items: center;
+  text-align: center;
+}
+:root[data-design='focus'] .desk-tile-block > .desk-skeleton {
+  align-self: stretch;
+}
+:root[data-design='focus'] .desk-category-bars-svg.desk-category-bars-svg {
+  height: 10px;
+}
+
+/* Its table disclosure keeps its height in the narrower column. */
+:root[data-design='focus'] .desk-stocks-view summary {
+  min-block-size: var(--target-min);
+}
+
+/* Month */
+/* A currency written in letters needs a wider amount column, or it runs under the row's buttons. */
+@media (min-width: 768px) {
+  :root[data-design='focus']
+    .desk-data-table-wrap
+    .desk-entries-table
+    :is(th, td).desk-col--amount {
+    width: 11rem;
+  }
+}
+:root[data-design='focus'] .desk-month-view .desk-month-view-hello {
+  justify-content: center;
+  text-align: center;
+}
+:root[data-design='focus'] .desk-month-view .desk-month-view-bento {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--grid-gap, var(--space-6));
+}
+:root[data-design='focus'] .desk-month-view .desk-month-view-columns {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+:root[data-design='focus'] .desk-month-view .desk-month-view-side {
+  inline-size: 100%;
+  max-inline-size: none;
+}
+
+/* The one figure: a round dial, whatever corners were chosen. */
+:root[data-design='focus'] .desk-month-view .desk-month-view-bento > .desk-tile--primary {
+  align-self: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: min(100%, 23rem);
+  aspect-ratio: 1;
+  padding: calc(var(--panel-pad, var(--space-4)) * 2.5);
+  border-radius: 50%;
+}
+:root[data-design='focus']
+  .desk-month-view
+  .desk-tile--primary
+  .desk-tile-value.desk-tile-value:not(.desk-tile-value--words) {
+  margin-block-start: 0; /* centred in the dial, not pushed to its foot */
+  font-size: min(2.75rem, 12cqi);
+  line-height: 1.15;
+}
+:root[data-design='focus']
+  .desk-month-view
+  .desk-tile--primary[data-long]
+  .desk-tile-value.desk-tile-value:not(.desk-tile-value--words) {
+  font-size: min(2.25rem, 9.5cqi);
+}
+/* Glass, not the accent fill: the ring carries the accent. Opaque unless the glass rule below. */
+:root[data-design='focus'] .desk-month-view .surface.desk-tile-block--filled.desk-tile-block {
+  --color-glass-edge: light-dark(#ffffff, rgb(255 255 255 / 0.38));
+  background: var(--color-surface-raised);
+  border-color: var(--color-glass-line);
+  color: var(--color-fg);
+}
+:root[data-design='focus']:not([data-panels='solid'])
+  .desk-month-view
+  .surface.desk-tile-block--filled.desk-tile-block {
+  background: color-mix(
+    in srgb,
+    var(--color-surface-glass) calc(var(--panel-opacity, 1) * 100%),
+    transparent
+  );
+  -webkit-backdrop-filter: blur(calc(var(--blur-surface) * var(--panel-opacity, 1))) saturate(150%);
+  backdrop-filter: blur(calc(var(--blur-surface) * var(--panel-opacity, 1))) saturate(150%);
+}
+@media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+  :root[data-design='focus']:not([data-panels='solid'])
+    .desk-month-view
+    .surface.desk-tile-block--filled.desk-tile-block {
+    background: var(--color-surface-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  :root[data-design='focus']:not([data-panels='solid'])
+    .desk-month-view
+    .surface.desk-tile-block--filled.desk-tile-block {
+    background: var(--color-surface-raised);
+  }
+}
+
+/* The other figures share one strip: two by two on a phone, four in a row from 768. */
+:root[data-design='focus'] .desk-month-view .desk-month-view-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+}
+:root[data-design='focus'] .desk-month-view .desk-month-view-stats > .desk-tile.surface {
+  --color-glass-sheen: transparent;
+  --shadow-raised: 0 0 #0000;
+  justify-content: flex-start;
+  border-radius: 0;
+  translate: none;
+}
+:root[data-design='focus'] .desk-month-view .desk-month-view-stats > .desk-tile:nth-child(1) {
+  border-start-start-radius: var(--radius-xl);
+}
+:root[data-design='focus'] .desk-month-view .desk-month-view-stats > .desk-tile:nth-child(2) {
+  border-start-end-radius: var(--radius-xl);
+}
+:root[data-design='focus'] .desk-month-view .desk-month-view-stats > .desk-tile:nth-child(3) {
+  border-end-start-radius: var(--radius-xl);
+}
+:root[data-design='focus'] .desk-month-view .desk-month-view-stats > .desk-tile:nth-child(4) {
+  border-end-end-radius: var(--radius-xl);
+}
+/* A sum and its code on one line where the cell has the room. */
+:root[data-design='focus']
+  .desk-month-view
+  .desk-month-view-stats
+  .desk-tile-value.desk-tile-value {
+  font-size: clamp(0.875rem, 11.5cqi, 1.375rem);
+}
+@media (min-width: 768px) {
+  :root[data-design='focus'] .desk-month-view .desk-month-view-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  :root[data-design='focus'] .desk-month-view .desk-month-view-stats > .desk-tile.surface {
+    border-radius: 0;
+  }
+  :root[data-design='focus']
+    .desk-month-view
+    .desk-month-view-stats
+    > .desk-tile.surface:first-child {
+    border-start-start-radius: var(--radius-xl);
+    border-end-start-radius: var(--radius-xl);
+  }
+  :root[data-design='focus']
+    .desk-month-view
+    .desk-month-view-stats
+    > .desk-tile.surface:last-child {
+    border-start-end-radius: var(--radius-xl);
+    border-end-end-radius: var(--radius-xl);
+  }
+}

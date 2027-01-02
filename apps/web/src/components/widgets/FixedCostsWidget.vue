@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vArrive } from '@desk/ui';
 import type { WidgetT } from '@desk/contracts';
 import { formatDefaultMoney as money } from '../../utils/format.js';
 
@@ -11,10 +12,16 @@ defineProps<{
   <div class="desk-fixed-costs">
     <p v-if="figures.allRecorded">
       All fixed costs are in ·
-      <span class="desk-fixed-costs-num">{{ money(figures.totalExpectedMinor) }}</span> still to pay
+      <span v-arrive="money(figures.totalExpectedMinor)" class="desk-fixed-costs-num">{{
+        money(figures.totalExpectedMinor)
+      }}</span>
+      still to pay
     </p>
     <template v-else>
-      <p class="desk-fixed-costs-total desk-fixed-costs-num">
+      <p
+        v-arrive="money(figures.totalExpectedMinor)"
+        class="desk-fixed-costs-total desk-fixed-costs-num"
+      >
         {{ money(figures.totalExpectedMinor) }}
       </p>
       {{ ' ' }}
@@ -45,6 +52,10 @@ defineProps<{
   column-gap: var(--space-3);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+}
+/* A transform does not apply to an inline box. */
+.desk-fixed-costs p > .desk-fixed-costs-num {
+  display: inline-block;
 }
 .desk-fixed-costs p {
   margin: var(--space-1) 0 0;

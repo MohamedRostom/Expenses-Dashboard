@@ -1,0 +1,245 @@
+/* Mosaic (spec 2027-01-01): solid colour tiles of different sizes, no edges and large round
+   corners. Month's departure tile is the accent and the biggest; the four totals are a mosaic of
+   one wide and one narrow tile, twice, each its own colour, and the month chart its own too.
+   Widgets and stock panels cycle the same six colours. Solid panels (the registry's
+   `glass: false`). Every tile colour holds text, muted text, red and amber at 4.5:1 and the accents
+   at 3:1, and is repeated in the registry's `surfaces`. None is amber or red, which are status
+   colours. `:root` twice where a token must beat tokens.css's theme blocks. */
+:root[data-design='mosaic']:root {
+  --color-surface-raised: light-dark(#ffffff, #17181c);
+  --mosaic-sky: light-dark(#cfe6ff, #09182f);
+  --mosaic-lilac: light-dark(#e8e2fd, #190f39);
+  --mosaic-plum: light-dark(#fbddf2, #290a26);
+  --mosaic-lime: light-dark(#e8f1c2, #141a05);
+  --mosaic-mint: light-dark(#d3f0de, #041d15);
+  --mosaic-aqua: light-dark(#c9eef0, #031f22);
+  /* No edge of its own; forced colours still draw the transparent border. */
+  --color-glass-line: transparent;
+  --color-glass-edge: transparent;
+  --weather-cloud: light-dark(#8e9aa5, #8b949c);
+  --shadow-raised: 0 0 #0000;
+  --shadow-lift: 0 10px 24px light-dark(rgb(20 23 27 / 0.18), rgb(0 0 0 / 0.5));
+}
+/* Holds AA on every tile and the bare ground; Daylight and City lights bring their own. */
+:root[data-design='mosaic']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: light-dark(#3a4149, #c3c8cc);
+}
+:root[data-design='mosaic']:not([data-corners]) {
+  --radius-xl: 28px;
+  --radius-field: 14px;
+}
+
+/* Words are written as words: no spaced capitals. */
+:root[data-design='mosaic'] .desk-tile-block .desk-tile-label {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root[data-design='mosaic'] .desk-panel-frame-heading.desk-panel-frame-heading,
+:root[data-design='mosaic'] .desk-settings-group-title.desk-settings-group-title {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  text-transform: none;
+  color: var(--color-fg);
+}
+:root[data-design='mosaic'] .top-title.top-title {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+}
+:root[data-design='mosaic'] .desk-input::placeholder {
+  color: var(--color-fg-muted);
+}
+:root[data-design='mosaic'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+
+/* The colours: widgets, stock panels and news topics, by their place in the row. */
+:root[data-design='mosaic']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 1).surface,
+:root[data-design='mosaic']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 1)
+  > .surface {
+  background: var(--mosaic-sky);
+}
+:root[data-design='mosaic']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 2).surface,
+:root[data-design='mosaic']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 2)
+  > .surface {
+  background: var(--mosaic-lilac);
+}
+:root[data-design='mosaic']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 3).surface,
+:root[data-design='mosaic']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 3)
+  > .surface {
+  background: var(--mosaic-mint);
+}
+:root[data-design='mosaic']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 4).surface,
+:root[data-design='mosaic']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 4)
+  > .surface {
+  background: var(--mosaic-plum);
+}
+:root[data-design='mosaic']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 5).surface,
+:root[data-design='mosaic']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n + 5)
+  > .surface {
+  background: var(--mosaic-aqua);
+}
+:root[data-design='mosaic']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n).surface,
+:root[data-design='mosaic']
+  :is(.desk-widget-grid, .desk-stocks-grid, .desk-news-grid)
+  > :nth-child(6n)
+  > .surface {
+  background: var(--mosaic-lime);
+}
+
+/* Month */
+:root[data-design='mosaic']
+  .desk-month-view
+  :is(
+    .desk-month-view-bento,
+    .desk-month-view-stats,
+    .desk-month-view-columns,
+    .desk-month-view-side
+  ) {
+  gap: var(--grid-gap, var(--space-3));
+}
+:root[data-design='mosaic'] .desk-month-view .surface.desk-tile-block {
+  justify-content: space-between;
+  min-height: 7.5rem;
+  padding: var(--panel-pad, var(--space-4));
+}
+:root[data-design='mosaic'] .desk-month-view .desk-month-view-stats > :nth-child(1) {
+  background: var(--mosaic-sky);
+}
+:root[data-design='mosaic'] .desk-month-view .desk-month-view-stats > :nth-child(2) {
+  background: var(--mosaic-lilac);
+}
+:root[data-design='mosaic'] .desk-month-view .desk-month-view-stats > :nth-child(3) {
+  background: var(--mosaic-plum);
+}
+:root[data-design='mosaic'] .desk-month-view .desk-month-view-stats > :nth-child(4) {
+  background: var(--mosaic-lime);
+}
+/* Wide, narrow; narrow, wide. */
+:root[data-design='mosaic'] .desk-month-view .desk-month-view-stats > :nth-child(1),
+:root[data-design='mosaic'] .desk-month-view .desk-month-view-stats > :nth-child(4) {
+  grid-column: span 2;
+}
+:root[data-design='mosaic']
+  .desk-month-view
+  .desk-month-view-stats
+  .desk-tile-value.desk-tile-value {
+  font-size: clamp(var(--text-sm), 11cqi, 2.25rem);
+  line-height: 1.25;
+  font-weight: 700;
+}
+/* The count is short: it can fill its narrow tile. */
+:root[data-design='mosaic']
+  .desk-month-view
+  .desk-month-view-stats
+  > :nth-child(3)
+  .desk-tile-value.desk-tile-value {
+  font-size: 2.25rem;
+}
+:root[data-design='mosaic'] .desk-month-view .desk-tile-block--primary .desk-tile-label {
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+}
+:root[data-design='mosaic']
+  .desk-month-view
+  .desk-tile-block--primary
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(1.5rem, 11cqi, 4.5rem);
+  line-height: 1.15;
+  font-weight: 700;
+}
+:root[data-design='mosaic'] .desk-month-view .desk-tile-block--primary .desk-forecast-basis {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+:root[data-design='mosaic'] .desk-month-view [data-panel='chart'] .desk-panel-frame-flap.surface {
+  background: var(--mosaic-mint);
+}
+:root[data-design='mosaic']
+  .desk-month-view
+  [data-testid='forecast-tile']
+  .desk-panel-frame-flap.surface {
+  background: var(--mosaic-aqua);
+}
+/* Three columns only where the narrow tile still holds a six-figure sum unbroken. */
+@media (min-width: 1280px) {
+  :root[data-design='mosaic'] .desk-month-view .desk-month-view-stats {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.4fr);
+  }
+  :root[data-design='mosaic'] .desk-month-view .desk-month-view-bento {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  }
+}
+@media (forced-colors: active) {
+  :root[data-design='mosaic'] .surface.surface.surface {
+    border-color: CanvasText;
+  }
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='mosaic'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9.5rem;
+    white-space: normal;
+  }
+}
+/* What the wider amounts take from the item column, a long name gets back as a second line. */
+@media (min-width: 1024px) {
+  :root[data-design='mosaic'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    white-space: normal;
+  }
+}
+
+/* A narrow category leaves the name its words. */
+@media (min-width: 1024px) {
+  :root[data-design='mosaic'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
+    width: 7rem;
+  }
+}
+
+@media (max-width: 479px) {
+  :root[data-design='mosaic'] .desk-month-view .desk-month-view-stats {
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+  }
+}
+
+/* Seven figures and two currency codes on one phone line, in any mono face. */
+:root[data-design='mosaic']
+  .desk-month-view
+  .desk-tile-block--primary[data-long]
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(1.25rem, 9cqi, 4rem);
+}
+
+/* The selected tab's faint fill is under 3:1 in dark: a ring carries it. */
+:root[data-design='mosaic'] .desk-tab.selected {
+  box-shadow: inset 0 0 0 1px var(--color-fg-muted);
+}

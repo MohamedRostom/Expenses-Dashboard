@@ -21,6 +21,9 @@ const user = {
   groundTint: null,
   navColour: null,
   font: 'system',
+  design: 'glassy',
+  corners: 'own',
+  spacing: 'comfortable',
   newsTopics: ['money'],
   newsPerTopic: 3,
 };
@@ -104,5 +107,29 @@ describe('free colours (ADR-0008)', () => {
       expect(() => UserResponse.parse(rest)).toThrow();
       expect(() => UserResponse.parse({ ...full, [k]: 'red' })).toThrow();
     }
+  });
+});
+
+describe('dashboard look fields', () => {
+  const full = { ...user, accent: 'signal-green' };
+
+  it('requires design, corners and spacing on the user', () => {
+    expect(UserResponse.parse(full)).toMatchObject({
+      design: 'glassy',
+      corners: 'own',
+      spacing: 'comfortable',
+    });
+    for (const k of ['design', 'corners', 'spacing']) {
+      const rest: Record<string, unknown> = { ...full };
+      delete rest[k];
+      expect(() => UserResponse.parse(rest), k).toThrow();
+    }
+  });
+
+  it('patch keeps known ids and rejects unknown ones', () => {
+    const look = { design: 'ledger', corners: 'square', spacing: 'compact' };
+    expect(PatchMeRequest.parse(look)).toEqual(look);
+    for (const k of ['design', 'corners', 'spacing'])
+      expect(() => PatchMeRequest.parse({ [k]: 'sparkle' }), k).toThrow();
   });
 });

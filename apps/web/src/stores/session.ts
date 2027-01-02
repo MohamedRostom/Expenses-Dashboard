@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
-import type { AccentId, NewsTopicId } from '@desk/contracts';
+import type { AccentId, CornerId, DesignId, NewsTopicId, SpacingId } from '@desk/contracts';
 import { apiFetch, ApiError } from '../api/client.js';
+import { applyLook } from '../looks/boot.js';
 import { dropWidgets } from '../pwa/widgetsLast.js';
 
 // Local/minimal shape — packages/contracts/src/me.ts will supersede this in a later task.
@@ -23,6 +24,10 @@ export interface User {
   navColour?: string | null;
   /** Page font preset (FONT_IDS); absent or 'system' is the default. */
   font?: string;
+  /** Dashboard look (spec 2027-01-01): design, corners and spacing ids. */
+  design?: DesignId;
+  corners?: CornerId;
+  spacing?: SpacingId;
   /** News tab topics, in the fixed order; empty means none chosen. */
   newsTopics?: NewsTopicId[];
   newsPerTopic?: number;
@@ -47,9 +52,12 @@ function readCachedUser(): User | null {
   }
 }
 
-/** null forgets the person: their record, their flags and their widget figures. */
+/** null forgets the person: their record, their flags, their widget figures and their look. */
 function writeCachedUser(user: User | null): void {
-  if (!user) void dropWidgets();
+  if (!user) {
+    void dropWidgets();
+    void applyLook(null, false);
+  }
   try {
     if (user) localStorage.setItem(CACHE_KEY, JSON.stringify(user));
     else {
@@ -88,6 +96,23 @@ export const useSessionStore = defineStore('session', {
     user: null as User | null,
   }),
   actions: {
+    /** Sign-in: the answer holds the whole person. */
+    signIn(user: User) {
+      this.user = user;
+      writeCachedUser(user);
+    },
+    /** A saved change the server has confirmed. It is cached, so the next offline start doesn't
+     * undo it; `shown` is the part to put on screen too (`{}` while a newer pick is showing).
+     * `this.user` may hold unsaved previews, so the cache is built on the cached copy. */
+    saved(server: Partial<User>, shown: Partial<User> = server) {
+      if (!this.user || (server.id !== undefined && server.id !== this.user.id)) return;
+      const cached = readCachedUser();
+      // Someone else's: another tab has signed in since.
+      if (!cached || cached.id === this.user.id) {
+        writeCachedUser({ ...(cached ?? this.user), ...server });
+      }
+      this.user = { ...this.user, ...shown };
+    },
     async load() {
       try {
         // GET /me returns { user: {...} }, not the User object bare — LoginView/VerifyView/

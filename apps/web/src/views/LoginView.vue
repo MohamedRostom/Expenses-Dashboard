@@ -44,7 +44,7 @@ async function onSubmit() {
       method: 'POST',
       body: JSON.stringify({ email: email.value, password: password.value }),
     });
-    session.user = res.user;
+    session.signIn(res.user);
     // Redirects back to whatever protected route the auth guard bounced the user off of,
     // instead of always dropping them at / regardless of where they were headed.
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/';

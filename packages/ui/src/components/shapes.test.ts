@@ -43,7 +43,9 @@ describe('block shapes (ADR-0008)', () => {
   });
 
   it('the departure tile fills with the accent and wins over every opaque fallback', () => {
-    const filled = rule('Tile', '.surface.desk-tile-block--filled');
+    // Three classes: `:root[data-panels='solid'] .surface` (surface.css) is as specific as two and a
+    // scope attribute, and the order the two sheets load in is not fixed.
+    const filled = rule('Tile', '.surface.desk-tile-block--filled.desk-tile-block');
     expect(filled).toContain('background: var(--color-accent)');
     expect(filled).toContain('var(--color-accent-fg)');
     expect(filled).toContain('backdrop-filter: none');

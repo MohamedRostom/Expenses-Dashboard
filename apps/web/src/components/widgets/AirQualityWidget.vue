@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { vArrive } from '@desk/ui';
 import type { WidgetT } from '@desk/contracts';
 import { AQI_STOPS, aqiAdvice, aqiBand, aqiPosition } from '@desk/core';
 import ScaleDial from './ScaleDial.vue';
@@ -30,7 +31,10 @@ const pollutants = computed(() => [
     <div class="desk-air-top">
       <ScaleDial :segments="segments" :at="aqi?.at ?? null">
         <template v-if="aqi">
-          <span class="desk-air-num desk-air-index">{{ aqi.index }}</span
+          <span
+            v-arrive="{ value: String(aqi.index), scope: figures.place }"
+            class="desk-air-num desk-air-index"
+            >{{ aqi.index }}</span
           >{{ ' ' }}<strong>{{ aqi.band }}</strong>
         </template>
         <strong v-else class="desk-air-missing">Not available</strong>{{ ' '

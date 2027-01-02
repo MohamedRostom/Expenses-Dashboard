@@ -3,6 +3,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { createApp, nextTick } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WidgetT } from '@desk/contracts';
+import { showDesign } from '../looks/registry.js';
 
 vi.mock('../api/widgets.js', () => ({ getWidgets: vi.fn() }));
 vi.mock('../api/client.js', () => ({
@@ -44,7 +45,12 @@ const LINK_PATHS = [
 
 let lastRouter: ReturnType<typeof createRouter>;
 
-async function mountSettings(flags: Record<string, boolean>, hash = '', widgets: WidgetT[] = []) {
+async function mountSettings(
+  flags: Record<string, boolean>,
+  hash = '',
+  widgets: WidgetT[] = [],
+  user?: object,
+) {
   const api = await import('../api/widgets.js');
   vi.mocked(api.getWidgets).mockResolvedValue({ widgets, limit: 8, temperatureUnit: 'C' });
   const { default: SettingsView } = await import('./SettingsView.vue');
@@ -65,6 +71,7 @@ async function mountSettings(flags: Record<string, boolean>, hash = '', widgets:
   const pinia = createPinia();
   setActivePinia(pinia);
   useFlagsStore().flags = flags;
+  if (user) (await import('../stores/session.js')).useSessionStore().user = user as never;
   const el = document.createElement('div');
   document.body.appendChild(el);
   createApp(SettingsView).use(pinia).use(router).mount(el);
@@ -521,7 +528,7 @@ describe('SettingsView email-change confirmation link', () => {
       if (path === '/me/email/confirm') return confirm(path);
       return { sessions: [], currencies: [] };
     }) as never);
-    return mountSettings({}, url);
+    return mountSettings({}, url, [], { ...user, email: 'old@example.com' });
   }
 
   beforeEach(async () => {
@@ -606,5 +613,166 @@ describe('SettingsView widget places (Today list)', () => {
     expect(
       [...el.querySelectorAll('[data-testid="widget-place"]')].map((n) => n.textContent?.trim()),
     ).toEqual(['York']);
+  });
+});
+
+describe('SettingsView dashboard looks', () => {
+  afterEach(() => showDesign('glassy'));
+
+  it('shows Appearance with the picker when only appearance.looks is on', async () => {
+    const el = await mountSettings({ 'appearance.looks': true });
+    // Two steps: earlier mounts leave the same ids in the document, which trips jsdom's `#id x`.
+    const section = el.querySelector('#st-appearance')!;
+    expect(section.querySelector('[role="radiogroup"][aria-label="Design"]')).not.toBeNull();
+  }, 20_000);
+
+  it('says by the theme control that an always-dark design is always dark', async () => {
+    const before = await mountSettings({});
+    expect(before.querySelector('#st-theme')!.textContent).not.toContain('always dark');
+    showDesign('departures');
+    const el = await mountSettings({});
+    expect(el.querySelector('#st-theme')!.textContent).toContain('This design is always dark.');
+  });
+});
+
+describe('SettingsView theme change', () => {
+  afterEach(() => document.documentElement.removeAttribute('data-theme'));
+
+  it('is the account theme at once, and goes back if the save fails', async () => {
+    const api = vi.mocked((await import('../api/client.js')).apiFetch);
+    const { useSessionStore } = await import('../stores/session.js');
+    const el = await mountSettings({});
+    useSessionStore().user = { id: 'u1', theme: 'light' } as never;
+    let fail!: (e: Error) => void;
+    api.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+    const panel = el.querySelector('#st-theme')!;
+    const option = (v: string) => panel.querySelector<HTMLButtonElement>(`[data-value="${v}"]`)!;
+    option('dark').click();
+    await nextTick();
+    // App.vue watches this: the accent is recomputed before the save answers.
+    expect(useSessionStore().user?.theme).toBe('dark');
+    fail(new Error('offline'));
+    for (let i = 0; i < 4; i++) await nextTick();
+    expect(useSessionStore().user?.theme).toBe('light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(option('light').getAttribute('aria-checked')).toBe('true');
+  });
+});
+
+describe('SettingsView theme saves go one at a time, the latest pick wins', () => {
+  type Patch = { theme: string; ok: () => void; fail: () => void };
+  let sent: Patch[];
+
+  beforeEach(() => {
+    sent = [];
+    localStorage.clear();
+  });
+  afterEach(async () => {
+    document.documentElement.removeAttribute('data-theme');
+    vi.mocked((await import('../api/client.js')).apiFetch).mockImplementation((async () => ({
+      sessions: [],
+      currencies: [],
+    })) as never);
+  });
+
+  /** Signed in with "system" saved; every theme PATCH waits for the test to answer it. */
+  async function open() {
+    const el = await mountSettings({}, '', [], { id: 'u1', theme: 'system' });
+    vi.mocked((await import('../api/client.js')).apiFetch).mockImplementation(((
+      _path: string,
+      init: RequestInit,
+    ) => {
+      const { theme } = JSON.parse(init.body as string) as { theme: string };
+      return new Promise((resolve, reject) =>
+        sent.push({
+          theme,
+          ok: () => resolve({ user: { id: 'u1', theme } }),
+          fail: () => reject(new Error('offline')),
+        }),
+      );
+    }) as never);
+    const option = (v: string) =>
+      el.querySelector('#st-theme')!.querySelector<HTMLButtonElement>(`[data-value="${v}"]`)!;
+    const pick = async (v: string) => {
+      option(v).click();
+      await nextTick();
+    };
+    return { el, option, pick };
+  }
+  const settle = () => new Promise((done) => setTimeout(done, 0));
+  async function expectShown(option: (v: string) => HTMLButtonElement, theme: string) {
+    const { useSessionStore } = await import('../stores/session.js');
+    expect(useSessionStore().user?.theme).toBe(theme);
+    expect(document.documentElement.getAttribute('data-theme')).toBe(theme);
+    expect(option(theme).getAttribute('aria-checked')).toBe('true');
+  }
+
+  it('ends on the first pick when it saves and the second fails', async () => {
+    const { option, pick } = await open();
+    await pick('dark');
+    await pick('light');
+    expect(sent.map((p) => p.theme)).toEqual(['dark']);
+    sent[0]!.ok();
+    await settle();
+    expect(sent.map((p) => p.theme)).toEqual(['dark', 'light']);
+    sent[1]!.fail();
+    await settle();
+    await expectShown(option, 'dark');
+    expect(JSON.parse(localStorage.getItem('desk_cached_user')!).theme).toBe('dark');
+  });
+
+  it('ends on the second pick when the first fails and it saves', async () => {
+    const { option, pick } = await open();
+    await pick('dark');
+    await pick('light');
+    expect(sent).toHaveLength(1);
+    sent[0]!.fail();
+    await settle();
+    sent[1]!.ok();
+    await settle();
+    await expectShown(option, 'light');
+  });
+
+  it('sends only the first and the last of three quick picks', async () => {
+    const { option, pick } = await open();
+    await pick('dark');
+    await pick('system');
+    await pick('light');
+    sent[0]!.ok();
+    await settle();
+    sent[1]!.ok();
+    await settle();
+    expect(sent.map((p) => p.theme)).toEqual(['dark', 'light']);
+    await expectShown(option, 'light');
+  });
+});
+
+describe('SettingsView tab row when the window narrows', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it('brings the selected tab back into the row, moving the row only', async () => {
+    const el = await mountSettings({}, '#sg-data');
+    const row = el.querySelector<HTMLElement>('.desk-settings-tabs')!;
+    const tab = row.querySelector<HTMLElement>('[aria-selected="true"]')!;
+    const box = (left: number, right: number) => () => ({ left, right }) as DOMRect;
+    row.getBoundingClientRect = box(0, 300);
+    tab.getBoundingClientRect = box(400, 480);
+    Object.defineProperty(row, 'clientWidth', { value: 300, configurable: true });
+    const page = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    row.scrollLeft = 0; // jsdom keeps what the zero-sized boxes wrote on mount
+    window.dispatchEvent(new Event('resize'));
+    for (let i = 0; i < 4; i++) await nextTick();
+    // 180px past the edge, and room for a neighbour beside it.
+    expect(row.scrollLeft).toBe(228);
+    expect(page).not.toHaveBeenCalled();
+
+    // A phone's address bar resizes the height only: a row scrolled by hand stays put.
+    row.scrollLeft = 0;
+    window.dispatchEvent(new Event('resize'));
+    for (let i = 0; i < 4; i++) await nextTick();
+    expect(row.scrollLeft).toBe(0);
   });
 });

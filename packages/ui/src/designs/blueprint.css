@@ -1,0 +1,248 @@
+/* Blueprint (spec 2027-01-01): an engineering drawing, always dark. Blueprint-blue paper under a
+   fine drawing grid, white hairline boxes with corner ticks, a dimension line under each figure,
+   labels in mono capitals and a title block at the foot of the sidebar. Solid panels (the registry's
+   `glass: false`). The paper is repeated in the registry's `surfaces`; muted text, red and amber
+   hold 4.5:1 on it even where a grid line crosses. `:root` twice where a token must beat
+   tokens.css's theme blocks. */
+:root[data-design='blueprint']:root {
+  --color-bg: #05184a;
+  --color-surface: #05184a;
+  --color-surface-raised: #05184a;
+  --color-fg: #eef6ff;
+  --color-border: #86addb;
+  --color-glass-line: #86addb;
+  --color-glass-edge: transparent;
+  /* A paler red: the stock one drops under 4.5:1 on its own tint over this blue. */
+  --color-critical: #ffb1b1;
+  --weather-cloud: #a9bdd6;
+  --ground-base: #05184a;
+  --ground-tint: #3d7cc4;
+  --shadow-raised: 0 0 #0000;
+  --shadow-lift: 0 0 0 1px #eef6ff;
+  --bp-grid: rgb(160 205 255 / 0.07);
+  --bp-tick: linear-gradient(#eef6ff, #eef6ff);
+  --bp-squares:
+    linear-gradient(90deg, var(--bp-grid) 1px, transparent 1px) 0 0 / 20px 20px,
+    linear-gradient(var(--bp-grid) 1px, transparent 1px) 0 0 / 20px 20px;
+  /* Two strokes in each corner. */
+  --bp-ticks:
+    var(--bp-tick) left top / 12px 2px no-repeat, var(--bp-tick) left top / 2px 12px no-repeat,
+    var(--bp-tick) right top / 12px 2px no-repeat, var(--bp-tick) right top / 2px 12px no-repeat,
+    var(--bp-tick) left bottom / 12px 2px no-repeat,
+    var(--bp-tick) left bottom / 2px 12px no-repeat,
+    var(--bp-tick) right bottom / 12px 2px no-repeat,
+    var(--bp-tick) right bottom / 2px 12px no-repeat;
+}
+/* Daylight and City lights bring their own muted text. */
+:root[data-design='blueprint']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: #bcd4ef;
+}
+:root[data-design='blueprint']:not([data-accent]):root {
+  --color-accent: #9fd3ff;
+  --color-accent-fg: #06203f;
+  --color-selection: #17457a;
+}
+:root[data-design='blueprint']:not([data-corners]) {
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-pill: 0px;
+  --radius-field: 0px;
+}
+/* Rounded corners have no room for ticks. */
+:root[data-design='blueprint'][data-corners='round']:root {
+  --bp-tick: linear-gradient(transparent, transparent);
+}
+:root[data-design='blueprint']:not([data-font]) {
+  --bp-label: var(--font-mono);
+}
+
+/* Plain paper under the grid; a chosen background still paints over it. */
+:root[data-design='blueprint'] .desk-motion .desk-motion__ground {
+  background: var(--color-bg);
+}
+
+/* The drawing grid: fine squares, every fifth line stronger. */
+:root[data-design='blueprint'] .desk-motion .desk-motion__ground::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(90deg, var(--bp-grid) 1px, transparent 1px),
+    linear-gradient(var(--bp-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bp-grid) 1px, transparent 1px),
+    linear-gradient(var(--bp-grid) 1px, transparent 1px);
+  background-size:
+    20px 20px,
+    20px 20px,
+    100px 100px,
+    100px 100px;
+}
+
+/* Boxes are drawn on the paper: a white hairline and ticked corners. Filled with the paper's own
+   blue, so that a chosen background never runs behind a figure. */
+:root[data-design='blueprint']
+  .surface:is(.desk-panel-frame-flap, .desk-tile-block, .desk-widget-frame, .desk-settings-tools) {
+  border: 1px solid var(--color-glass-line);
+  background:
+    var(--bp-ticks),
+    var(--bp-squares) var(--color-surface-raised);
+  background-origin: border-box;
+  color: var(--color-fg);
+}
+:root[data-design='blueprint'] .surface.desk-tile-block.desk-tile-block--filled {
+  border: 3px double var(--color-fg);
+  background:
+    var(--bp-ticks),
+    var(--bp-squares) var(--color-surface-raised);
+  background-origin: border-box;
+  color: var(--color-fg);
+}
+:root[data-design='blueprint'] .surface.desk-tile-block.desk-tile-block--critical {
+  border: 3px double var(--color-critical);
+}
+
+/* Lettering: mono capitals for labels. What a person typed stays as typed. */
+:root[data-design='blueprint']
+  :is(
+    .desk-tile-label,
+    .desk-panel-frame-heading,
+    .desk-data-table thead th,
+    .desk-data-table caption,
+    .desk-settings-group-title
+  ) {
+  font-family: var(--bp-label, var(--font-sans));
+  text-transform: uppercase;
+}
+:root[data-design='blueprint'] .desk-panel-frame-heading.desk-panel-frame-heading {
+  margin-block-end: var(--space-2);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--color-glass-line);
+  color: var(--color-fg);
+}
+:root[data-design='blueprint'] .top-title.top-title,
+:root[data-design='blueprint'] .desk-sidebar .nav-label,
+:root[data-design='blueprint'] .desk-widget-name.desk-widget-name,
+:root[data-design='blueprint'] .desk-field-label {
+  font-family: var(--bp-label, var(--font-sans));
+}
+
+/* A dimension line under each figure: as long as the figure, with a tick at each end. */
+:root[data-design='blueprint'] .desk-tile-block .desk-tile-value:not(.desk-tile-value--words) {
+  align-self: flex-start;
+  max-width: 100%;
+  /* Under a single digit the two end ticks and the line read as a letter H. */
+  min-inline-size: 3rem;
+  margin-block-end: var(--space-1);
+  padding-block-end: 12px;
+  background:
+    linear-gradient(currentColor, currentColor) left bottom 4px / 100% 1px no-repeat,
+    linear-gradient(currentColor, currentColor) left bottom / 1px 9px no-repeat,
+    linear-gradient(currentColor, currentColor) right bottom / 1px 9px no-repeat;
+}
+:root[data-design='blueprint']
+  .desk-tile-block.desk-tile-block--primary
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(var(--text-xl), 10cqi, 2.5rem);
+}
+:root[data-design='blueprint'] .desk-tile-block:not(.desk-tile-block--primary) .desk-tile-value {
+  font-size: clamp(var(--text-sm), 9cqi, var(--text-figure));
+}
+
+/* Bars are measured lengths: an outlined track and a white mark at the budget. */
+:root[data-design='blueprint'] .desk-category-bars-svg.desk-category-bars-svg {
+  height: 12px;
+  overflow: visible;
+  border-radius: 0;
+  outline: 1px solid var(--color-glass-line);
+}
+:root[data-design='blueprint'] .desk-category-bars-svg .desk-category-bars-tick {
+  stroke-width: 2px;
+}
+
+/* Commands are outlined until pointed at. */
+:root[data-design='blueprint'] .desk-btn.primary:not(:disabled),
+:root[data-design='blueprint'] .desk-bottom-bar .bottom-add {
+  background: var(--color-surface-raised);
+  color: var(--color-fg);
+  border: 1px solid var(--color-fg);
+}
+@media (hover: hover) {
+  :root[data-design='blueprint'] .desk-btn.primary:hover:not(:disabled),
+  :root[data-design='blueprint'] .desk-bottom-bar .bottom-add:hover {
+    background: var(--color-accent);
+    color: var(--color-accent-fg);
+  }
+}
+:root[data-design='blueprint'] .desk-tab.selected {
+  background: var(--color-accent);
+  color: var(--color-accent-fg);
+}
+:root[data-design='blueprint'] .nav-items .nav-item[aria-current='page'] {
+  background: var(--nav-colour, var(--color-accent));
+  color: var(--nav-colour-fg, var(--color-accent-fg));
+}
+:root[data-design='blueprint'] .desk-dialog {
+  border: 3px double var(--color-fg);
+}
+:root[data-design='blueprint'] .desk-input::placeholder {
+  color: var(--color-fg-muted);
+  opacity: 1;
+}
+:root[data-design='blueprint'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+
+/* The sheet's frame: the sidebar and the top bar are ruled like its margin. */
+:root[data-design='blueprint'] .surface.desk-sidebar,
+:root[data-design='blueprint'] .surface.desk-topbar {
+  border: 1px solid var(--color-glass-line);
+}
+
+/* Title block: the foot of the sidebar, ruled into cells from what is there. */
+:root[data-design='blueprint'] .desk-sidebar .side-foot {
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--color-fg);
+}
+:root[data-design='blueprint'] .desk-sidebar .side-tagline {
+  padding: var(--space-2);
+  font-family: var(--bp-label, var(--font-sans));
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  text-transform: uppercase;
+}
+:root[data-design='blueprint'] .desk-sidebar .side-foot .side-btn {
+  border: 0;
+  border-block-start: 1px solid var(--color-fg);
+  justify-content: flex-start;
+  padding-inline: var(--space-2);
+  font-family: var(--bp-label, var(--font-sans));
+  text-transform: uppercase;
+}
+:root[data-design='blueprint'] .desk-sidebar .side-foot .side-btn:focus-visible {
+  outline-offset: -3px;
+}
+:root[data-design='blueprint'] .desk-sidebar .side-personalise .side-btn {
+  border-color: var(--color-border);
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") puts its code under the figure rather than
+   under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='blueprint'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    white-space: normal;
+  }
+}
+@media (min-width: 1024px) {
+  :root[data-design='blueprint'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    white-space: normal;
+  }
+}
+@media (forced-colors: active) {
+  :root[data-design='blueprint'] .desk-category-bars-svg.desk-category-bars-svg {
+    outline-color: CanvasText;
+  }
+}

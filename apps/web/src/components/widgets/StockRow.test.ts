@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createApp, h, nextTick } from 'vue';
 import { describe, expect, it } from 'vitest';
 import type { StocksListingFiguresT } from '@desk/contracts';
@@ -233,5 +235,14 @@ describe('StockRow', () => {
     expect(source).toContain('formatPrice');
     expect(source).toContain('font-variant-numeric: tabular-nums');
     expect(source).not.toMatch(/--color-(warn|danger|delay|cancel)/);
+  });
+});
+
+describe('StockRow table summary target', () => {
+  it('is 44px tall below the desktop breakpoint and keeps its marker', () => {
+    const src = readFileSync(resolve(__dirname, 'StockRow.vue'), 'utf-8');
+    expect(src).toMatch(
+      /@media \(max-width: 1023px\) \{\s*\.desk-stock-table summary \{\s*line-height: var\(--target-min\);\s*\}/,
+    );
   });
 });

@@ -1,0 +1,284 @@
+/* Chalkboard (spec 2027-01-01): slate green in a wooden frame, chalk lettering and dashed strokes
+   that are not quite straight, hatched bars. Always dark and solid; words keep the system face. The
+   slate is repeated in the registry's `surfaces`. `:root` twice where a token must beat tokens.css's
+   theme blocks. */
+:root[data-design='chalkboard']:root {
+  --color-bg: #0a140f;
+  --color-surface: #0f1f18;
+  --color-surface-raised: #0f1f18;
+  --color-border: #93a89a;
+  --color-fg: #f2f5ec;
+  --color-critical: #ff8a8a;
+  --color-glass-line: rgb(242 245 236 / 0.55);
+  --color-glass-edge: #f2f5ec;
+  --weather-cloud: #b4c4b8;
+  --ground-base: #0a140f;
+  --ground-tint: #4c8a6c;
+  --ground-cap: 10;
+  /* A second, fainter pass of the chalk beside the first. */
+  --shadow-raised: 1.5px 1.5px 0 rgb(242 245 236 / 0.14);
+  --shadow-lift: 1.5px 1.5px 0 rgb(242 245 236 / 0.4);
+  --chalk-board: #19312a;
+  --chalk-line: rgb(242 245 236 / 0.55);
+}
+/* Daylight and City lights bring their own muted text. */
+:root[data-design='chalkboard']:root:not([data-motion='daylight']):not(
+    [data-motion='city-lights']
+  ) {
+  --color-fg-muted: #c6d4c8;
+}
+:root[data-design='chalkboard']:not([data-accent]):root {
+  --color-accent: #a8d8f0;
+  --color-accent-fg: #10211b;
+  --color-selection: #2f5647;
+}
+:root[data-design='chalkboard']:not([data-corners]) {
+  --radius-sm: 2px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-pill: 10px;
+  --radius-field: 8px;
+}
+
+/* Strokes: dashed, and no two corners alike. */
+:root[data-design='chalkboard'] .surface {
+  border: 2px dashed var(--chalk-line);
+}
+:root[data-design='chalkboard']:not([data-corners])
+  .surface:is(.desk-panel-frame-flap, .desk-tile-block, .desk-widget-frame, .desk-settings-tools) {
+  border-radius: 15px 9px 13px 7px / 8px 14px 9px 13px;
+}
+:root[data-design='chalkboard'] .surface.desk-tile-block.desk-tile-block--filled {
+  border: 3px dashed var(--color-accent);
+  background: repeating-linear-gradient(-45deg, rgb(242 245 236 / 0.07) 0 3px, transparent 3px 9px)
+    var(--color-surface-raised);
+  color: var(--color-fg);
+}
+:root[data-design='chalkboard'] .surface.desk-tile-block.desk-tile-block--critical {
+  border: 3px dashed var(--color-critical);
+}
+:root[data-design='chalkboard'] .desk-data-table-wrap .desk-data-table :is(th, td) {
+  border-block-end-style: dashed;
+}
+
+/* Headings are written large and underlined by hand. */
+:root[data-design='chalkboard'] .desk-panel-frame-heading.desk-panel-frame-heading,
+:root[data-design='chalkboard'] .desk-settings-group-title.desk-settings-group-title {
+  padding-block-end: var(--space-1);
+  border-block-end: 2px dashed var(--chalk-line);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-fg);
+}
+:root[data-design='chalkboard'] .top-title.top-title {
+  font-size: var(--text-xl);
+  letter-spacing: 0;
+}
+
+/* Chalk commands: outlined until pointed at. */
+:root[data-design='chalkboard'] .desk-btn.primary:not(:disabled),
+:root[data-design='chalkboard'] .desk-bottom-bar .bottom-add {
+  background: var(--color-surface-raised);
+  color: var(--color-fg);
+  border: 2px dashed var(--color-accent);
+}
+@media (hover: hover) {
+  :root[data-design='chalkboard'] .desk-btn.primary:hover:not(:disabled),
+  :root[data-design='chalkboard'] .desk-bottom-bar .bottom-add:hover {
+    background: var(--color-accent);
+    color: var(--color-accent-fg);
+  }
+}
+:root[data-design='chalkboard'] .desk-tab.selected {
+  background: var(--color-accent);
+  color: var(--color-accent-fg);
+}
+:root[data-design='chalkboard'] .nav-items .nav-item[aria-current='page'] {
+  background: var(--nav-colour, var(--color-accent));
+  color: var(--nav-colour-fg, var(--color-accent-fg));
+}
+:root[data-design='chalkboard'] .desk-dialog {
+  border: 2px dashed var(--color-fg);
+}
+:root[data-design='chalkboard'] .desk-input::placeholder {
+  color: var(--color-fg-muted);
+  opacity: 1;
+}
+:root[data-design='chalkboard'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+:root[data-design='chalkboard'] .desk-sidebar .side-btn {
+  border-color: var(--color-border);
+}
+
+/* Hatched bars. The gaps are thinned, not cut, so the budget tick can never fall into one. */
+:root[data-design='chalkboard'] .desk-category-bars-svg.desk-category-bars-svg {
+  height: 12px;
+}
+:root[data-design='chalkboard']
+  :is(.desk-category-bars-svg.desk-category-bars-svg, .desk-year-bars-svg) {
+  -webkit-mask-image: repeating-linear-gradient(-45deg, #000 0 4px, rgb(0 0 0 / 0.65) 4px 7px);
+  mask-image: repeating-linear-gradient(-45deg, #000 0 4px, rgb(0 0 0 / 0.65) 4px 7px);
+}
+@media (forced-colors: active) {
+  :root[data-design='chalkboard']
+    :is(.desk-category-bars-svg.desk-category-bars-svg, .desk-year-bars-svg) {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* The board: every screen is written inside a wooden frame with a ledge along the bottom. */
+:root[data-design='chalkboard']
+  main:is(
+    .desk-month-view,
+    .desk-year-view,
+    .today-view,
+    .desk-news,
+    .desk-stocks-view,
+    .desk-settings-view,
+    .desk-categories-view,
+    .desk-category-view,
+    .desk-bin-view,
+    .desk-import-view,
+    .capture-view,
+    .connections-view,
+    .desk-connectors,
+    .desk-add-view
+  ) {
+  margin: var(--space-2) var(--space-2) var(--space-12);
+  padding-block-end: var(--space-5);
+  background: var(--chalk-board);
+  border: 10px solid #8a5a34;
+  border-block-end-width: 16px;
+  border-image: linear-gradient(135deg, #b07f4c, #6e4526 28%, #99683c 52%, #5d3a1f 78%, #93653a) 1;
+}
+/* Two sticks of chalk left on the ledge. */
+:root[data-design='chalkboard']
+  main:is(
+    .desk-month-view,
+    .desk-year-view,
+    .today-view,
+    .desk-news,
+    .desk-stocks-view,
+    .desk-settings-view,
+    .desk-categories-view,
+    .desk-category-view,
+    .desk-bin-view,
+    .desk-import-view,
+    .capture-view,
+    .connections-view,
+    .desk-connectors,
+    .desk-add-view
+  )::after {
+  content: '';
+  display: block;
+  flex: none;
+  align-self: flex-end;
+  inline-size: 72px;
+  block-size: 7px;
+  margin-block-end: calc(-1 * var(--space-5) - 7px);
+  margin-inline-start: auto;
+  background: linear-gradient(90deg, #f2f5ec 0 34px, transparent 34px 42px, #a8d8f0 42px 72px);
+  border-radius: 3px;
+  pointer-events: none;
+}
+@media (min-width: 1024px) {
+  :root[data-design='chalkboard']
+    main:is(
+      .desk-month-view,
+      .desk-year-view,
+      .today-view,
+      .desk-news,
+      .desk-stocks-view,
+      .desk-settings-view,
+      .desk-categories-view,
+      .desk-category-view,
+      .desk-bin-view,
+      .desk-import-view,
+      .capture-view,
+      .connections-view,
+      .desk-connectors,
+      .desk-add-view
+    ) {
+    margin-inline: var(--space-2);
+    border-width: 10px;
+    border-block-end-width: 18px;
+  }
+  /* The frame's room comes out of the page's gutters and the cells, not the entries' names. */
+  :root[data-design='chalkboard'] main.desk-month-view {
+    padding-inline: var(--space-3);
+  }
+}
+/* A phone cannot pay for a thick frame out of the entries' names. */
+@media (max-width: 479px) {
+  :root[data-design='chalkboard']
+    main:is(
+      .desk-month-view,
+      .desk-year-view,
+      .today-view,
+      .desk-news,
+      .desk-stocks-view,
+      .desk-settings-view,
+      .desk-categories-view,
+      .desk-category-view,
+      .desk-bin-view,
+      .desk-import-view,
+      .capture-view,
+      .connections-view,
+      .desk-connectors,
+      .desk-add-view
+    ) {
+    margin-inline: 0;
+    border-width: 3px;
+    border-block-end-width: 10px;
+  }
+  :root[data-design='chalkboard'] main.desk-month-view {
+    padding-inline: var(--space-2);
+  }
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='chalkboard'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9.5rem;
+    white-space: normal;
+  }
+}
+/* What the wider amounts take from the item column, a long name gets back as a second line. */
+@media (min-width: 1024px) {
+  :root[data-design='chalkboard'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    white-space: normal;
+  }
+}
+@media (min-width: 768px) {
+  :root[data-design='chalkboard'] .desk-data-table-wrap .desk-entries-table tr > * {
+    padding-inline: var(--space-2);
+  }
+  /* The two row icons keep the column's own width. */
+  :root[data-design='chalkboard'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--action {
+    padding-inline: 0;
+  }
+}
+/* A total and its currency keep their number whole. */
+:root[data-design='chalkboard'] .desk-tile-block:not(.desk-tile-block--primary) .desk-tile-value {
+  font-size: clamp(var(--text-sm), 9cqi, var(--text-figure));
+}
+:root[data-design='chalkboard']
+  .desk-tile-block.desk-tile-block--primary
+  .desk-tile-value:not(.desk-tile-value--words) {
+  font-size: clamp(1.5rem, 10cqi, 3.5rem);
+}
+:root[data-design='chalkboard'] .desk-stocks-view summary {
+  min-block-size: var(--target-min);
+}
+/* The selected tab is ruled on the board, where a preset accent is too dark. */
+:root[data-design='chalkboard'] .desk-settings-tab[aria-selected='true'] {
+  border-bottom-color: var(--color-fg);
+}

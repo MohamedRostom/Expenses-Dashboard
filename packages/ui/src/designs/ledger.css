@@ -1,0 +1,248 @@
+/* Ledger (spec 2027-01-01): an account book. Month is one ruled sheet, totals in a column with a
+   double underline; every other screen takes the same paper, rules and corners. Solid panels (the
+   registry's `glass: false`). The sheet and stripe colours are repeated in the registry's `surfaces`.
+   `:root` twice where a token must beat tokens.css's theme blocks. */
+:root[data-design='ledger']:root {
+  --color-surface-raised: light-dark(#ffffff, #101417);
+  --ledger-rule: color-mix(in srgb, var(--color-fg) 18%, transparent);
+  --ledger-stripe: light-dark(#eef4f0, #151c18);
+  --color-glass-line: var(--ledger-rule);
+  --shadow-raised: 0 1px 2px light-dark(rgb(20 23 27 / 0.08), rgb(0 0 0 / 0.4));
+  --shadow-lift: 0 1px 2px light-dark(rgb(20 23 27 / 0.16), rgb(0 0 0 / 0.6));
+}
+/* Holds AA on the bare ground too; Daylight and City lights bring their own muted text. */
+:root[data-design='ledger']:root:not([data-motion='daylight']):not([data-motion='city-lights']) {
+  --color-fg-muted: light-dark(#3a4149, #b4bac0);
+}
+:root[data-design='ledger']:not([data-corners]) {
+  --radius-xl: 4px;
+  --radius-pill: 4px;
+  --radius-field: 4px;
+}
+
+/* Tabs are underlined, not filled. */
+:root[data-design='ledger'] .desk-tab.selected {
+  background: none;
+  box-shadow: inset 0 -3px 0 var(--color-accent);
+  /* Round corners on the top only: round ones at the foot bend the underline into a crescent. */
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+:root[data-design='ledger']:not([data-corners]) .desk-tab.selected {
+  border-radius: 0;
+}
+/* The browser's own placeholder grey falls under 4.5:1 on this paper. */
+:root[data-design='ledger'] .desk-input::placeholder {
+  color: var(--color-fg-muted);
+  opacity: 1;
+}
+:root[data-design='ledger'] .desk-key-hint.desk-key-hint {
+  opacity: 1;
+}
+:root[data-design='ledger'] .desk-category-bars-svg.desk-category-bars-svg {
+  height: 6px;
+}
+:root[data-design='ledger']:not([data-corners]) .desk-category-bars-svg.desk-category-bars-svg {
+  border-radius: 0;
+}
+
+/* The sheet */
+:root[data-design='ledger'] main.desk-month-view {
+  gap: 0;
+  margin: var(--space-4) var(--space-4) var(--space-12);
+  padding: 0 var(--panel-pad, var(--space-4)) var(--space-5);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--ledger-rule);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-raised);
+}
+:root[data-design='ledger'] .desk-month-view .desk-month-view-hello {
+  margin-block-end: var(--space-3);
+  padding-block-start: var(--space-4);
+  border-block-end: 2px solid var(--color-fg);
+}
+:root[data-design='ledger'] .desk-month-view .desk-widget-strip {
+  margin-block-end: var(--space-3);
+}
+:root[data-design='ledger'] .desk-month-view .surface {
+  background: none;
+  box-shadow: none;
+}
+
+/* Figures: entries in one column, everything that adds up in the other. */
+:root[data-design='ledger'] .desk-month-view .desk-month-view-figures {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--space-6);
+  align-content: start;
+}
+:root[data-design='ledger'] .desk-month-view .desk-month-view-bento,
+:root[data-design='ledger'] .desk-month-view .desk-month-view-stats,
+:root[data-design='ledger'] .desk-month-view .desk-month-view-columns,
+:root[data-design='ledger'] .desk-month-view .desk-month-view-side {
+  display: contents;
+}
+/* Only the total is moved: below the four lines it sums. Nothing in those lines takes focus. */
+:root[data-design='ledger'] .desk-month-view .desk-tile--primary {
+  order: 1;
+}
+:root[data-design='ledger'] .desk-month-view .desk-month-view-pending {
+  order: 2;
+}
+:root[data-design='ledger'] .desk-month-view .desk-panel-entries,
+:root[data-design='ledger'] .desk-month-view .desk-month-view-figures > .desk-empty-state {
+  order: 3;
+}
+:root[data-design='ledger'] .desk-month-view [data-panel='chart'],
+:root[data-design='ledger'] .desk-month-view [data-testid='forecast-tile'],
+:root[data-design='ledger'] .desk-month-view [data-panel='categories'] {
+  order: 4;
+}
+
+/* Totals: a label, its figure at the far end, and the note under both. */
+:root[data-design='ledger'] .desk-month-view .surface.desk-tile-block {
+  flex-flow: row wrap;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  row-gap: 0;
+  padding: var(--row-pad, var(--space-2)) 0;
+  border: 0;
+  border-block-end: 1px solid var(--ledger-rule);
+  border-radius: 0;
+  background: none; /* here, not only on .surface: the filled tile's own rule ties with that one */
+  color: var(--color-fg);
+}
+:root[data-design='ledger'] .desk-month-view .desk-tile-block .desk-tile-value.desk-tile-value {
+  margin-block-start: 0;
+  margin-inline-start: auto;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+:root[data-design='ledger'] .desk-month-view .desk-tile-block > p,
+:root[data-design='ledger'] .desk-month-view .desk-tile-block > .desk-tile-action,
+:root[data-design='ledger'] .desk-month-view .desk-tile-block > .desk-panel-error {
+  flex-basis: 100%;
+}
+:root[data-design='ledger'] .desk-month-view .surface.desk-tile-block--primary {
+  border-block-end: 4px double var(--color-fg);
+}
+:root[data-design='ledger'] .desk-month-view .surface.desk-tile-block--critical {
+  border-block-end-color: var(--color-critical);
+}
+:root[data-design='ledger'] .desk-month-view .desk-tile-block--primary .desk-tile-label {
+  color: var(--color-fg);
+  font-weight: 700;
+}
+:root[data-design='ledger'] .desk-month-view .desk-tile-block--primary .desk-tile-value {
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+}
+
+/* Panels are ruled sections of the sheet, flush with its columns. */
+:root[data-design='ledger'] .desk-month-view .desk-panel-frame-flap {
+  overflow: visible; /* a row lamp sits in the gutter */
+  padding-block: var(--space-2);
+  border: 0;
+  border-radius: 0;
+}
+:root[data-design='ledger'] .desk-month-view .desk-panel-frame-heading {
+  padding-inline: 0;
+  color: var(--color-fg);
+}
+:root[data-design='ledger'] .desk-month-view .desk-entries-tools,
+:root[data-design='ledger'] .desk-month-view .desk-month-view-more,
+:root[data-design='ledger'] .desk-month-view .desk-month-view-pad,
+:root[data-design='ledger'] .desk-month-view .desk-month-view-bars {
+  padding-inline: 0;
+}
+:root[data-design='ledger'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
+  margin-inline: 0;
+}
+:root[data-design='ledger'] .desk-month-view .desk-month-view-bars {
+  gap: var(--space-3);
+}
+:root[data-design='ledger'] .desk-month-view .desk-category-bars {
+  gap: var(--space-2);
+}
+:root[data-design='ledger']
+  .desk-month-view
+  .desk-entries-table
+  tbody
+  > tr:nth-child(odd of :not(.desk-entries-rate-row)):not(.desk-entries-converted) {
+  background: var(--ledger-stripe);
+}
+
+/* Widgets are ruled boxes on the sheet. */
+:root[data-design='ledger'] .desk-month-view .desk-widget-frame.surface {
+  border-color: var(--ledger-rule);
+}
+
+/* A phone cannot pay for the sheet's edges out of the entries' names. */
+@media (max-width: 767px) {
+  :root[data-design='ledger'] main.desk-month-view {
+    margin-inline: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+  :root[data-design='ledger'] .desk-month-view .desk-panel-frame-flap > .desk-data-table-wrap {
+    margin-inline: calc(-1 * var(--space-2));
+  }
+}
+
+@media (min-width: 1024px) {
+  :root[data-design='ledger'] main.desk-month-view {
+    margin-inline: var(--space-8);
+    padding-inline: var(--panel-pad, var(--space-6));
+  }
+  :root[data-design='ledger'] .desk-month-view .desk-month-view-figures {
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+    /* Nine short rows at most on the right; the last row takes what the entries have over. */
+    grid-template-rows: repeat(9, auto) 1fr;
+  }
+  :root[data-design='ledger'] .desk-month-view .desk-month-view-figures > * {
+    grid-column: 2;
+  }
+  :root[data-design='ledger'] .desk-month-view .desk-month-view-figures .desk-tile-block,
+  :root[data-design='ledger'] .desk-month-view .desk-month-view-figures [data-panel] {
+    grid-column: 2;
+  }
+  :root[data-design='ledger']
+    .desk-month-view
+    .desk-month-view-figures
+    [data-panel='entries'].desk-panel-entries,
+  :root[data-design='ledger'] .desk-month-view .desk-month-view-figures > .desk-empty-state {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    padding-inline-end: var(--space-4);
+    border-inline-end: 1px solid var(--ledger-rule);
+  }
+}
+
+/* A currency written in letters ("EGP 101,770.64 EGP") needs a wider amount column, and its code
+   goes under the figure rather than under the row's icons. */
+@media (min-width: 768px) {
+  :root[data-design='ledger'] .desk-data-table-wrap .desk-entries-table tr > .desk-col--amount {
+    width: 9.5rem;
+    white-space: normal;
+  }
+}
+/* What the wider amounts take from the item column, a long name gets back as a second line. */
+@media (min-width: 1024px) {
+  :root[data-design='ledger'] .desk-data-table-wrap .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    white-space: normal;
+  }
+}
+
+/* A narrow category leaves the name its words. */
+@media (min-width: 1024px) {
+  :root[data-design='ledger'] .desk-data-table-wrap .desk-entries-table tr > :nth-child(3) {
+    width: 7rem;
+  }
+}
+
+/* A phone's narrow row gives the category a second line before an ellipsis. */
+@media (max-width: 767px) {
+  :root[data-design='ledger'] .desk-data-table-wrap .desk-entries-table .desk-item-cat {
+    white-space: normal;
+  }
+}
