@@ -178,33 +178,41 @@ const accent = computed(() => session.user?.accent ?? 'signal-green');
 // Each swatch resolves its own preset colour from tokens.css, which needs a concrete theme.
 const swatchTheme = computed(() => (dark.value ? 'dark' : 'light'));
 
-// Optimistic: apply at once, put the old accent back if the save fails. A custom colour overrides
-// a preset (applyFreeColours), so picking a preset also clears it. Only the latest pick may write
-// back: an earlier pick's late response or failure must not revert a newer one.
-let accentSeq = 0;
-let accentCached = 0;
+// Optimistic: apply at once. A custom colour overrides a preset (applyFreeColours), so picking a
+// preset also clears it. As with the theme (SettingsView), saves go one at a time and the latest
+// pick wins; if it fails, go back to the last accent the server confirmed.
+let wantedAccent: AccentId | undefined;
+let savingAccent = false;
 async function changeAccent(value: AccentId) {
-  const seq = ++accentSeq;
-  const previous = { accent: accent.value, accentCustom: picked('accentCustom') };
+  // Read before it is overwritten: it is the saved one when no save is running.
+  let confirmed = { accent: accent.value, accentCustom: picked('accentCustom') };
   delete pending.accentCustom;
   preview({ accent: value, accentCustom: null });
   applyAccent(value, true);
-  try {
-    const res = await apiFetch<PatchMeResponseT>('/me', {
-      method: 'PATCH',
-      body: JSON.stringify({ accent: value, accentCustom: null }),
-    });
-    // Superseded picks are still cached, unless a later one already has been.
-    if (seq > accentCached && res.user) {
-      accentCached = seq;
-      session.saved(res.user as User, seq === accentSeq ? (res.user as User) : {});
+  wantedAccent = value;
+  if (savingAccent) return;
+  savingAccent = true;
+  while (wantedAccent !== undefined) {
+    const next: AccentId = wantedAccent;
+    wantedAccent = undefined;
+    try {
+      const res = await apiFetch<PatchMeResponseT>('/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ accent: next, accentCustom: null }),
+      });
+      confirmed = { accent: next, accentCustom: null };
+      if (res.user) {
+        const user = res.user as User;
+        session.saved(user, wantedAccent === undefined ? user : {});
+      }
+    } catch (err) {
+      if (wantedAccent !== undefined) continue;
+      preview(confirmed);
+      applyAccent(confirmed.accent, true);
+      toast.push(err instanceof ApiError ? err.message : 'Something went wrong.', 'critical');
     }
-  } catch (err) {
-    if (seq !== accentSeq) return;
-    preview(previous);
-    applyAccent(previous.accent, true);
-    toast.push(err instanceof ApiError ? err.message : 'Something went wrong.', 'critical');
   }
+  savingAccent = false;
 }
 
 const error = ref('');

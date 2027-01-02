@@ -566,6 +566,34 @@ describe('AppearanceSettings free colours (ADR-0008)', () => {
       expect(useToast().toasts.map((t) => t.text)).not.toContain('Nope');
     });
 
+    it('two failed picks in a row go back to the accent the server has', async () => {
+      const { el, session, api, ApiError } = await setup('light', { accent: 'plum' }, on);
+      let fail!: (e: unknown) => void;
+      api.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+      api.mockRejectedValueOnce(new ApiError('internal', 'Nope', 500));
+      choose(el, 'Slate');
+      choose(el, 'Violet');
+      fail(new ApiError('internal', 'Nope', 500));
+      await vi.advanceTimersByTimeAsync(1);
+      await nextTick();
+      expect(session.user?.accent).toBe('plum');
+      expect(document.documentElement.dataset.accent).toBe('plum');
+    });
+
+    it('a failed second pick goes back to the first one once that is saved', async () => {
+      const { el, session, api, ApiError } = await setup('light', { accent: 'plum' }, on);
+      let save!: (v: unknown) => void;
+      api.mockImplementationOnce(() => new Promise((resolve) => (save = resolve)));
+      api.mockRejectedValueOnce(new ApiError('internal', 'Nope', 500));
+      choose(el, 'Slate');
+      choose(el, 'Violet');
+      save({ user: { ...session.user, accent: 'slate', accentCustom: null } });
+      await vi.advanceTimersByTimeAsync(1);
+      await nextTick();
+      expect(session.user?.accent).toBe('slate');
+      expect(document.documentElement.dataset.accent).toBe('slate');
+    });
+
     it('a failed save puts the old accent back and toasts', async () => {
       const { el, session, api, ApiError } = await setup('light', { accent: 'plum' }, on);
       api.mockRejectedValueOnce(new ApiError('internal', 'Nope', 500));

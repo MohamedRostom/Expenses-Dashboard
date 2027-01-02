@@ -109,7 +109,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 - The default look: a figure in a lettered currency (EGP 124,727.42) shrinks to fit its tile instead of breaking inside the number, and an amount shows its ISO code once, not "EGP 1,500.00 EGP". At 1024 to 1279 the entries table shows the category under the name, which has room again. Muted text on the bare ground, the key hint and placeholders reach 4.5:1, and the default and preset accents stay visible over a picked ground colour.
 - Tap targets of 44 px for tabs, the Bin and Help links, the table of closes and the year line table. On phones an entry's Edit and Delete are one menu.
-- A look picked online no longer goes back to the old one at the next offline start, corners and spacing still apply when a design fails to load, and a failed theme change goes back to the theme the account really has.
+- A look picked online no longer goes back to the old one at the next offline start, corners and spacing still apply when a design fails to load, and a failed theme or accent change goes back to the one the account really has.
 - Weather, Sunrise and Rain and UV no longer show the previous day's figures after midnight in the place.
 - Sunrise and sunset no longer names a place's time zone as different when it is your own under its other spelling (Asia/Calcutta and Asia/Kolkata).
 - Sign-up, resending a confirmation link and Forgot password answer at once and send their mail afterwards, so a slow or failing mail service no longer holds them up; on Workers such after-response work is now kept alive.
