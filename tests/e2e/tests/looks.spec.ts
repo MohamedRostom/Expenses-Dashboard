@@ -10,6 +10,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { setUserFlag, setPrefs } from '../fixtures/event-horizon.js';
 import { axeCheck, csrfHeaders, signUpAndVerify } from '../fixtures/index.js';
 import { auditLook } from '../fixtures/look-audit.js';
+import { mockEveryWidget } from '../fixtures/widgets-all.js';
 
 // Not a real phrase, see tests/e2e/fixtures/index.ts's signUpAndVerify comment.
 const PASSWORD = 'xk-e2e-Tr0ub4-fixture-2026';
@@ -344,6 +345,35 @@ test.describe('the audit catches what it says it does', () => {
     expect(await run(page, html(narrow))).toEqual([]);
   });
 
+  test('a line mostly scrolled out of its box is not missing', async ({ page }) => {
+    const found = await run(
+      page,
+      page360(
+        '<div class="b"><p>One</p><p>Two</p></div>',
+        '.b{height:22px;overflow-y:auto}p{margin:0;line-height:20px}',
+      ),
+    );
+    expect(found).toEqual([]);
+  });
+
+  test('a row scrolled sideways is read where it was', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.setContent(
+      design(
+        page360(
+          '<div class="row"><i></i><button>Last</button></div>',
+          `.row{display:flex;overflow-x:auto}i{flex:none;width:300px}[data-design] i{width:600px}
+           button{flex:none;width:90px;height:44px;border:2px solid #000;background:#fff}`,
+        ),
+      ),
+    );
+    const row = page.locator('.row');
+    await row.evaluate((e) => (e.scrollLeft = e.scrollWidth));
+    const before = await row.evaluate((e) => e.scrollLeft);
+    expect(await auditLook(page)).toEqual([]);
+    expect(await row.evaluate((e) => e.scrollLeft)).toBe(before);
+  });
+
   test('a figure or a control a design hides', async ({ page }) => {
     const found = await run(
       page,
@@ -456,6 +486,10 @@ const SHOWS: Record<string, (page: Page) => Locator> = {
   stocks: (page) => page.locator('svg.desk-price-line'),
   categories: (page) => page.getByRole('button', { name: 'Edit Food shopping' }),
   'settings-look': (page) => page.getByRole('radiogroup', { name: 'Design' }),
+  'settings-preferences': (page) => page.locator('#sg-preferences'),
+  'settings-widgets': (page) => page.locator('#sg-widgets'),
+  'settings-prayer': (page) => page.locator('#sg-prayer'),
+  'settings-data': (page) => page.locator('#sg-data'),
 };
 const WIDTHS = [360, 1280];
 const THEMES = ['light', 'dark'] as const;
@@ -511,6 +545,10 @@ for (const design of designs) {
       stocks: '/stocks',
       settings: '/settings',
       'settings-look': '/settings#sg-look',
+      'settings-preferences': '/settings#sg-preferences',
+      'settings-widgets': '/settings#sg-widgets',
+      'settings-prayer': '/settings#sg-prayer',
+      'settings-data': '/settings#sg-data',
       categories: '/settings/categories',
     };
     for (const [name, path] of Object.entries(screens)) {
@@ -536,6 +574,21 @@ for (const design of designs) {
         await page.getByRole('tab', { name: 'Bars' }).click();
       }
     }
+
+    // One of every widget, opened: a phone shows them folded.
+    const kinds = await mockEveryWidget(page, {
+      cities: ['Tokyo', 'Kolkata'],
+      dates: ['Flat renewal'],
+    });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/today');
+    await ready(page, design);
+    await expect(page.getByTestId('widget-frame')).toHaveCount(kinds.length);
+    for (const toggle of await page.getByTestId('widget-toggle').all()) await toggle.click();
+    await expect(page.locator('.desk-widget-body:visible')).toHaveCount(kinds.length);
+    await expect(page.getByText('Savers move cash')).toBeVisible();
+    await audit(page, 'widgets', found);
+    await page.unrouteAll();
 
     await page.goto('/');
     await ready(page, design);
@@ -714,6 +767,28 @@ test.describe('a chosen design', () => {
     const tab = page.locator('.desk-tab.selected').first();
     await expect(tab).toHaveCSS('border-bottom-left-radius', '0px');
     await expect(tab).not.toHaveCSS('border-top-left-radius', '0px');
+  });
+
+  test('is on before the app knows who is signed in', async ({ page }) => {
+    await signUpAndVerify(page, email('boot'), PASSWORD);
+    const me = (await (await page.request.get('/me')).json()) as { user: { email: string } };
+    setUserFlag(me.user.email, 'appearance.looks');
+    await setPrefs(page, { design: 'ledger' });
+    await ready(page, 'ledger');
+    // Without an answer App.vue can't put the look on; only main.ts's bootLook() can.
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    let asked = 0;
+    await page.route(/\/(me|flags)$/, async (route) => {
+      asked += 1;
+      await held;
+      await route.continue();
+    });
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-design', 'ledger');
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    release();
+    await ready(page, 'ledger');
   });
 
   test('is still drawn offline, from the service worker', async ({ page, context }) => {

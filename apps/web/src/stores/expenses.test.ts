@@ -179,6 +179,20 @@ describe('expenses store: edits show before the server answers', () => {
     expect(store.expenses[0]?.amountDefault).toBeNull();
   });
 
+  it.each([
+    ['clearing the override leaves the conversion pending', null, null],
+    ['sending the same rate again keeps the conversion', { rate: '0.90' }, 315],
+  ])('update() on a row with its own rate: %s', (_, rateOverride, amountDefault) => {
+    setActivePinia(createPinia());
+    const store = useExpensesStore();
+    store.expenses = [
+      row({ ...euro, rateToDefault: '0.9', amountDefault: 315, rateOverridden: true }),
+    ];
+    heldFetch();
+    void store.update('e1', { ...sent, rateOverride });
+    expect(store.expenses[0]?.amountDefault).toBe(amountDefault);
+  });
+
   it('update() puts the old row back and rethrows when the save fails', async () => {
     setActivePinia(createPinia());
     const store = useExpensesStore();

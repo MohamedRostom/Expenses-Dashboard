@@ -203,6 +203,8 @@ function read(compare: boolean) {
       }
       if (cut) out.push(`spill ${what} is cut off`);
       if (right - left <= 1 || bottom - top <= 1) continue; // scrolled out of its list
+      // Mostly so: what shows at the edge of the box may be the blank part of the line.
+      if (!cut && bottom - top < rect.height / 2) continue;
       if (bottom + scrollY <= 0) continue; // the skip link, until it is focused
       if (frame && (left < frame.left - 1 || right > frame.right + 1))
         out.push(`spill ${what} leaves ${show(panel!)}`);
@@ -339,6 +341,9 @@ function read(compare: boolean) {
   for (const e of root.querySelectorAll('[class*="-fill"]')) {
     // Not `--filled` or `--fill`, which say how a whole block or column is laid out.
     if (![...e.classList].some((c) => /[^-]-fill(-critical)?$/.test(c))) continue;
+    // World clock's daytime stretch, in the fixed sun colour (DESIGN.md, The Weather Colours): it is
+    // the same on every row, and the knob and the time written beside it say what the bar says.
+    if (e.closest('.desk-clock-bar')) continue;
     const b = box(e);
     const host = (e as SVGElement).ownerSVGElement ?? e.parentElement!;
     if (b.w >= 4 && b.h >= 1 && shown(e))
@@ -557,12 +562,19 @@ export async function auditLook(page: Page): Promise<string[]> {
     let plain: Awaited<ReturnType<typeof read>> | undefined;
     let faint: Awaited<ReturnType<typeof measure>>['shapes'] = [];
     if (design) {
+      // A row that is shorter in the default look loses its sideways scroll: it is put back after.
+      const rows = await page.evaluateHandle(() =>
+        [...document.querySelectorAll('*')]
+          .filter((e) => e.scrollLeft > 0)
+          .map((e) => ({ e, left: e.scrollLeft })),
+      );
       await page.evaluate(() => document.documentElement.removeAttribute('data-design'));
       await settle(page);
       plain = await page.evaluate(read, true);
       const bare = await picture(page, true);
       faint = (await page.evaluate(measure, { bare, runs: [], marks: plain.marks })).shapes;
       await page.evaluate((d) => document.documentElement.setAttribute('data-design', d), design);
+      await rows.evaluate((kept) => kept.forEach(({ e, left }) => (e.scrollLeft = left)));
       await settle(page);
     }
     const seen = await page.evaluate(read, false);

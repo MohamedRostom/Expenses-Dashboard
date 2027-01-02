@@ -569,6 +569,25 @@ describe('App dashboard looks (spec 2027-01-01)', () => {
     app.unmount();
   });
 
+  it('redraws a custom accent for the surfaces of the design picked', async () => {
+    DESIGNS.departures.load = () => Promise.resolve();
+    const on = { 'appearance.looks': true, 'appearance.accent': true };
+    const { app } = await mount('/', true, withFlags(on));
+    const session = useSessionStore();
+    const accent = () => html.style.getPropertyValue('--color-accent');
+    // Dark before and after, so only the design changes.
+    session.user = { ...session.user, theme: 'dark', accentCustom: '#2a5a8a' } as never;
+    await flush();
+    const onGlass = safeAccent('#2a5a8a', true, GROUND_TINT);
+    const onBoard = safeAccent('#2a5a8a', true, GROUND_TINT, DESIGNS.departures.surfaces!.dark);
+    expect(onBoard).not.toBe(onGlass);
+    expect(accent()).toBe(onGlass);
+    session.user = { ...(session.user as object), design: 'departures' } as never;
+    await flush();
+    expect(accent()).toBe(onBoard);
+    app.unmount();
+  });
+
   it('drops the look and its cache while the flag is off', async () => {
     await booted();
     const { app } = await mount('/', true, withFlags({ 'appearance.looks': false }));
