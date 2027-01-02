@@ -349,8 +349,8 @@ test.describe('the audit catches what it says it does', () => {
     const found = await run(
       page,
       page360(
-        '<div class="b"><p>One</p><p>Two</p></div>',
-        '.b{height:22px;overflow-y:auto}p{margin:0;line-height:20px}',
+        '<div class="b"><p>one</p><p>sums</p></div>',
+        '.b{height:25px;overflow-y:auto}p{margin:0;line-height:20px}',
       ),
     );
     expect(found).toEqual([]);
