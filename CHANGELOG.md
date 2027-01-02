@@ -111,7 +111,7 @@ All notable changes to this project are recorded here, following [Keep a Changel
 - Tap targets of 44 px for tabs, the Bin and Help links, the table of closes and the year line table. On phones an entry's Edit and Delete are one menu.
 - A look picked online no longer goes back to the old one at the next offline start, corners and spacing still apply when a design fails to load, and a failed theme or accent change goes back to the one the account really has.
 - Muted text straight on the background is a little darker in the light theme, so it still reads under a panel's shadow, and Instruments gives its widgets more of the default look's room, so a wide font no longer makes them scroll.
-- In the Terminal and Receipt designs the Air quality widget shows its whole advice, and the Stocks widget's "Add companies" link is a 44 px tap target.
+- In the Terminal and Receipt designs the Air quality widget shows its whole advice and the Sunrise widget a long time zone, and the Stocks widget's "Add companies" link is a 44 px tap target.
 - Weather, Sunrise and Rain and UV no longer show the previous day's figures after midnight in the place.
 - Sunrise and sunset no longer names a place's time zone as different when it is your own under its other spelling (Asia/Calcutta and Asia/Kolkata).
 - Sign-up, resending a confirmation link and Forgot password answer at once and send their mail afterwards, so a slow or failing mail service no longer holds them up; on Workers such after-response work is now kept alive.

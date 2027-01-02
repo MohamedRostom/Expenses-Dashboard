@@ -386,6 +386,11 @@
   font-size: var(--text-xs);
 }
 
+/* A long time zone has nowhere to wrap, and fixed-width faces differ by 3%: both lines keep room. */
+:root[data-design='receipt'] .desk-widget-frame :is(.desk-sunrise-meta, .desk-air strong) {
+  letter-spacing: -0.03em;
+}
+
 /* On touch widths a short tab is as wide as the default look's, whatever the font. */
 @media (max-width: 1023px) {
   :root[data-design='receipt'] .desk-tab {
