@@ -659,10 +659,16 @@ for (const design of designs) {
     const widths = [360, 768, 1280];
     await audit(page, 'egp', found, undefined, light, widths);
     // Seven figures, without waiting for another currency's rows to be worked out.
-    const shown = await figure.textContent();
-    await figure.evaluate((e) => (e.textContent = '-CHF\u00a01,234,567.89 CHF'));
+    const shown = (await figure.textContent())!;
+    // With the length Tile.vue fits the figure by, which it only works out for its own value.
+    const show = (text: string) =>
+      figure.evaluate((e: HTMLElement, value) => {
+        e.textContent = value;
+        e.style.setProperty('--chars', `${Math.max(...value.split(' ').map((r) => r.length))}`);
+      }, text);
+    await show('-CHF\u00a01,234,567.89');
     await audit(page, 'chf', found, undefined, light, widths);
-    await figure.evaluate((e, text) => (e.textContent = text), shown);
+    await show(shown);
 
     await page.emulateMedia({ forcedColors: 'active' });
     await audit(page, 'forced-month', found, undefined, light);
