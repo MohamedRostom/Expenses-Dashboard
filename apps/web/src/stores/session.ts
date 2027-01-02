@@ -96,6 +96,23 @@ export const useSessionStore = defineStore('session', {
     user: null as User | null,
   }),
   actions: {
+    /** Sign-in: the answer holds the whole person. */
+    signIn(user: User) {
+      this.user = user;
+      writeCachedUser(user);
+    },
+    /** A saved change the server has confirmed. It is cached, so the next offline start doesn't
+     * undo it; `shown` is the part to put on screen too (`{}` while a newer pick is showing).
+     * `this.user` may hold unsaved previews, so the cache is built on the cached copy. */
+    saved(server: Partial<User>, shown: Partial<User> = server) {
+      if (!this.user || (server.id !== undefined && server.id !== this.user.id)) return;
+      const cached = readCachedUser();
+      // Someone else's: another tab has signed in since.
+      if (!cached || cached.id === this.user.id) {
+        writeCachedUser({ ...(cached ?? this.user), ...server });
+      }
+      this.user = { ...this.user, ...shown };
+    },
     async load() {
       try {
         // GET /me returns { user: {...} }, not the User object bare — LoginView/VerifyView/

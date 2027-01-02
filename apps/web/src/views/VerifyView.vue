@@ -34,7 +34,7 @@ const causeMessages = {
 };
 
 async function finish(user: User) {
-  session.user = user;
+  session.signIn(user);
   status.value = 'success';
   await router.push('/');
 }

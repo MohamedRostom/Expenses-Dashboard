@@ -28,7 +28,7 @@ async function complete(to: string = 'home') {
     method: 'PATCH',
     body: JSON.stringify({ onboardingCompletedAt: new Date().toISOString() }),
   });
-  session.user = res.user;
+  session.saved(res.user);
   void router.push({ name: to });
 }
 

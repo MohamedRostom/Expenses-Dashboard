@@ -20,7 +20,7 @@ import type {
   SpacingId,
 } from '@desk/contracts';
 import { ApiError, apiFetch } from '../../api/client.js';
-import { useSessionStore } from '../../stores/session.js';
+import { useSessionStore, type User } from '../../stores/session.js';
 import { accentNudged, accentSurfaces, applyAccent } from '../../views/theme.js';
 import { DESIGNS, effectiveDesign } from '../../looks/registry.js';
 import LookPicker from './LookPicker.vue';
@@ -182,6 +182,7 @@ const swatchTheme = computed(() => (dark.value ? 'dark' : 'light'));
 // a preset (applyFreeColours), so picking a preset also clears it. Only the latest pick may write
 // back: an earlier pick's late response or failure must not revert a newer one.
 let accentSeq = 0;
+let accentCached = 0;
 async function changeAccent(value: AccentId) {
   const seq = ++accentSeq;
   const previous = { accent: accent.value, accentCustom: picked('accentCustom') };
@@ -193,7 +194,11 @@ async function changeAccent(value: AccentId) {
       method: 'PATCH',
       body: JSON.stringify({ accent: value, accentCustom: null }),
     });
-    if (seq === accentSeq && res.user) session.user = res.user as typeof session.user;
+    // Superseded picks are still cached, unless a later one already has been.
+    if (seq > accentCached && res.user) {
+      accentCached = seq;
+      session.saved(res.user as User, seq === accentSeq ? (res.user as User) : {});
+    }
   } catch (err) {
     if (seq !== accentSeq) return;
     preview(previous);
@@ -233,8 +238,11 @@ async function flush() {
       method: 'PATCH',
       body: JSON.stringify(body),
     });
-    // A newer change is already showing; this older response must not overwrite it.
-    if (res.user && !hasPending() && !timer) session.user = res.user as typeof session.user;
+    // A newer change is already showing; this older response is cached but must not overwrite it.
+    if (res.user) {
+      const user = res.user as User;
+      session.saved(user, !hasPending() && !timer ? user : {});
+    }
   } catch (err) {
     pending = { ...body, ...pending };
     error.value = errorCopy(err);

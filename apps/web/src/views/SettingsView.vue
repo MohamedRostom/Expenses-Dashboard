@@ -21,7 +21,7 @@ import type {
 } from '@desk/contracts';
 import { ApiError, apiFetch } from '../api/client.js';
 import { describeDevice, formatSeen } from '../utils/format.js';
-import { useSessionStore } from '../stores/session.js';
+import { useSessionStore, type User } from '../stores/session.js';
 import { useFeedback } from '../composables/useFeedback.js';
 import { useFlagsStore } from '../stores/flags.js';
 import { useWidgetsStore } from '../stores/widgets.js';
@@ -111,7 +111,6 @@ const sessionColumns: BoardColumn[] = [
   { key: 'actions', label: 'Actions', srOnly: true, width: 'action' },
 ];
 const theme = ref<string>(session.user?.theme ?? 'system');
-const themeSubmitting = ref(false);
 
 const flags = useFlagsStore();
 // The Prayer times tab exists only while its flag is on. One list for the tab row, the arrow keys
@@ -219,6 +218,15 @@ async function showActiveTab() {
   markMoreTabs();
 }
 watch(activeTab, showActiveTab);
+// A narrower window can leave the chosen tab outside the row. Only the width counts: a phone's address
+// bar resizes the height, and must not undo a sideways scroll.
+let rowWidth = 0;
+function onResize() {
+  const width = tabRow.value?.clientWidth ?? 0;
+  if (width === rowWidth) return markMoreTabs();
+  rowWidth = width;
+  void showActiveTab();
+}
 function selectTab(id: GroupId) {
   activeTab.value = id;
   void router.replace({ hash: `#sg-${id}` });
@@ -284,7 +292,7 @@ async function confirmEmail(token: string) {
       method: 'POST',
       body: JSON.stringify({ token }),
     });
-    session.user = res.user as typeof session.user;
+    session.saved(res.user as User);
     emailNotice.value = `Your email is now ${res.user.email}.`;
   } catch (err) {
     const code = err instanceof ApiError ? err.code : '';
@@ -307,10 +315,10 @@ onMounted(() => {
   widgetsStore.open('today');
   loadWidgets();
   void showActiveTab();
-  window.addEventListener('resize', markMoreTabs);
+  window.addEventListener('resize', onResize);
 });
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', markMoreTabs);
+  window.removeEventListener('resize', onResize);
   if (jobTimer) clearTimeout(jobTimer);
 });
 
@@ -382,7 +390,7 @@ async function changeCurrency(value: string) {
       method: 'PATCH',
       body: JSON.stringify({ defaultCurrency: value }),
     });
-    if (res.user) session.user = res.user as typeof session.user;
+    if (res.user) session.saved(res.user as User);
     if (res.job) {
       // ponytail: no server-side "budgets need review" flag exists yet — a session-storage
       // marker is enough to show CategoriesView's review banner after a currency change.
@@ -402,36 +410,43 @@ async function changeCurrency(value: string) {
   }
 }
 
-let themeSeq = 0;
-let savedTheme: string | undefined;
 /** The account's theme, here and in the session, which App.vue redraws accents from. */
 function showTheme(value: string) {
   theme.value = value;
   applyTheme(value);
   if (session.user) session.user = { ...session.user, theme: value as typeof session.user.theme };
 }
-// Optimistic: show at once, go back to the saved theme if the save fails. Only the latest pick
-// writes back.
+// Optimistic: show at once. Saves go one at a time and the latest pick wins; if it fails, go back
+// to the last theme the server confirmed.
+let wantedTheme: string | undefined;
+let savingTheme = false;
 async function changeTheme(value: string) {
-  const seq = ++themeSeq;
-  savedTheme ??= session.user?.theme ?? theme.value;
+  // Read before it is overwritten: it is the saved one when no save is running.
+  let confirmed = session.user?.theme ?? theme.value;
   showTheme(value);
-  themeSubmitting.value = true;
-  try {
-    const res = await apiFetch<PatchMeResponseT>('/me', {
-      method: 'PATCH',
-      body: JSON.stringify({ theme: value }),
-    });
-    if (seq !== themeSeq) return;
-    savedTheme = value;
-    if (res.user) session.user = res.user as typeof session.user;
-  } catch (err) {
-    if (seq !== themeSeq) return;
-    showTheme(savedTheme);
-    toast.push(err instanceof ApiError ? err.message : 'Something went wrong.', 'critical');
-  } finally {
-    themeSubmitting.value = false;
+  wantedTheme = value;
+  if (savingTheme) return;
+  savingTheme = true;
+  while (wantedTheme !== undefined) {
+    const next: string = wantedTheme;
+    wantedTheme = undefined;
+    try {
+      const res = await apiFetch<PatchMeResponseT>('/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ theme: next }),
+      });
+      confirmed = next;
+      if (res.user) {
+        const user = res.user as User;
+        session.saved(user, wantedTheme === undefined ? user : {});
+      }
+    } catch (err) {
+      if (wantedTheme !== undefined) continue;
+      showTheme(confirmed);
+      toast.push(err instanceof ApiError ? err.message : 'Something went wrong.', 'critical');
+    }
   }
+  savingTheme = false;
 }
 
 async function changeTimeZone() {
@@ -441,7 +456,7 @@ async function changeTimeZone() {
       method: 'PATCH',
       body: JSON.stringify({ timeZone: timeZone.value }),
     });
-    if (res.user) session.user = res.user as typeof session.user;
+    if (res.user) session.saved(res.user as User);
     toast.push('Time zone updated.');
   } catch (err) {
     toast.push(err instanceof ApiError ? err.message : 'Something went wrong.', 'critical');
@@ -910,6 +925,7 @@ async function confirmDelete() {
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
+  min-width: var(--target-min);
   color: var(--color-fg);
   font-weight: 600;
   text-underline-offset: 3px;
@@ -965,7 +981,7 @@ async function confirmDelete() {
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
-  color: var(--color-fg-muted);
+  color: var(--color-fg-muted-ground);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;

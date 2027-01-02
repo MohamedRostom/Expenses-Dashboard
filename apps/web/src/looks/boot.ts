@@ -30,15 +30,20 @@ function attribute(name: string, value: string | undefined): void {
   else document.documentElement.removeAttribute(name);
 }
 
+function shape(look: LookPrefs | null): void {
+  attribute('data-corners', chosen(CORNER_IDS, look?.corners));
+  attribute('data-spacing', chosen(SPACING_IDS, look?.spacing));
+}
+
 let latest = 0;
 
 export const LOOK_FAILED = 'Could not load this design. Check your connection and try again.';
 
 /** `prefs` null (signed out, or a signed-out page) shows the default look; `enabled` false
  * (`appearance.looks` off, or signing out) also forgets the kept one. The last call wins, and a
- * stylesheet that fails to load leaves the look as it was and answers false (unless a later call
- * has taken over). Nothing is awaited on the way to the default look, so signing out clears it at
- * once. */
+ * stylesheet that fails to load leaves the design and the kept look as they were, still applies
+ * corners and spacing, and answers false (unless a later call has taken over). Nothing is awaited
+ * on the way to the default look, so signing out clears it at once. */
 export async function applyLook(prefs: LookPrefs | null, enabled: boolean): Promise<boolean> {
   if (typeof document === 'undefined') return true;
   const call = ++latest;
@@ -50,13 +55,14 @@ export async function applyLook(prefs: LookPrefs | null, enabled: boolean): Prom
     try {
       await load();
     } catch {
-      return call !== latest;
+      if (call !== latest) return true;
+      shape(look);
+      return false;
     }
     if (call !== latest) return true;
   }
   showDesign(picked);
-  attribute('data-corners', chosen(CORNER_IDS, look?.corners));
-  attribute('data-spacing', chosen(SPACING_IDS, look?.spacing));
+  shape(look);
   if (look) {
     const { design, corners, spacing, theme } = look;
     store(JSON.stringify({ design, corners, spacing, theme }));

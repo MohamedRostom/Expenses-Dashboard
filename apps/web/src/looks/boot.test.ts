@@ -56,16 +56,17 @@ describe('applyLook', () => {
     expect(cached().design).toBe('departures');
   });
 
-  it('keeps the current look when the stylesheet fails', async () => {
+  it('keeps the design but applies corners and spacing when the stylesheet fails', async () => {
     await applyLook({ design: 'departures', corners: 'round' }, true);
     const broken = held();
     DESIGNS.ledger.load = broken.load;
-    const done = applyLook({ design: 'ledger', corners: 'square' }, true);
+    const kept = cached();
+    const done = applyLook({ design: 'ledger', corners: 'square', spacing: 'compact' }, true);
     broken.reject();
-    await done;
+    expect(await done).toBe(false);
     expect(attr('design')).toBe('departures');
-    expect(attr('corners')).toBe('round');
-    expect(cached().design).toBe('departures');
+    expect([attr('corners'), attr('spacing')]).toEqual(['square', 'compact']);
+    expect(cached()).toEqual(kept);
   });
 
   it('sets corners and spacing only when they differ from the defaults', async () => {
@@ -167,9 +168,10 @@ describe('applyLook result', () => {
     expect(await applyLook({ design: 'ledger' }, true)).toBe(false);
     const slow = held();
     DESIGNS.ledger.load = slow.load;
-    const first = applyLook({ design: 'ledger' }, true);
-    expect(await applyLook({ design: 'glassy' }, true)).toBe(true);
+    const first = applyLook({ design: 'ledger', corners: 'square', spacing: 'compact' }, true);
+    expect(await applyLook({ design: 'glassy', corners: 'round' }, true)).toBe(true);
     slow.reject();
     expect(await first).toBe(true);
+    expect([attr('corners'), attr('spacing')]).toEqual(['round', null]);
   });
 });

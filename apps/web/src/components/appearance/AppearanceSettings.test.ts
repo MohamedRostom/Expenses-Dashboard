@@ -309,6 +309,27 @@ describe('AppearanceSettings saving', () => {
     expect(bodyOf(api, 1)).toEqual({ motionPreset: 'aurora' });
   });
 
+  it('caches each confirmed save for the next offline start, shown or not', async () => {
+    localStorage.clear();
+    const { el, session, api } = await setup();
+    const cached = () => JSON.parse(localStorage.getItem('desk_cached_user') ?? 'null');
+    let first!: (v: unknown) => void;
+    let second!: (v: unknown) => void;
+    api.mockImplementationOnce(() => new Promise((r) => (first = r)));
+    api.mockImplementationOnce(() => new Promise((r) => (second = r)));
+    pick(el, 'Grain');
+    await vi.advanceTimersByTimeAsync(401);
+    pick(el, 'Aurora');
+    await vi.advanceTimersByTimeAsync(401);
+    first({ user: { ...baseUser, motionPreset: 'grain' } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.user?.motionPreset).toBe('aurora');
+    expect(cached()?.motionPreset).toBe('grain');
+    second({ user: { ...baseUser, motionPreset: 'aurora' } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cached()?.motionPreset).toBe('aurora');
+  });
+
   it('the custom colour previews on input and sends one request on change', async () => {
     const { el, session, api } = await setup();
     api.mockResolvedValue({ user: baseUser });
