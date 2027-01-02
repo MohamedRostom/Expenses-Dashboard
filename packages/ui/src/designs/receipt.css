@@ -378,6 +378,14 @@
   gap: 0;
 }
 
+/* "Extremely poor" on one line, so the three lines of advice under it show whole. */
+:root[data-design='receipt'] .desk-widget-frame .desk-air {
+  gap: 0;
+}
+:root[data-design='receipt'] .desk-widget-frame .desk-air strong {
+  font-size: var(--text-xs);
+}
+
 /* On touch widths a short tab is as wide as the default look's, whatever the font. */
 @media (max-width: 1023px) {
   :root[data-design='receipt'] .desk-tab {

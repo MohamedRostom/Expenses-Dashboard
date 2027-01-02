@@ -45,7 +45,9 @@ onBeforeUnmount(() => observer?.disconnect());
   <div class="desk-stocks">
     <EmptyState v-if="figures.listings.length === 0" title="No companies yet">
       <template #action>
-        <RouterLink to="/stocks">Add companies on the Stocks tab</RouterLink>
+        <RouterLink class="desk-stocks-add" to="/stocks"
+          >Add companies on the Stocks tab</RouterLink
+        >
       </template>
     </EmptyState>
     <div
@@ -73,6 +75,11 @@ onBeforeUnmount(() => observer?.disconnect());
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.desk-stocks-add {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
 }
 /* One tile per line below 1024; from 1024 a single row that scrolls sideways and snaps (tile width is set in StockTile). */
 .desk-stocks-grid {
