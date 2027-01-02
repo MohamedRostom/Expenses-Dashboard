@@ -5,6 +5,7 @@ import { compositeOver, contrastRatio } from './contrast.js';
 import {
   GLASS,
   GROUND_CAP,
+  GROUND_READS,
   GROUND_TEXT,
   GROUND_TINT,
   SHEEN,
@@ -542,16 +543,16 @@ describe('muted ground text', () => {
     it(`${theme}: the numbers theme.ts mixes are tokens.css's`, () => {
       expect(GROUND_TEXT[theme]).toEqual({ muted, fg });
     });
-    it(`${theme}: the static mix reads at 4.5:1 on the default tint's strongest stop`, () => {
+    it(`${theme}: the static mix reads on the default tint's strongest stop`, () => {
       for (const block of blocks[theme])
-        expect(ratio(pct(block), GROUND_TINT)).toBeGreaterThanOrEqual(4.5);
+        expect(ratio(pct(block), GROUND_TINT)).toBeGreaterThanOrEqual(GROUND_READS);
     });
     it.each(['#000000', '#ffffff', GROUND_TINT])(
       `${theme}: the computed mix for %s is the smallest that reads`,
       (tint) => {
         const p = groundMutedMix(tint, dark);
-        expect(ratio(p, tint)).toBeGreaterThanOrEqual(4.5);
-        if (p > 0) expect(ratio(p - 1, tint)).toBeLessThan(4.5);
+        expect(ratio(p, tint)).toBeGreaterThanOrEqual(GROUND_READS);
+        if (p > 0) expect(ratio(p - 1, tint)).toBeLessThan(GROUND_READS);
       },
     );
   }

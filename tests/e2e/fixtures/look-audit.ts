@@ -314,7 +314,10 @@ function read(compare: boolean) {
         shown(e)
       );
     })
-    .map((e) => `scroll box ${show(e)}`);
+    .map((e) => {
+      const widget = e.closest('[data-widget-id]')?.getAttribute('data-widget-id');
+      return `scroll box ${show(e)}${widget ? ` of ${widget}` : ''}`;
+    });
 
   const marks: Mark[] = [];
   const onTop = (e: Element) => {

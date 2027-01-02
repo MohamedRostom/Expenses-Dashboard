@@ -111,6 +111,15 @@
 :root[data-design='instruments'] :is(.desk-tile-block, .desk-widget-frame).surface {
   border: 3px solid var(--instruments-rim);
 }
+/* The frame's height is fixed: the rim's extra 2px come out of the padding, so the figures keep the
+   room the default look gives them. */
+:root[data-design='instruments'] .desk-widget-frame.surface {
+  padding: calc(var(--panel-pad, var(--space-4)) - var(--space-1) - 2px);
+}
+/* Its columns are narrower too, so a wide font wraps sooner: the gap under the head makes room. */
+:root[data-design='instruments'] .desk-widget-frame:not(.desk-widget-frame--compact) {
+  gap: 0;
+}
 :root[data-design='instruments'] .surface.desk-tile-block--critical {
   border-color: var(--color-critical);
 }

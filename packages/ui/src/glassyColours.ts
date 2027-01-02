@@ -40,13 +40,17 @@ export const GROUND_TEXT = {
   dark: { muted: '#a7adb3', fg: '#f2f2ee' },
 } as const;
 
-/** The least --color-fg, in whole percent, that muted text straight on the ground needs for 4.5:1 on
+/** Over 4.5:1, because a panel's shadow darkens the ground under it: 12px below a widget, a line of
+ * muted text measured about 7% less contrast than on the bare ground. */
+export const GROUND_READS = 4.9;
+/** The least --color-fg, in whole percent, that muted text straight on the ground needs to read on
  * the tint's strongest stop. */
 export function groundMutedMix(tint: string, dark: boolean) {
   const { muted, fg } = GROUND_TEXT[dark ? 'dark' : 'light'];
   const stop = backdropStops(tint, dark)[0]!;
   let percent = 0;
-  while (percent < 100 && contrastRatio(mix(muted, fg, percent / 100), stop) < 4.5) percent++;
+  while (percent < 100 && contrastRatio(mix(muted, fg, percent / 100), stop) < GROUND_READS)
+    percent++;
   return percent;
 }
 
