@@ -2089,7 +2089,8 @@ describe('MonthView entry row actions on a phone', () => {
       await choose(el, item);
       expect(dialog()).not.toBeNull();
       await escape();
-      expect(dialog()).toBeNull();
+      // It fades out over animation frames, which a fixed wait can miss.
+      await vi.waitFor(() => expect(dialog()).toBeNull());
       expect(document.activeElement).toBe(trigger(el));
     },
   );
