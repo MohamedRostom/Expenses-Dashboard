@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createApp, nextTick } from 'vue';
 import { describe, expect, it } from 'vitest';
 import Input from './Input.vue';
@@ -41,5 +43,14 @@ describe('Input', () => {
     input.value = '42';
     input.dispatchEvent(new Event('input'));
     expect(got).toBe('42');
+  });
+});
+
+describe('Input placeholder', () => {
+  it('is drawn in muted text at full strength', () => {
+    const src = readFileSync(resolve(__dirname, 'Input.vue'), 'utf-8');
+    expect(src).toMatch(
+      /\.desk-input::placeholder\s*\{\s*color: var\(--color-fg-muted\);\s*opacity: 1;/,
+    );
   });
 });

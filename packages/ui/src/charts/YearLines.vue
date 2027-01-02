@@ -490,6 +490,7 @@ function toggle(id: string) {
   inline-size: 100%;
   /* WCAG 2.5.8: the month buttons are the full-size equivalent of the chart's narrow columns. */
   min-block-size: 24px;
+  min-inline-size: var(--target-min);
   padding: 0;
   border: none;
   background: none;

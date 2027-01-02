@@ -276,14 +276,21 @@ function read(compare: boolean) {
       });
   }
 
-  // Pictures, bars, ticks and dials. An icon that only decorates a button may go.
+  // Pictures, bars, ticks and dials. An icon that only decorates a button with words on it may go.
+  const worded = (b: Element) => {
+    const inside = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    for (let n = inside.nextNode(); n; n = inside.nextNode())
+      if (n.textContent!.trim() && shown(n.parentElement!)) return true;
+    return false;
+  };
   const graphics: string[] = [];
   const parts = ['bar', 'fill', 'track', 'tick', 'dial', 'lamp'];
   const graphic = `svg, img, [role="img"], [role="meter"], [role="progressbar"], svg [class], ${parts
     .map((p) => `[class*="-${p}"]`)
     .join(', ')}`;
   for (const e of root.querySelectorAll(graphic)) {
-    if (e.closest('button') && e.closest('svg[aria-hidden="true"]')) continue;
+    const button = e.closest('button');
+    if (button && e.closest('svg[aria-hidden="true"]') && worded(button)) continue;
     const r = e.getBoundingClientRect();
     // A line (a tick) has no width of its own; anything else that has lost a side is gone.
     const flat = e.tagName === 'line' ? Math.max(r.width, r.height) : Math.min(r.width, r.height);

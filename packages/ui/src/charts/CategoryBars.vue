@@ -203,7 +203,9 @@ defineExpose({ barPct, tickPct, isOverBudget });
   white-space: nowrap;
 }
 .desk-category-bars-amounts {
-  flex: none;
+  /* The two sums wrap at the slash before they are cut off. */
+  flex: 0 1 auto;
+  text-align: end;
   margin-left: auto;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;

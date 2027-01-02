@@ -1,6 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MOTION_DARK_TINT } from '@desk/contracts';
-import { contrastRatio, GROUND_TINT, onColour, safeAccent, scenePaints } from '@desk/ui';
+import {
+  contrastRatio,
+  GROUND_TINT,
+  groundMutedMix,
+  onColour,
+  safeAccent,
+  scenePaints,
+} from '@desk/ui';
 import {
   accentNudged,
   applyAccent,
@@ -358,7 +365,8 @@ describe('accent over a sky with its own colours (Daylight, City lights)', () =>
   // Too pale for a light sky, so it has to be drawn darker.
   const css = document.createElement('style');
   css.textContent = ':root { --color-accent: #7fd1a8; }';
-  document.head.append(css);
+  beforeAll(() => document.head.append(css));
+  afterAll(() => css.remove());
 
   const scene = (motionPreset: string) =>
     applyMotion({ motionPreset }, { enabled: true, hidden: false, looks: true });
@@ -426,5 +434,64 @@ describe('accent over a sky with solid panels', () => {
     );
     applyFreeColours({ accentCustom: '#0084f0' }, true);
     expect(html.style.getPropertyValue('--color-accent')).toBe('#0084f0');
+  });
+});
+
+describe('a picked ground tint (Glassy)', () => {
+  const html = document.documentElement;
+  const prop = (name: string) => html.style.getPropertyValue(name);
+  const css = document.createElement('style');
+  css.textContent = ':root { --color-accent: #7fd1a8; }';
+  const mixOf = (n: number) => `color-mix(in srgb, var(--color-fg-muted), var(--color-fg) ${n}%)`;
+
+  beforeAll(() => document.head.append(css));
+  afterAll(() => css.remove());
+  afterEach(() => {
+    applyFreeColours(null, false);
+    for (const name of ['data-theme', 'data-motion', 'data-panels', 'style'])
+      html.removeAttribute(name);
+  });
+
+  it('nudges the CSS accent against the tint, and gives it back without one', () => {
+    applyTheme('light');
+    applyFreeColours({ groundTint: '#000000' }, true);
+    const want = safeAccent('#7fd1a8', false, '#000000');
+    expect(want).not.toBe('#7fd1a8');
+    expect(prop('--color-accent')).toBe(want);
+    expect(prop('--color-accent-fg')).toBe(onColour(want));
+    expect(accentNudged.value).toBe(true);
+    applyFreeColours({}, true);
+    expect(prop('--color-accent')).toBe('');
+    expect(accentNudged.value).toBe(false);
+  });
+
+  it.each(['light', 'dark'])('mixes the ground text for the tint, %s', (theme) => {
+    applyTheme(theme);
+    for (const tint of ['#000000', '#ffffff', GROUND_TINT]) {
+      applyFreeColours({ groundTint: tint }, true);
+      expect(prop('--color-fg-muted-ground')).toBe(mixOf(groundMutedMix(tint, theme === 'dark')));
+    }
+    applyFreeColours({}, true);
+    expect(prop('--color-fg-muted-ground')).toBe('');
+  });
+
+  it('leaves the accent alone over Event horizon', () => {
+    html.setAttribute('data-motion', 'event-horizon');
+    applyFreeColours({ groundTint: '#ffffff' }, true);
+    expect(prop('--color-accent')).toBe('');
+  });
+
+  it('sets neither under a design with its own surfaces', async () => {
+    const real = { ...DESIGNS.ledger };
+    DESIGNS.ledger.load = () => Promise.resolve();
+    DESIGNS.ledger.surfaces = { light: ['#ffffff'], dark: ['#000000'] };
+    await applyLook({ design: 'ledger' }, true);
+    applyTheme('light');
+    applyFreeColours({ groundTint: '#000000' }, true);
+    expect(prop('--color-accent')).toBe('');
+    expect(prop('--color-fg-muted-ground')).toBe('');
+    await applyLook(null, false);
+    Object.assign(DESIGNS.ledger, real);
+    if (!('surfaces' in real)) delete DESIGNS.ledger.surfaces;
   });
 });

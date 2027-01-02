@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createApp, defineComponent, h } from 'vue';
 import { createPinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -749,5 +751,13 @@ describe('StocksView', () => {
       expect(api.removeFromStockList).not.toHaveBeenCalled();
       expect(api.setStocksPeriod).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('StocksView text on the ground', () => {
+  it('uses the ground text token for the notes and the foot', () => {
+    const src = readFileSync(resolve(__dirname, 'StocksView.vue'), 'utf-8');
+    expect(src).toMatch(/\.desk-stocks-note \{\s*color: var\(--color-fg-muted-ground\);/);
+    expect(src).toMatch(/\.desk-stocks-foot \{[^}]*color: var\(--color-fg-muted-ground\);/);
   });
 });

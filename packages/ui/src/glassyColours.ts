@@ -34,6 +34,22 @@ export const GLASS = {
   dark: { rgb: '#1a1512', alpha: 0.7, strong: 0.84 },
 } as const;
 
+/** --color-fg-muted and --color-fg per theme, as tokens.css has them (contrast.test.ts). */
+export const GROUND_TEXT = {
+  light: { muted: '#4b535b', fg: '#14171b' },
+  dark: { muted: '#a7adb3', fg: '#f2f2ee' },
+} as const;
+
+/** The least --color-fg, in whole percent, that muted text straight on the ground needs for 4.5:1 on
+ * the tint's strongest stop. */
+export function groundMutedMix(tint: string, dark: boolean) {
+  const { muted, fg } = GROUND_TEXT[dark ? 'dark' : 'light'];
+  const stop = backdropStops(tint, dark)[0]!;
+  let percent = 0;
+  while (percent < 100 && contrastRatio(mix(muted, fg, percent / 100), stop) < 4.5) percent++;
+  return percent;
+}
+
 /** Four ground stops, strongest first, then the base ground. */
 export function backdropStops(tint: string, dark: boolean) {
   const base = dark ? '#000000' : '#ffffff';

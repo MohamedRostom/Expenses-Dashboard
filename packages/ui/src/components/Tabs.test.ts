@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createApp, nextTick } from 'vue';
 import { describe, expect, it } from 'vitest';
 import Tabs from './Tabs.vue';
@@ -46,5 +48,14 @@ describe('Tabs', () => {
     await nextTick();
     el.querySelectorAll<HTMLElement>('[role="tab"]')[2]!.click();
     expect(got).toEqual(['cats']);
+  });
+});
+
+describe('Tabs targets', () => {
+  it('are 44px both ways below the desktop breakpoint', () => {
+    const src = readFileSync(resolve(__dirname, 'Tabs.vue'), 'utf-8');
+    expect(src).toMatch(
+      /@media \(max-width: 1023px\) \{\s*\.desk-tab \{\s*min-height: var\(--target-min\);\s*min-width: var\(--target-min\);/,
+    );
   });
 });

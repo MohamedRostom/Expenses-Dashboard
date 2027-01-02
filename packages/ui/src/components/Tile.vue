@@ -54,6 +54,7 @@ onMounted(() => settle(root.value!));
           { 'desk-tile-value--critical': variant === 'critical', 'desk-tile-value--words': words },
         ]"
         data-testid="tile-amount"
+        :style="{ '--chars': Math.max(...value.split(' ').map((run) => run.length)) }"
         :data-tile-primary="primary ? 'figure' : undefined"
         >{{ value }}</span
       >
@@ -150,16 +151,25 @@ onMounted(() => settle(root.value!));
   color: var(--color-fg-muted);
 }
 .desk-tile-value {
+  /* A figure shrinks until its longest unbreakable run fits the tile: a mono glyph is about 0.6em, and
+     --chars counts that run (a no-break space keeps the currency code with the number). Each size below
+     names only its base. */
+  --figure-base: var(--text-figure);
+  --figure-size: min(var(--figure-base), max(var(--text-xs), calc(100cqi / (var(--chars) * 0.61))));
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: var(--text-figure);
+  font-size: var(--figure-size);
   line-height: var(--leading-lg);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
+/* Words are not a figure: their size is not fitted. */
+.desk-tile-value--words {
+  --figure-size: var(--figure-base);
+}
 .desk-tile-block--primary .desk-tile-value {
   /* Display role, fluid 2rem at 360 to 2.5rem at 1280 (DESIGN.md Typography). */
-  font-size: var(--text-display-fluid);
+  --figure-base: var(--text-display-fluid);
   line-height: var(--leading-display);
   font-weight: 600;
   letter-spacing: var(--tracking-tight);
@@ -194,11 +204,11 @@ onMounted(() => settle(root.value!));
 /* A narrow tile (two-up at 360) keeps a six-digit sum inside itself. */
 @container (max-width: 11rem) {
   .desk-tile-value {
-    font-size: var(--text-md);
+    --figure-base: var(--text-md);
     line-height: var(--leading-md);
   }
   .desk-tile-block--primary .desk-tile-value:not(.desk-tile-value--words) {
-    font-size: var(--text-xl);
+    --figure-base: var(--text-xl);
     line-height: var(--leading-xl);
   }
 }

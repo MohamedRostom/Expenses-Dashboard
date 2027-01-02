@@ -214,6 +214,12 @@ const label = computed(() => {
   font-size: var(--text-xs);
   color: var(--color-fg-muted);
 }
+/* A target below the desktop breakpoint by line height: flex would drop the marker. */
+@media (max-width: 1023px) {
+  .desk-stock-table summary {
+    line-height: var(--target-min);
+  }
+}
 .desk-stock-table table {
   inline-size: 100%;
   border-collapse: collapse;

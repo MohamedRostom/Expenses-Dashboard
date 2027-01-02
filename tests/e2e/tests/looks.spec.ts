@@ -27,30 +27,18 @@ const SHOTS = process.env['LOOK_SHOTS'];
 const PREVIEW = process.env['E2E_PREVIEW_URL'] || 'http://localhost:4173';
 
 /**
- * What the audit finds in the default look today, which this work may not change (Glassy stays
- * pixel-identical): controls under 44 px by the screen's own layout, muted text against the
- * ground's strongest stop, and the faded key hint. A design gets no such list: its colours must
- * pass, and its targets are held to the default look's sizes.
+ * What the audit finds in the default look and is left as it is: the selected tab's faint fill, the
+ * sidebar's two text-button borders, the dark dialog's field borders and "Add expense" edge, and the
+ * year charts' twelve columns across a phone. Each is pinned near what it measures, so a worse one is
+ * a finding. A design gets no such list: its colours must pass, and its targets are held to the
+ * default look's sizes.
  */
 const KNOWN_GLASSY = [
-  /target button\.desk-btn "(Edit|Delete)"/, // two actions in a phone's table row
-  /target button\.desk-tab "Bars"/,
-  /target button\.desk-year-bars-col /, // twelve months across a phone
-  /target summary "Table of \w+ closes"/,
-  /target a\.desk-settings-tool "(Bin|Help)"/,
-  /contrast 3\.8\d kbd\.desk-key-hint/,
-  /contrast 4\.[234]\d span "(End-of-day closes|Data by EODHD)/,
-  /contrast 4\.[234]\d button\.desk-settings-tab/,
-  /contrast 4\.[234]\d p\.desk-empty-desc/,
-  /contrast 3\.\d\d input\.desk-input "new@example\.com"/, // a placeholder, dark
-  /graphic button\.desk-tab "(Chart|Bars)"/, // the selected tab's faint fill
-  /graphic button\.side-btn "(Feedback|Sign out)"/,
-  /graphic (input\.desk-input|select\.desk-select) "\w*" 2\.\d\d/, // the dialog's fields, dark
-  /graphic button\.desk-btn "Add expense" 2\.\d\d/,
-  // A currency in letters: stat tiles break the number, and the amount runs under the row icons.
-  /split span\.desk-tile-value /,
-  /(covered|contrast [\d.]+) span\.desk-amount-code "EGP"/,
-  /target button\.desk-tab "Table"/,
+  /graphic button\.desk-tab "(Chart|Bars|Table|Line)" 1\.[23]\d$/,
+  /graphic button\.side-btn "(Feedback|Sign out)" (1\.8|2\.3)\d$/,
+  /graphic (input\.desk-input|select\.desk-select) "\w*" 2\.6\d$/,
+  /graphic button\.desk-btn "Add expense" 2\.7\d$/,
+  /target button\.desk-year-(bars|lines)-col "[^"]*" is 2\dx160$/,
 ];
 const email = (tag: string) => `looks-${tag}-${Date.now()}@example.com`;
 
@@ -236,6 +224,22 @@ test.describe('the audit catches what it says it does', () => {
     expect(found[0]).toMatch(/^graphic input\.b "Fainter"/);
   });
 
+  test('the icon of a button with no words a design hides', async ({ page }) => {
+    const icon = (c: string) =>
+      `<svg class="${c}" aria-hidden="true" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>`;
+    const found = await run(
+      page,
+      design(
+        page360(
+          `<button aria-label="Bin">${icon('alone')}</button><button>${icon('beside')} Add</button>`,
+          `button{min-width:44px;min-height:44px}svg{width:16px;height:16px}
+           [data-design] svg{display:none}`,
+        ),
+      ),
+    );
+    expect(found.filter((f) => f.startsWith('hidden'))).toEqual(['hidden graphic svg.alone']);
+  });
+
   test('a bar, a tick or a dial a design hides', async ({ page }) => {
     const found = await run(
       page,
@@ -358,8 +362,17 @@ test.describe('the audit catches what it says it does', () => {
 async function seed(page: Page, tag: string): Promise<string> {
   const who = email(tag);
   await signUpAndVerify(page, who, PASSWORD);
-  for (const flag of ['appearance.looks', 'appearance.motion', 'appearance.accent', 'news'])
+  for (const flag of [
+    'appearance.looks',
+    'appearance.motion',
+    'appearance.accent',
+    'news',
+    'charts.year_lines',
+  ])
     setUserFlag(who, flag);
+  // A currency in letters makes the widest rows and tiles: always there in the default look.
+  const lettered = tag === 'glassy';
+  if (lettered) await setPrefs(page, { defaultCurrency: 'EGP' });
   const headers = await csrfHeaders(page);
   const post = async (url: string, data: object) => {
     const res = await page.request.post(url, { headers, data });
@@ -392,6 +405,7 @@ async function seed(page: Page, tag: string): Promise<string> {
     ['Paperbacks', 2_499, small, day],
     ['Market', 2_640, food, before],
   ];
+  if (lettered) spend.push(['New sofa', 12_345_678, flat, day]);
   for (const [description, minor, categoryId, date, other, rate] of spend) {
     const made = (await post('/expenses', {
       description,
@@ -441,6 +455,7 @@ const SHOWS: Record<string, (page: Page) => Locator> = {
   news: (page) => page.locator('.desk-news-headline'),
   stocks: (page) => page.locator('svg.desk-price-line'),
   categories: (page) => page.getByRole('button', { name: 'Edit Food shopping' }),
+  'settings-look': (page) => page.getByRole('radiogroup', { name: 'Design' }),
 };
 const WIDTHS = [360, 1280];
 const THEMES = ['light', 'dark'] as const;
@@ -495,6 +510,7 @@ for (const design of designs) {
       news: '/news',
       stocks: '/stocks',
       settings: '/settings',
+      'settings-look': '/settings#sg-look',
       categories: '/settings/categories',
     };
     for (const [name, path] of Object.entries(screens)) {
@@ -508,8 +524,17 @@ for (const design of designs) {
       }
       const shows = SHOWS[name];
       if (shows) await expect(shows(page).first()).toBeVisible();
-      await audit(page, name, found);
+      // The default look's rail and grid change between the two usual widths.
+      const widths = design === 'glassy' && name === 'month' ? [360, 768, 1024, 1280] : WIDTHS;
+      await audit(page, name, found, undefined, THEMES, widths);
       await page.unroute('**/summary/year?*');
+      if (name === 'year') {
+        await page.getByRole('tab', { name: 'Line' }).click();
+        await expect(page.locator('.desk-year-lines')).toBeVisible();
+        await audit(page, 'year-lines', found);
+        // The choice is remembered, and the later year screens are the bars.
+        await page.getByRole('tab', { name: 'Bars' }).click();
+      }
     }
 
     await page.goto('/');

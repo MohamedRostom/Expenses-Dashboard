@@ -97,9 +97,15 @@ function onKey(e: KeyboardEvent) {
 .desk-tabpanel {
   padding-top: var(--space-4);
 }
-@media (max-width: 767px) {
+/* Below the desktop breakpoint a tab is a touch target both ways. */
+@media (max-width: 1023px) {
   .desk-tab {
     min-height: var(--target-min);
+    min-width: var(--target-min);
+  }
+}
+@media (max-width: 767px) {
+  .desk-tab {
     padding-inline: var(--space-2);
   }
 }

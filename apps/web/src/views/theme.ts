@@ -1,5 +1,12 @@
 import { ACCENT_IDS, FONT_IDS, MOTION_DARK_TINT, MOTION_PRESET_IDS } from '@desk/contracts';
-import { GROUND_TINT, onColour, safeAccent, SCENE_IDS, scenePaints } from '@desk/ui';
+import {
+  GROUND_TINT,
+  groundMutedMix,
+  onColour,
+  safeAccent,
+  SCENE_IDS,
+  scenePaints,
+} from '@desk/ui';
 import { ref } from 'vue';
 import { DESIGNS, effectiveDesign } from '../looks/registry.js';
 
@@ -62,9 +69,10 @@ export const accentNudged = ref(false);
  * variables on <html>. A colour is never rejected: text on it is black or white (`onColour`) and
  * the accent is drawn nudged until a bar in it shows (`safeAccent`). A null colour removes its
  * variables, so the preset accent / default tint / default nav highlight come back. `prefs` null
- * (signed out) or the flag off removes all of them. Under a fixed-colour sky the default and preset
- * accents are nudged too, flag or not. Call again when the theme, accent, background or design
- * changes. */
+ * (signed out) or the flag off removes all of them. The default and preset accents are nudged too
+ * under a fixed-colour sky (flag or not) or over a picked tint, and muted text on the ground is mixed
+ * for that tint (`groundMutedMix`); neither touches a design with surfaces of its own, and Event
+ * horizon keeps its accent. Call again when the theme, accent, background or design changes. */
 export function applyFreeColours(prefs: FreeColours | null, enabled: boolean): void {
   if (typeof document === 'undefined') return;
   const style = document.documentElement.style;
@@ -80,7 +88,8 @@ export function applyFreeColours(prefs: FreeColours | null, enabled: boolean): v
   const surfaces = accentSurfaces(dark);
   let drawn = accent ? safeAccent(accent, dark, ground, surfaces) : null;
   accentNudged.value = false;
-  if (!accent && fixedSky() && !DESIGNS[effectiveDesign.value].surfaces) {
+  const ownSurfaces = DESIGNS[effectiveDesign.value].surfaces;
+  if (!accent && !ownSurfaces && (fixedSky() || (tint && !horizon()))) {
     // The CSS colour, not one drawn here last time.
     style.removeProperty('--color-accent');
     const own = getComputedStyle(document.documentElement).getPropertyValue('--color-accent');
@@ -92,6 +101,15 @@ export function applyFreeColours(prefs: FreeColours | null, enabled: boolean): v
     }
   }
   set(['--ground-tint'], tint ? [tint] : null);
+  // A mix of the tokens, not a hex, so it follows a sky that replaces --color-fg-muted.
+  set(
+    ['--color-fg-muted-ground'],
+    tint && !ownSurfaces
+      ? [
+          `color-mix(in srgb, var(--color-fg-muted), var(--color-fg) ${groundMutedMix(ground, dark)}%)`,
+        ]
+      : null,
+  );
   set(['--color-accent', '--color-accent-fg'], drawn ? [drawn, onColour(drawn)] : null);
   set(['--nav-colour', '--nav-colour-fg'], nav ? [nav, onColour(nav)] : null);
 }

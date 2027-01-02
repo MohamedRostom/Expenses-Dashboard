@@ -26,6 +26,12 @@ function formatMinor(amount: number): string {
   return props.formatMoney ? props.formatMoney(amount) : (amount / 100).toFixed(2);
 }
 
+// The caller's format may name the currency already.
+function named(amount: number): string {
+  const text = formatMinor(amount);
+  return text.includes(props.currency) ? text : `${text} ${props.currency}`;
+}
+
 // Compact figure for the bar head, e.g. 1.2K; shown from 768px up, the currency is in the chart's
 // label and caption. One format for every bar.
 const compactFmt = new Intl.NumberFormat(undefined, {
@@ -68,7 +74,7 @@ defineExpose({ barPct, isOverBudget, monthLabel });
         :key="m.month"
         type="button"
         class="desk-year-bars-col"
-        :aria-label="`${monthLabel(m.month)}: ${formatMinor(m.spent)} ${currency}`"
+        :aria-label="`${monthLabel(m.month)}: ${named(m.spent)}`"
         @click="emit('select', m.month)"
       >
         <span v-if="m.spent > 0" class="desk-year-bars-value" aria-hidden="true">

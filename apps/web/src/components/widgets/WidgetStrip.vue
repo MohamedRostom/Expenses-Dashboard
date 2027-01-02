@@ -644,7 +644,7 @@ async function onDragEnd() {
   margin: 0;
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
-  color: var(--color-fg-muted);
+  color: var(--color-fg-muted-ground);
 }
 .desk-widget-attribution:empty {
   display: none;

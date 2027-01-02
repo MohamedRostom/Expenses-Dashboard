@@ -329,3 +329,8 @@
 :root[data-design='transit'] .desk-widget-frame:not(.desk-widget-frame--compact) {
   gap: 0;
 }
+
+/* The selected tab's faint fill is under 3:1 in dark: a ring carries it. */
+:root[data-design='transit'] .desk-tab.selected {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}

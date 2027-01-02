@@ -261,7 +261,10 @@ A person may pick any colour for three things: the accent, the ground's tint (bo
 - **The accent as drawn** is moved toward black (light) or white (dark) until a bar in it shows at 3:1 on every panel there can be over the ground (`safeAccent`), and the screen says so when it has been moved. The picked value is what is stored.
 - **The ground's tint** is bounded by the cap above, so body, muted, Delay Amber and Cancel Red text stay at 4.5:1 for a black or a white tint.
 - **The selected nav item** is the picked colour with black or white text.
+- **The default and preset accents** are drawn nudged the same way when the person has picked a ground tint, as they are over Daylight and City lights. Not under Event horizon, and not in a design with panels of its own.
 - Status never relies on colour alone (a mark and a word), which is what keeps a red or amber accent safe.
+
+**Muted text on the ground** (tab rail, page notes, empty states outside a panel, widget credits) takes `--color-fg-muted-ground`, not `--color-fg-muted`: a mix of the muted colour with just enough of the full foreground for 4.5:1 on the ground's strongest stop. At the default tint that is 8 % in light and none in dark. For a picked tint the app computes the smallest mix (`groundMutedMix`) and sets it on `<html>`; one strong mix for every tint would make an unselected tab look selected. The other designs keep their muted colour.
 
 ### Named Rules
 **The One Signal Rule.** One accent for actions and spend, Signal Green by default, any colour by choice: the primary action, the departure tile, budget bars. The selected nav item may take a second chosen colour. Nothing decorative takes the accent.
@@ -312,6 +315,8 @@ The ground covers the whole viewport (`position: fixed`), so long pages scroll o
 **Month view (ADR-0008, the owner's Figma frame "Desk - Monthly overview").** Top to bottom: a greeting line with a one-line summary and the "Add expense" button at its right; the departure tile beside four stat tiles (spent, daily average, entries, over budget), two columns of stat tiles at 360 and the tile beside them from 768; then recent entries beside the spend-by-month chart and the category budgets, entries on the left from 1024 and a single column below it. The category budgets open with a banner that says in words how many categories are over and by how much. Content fills the column beside the sidebar at any width (no cap since 2026-11-29), and the widget strip shares its whole row among the widgets, splitting it again as one is added. On desktop the page is offset by the sidebar. The greeting sits on the ground itself, so it uses the full foreground colour, never muted.
 
 Tap targets are 44px on phones; desktop controls at least 24px; dense board rows and menu items 32px. Widgets keep their fixed 12rem height. Every scrolling screen reserves space for the bottom pill bar and the device's safe area, and the toast sits above it.
+
+Below 1024px a tab is at least 44px both ways and the Stocks "Table of closes" summary 44px tall. One exception: the twelve month columns of the year charts are narrower than 44px on a phone (bars 21px wide at 360; line columns 22 by 160px). Each is a full-height target, and the same figures are in the table view.
 
 ## Elevation & Depth
 
@@ -367,8 +372,12 @@ Raised flap on Overlay with a 4px leading lamp in its status colour (green for s
 ### Tile and the Departure Tile (signature)
 A tile is a glass panel with a Label-role caption, a Figure and an optional small figure line ("as of 09:07"). The departure tile is the remaining budget at Display size, filled with the accent (`.surface.desk-tile-block--filled`, text in the accent's on-colour); it is the only filled tile on the screen, so the One Signal Rule still holds. Its caption reads "LEFT THIS MONTH" and its line gives the budget and days left, with a meter in the on-colour. Over budget, status is not a fill: the tile stays glass with a Cancel Red ring, its figure turns Cancel Red, a leading minus is shown and the line says "over", so colour is never the only signal. With no budget the tile says "No budget set" in words (Title role, sans, one line) instead of a Display figure. Status words on the filled tile take the on-colour, never amber or red text on the accent.
 
+A figure that does not fit its tile shrinks until its longest unbreakable run does, to no less than 0.75rem; a currency code joined to its number by a no-break space stays with it. Words are not shrunk. Money shows its ISO code once: appended after a symbol, not repeated where the locale already writes the code ("EGP 1,500.00").
+
 ### DataTable (the board)
 A real `<table>` with a caption: Label-role column heads over a Frame Line, rows separated by space, amounts right-aligned in the figure face, fixed column widths (date, category, amount and actions are fixed in rem; the item column takes all the free width and truncates only when the panel is genuinely narrow). A row with a pending rate carries the amber lamp and the word "rate pending" in its amount cell; when the rate arrives, the converted amount flips in. Rows sort by their header buttons with `aria-sort`.
+
+In the default design the entries table hides its category column from 1024px to 1279px and shows the category under the name, as a phone does; from 1024px the name keeps at least 11 characters and may take two lines. Dense summary tables (categories, month compare) give amounts 10rem. Below 768px an entry's Edit and Delete are one 44px menu, named "Actions for" the entry, which opens upward so the panel does not clip it; from 768px they are two icon buttons, 44px wide each below 1024px.
 
 ### Category Bars (chart)
 Hand-written SVG. Name left (truncated, full name in the accessible name), spent and budget right in the figure face, single-hue bar below, a 1px Board Ink tick at the budget, solid Cancel Red past it, and the red row lamp on the category. A table view is always one tab away.

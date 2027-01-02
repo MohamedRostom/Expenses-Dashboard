@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, nextTick } from 'vue';
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1327,5 +1329,12 @@ describe('WidgetStrip: rain and UV, countdown, world clock', () => {
     expect(text(el)).toContain('Tide times');
     expect(text(el)).toContain('This widget is unavailable right now.');
     app.unmount();
+  });
+});
+
+describe('WidgetStrip attribution colour', () => {
+  it('uses the ground text token', () => {
+    const src = readFileSync(resolve(__dirname, 'WidgetStrip.vue'), 'utf-8');
+    expect(src).toMatch(/\.desk-widget-attribution \{[^}]*color: var\(--color-fg-muted-ground\);/);
   });
 });

@@ -5,11 +5,13 @@ import { compositeOver, contrastRatio } from './contrast.js';
 import {
   GLASS,
   GROUND_CAP,
+  GROUND_TEXT,
   GROUND_TINT,
   SHEEN,
   SOLID,
   backdropStops,
   glassOver,
+  groundMutedMix,
   mix,
   safeAccent,
 } from './glassyColours.js';
@@ -508,5 +510,55 @@ describe('muted text on the bare scene', () => {
         css.lastIndexOf('--color-fg-muted: #'),
       );
     }
+  });
+});
+
+// Muted text straight on the ground: --color-fg-muted-ground (tokens.css by default, theme.ts for a
+// picked tint).
+describe('muted ground text', () => {
+  const options = readFileSync(
+    fileURLToPath(new URL('./designs/options.css', import.meta.url)),
+    'utf-8',
+  );
+  const blocks = { light: [LIGHT], dark: [DARK, ":root:not([data-theme='light'])"] };
+  const pct = (block: string) => {
+    const open = css.indexOf('{', css.indexOf(block));
+    const m = css
+      .slice(open, css.indexOf('}', open))
+      .match(
+        /--color-fg-muted-ground:\s*color-mix\(\s*in srgb,\s*var\(--color-fg-muted\),\s*var\(--color-fg\) ([0-9.]+)%\s*\)/,
+      );
+    if (!m) throw new Error(`--color-fg-muted-ground not found in ${block}`);
+    return Number(m[1]);
+  };
+
+  for (const theme of ['light', 'dark'] as const) {
+    const dark = theme === 'dark';
+    const muted = token(THEMES[theme].block, '--color-fg-muted');
+    const fg = token(THEMES[theme].block, '--color-fg');
+    const ratio = (percent: number, tint: string) =>
+      contrastRatio(mix(muted, fg, percent / 100), backdropStops(tint, dark)[0]!);
+
+    it(`${theme}: the numbers theme.ts mixes are tokens.css's`, () => {
+      expect(GROUND_TEXT[theme]).toEqual({ muted, fg });
+    });
+    it(`${theme}: the static mix reads at 4.5:1 on the default tint's strongest stop`, () => {
+      for (const block of blocks[theme])
+        expect(ratio(pct(block), GROUND_TINT)).toBeGreaterThanOrEqual(4.5);
+    });
+    it.each(['#000000', '#ffffff', GROUND_TINT])(
+      `${theme}: the computed mix for %s is the smallest that reads`,
+      (tint) => {
+        const p = groundMutedMix(tint, dark);
+        expect(ratio(p, tint)).toBeGreaterThanOrEqual(4.5);
+        if (p > 0) expect(ratio(p - 1, tint)).toBeLessThan(4.5);
+      },
+    );
+  }
+
+  it('leaves the other designs their muted text', () => {
+    expect(options).toMatch(
+      /:root:root\[data-design\] \{\s*--color-fg-muted-ground: var\(--color-fg-muted\);/,
+    );
   });
 });

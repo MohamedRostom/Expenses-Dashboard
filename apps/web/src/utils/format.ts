@@ -1,12 +1,13 @@
 import { getCurrency } from '@desk/core';
 import { useSessionStore } from '../stores/session.js';
 
-/** Locale-formatted money with the ISO code always appended (Intl currency style alone may only show a symbol). */
+/** Locale-formatted money that shows the ISO code once (FR-027): appended when Intl writes only a
+ * symbol, not when it already writes the code ("EGP 1,500.00"). */
 export function formatMoney(minor: number, currency: string, locale?: string): string {
   const { exponent } = getCurrency(currency);
   const major = minor / 10 ** exponent;
   const formatted = new Intl.NumberFormat(locale, { style: 'currency', currency }).format(major);
-  return `${formatted} ${currency}`;
+  return formatted.includes(currency) ? formatted : `${formatted} ${currency}`;
 }
 
 /** formatMoney in the signed-in user's default currency (GBP before the session loads). */

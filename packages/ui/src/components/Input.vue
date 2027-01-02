@@ -74,6 +74,10 @@ const errorId = useId();
   background: var(--color-surface-raised);
   color: var(--color-fg);
 }
+.desk-input::placeholder {
+  color: var(--color-fg-muted);
+  opacity: 1;
+}
 .desk-input:focus-visible,
 /* Chromium keeps a date field's focus on an inner segment, so :focus-visible never matches the input. */
 .desk-input[type='date']:focus-within {

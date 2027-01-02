@@ -259,3 +259,8 @@
 :root[data-design='calendar'] .desk-tile-block:not(.desk-tile-block--primary) .desk-tile-value {
   font-size: clamp(var(--text-sm), 9cqi, var(--text-figure));
 }
+
+/* The selected tab's faint fill is under 3:1 in dark: a ring carries it. */
+:root[data-design='calendar'] .desk-tab.selected {
+  box-shadow: inset 0 0 0 1px var(--color-fg-muted);
+}

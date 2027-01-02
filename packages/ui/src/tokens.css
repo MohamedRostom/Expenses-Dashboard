@@ -13,6 +13,9 @@
   --color-border: #6a727a;
   --color-fg: #14171b;
   --color-fg-muted: #4b535b;
+  /* Muted text straight on the ground: with just enough --color-fg for 4.5:1 on its strongest stop at
+     the default tint. A picked tint overrides it on <html> (apps/web theme.ts). */
+  --color-fg-muted-ground: color-mix(in srgb, var(--color-fg-muted), var(--color-fg) 8%);
   --color-accent: #0e3d2a;
   --color-accent-fg: #f6f7f7;
   --color-focus: #4d80da;
@@ -151,6 +154,7 @@
     --color-border: #5d656e;
     --color-fg: #f2f2ee;
     --color-fg-muted: #a7adb3;
+    --color-fg-muted-ground: color-mix(in srgb, var(--color-fg-muted), var(--color-fg) 0%);
     --color-accent: #2c7452;
     --color-accent-fg: #f2f2ee;
     --color-focus: #a6caff;
@@ -218,6 +222,7 @@
   --color-border: #5d656e;
   --color-fg: #f2f2ee;
   --color-fg-muted: #a7adb3;
+  --color-fg-muted-ground: color-mix(in srgb, var(--color-fg-muted), var(--color-fg) 0%);
   --color-accent: #2c7452;
   --color-accent-fg: #f2f2ee;
   --color-focus: #a6caff;

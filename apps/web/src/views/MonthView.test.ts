@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, defineComponent, h, nextTick } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -699,7 +701,9 @@ describe('MonthView category rows (T032)', () => {
       ];
       const at = (width: number) =>
         vi.stubGlobal('matchMedia', (q: string) => ({
-          matches: Number(/min-width: (\d+)px/.exec(q)?.[1]) <= width,
+          matches:
+            Number(/min-width: (\d+)px/.exec(q)?.[1]) <= width &&
+            !(width > Number(/max-width: ([\d.]+)px/.exec(q)?.[1])),
           addEventListener: () => {},
           removeEventListener: () => {},
         }));
@@ -902,7 +906,9 @@ describe('MonthView category rows (T032)', () => {
     it('C2 the rate row spans only the columns the board shows: 3 on a phone, 4 from 480, 5 from 768', async () => {
       const cols = async (width: number) => {
         vi.stubGlobal('matchMedia', (q: string) => ({
-          matches: Number(/min-width: (\d+)px/.exec(q)?.[1]) <= width,
+          matches:
+            Number(/min-width: (\d+)px/.exec(q)?.[1]) <= width &&
+            !(width > Number(/max-width: ([\d.]+)px/.exec(q)?.[1])),
           addEventListener: () => {},
           removeEventListener: () => {},
         }));
@@ -914,6 +920,7 @@ describe('MonthView category rows (T032)', () => {
       };
       expect(await cols(360)).toBe('3');
       expect(await cols(600)).toBe('4');
+      expect(await cols(1100)).toBe('4');
       expect(await cols(1280)).toBe('5');
       vi.unstubAllGlobals();
     });
@@ -2013,5 +2020,160 @@ describe('MonthView stale mute', () => {
     const selectors = src.match(/([^{}]*\[data-stale\][^{}]*)\{\s*opacity/)![1]!;
     for (const part of ['.surface', '.desk-empty-state', '.desk-month-view-pending'])
       expect(selectors).toContain(part);
+  });
+});
+
+describe('MonthView entry row actions on a phone', () => {
+  let app: ReturnType<typeof createApp> | undefined;
+  beforeEach(async () => {
+    vi.mocked((await import('../api/client.js')).apiFetch).mockClear();
+    // Below 768: neither column query matches.
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    setActivePinia(createPinia());
+  });
+  afterEach(() => {
+    app?.unmount();
+    app = undefined;
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+  async function mountPhone() {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: MonthView }],
+    });
+    await router.push('/');
+    const bar = document.createElement('div');
+    bar.id = 'top-bar-actions';
+    document.body.appendChild(bar);
+    app = createApp(MonthView);
+    app.use(createPinia()).use(router).mount(el);
+    await flush();
+    return el;
+  }
+  const trigger = (el: HTMLElement) =>
+    el.querySelector<HTMLButtonElement>('button[aria-label="Actions for Shop"]')!;
+  const choose = async (el: HTMLElement, label: string) => {
+    trigger(el).click();
+    await flush();
+    [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((b) => b.textContent?.trim() === label)!
+      .click();
+    await flush();
+  };
+  const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+  const escape = async () => {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await flush();
+  };
+
+  it('is one menu per entry, not two icon buttons', async () => {
+    const el = await mountPhone();
+    expect(trigger(el)).not.toBeNull();
+    expect(el.querySelector('button[aria-label="Edit"]')).toBeNull();
+    expect(el.querySelector('button[aria-label="Delete"]')).toBeNull();
+  });
+
+  it.each(['Edit', 'Delete'])(
+    '%s opens its dialog and Escape returns to the menu',
+    async (item) => {
+      const el = await mountPhone();
+      await choose(el, item);
+      expect(dialog()).not.toBeNull();
+      await escape();
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(trigger(el));
+    },
+  );
+
+  it('Delete confirms, deletes and offers Undo', async () => {
+    const el = await mountPhone();
+    await choose(el, 'Delete');
+    [...dialog()!.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Delete')!
+      .click();
+    await flush();
+    expect(el.querySelector('.desk-undo-banner')!.textContent).toContain('Deleted "Shop".');
+  });
+});
+
+describe('MonthView styles', () => {
+  const src = readFileSync(resolve(__dirname, 'MonthView.vue'), 'utf-8');
+
+  it('draws the shortcut hint at full strength', () => {
+    expect(src.match(/\.desk-key-hint \{[^}]*\}/)![0]).not.toContain('opacity: 0.8');
+  });
+
+  it('gives Edit and Delete 44px each between 768 and 1023', () => {
+    expect(src).toMatch(
+      /@media \(min-width: 768px\) and \(max-width: 1023\.98px\) \{[^@]*\.desk-row-action\) \{\s*min-width: var\(--target-min\);/,
+    );
+  });
+
+  it('opens a row menu upward, inside the panel that clips', () => {
+    expect(src).toMatch(/\.desk-row-menu :deep\(\.desk-menu-list\) \{\s*inset-block-end: 100%;/);
+  });
+
+  it('sizes the entry columns for Glassy only, with room for the name from 1024', () => {
+    const rules = src.match(/:root:not\(\[data-design\]\)[^{]*\{/g) ?? [];
+    expect(rules.length).toBeGreaterThan(0);
+    expect(src).toContain('min-inline-size: 11ch;');
+    // :deep after :root would scope :root itself, and the column would stay.
+    expect(src).toContain(':global(:root:not([data-design]) .desk-entries-table .desk-col--md)');
+  });
+});
+
+describe('MonthView entries table at 1024 to 1279 (Glassy)', () => {
+  let app: ReturnType<typeof createApp> | undefined;
+  afterEach(() => {
+    app?.unmount();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  it('spans the four columns that show when the category column is hidden', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    setActivePinia(createPinia());
+    money.rows = [
+      {
+        id: 'e1',
+        description: 'Shop',
+        date: '2026-10-02',
+        categoryId: 'c1',
+        amountOriginal: 1234,
+        currencyOriginal: 'EUR',
+        amountDefault: 1000,
+        rateToDefault: '0.81',
+        rateDate: '2026-10-02',
+        rateSource: 'ecb',
+      },
+    ] as never;
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: MonthView }],
+    });
+    await router.push('/');
+    const bar = document.createElement('div');
+    bar.id = 'top-bar-actions';
+    document.body.appendChild(bar);
+    app = createApp(MonthView);
+    app.use(createPinia()).use(router).mount(el);
+    await flush();
+    money.rows = null;
+    expect(el.querySelector('.desk-entries-rate-row td')!.getAttribute('colspan')).toBe('4');
   });
 });

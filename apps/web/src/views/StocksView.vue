@@ -326,7 +326,7 @@ async function closed(id: string, name: string, index: number, undone: boolean, 
   font-size: var(--text-sm);
 }
 .desk-stocks-note {
-  color: var(--color-fg-muted);
+  color: var(--color-fg-muted-ground);
 }
 /* As many per row as fit at 15rem or wider, at most four: the sidebar makes 1024 px a narrow width. */
 .desk-stocks-grid {
@@ -357,6 +357,6 @@ async function closed(id: string, name: string, index: number, undone: boolean, 
   justify-content: space-between;
   gap: var(--space-2);
   font-size: var(--text-xs);
-  color: var(--color-fg-muted);
+  color: var(--color-fg-muted-ground);
 }
 </style>

@@ -79,8 +79,14 @@ test('arrow keys move through a group and pick', async ({ page }) => {
 test('at 360 wide the picker fits, its targets are 44 px and axe passes', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await signedIn(page, 'phone');
-  for (const group of ['Design', 'Corners', 'Spacing']) {
-    for (const radio of await choices(page, group).getByRole('radio').all()) {
+  for (const [group, count] of [
+    ['Design', 16],
+    ['Corners', 3],
+    ['Spacing', 2],
+  ] as const) {
+    const radios = choices(page, group).getByRole('radio');
+    await expect(radios).toHaveCount(count); // `all()` does not wait, so none would pass
+    for (const radio of await radios.all()) {
       const box = (await radio.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.x + box.width).toBeLessThanOrEqual(360);

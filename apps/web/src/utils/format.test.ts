@@ -29,10 +29,17 @@ describe('formatMoney', () => {
     expect(formatMoney(1234, 'JPY', 'en-GB')).toBe('JP¥1,234 JPY');
   });
 
+  it('shows a currency Intl writes in letters once', () => {
+    expect(formatMoney(150000, 'EGP', 'en-GB')).toBe('EGP\u00a01,500.00');
+    expect(formatMoney(100, 'CHF', 'en-GB')).toBe('CHF\u00a01.00');
+    expect(formatMoney(100, 'USD', 'en-US')).toBe('$1.00 USD');
+    expect(formatMoney(100, 'GBP', 'en-GB')).toBe('£1.00 GBP');
+  });
+
   it('formats KWD (exponent 3)', () => {
     const result = formatMoney(1234, 'KWD', 'en-GB');
     expect(result).toMatch(/1\.234/);
-    expect(result.endsWith('KWD')).toBe(true);
+    expect(result.match(/KWD/g)).toHaveLength(1);
   });
 });
 

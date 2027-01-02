@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createApp, h, nextTick } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 import Tile from './Tile.vue';
@@ -87,7 +89,7 @@ describe('Tile accent ring (T044)', () => {
   it('secondary figures are 26px and the ring is a 1px inset accent shadow', async () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync('src/components/Tile.vue', 'utf8');
-    expect(src).toContain('font-size: var(--text-figure)');
+    expect(src).toContain('--figure-base: var(--text-figure);');
     expect(src).toContain('inset 0 0 0 1px var(--color-accent)');
     expect(src).toContain('inset 0 0 0 1px var(--color-critical)');
     // The ring adds to the raised shadow; a scoped box-shadow alone would drop the elevation.
@@ -175,5 +177,26 @@ describe('Tile settle-in and lift (glass motion)', () => {
     expect(settle).toHaveBeenCalledTimes(1);
     expect(settle).toHaveBeenCalledWith(tile);
     expect(tile.classList.contains('surface-lift')).toBe(true);
+  });
+});
+
+describe('Tile figure shrinking', () => {
+  const src = readFileSync(resolve(__dirname, 'Tile.vue'), 'utf-8');
+
+  it('counts the longest run between ordinary spaces, not at the no-break space', async () => {
+    const el = await mount({ label: 'Spent', value: 'EGP\u00a0123,456.78 EGP' });
+    const figure = el.querySelector<HTMLElement>('.desk-tile-value')!;
+    expect(figure.style.getPropertyValue('--chars')).toBe('14');
+  });
+
+  it('shrinks a figure that does not fit in all four sizes, and never words', () => {
+    const css = src.replace(/\s+/g, ' ');
+    expect(css).toContain(
+      '--figure-size: min(var(--figure-base), max(var(--text-xs), calc(100cqi / (var(--chars) * 0.61))));',
+    );
+    for (const size of ['--text-figure', '--text-display-fluid', '--text-md', '--text-xl'])
+      expect(css).toContain(`--figure-base: var(${size});`);
+    expect(css).toContain('font-size: var(--figure-size);');
+    expect(css).toContain('.desk-tile-value--words { --figure-size: var(--figure-base); }');
   });
 });

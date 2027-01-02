@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -112,4 +113,13 @@ describe('corners and spacing (options.css)', () => {
   ])('%s insets its panel body with the panel padding', (file) => {
     expect(read(file)).toMatch(/padding[^;\n]*var\(--panel-pad, var\(--space-4\)\)/);
   });
+});
+
+// The selected tab's faint fill alone is under 3:1 in the dark theme of these four.
+it.each(['mosaic', 'calendar', 'instruments', 'transit'])('%s rings the selected tab', (id) => {
+  expect(readFileSync(resolve(__dirname, `${id}.css`), 'utf-8')).toMatch(
+    new RegExp(
+      String.raw`:root\[data-design='${id}'\] \.desk-tab\.selected \{\s*box-shadow: inset 0 0 0 1px var\(--color-`,
+    ),
+  );
 });

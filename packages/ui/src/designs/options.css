@@ -21,6 +21,11 @@
   --row-pad: var(--space-1);
 }
 
+/* The 15 designs keep their own muted text on their own grounds. */
+:root:root[data-design] {
+  --color-fg-muted-ground: var(--color-fg-muted);
+}
+
 /* What every design owes on a machine with wider letters than its own. Glassy has no data-design. */
 /* A name's column keeps room for a word. */
 :root:root[data-design] .desk-data-table .desk-item-name {

@@ -20,6 +20,7 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  MenuButton,
   PanelFrame,
   motionMs,
   play,
@@ -168,14 +169,26 @@ async function loadTrend() {
 
 // The board hides the date column below 480 and the category column below 768 (DataTable), and a
 // colspan wider than what shows would add phantom columns, so the rate row counts what is visible.
-const visibleCols = ref(5); // all five columns until the queries are read
+const colsByWidth = ref(5); // all five columns until the queries are read
+// From 1024 to 1279 the panel is too narrow for the category column and a name: Glassy drops the
+// column and shows the category under the name (the designs size their own columns).
+const COMPACT = '(min-width: 1024px) and (max-width: 1279.98px)';
+const compact = ref(false);
+let compactQuery: MediaQueryList | undefined;
+const visibleCols = computed(
+  () => colsByWidth.value - (compact.value && effectiveDesign.value === 'glassy' ? 1 : 0),
+);
 const colQueries: MediaQueryList[] = [];
 // Must match the date column's breakpoint in packages/ui DataTable.vue's CSS.
 const DATE_MIN_WIDTH = 480;
 // Below 480 the date head is hidden (and with it its sort button), so a native select takes over.
 const narrow = ref(false);
+// Below 768 a row's Edit and Delete are one menu: two icon buttons are not 44px wide each.
+const phone = ref(false);
 function syncCols() {
-  visibleCols.value = 3 + colQueries.filter((q) => q.matches).length;
+  phone.value = !(colQueries[1]?.matches ?? true);
+  colsByWidth.value = 3 + colQueries.filter((q) => q.matches).length;
+  compact.value = compactQuery?.matches ?? false;
   narrow.value = !(colQueries[0]?.matches ?? true);
 }
 
@@ -186,6 +199,10 @@ onMounted(() => {
       q.addEventListener('change', syncCols);
       colQueries.push(q);
     }
+  if (typeof matchMedia === 'function') {
+    compactQuery = matchMedia(COMPACT);
+    compactQuery.addEventListener('change', syncCols);
+  }
   syncCols();
   const month = typeof route.query.month === 'string' ? route.query.month : undefined;
   store.loadMonth(month);
@@ -204,6 +221,7 @@ onMounted(() => {
 onUnmounted(() => {
   clearTimeout(stripTimer);
   for (const q of colQueries) q.removeEventListener('change', syncCols);
+  compactQuery?.removeEventListener('change', syncCols);
   window.removeEventListener('online', onBackOnline);
 });
 
@@ -277,6 +295,14 @@ function openAdd() {
 function openEdit(expense: ExpenseResponseT) {
   editing.value = expense;
   showDialog.value = true;
+}
+const rowActions = [
+  { id: 'edit', label: 'Edit' },
+  { id: 'delete', label: 'Delete' },
+];
+function onRowAction(id: string, e: ExpenseResponseT) {
+  if (id === 'edit') openEdit(e);
+  else askDelete(e.id, e.description);
 }
 function onSaved() {
   showDialog.value = false;
@@ -368,14 +394,15 @@ async function onUndoDelete(key: string) {
   }
 }
 
-/** formatMoney prints "£4.25 GBP"; the board shows the figure with its code beneath (phone width). */
-function splitMoney(text: string) {
-  const i = text.lastIndexOf(' ');
-  return { figure: text.slice(0, i), code: text.slice(i + 1) };
+/** formatMoney prints "£4.25 GBP" or "EGP 4.25"; the board shows the figure with its code beneath
+ * (phone width), whichever side Intl put it. */
+function splitMoney(minor: number, currency: string) {
+  const text = formatMoney(minor, currency);
+  return { figure: text.replace(new RegExp(`\\s*${currency}\\s*`), ''), code: currency };
 }
 const fmt = (minor: number) => formatMoney(minor, store.summary?.currency ?? 'GBP');
 const entryMoney = (e: { amountOriginal: number; currencyOriginal: string }) =>
-  splitMoney(formatMoney(e.amountOriginal, e.currencyOriginal));
+  splitMoney(e.amountOriginal, e.currencyOriginal);
 const dayFmt = new Intl.DateTimeFormat(undefined, { day: '2-digit', month: 'short' });
 function shortDay(date: string) {
   const [y, m, d] = date.split('-').map(Number);
@@ -889,7 +916,7 @@ const entryColumns: BoardColumn[] = [
               </td>
               <td class="desk-col--amount">
                 <span class="desk-amount-fig">{{
-                  splitMoney(formatMoney(q.input.amount.minor, q.input.amount.currency)).figure
+                  splitMoney(q.input.amount.minor, q.input.amount.currency).figure
                 }}</span
                 >{{ ' ' }}<span class="desk-amount-code">{{ q.input.amount.currency }}</span>
               </td>
@@ -926,14 +953,14 @@ const entryColumns: BoardColumn[] = [
               </td>
               <td class="desk-col--amount">
                 <span class="desk-amount-fig">{{
-                  splitMoney(formatMoney(q.input.amount.minor, q.input.amount.currency)).figure
+                  splitMoney(q.input.amount.minor, q.input.amount.currency).figure
                 }}</span
                 >{{ ' ' }}<span class="desk-amount-code">{{ q.input.amount.currency }}</span>
               </td>
               <td class="desk-col--action"></td>
             </tr>
             <tr v-if="filteredExpenses.length === 0" class="desk-entries-none">
-              <td colspan="5">No entries match</td>
+              <td :colspan="visibleCols">No entries match</td>
             </tr>
             <template v-for="e in shownExpenses" :key="e.id">
               <tr
@@ -989,28 +1016,43 @@ const entryColumns: BoardColumn[] = [
                   >{{ ' ' }}<span class="desk-amount-code">{{ entryMoney(e).code }}</span>
                 </td>
                 <td class="desk-col--action">
-                  <Button
-                    variant="ghost"
-                    class="desk-row-action"
-                    aria-label="Edit"
-                    title="Edit"
-                    @click="openEdit(e)"
+                  <MenuButton
+                    v-if="phone"
+                    class="desk-row-menu"
+                    :label="`Actions for ${e.description}`"
+                    :items="rowActions"
+                    @select="(id) => onRowAction(id, e)"
                   >
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M2 14h3l8-8-3-3-8 8z" stroke-width="1.5" />
-                    </svg>
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    class="desk-row-action"
-                    aria-label="Delete"
-                    title="Delete"
-                    @click="askDelete(e.id, e.description)"
-                  >
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M3 4h10M6 4V2h4v2M4.5 4l.5 10h6l.5-10" stroke-width="1.5" />
-                    </svg>
-                  </Button>
+                    <template #trigger>
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3 8h.01M8 8h.01M13 8h.01" stroke-width="2.5" />
+                      </svg>
+                    </template>
+                  </MenuButton>
+                  <template v-else>
+                    <Button
+                      variant="ghost"
+                      class="desk-row-action"
+                      aria-label="Edit"
+                      title="Edit"
+                      @click="openEdit(e)"
+                    >
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M2 14h3l8-8-3-3-8 8z" stroke-width="1.5" />
+                      </svg>
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      class="desk-row-action"
+                      aria-label="Delete"
+                      title="Delete"
+                      @click="askDelete(e.id, e.description)"
+                    >
+                      <svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3 4h10M6 4V2h4v2M4.5 4l.5 10h6l.5-10" stroke-width="1.5" />
+                      </svg>
+                    </Button>
+                  </template>
                 </td>
               </tr>
               <!-- The rate gets the whole row so it reads in full; the entry's checkbox and actions stay
@@ -1332,7 +1374,6 @@ tr.desk-entries-rate-row > td {
   border-radius: var(--radius-field);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  opacity: 0.8;
 }
 .desk-entries-tools {
   display: flex;
@@ -1346,6 +1387,20 @@ tr.desk-entries-rate-row > td {
 }
 .desk-entries-tools > .desk-entries-bulk {
   flex: 0 0 auto;
+}
+.desk-row-menu svg {
+  display: block;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin-inline: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+/* Upward: the panel clips at its bottom edge, and above any row there are the head and the tools. */
+.desk-row-menu :deep(.desk-menu-list) {
+  inset-block-end: 100%;
+  margin: 0 0 var(--space-1);
 }
 .desk-entries-none td {
   color: var(--color-fg-muted);
@@ -1523,6 +1578,35 @@ tr.desk-entries-rate-row > td {
   .desk-month-view-columns {
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
     align-items: start;
+  }
+  /* Glassy (no data-design): the name keeps room for a word and may take two lines. */
+  :root:not([data-design]) .desk-entries-table .desk-item-name {
+    display: -webkit-box;
+    min-inline-size: 11ch;
+    white-space: normal;
+  }
+}
+/* Two icon buttons below the desktop breakpoint are a 44px target each, in a column that holds both. */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  :global(:root:root .desk-entries-table .desk-col--action) {
+    width: 5.5rem;
+  }
+  :global(:root:root .desk-entries-table td .desk-row-action) {
+    min-width: var(--target-min);
+  }
+}
+/* The same range as COMPACT in the script. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  /* :global, not :deep: that would scope :root, and the heads are DataTable's. */
+  :global(:root:not([data-design]) .desk-entries-table .desk-col--md) {
+    display: none;
+  }
+  :root:not([data-design]) .desk-entries-table .desk-item-cat {
+    display: block;
+  }
+  /* Under the name: past the checkbox and the line's gap. */
+  :root:not([data-design]) .desk-entries-table .desk-item :is(.desk-item-cat, .desk-status-word) {
+    padding-inline-start: calc(var(--space-6) + var(--space-2));
   }
 }
 </style>
